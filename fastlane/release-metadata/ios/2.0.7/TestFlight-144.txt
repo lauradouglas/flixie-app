@@ -1,0 +1,1 @@
+Refreshed movie and show pages, rating and review flows, guest journeys and avatar border selection. Floating charcoal-blue iOS navigation now follows scrolling on title pages, with more translucent glass and consistent launch/splash branding.

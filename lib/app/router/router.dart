@@ -1,4 +1,14 @@
+import 'package:flixie_app/features/flixie_picks/data/pick_collection_store.dart';
+import 'package:flixie_app/features/flixie_picks/presentation/pages/pick_collection_page.dart';
+import 'package:flixie_app/features/watch_plans/presentation/pages/unified_watch_plans_page.dart';
+import 'package:flixie_app/features/discovery/presentation/pages/first_open_intro_screen.dart';
+import 'package:flixie_app/features/discovery/models/discovery_topic.dart';
+import 'package:flixie_app/features/discovery/presentation/pages/discovery_screen.dart';
+import 'package:flixie_app/features/movies/presentation/widgets/search/search_mode.dart';
+import 'ios_glass_navigation.dart';
 import 'package:flixie_app/features/curated_lists/presentation/pages/curated_list_page.dart';
+import 'package:flixie_app/features/flixie_picks/presentation/pages/flixie_picks_page.dart';
+import 'package:flixie_app/features/flixie_picks/presentation/pages/flixie_pick_page.dart';
 import 'package:flixie_app/features/curated_lists/presentation/pages/curated_lists_page.dart';
 import 'package:flixie_app/models/watch_request.dart';
 import 'package:flixie_app/features/guest/data/guest_diary_store.dart';
@@ -7,6 +17,7 @@ import 'package:flixie_app/core/reviews/app_review_idle_gate.dart';
 import 'package:flixie_app/features/taste/presentation/pages/build_taste_page.dart';
 import 'package:flixie_app/features/watchlist/presentation/pages/guest_watchlist_page.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/signup_journey_page.dart';
+import 'package:flixie_app/features/authentication/models/signup_journey.dart';
 import 'package:flixie_app/features/profile/presentation/pages/profile_diary_screen.dart';
 import 'package:flixie_app/features/guest/presentation/pages/why_flixie_screen.dart';
 import 'package:flixie_app/features/movies/presentation/pages/watch_invite_saved_screen.dart';
@@ -43,6 +54,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flixie_app/features/taste/presentation/pages/taste_swipe_page.dart';
 import 'package:flixie_app/core/widgets/library_readiness_gate.dart';
 import 'package:go_router/go_router.dart';
 
@@ -54,6 +66,8 @@ import 'package:flixie_app/core/analytics/recommendation_attribution.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/home/presentation/pages/home_screen.dart';
 import 'package:flixie_app/features/movies/presentation/pages/movie_detail_screen.dart';
+import 'package:flixie_app/features/movies/presentation/pages/title_cast_screen.dart';
+import 'package:flixie_app/features/movies/models/title_cast.dart';
 import 'package:flixie_app/features/movies/presentation/pages/person_detail_screen.dart';
 import 'package:flixie_app/features/movies/presentation/pages/show_detail_screen.dart';
 import 'package:flixie_app/features/movies/presentation/pages/search_screen.dart';
@@ -84,8 +98,8 @@ import 'package:flixie_app/features/social/presentation/pages/group_members_scre
 import 'package:flixie_app/features/authentication/presentation/pages/login_screen.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/signup_screen.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/forgot_password_screen.dart';
-import 'package:flixie_app/features/authentication/presentation/pages/onboarding_screen.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/getting_started_guide_screen.dart';
+import 'package:flixie_app/features/return_reminders/presentation/film_check_in_screen.dart';
 
 /// Global navigator key shared between [buildRouter] and
 /// [PushNotificationService] so the service can navigate without a BuildContext.
@@ -94,14 +108,14 @@ final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
 );
 
 Widget _withLibraryReadiness(GoRouterState state, Widget child) {
-  // Diary and public discovery do not consume the viewer’s library collections.
-  if (state.uri.path == '/profile/diary' || state.uri.path == '/around-flixie') {
-    return child;
-  }
-  final needsLibrary = RegExp(
-          r'^/(around-flixie|community|genre-communities|private-communities|trending|search|social|plans|watch-requests|group|messages|chat|notifications|friends|watchlist|profile|stats|wrapped|history|watch-history|my-reviews|movie|show|people|person|collection|settings|pick-for-us)')
-      .hasMatch(state.uri.path);
-  if (!needsLibrary) return child;
+  // Only pages whose initial state/actions require the viewer's collections.
+  // Profile and optional personal sections guard their own dependent content;
+  // social, inbox, discovery and settings use independent reads.
+  // Watchlist owns a narrow saved-title read and its own loading/retry state.
+  final needsLibrary =
+      RegExp(r'^/(stats|movies|shows|collections|pick-for-us)(/|$)')
+          .hasMatch(state.uri.path);
+  if (!needsLibrary || state.uri.path.endsWith('/cast')) return child;
   return LibraryReadinessGate(
       requiredForRoute: true,
       onHome: () => rootNavigatorKey.currentContext?.go('/'),
@@ -118,27 +132,36 @@ Page<void> _calmPage(GoRouterState state, Widget child) {
 
 /// Opens immediately on iOS, retaining an interactive left-edge back gesture.
 /// CupertinoPageRoute supplies iOS's interactive left-edge back gesture.
-Page<void> _pushPage(GoRouterState state, Widget child) {
+Page<void> _pushPage(GoRouterState state, Widget child, {LocalKey? pageKey}) {
   if (state.uri.path == '/watchlist' ||
+      state.uri.path == '/plans' ||
       state.uri.path.startsWith('/movies/') ||
       state.uri.path.startsWith('/shows/')) {
     child = FlixieTabletRouteFrame(
-        watchlist: state.uri.path == '/watchlist', child: child);
+        watchlist: state.uri.path == '/watchlist',
+        titleNavigation: state.uri.path.startsWith('/movies/') ||
+            state.uri.path.startsWith('/shows/'),
+        child: child);
   }
   if (defaultTargetPlatform == TargetPlatform.iOS) {
-    final activityPost =
-        child is FriendActivityScreen || child is CommunityPostScreen;
+    final quickReturn = child is FriendActivityScreen ||
+        child is CommunityPostScreen ||
+        child is FriendProfileScreen;
+    final content = _withLibraryReadiness(state, child);
+    if (quickReturn) {
+      return InstantSwipePage<void>.quick(
+          key: pageKey ?? state.pageKey,
+          name: _screenNameFor(state),
+          child: content);
+    }
     return InstantSwipePage<void>(
-      key: state.pageKey,
+      key: pageKey ?? state.pageKey,
       name: _screenNameFor(state),
-      dismissDuration: Duration(milliseconds: activityPost ? 180 : 300),
-      swipeSettleDuration:
-          activityPost ? const Duration(milliseconds: 180) : null,
-      child: _withLibraryReadiness(state, child),
+      child: content,
     );
   }
   return MaterialPage<void>(
-    key: state.pageKey,
+    key: pageKey ?? state.pageKey,
     name: _screenNameFor(state),
     child: _withLibraryReadiness(state, child),
   );
@@ -148,6 +171,8 @@ String _screenNameFor(GoRouterState state) {
   final path = state.fullPath ?? state.matchedLocation;
   return switch (path) {
     '/' => 'Home',
+    '/picks' => 'Flixie Picks',
+    '/picks/:slug' => 'Flixie Pick',
     '/search' => 'Search',
     '/watchlist' => 'Watchlist',
     '/social' => 'Social',
@@ -159,6 +184,8 @@ String _screenNameFor(GoRouterState state) {
     '/friends/:id' => 'User Profile',
     '/movies/:id' => 'Movie Detail',
     '/shows/:id' => 'Show Detail',
+    '/movies/:id/cast' => 'Film Cast',
+    '/shows/:id/cast' => 'Show Cast',
     '/people/:id' => 'Person Detail',
     '/chat/:id' => 'Friend Chat',
     '/notifications' => 'Notifications',
@@ -170,6 +197,7 @@ String _screenNameFor(GoRouterState state) {
     '/stats' => 'Stats',
     '/wrapped' || '/wrapped/:userId' => 'Wrapped',
     '/plans' => 'Watch Plans',
+    '/pick-for-us' => 'Pick',
     '/messages' => 'Messages',
     '/watch-requests' => 'Watch Plans',
     '/watch-requests/:requestId' => 'Watch Plan',
@@ -227,6 +255,7 @@ GoRouter buildRouter(
   String? initialGuestPath;
   var previousAuthStatus = authProvider.status;
   var initialEntryResolved = false;
+  final firstOpenStore = FirstOpenStore();
   Future<bool>? firstWelcome;
   return GoRouter(
     navigatorKey: rootNavigatorKey,
@@ -237,13 +266,18 @@ GoRouter buildRouter(
     refreshListenable: authProvider.authStatusListenable,
     initialLocation: '/',
     redirect: (context, state) async {
+      analytics.campaignLinkOpened(state.uri);
       final status = authProvider.status;
       final signedOut = previousAuthStatus == AuthStatus.authenticated &&
           status == AuthStatus.unauthenticated;
       previousAuthStatus = status;
       if (signedOut) {
+        analytics.clearAcquisition();
         initialEntryResolved = true;
         GuestAccess.clear();
+        await PickCollectionStore.instance
+            .clearAccount()
+            .catchError((Object _) {});
         await PendingWatchInviteStore.clear();
         pendingSetupDestination = null;
         initialGuestPath = null;
@@ -281,6 +315,11 @@ GoRouter buildRouter(
         path: state.uri.path,
         query: state.uri.hasQuery ? state.uri.query : null,
       ).toString();
+      if (state.uri.path == '/onboarding') {
+        pendingSetupDestination =
+            setupDestination(state.uri.queryParameters['next'] ?? '') ??
+                pendingSetupDestination;
+      }
       if (state.uri.path == '/search' &&
           state.uri.queryParameters['focus'] == '1') {
         pendingSetupDestination = '/search?focus=1';
@@ -333,29 +372,48 @@ GoRouter buildRouter(
       if (status == AuthStatus.unauthenticated && isReferralInvite) {
         return Uri(
           path: '/auth/signup',
-          queryParameters: referralCode == null ? null : {'code': referralCode},
+          queryParameters: {
+            'entry': 'referral_link',
+            if (referralCode != null) 'code': referralCode
+          },
         ).toString();
       }
 
       if (status == AuthStatus.authenticated && !initialEntryResolved) {
         initialEntryResolved = true;
         try {
-          await (firstWelcome ??= FirstOpenStore().consumeWelcome());
+          await firstOpenStore.markWelcomeSeen();
         } catch (_) {
           // Local persistence must not interrupt a restored member session.
         }
       }
       if (status == AuthStatus.unauthenticated && !initialEntryResolved) {
-        initialEntryResolved = true;
-        // Direct links retain their destination; the welcome never interrupts them.
-        try {
-          // A fresh guest can browse immediately; the introduction remains optional.
-          await (firstWelcome ??= FirstOpenStore().consumeWelcome());
-        } catch (_) {
-          // A preference failure must not block catalogue browsing.
+        final target = isSplash ? (initialGuestPath ?? '/') : state.uri.path;
+        if (target == '/' && !isAuthRoute) {
+          try {
+            final showWelcome =
+                await (firstWelcome ??= firstOpenStore.shouldShowWelcome());
+            // Keep this decision pending until the welcome has rendered. Auth
+            // can refresh twice during startup and cancel an earlier redirect.
+            if (showWelcome) return '/welcome';
+          } catch (_) {
+            // A preference read failure must not block catalogue browsing.
+          }
+          initialEntryResolved = true;
+        } else if (target != '/welcome') {
+          // Explicit destinations retain priority and do not force a later tour.
+          initialEntryResolved = true;
+          try {
+            await firstOpenStore.markWelcomeSeen();
+          } catch (_) {
+            // Storage failure must not interrupt a direct destination.
+          }
         }
       }
       if (status == AuthStatus.unauthenticated && !isAuthRoute) {
+        // The agreement gate belongs to a signed-in account. A stale refresh
+        // after deletion/sign-out must not start another protected-route signup.
+        if (state.uri.path == '/terms-required') return '/';
         if (isSplash) {
           final target = initialGuestPath ?? '/';
           initialGuestPath = null;
@@ -369,7 +427,7 @@ GoRouter buildRouter(
         GuestAccess.destination = state.uri.toString();
         GuestAccess.action = null;
         GuestAccess.awaitingAccount = true;
-        return '/auth/signup';
+        return '/auth/signup?entry=protected_route';
       }
 
       if (status == AuthStatus.authenticated) {
@@ -378,17 +436,35 @@ GoRouter buildRouter(
               ? null
               : '/terms-required';
         }
+        // An article's explicit selection returns before optional setup. It is
+        // device state only; the reader confirms all API writes on that page.
+        final articleOwner = authProvider.dbUser!.id;
+        final articleTarget = await PickCollectionStore.instance
+            .claimPending(articleOwner)
+            .catchError((Object _) => null);
+        if (authProvider.dbUser?.id != articleOwner) return '/';
+        if (articleTarget != null) {
+          if (GuestAccess.action == 'article-selection') {
+            GuestAccess.clear();
+          }
+          final reading = articleTarget.substring(
+              0, articleTarget.length - '/choose'.length);
+          if (state.uri.path == articleTarget || state.uri.path == reading) {
+            return null;
+          }
+          if (isAuthRoute ||
+              isSplash ||
+              state.uri.path == '/terms-required' ||
+              (!hasCompletedSetup && state.uri.path == '/')) {
+            return articleTarget;
+          }
+        }
         if (state.matchedLocation == '/terms-required') {
           return (hasCompletedSetup ||
                   pendingSetupDestination?.startsWith('/watch-invites/') ==
                       true)
               ? (pendingSetupDestination ?? '/')
-              : Uri(
-                      path: '/onboarding',
-                      queryParameters: pendingSetupDestination == null
-                          ? null
-                          : {'next': pendingSetupDestination!})
-                  .toString();
+              : '/signup-journey';
         }
         // A persisted draft survives OAuth/restarts and binds to one account.
         final diaryUserId = authProvider.dbUser!.id;
@@ -444,13 +520,15 @@ GoRouter buildRouter(
           if (bookmarkPath != null && GuestAccess.pendingBookmarkPath != null) {
             return bookmarkPath;
           }
-          if (isOnboarding) return null;
-          return Uri(
-                  path: '/onboarding',
-                  queryParameters: pendingSetupDestination == null
-                      ? null
-                      : {'next': pendingSetupDestination!})
-              .toString();
+          // Updating or restarting clears GuestAccess's in-memory journey.
+          // An unfinished account still belongs in the current first-task
+          // chooser, with its saved work restored from that account's library.
+          GuestAccess.journey = SignupJourney(
+              userId: authProvider.dbUser!.id,
+              action: 'home',
+              path: pendingSetupDestination ?? '/',
+              restoreProgress: true);
+          return state.uri.path == '/signup-journey' ? null : '/signup-journey';
         }
 
         if (GuestAccess.awaitingAccount && GuestAccess.destination != null) {
@@ -477,6 +555,17 @@ GoRouter buildRouter(
     },
     routes: [
       GoRoute(
+          path: '/picks',
+          pageBuilder: (_, state) => _pushPage(state, const FlixiePicksPage())),
+      GoRoute(
+          path: '/picks/:slug/choose',
+          pageBuilder: (_, state) => _pushPage(
+              state, PickCollectionPage(slug: state.pathParameters['slug']!))),
+      GoRoute(
+          path: '/picks/:slug',
+          pageBuilder: (_, state) => _pushPage(
+              state, FlixiePickPage(slug: state.pathParameters['slug']!))),
+      GoRoute(
           path: '/flixie-lists',
           pageBuilder: (_, state) =>
               _pushPage(state, const CuratedListsPage())),
@@ -490,18 +579,41 @@ GoRouter buildRouter(
               GuestDiaryPage(draftId: state.uri.queryParameters['draft'])),
       GoRoute(
           path: '/signup-journey',
-          builder: (_, __) => const SignupJourneyPage()),
+          // Account creation is complete: replace the form in one frame rather
+          // than running the platform's default entrance over its old content.
+          pageBuilder: (_, state) =>
+              _calmPage(state, const SignupJourneyPage())),
       GoRoute(
           path: '/around-flixie',
           pageBuilder: (_, state) =>
               _pushPage(state, const GuestCommunityFeed())),
+      GoRoute(
+          path: '/tune-your-picks',
+          pageBuilder: (_, state) => _pushPage(state, const TasteSwipePage())),
       GoRoute(
           path: '/build-your-taste',
           pageBuilder: (_, state) => _pushPage(state, const BuildTastePage())),
       GoRoute(
           path: '/guest-watchlist',
           builder: (_, __) => const GuestWatchlistPage()),
-      GoRoute(path: '/welcome', builder: (_, __) => const GuestWelcomeScreen()),
+      GoRoute(
+          path: '/welcome',
+          builder: (_, __) =>
+              FirstOpenIntroScreen(onShown: () => initialEntryResolved = true)),
+      GoRoute(
+          path: '/start-exploring',
+          builder: (_, __) => const GuestWelcomeScreen()),
+      GoRoute(
+          path: '/explore-flixie',
+          pageBuilder: (_, state) => _pushPage(
+              state,
+              DiscoveryScreen(
+                  topic: DiscoveryTopic.fromName(
+                      state.uri.queryParameters['topic']),
+                  returning: state.uri.queryParameters['view'] == 'returning'),
+              // InstantSwipePage retains its original child on iOS. Give
+              // independently addressed guide views their own page identity.
+              pageKey: ValueKey('${state.pageKey.value}:${state.uri}'))),
       GoRoute(
           path: '/why-flixie',
           pageBuilder: (_, state) => _pushPage(state, const WhyFlixieScreen())),
@@ -521,8 +633,12 @@ GoRouter buildRouter(
 
       // Each primary destination owns a retained navigator and scroll state.
       StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) =>
-            MainNavigationShell(navigationShell: shell),
+        // Home's wordmark handoff owns the opening transition. A default iOS
+        // page slide offsets the header while that handoff measures its target.
+        pageBuilder: (context, state, shell) => NoTransitionPage<void>(
+          key: state.pageKey,
+          child: MainNavigationShell(navigationShell: shell),
+        ),
         branches: [
           StatefulShellBranch(observers: [
             _FlixieAnalyticsObserver(analytics)
@@ -547,8 +663,25 @@ GoRouter buildRouter(
                 state,
                 SearchScreen(
                   focusSearch: state.uri.queryParameters['focus'] == '1',
-                  // Consume the request so a later tap can focus again.
-                  onFocusHandled: () => context.go('/search'),
+                  initialMode:
+                      SearchMode.fromName(state.uri.queryParameters['mode']),
+                  onFocusHandled: () {
+                    final location = Uri(
+                            path: '/search',
+                            queryParameters: SearchMode.fromName(
+                                        state.uri.queryParameters['mode']) ==
+                                    null
+                                ? null
+                                : {'mode': state.uri.queryParameters['mode']!})
+                        .toString();
+                    // A pushed search keeps its caller for Back. Primary-tab
+                    // entries keep a restorable location after consuming focus.
+                    if (context.canPop()) {
+                      context.replace(location);
+                    } else {
+                      context.go(location);
+                    }
+                  },
                 ),
               ),
             ),
@@ -557,12 +690,19 @@ GoRouter buildRouter(
             _FlixieAnalyticsObserver(analytics)
           ], routes: [
             GoRoute(
-              path: '/plans',
+              path: '/watchlist',
               pageBuilder: (context, state) => _calmPage(
                   state,
-                  WatchRequestsScreen(
-                      initialRequestId:
-                          state.uri.queryParameters['requestId'])),
+                  Consumer<AuthProvider>(
+                    builder: (context, auth, _) => auth.dbUser == null
+                        ? const SizedBox.shrink()
+                        : state.uri.queryParameters['checkIn'] == 'log'
+                            ? const FilmCheckInScreen(savedOnly: true)
+                            : WatchlistScreen(
+                                embedded: true,
+                                availableOn:
+                                    state.uri.queryParameters['availableOn']),
+                  )),
             ),
           ]),
           StatefulShellBranch(observers: [
@@ -615,17 +755,36 @@ GoRouter buildRouter(
           pageBuilder: (context, state) =>
               _pushPage(state, const _MessagesPage())),
       GoRoute(
-          path: '/watchlist',
+          path: '/pick-for-us',
           pageBuilder: (context, state) => _pushPage(
               state,
-              WatchlistScreen(
-                  availableOn: state.uri.queryParameters['availableOn']))),
+              Consumer<AuthProvider>(
+                  builder: (context, auth, _) => auth.dbUser == null
+                      ? const SizedBox.shrink()
+                      : PickForUsScreen(
+                          userId: auth.dbUser!.id,
+                          initialCompany: switch (
+                              state.uri.queryParameters['company']) {
+                            'friend' => 'friend',
+                            'group' => 'group',
+                            _ => 'solo',
+                          },
+                          initialGroupId:
+                              state.uri.queryParameters['groupId'])))),
       GoRoute(
-        path: '/pick-for-us',
+        path: '/plans',
         pageBuilder: (context, state) => _pushPage(
           state,
-          PickForUsScreen(userId: context.read<AuthProvider>().dbUser!.id),
+          state.uri.queryParameters['requestId'] != null
+              ? WatchRequestsScreen(
+                  initialRequestId: state.uri.queryParameters['requestId'])
+              : const UnifiedWatchPlansPage(),
         ),
+      ),
+      GoRoute(
+        path: '/plans/:planId',
+        pageBuilder: (context, state) => _pushPage(
+            state, UnifiedWatchPlansPage(id: state.pathParameters['planId'])),
       ),
       GoRoute(
         path: '/play',
@@ -766,6 +925,19 @@ GoRouter buildRouter(
               state,
               CollectionScreen(
                   collectionId: int.parse(state.pathParameters['id']!)))),
+      for (final isShow in [false, true])
+        GoRoute(
+          path: '/${isShow ? 'shows' : 'movies'}/:id/cast',
+          pageBuilder: (context, state) => _pushPage(
+            state,
+            TitleCastScreen(
+              contentId: int.parse(state.pathParameters['id']!),
+              isShow: isShow,
+              initialCast:
+                  state.extra is TitleCast ? state.extra as TitleCast : null,
+            ),
+          ),
+        ),
       GoRoute(
         path: '/movies/:id',
         pageBuilder: (context, state) => _pushPage(
@@ -882,8 +1054,11 @@ GoRouter buildRouter(
       ),
       GoRoute(
           path: '/profile/diary',
-          pageBuilder: (context, state) =>
-              _pushPage(state, const ProfileDiaryScreen())),
+          pageBuilder: (context, state) => _pushPage(
+              state,
+              state.uri.queryParameters['checkIn'] == 'log'
+                  ? const FilmCheckInScreen(savedOnly: false)
+                  : const ProfileDiaryScreen())),
       GoRoute(
         path: '/watch-history',
         pageBuilder: (context, state) =>
@@ -991,14 +1166,11 @@ GoRouter buildRouter(
             _calmPage(state, const TermsAcceptanceScreen()),
       ),
 
-      // Onboarding route is kept for explicit navigation only.
+      // Old setup links use the current account/setup guard above.
       GoRoute(
         path: '/onboarding',
-        pageBuilder: (context, state) => _calmPage(
-            state,
-            OnboardingScreen(
-                returnTo:
-                    setupDestination(state.uri.queryParameters['next'] ?? ''))),
+        redirect: (_, state) =>
+            setupDestination(state.uri.queryParameters['next'] ?? '') ?? '/',
       ),
 
       GoRoute(
@@ -1043,6 +1215,7 @@ GoRouter buildRouter(
             referralCode: state.uri.queryParameters['code'] ??
                 state.uri.queryParameters['referralCode'],
             referralStore: referralStore,
+            entryPoint: state.uri.queryParameters['entry'],
           ),
         ),
       ),
@@ -1066,6 +1239,13 @@ class MainNavigationShell extends StatefulWidget {
 
 class _MainNavigationShellState extends State<MainNavigationShell> {
   final _retapKey = GlobalKey<NavigationRetapRegionState>();
+  final _glassScroll = GlassNavigationScrollController();
+
+  @override
+  void dispose() {
+    _glassScroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1075,6 +1255,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
     final branches = guest ? [0, 1, 4] : [0, 1, 2, 3, 4];
 
     void selectBranch(int index) {
+      _glassScroll.reset();
       if (index == selectedIndex) {
         unawaited(_retapKey.currentState?.refresh());
       } else {
@@ -1100,6 +1281,8 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
           ),
         ),
         child: Scaffold(
+          extendBody:
+              !tablet && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS,
           backgroundColor: Colors.transparent,
           body: SafeArea(
             top: false,
@@ -1112,20 +1295,33 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                       unreadMessages:
                           context.watch<ChatUnreadController?>()?.total ?? 0,
                       onSelected: selectBranch,
-                      onWatchlist: () => context.push('/watchlist'),
+                      onWatchlist: () => selectBranch(2),
                     ),
                     Expanded(child: content),
                   ])
-                : content,
+                : NotificationListener<ScrollNotification>(
+                    onNotification: _glassScroll.handleNotification,
+                    child: content),
           ),
           bottomNavigationBar: tablet
               ? null
               : Column(mainAxisSize: MainAxisSize.min, children: [
-                  _FlixieNavBar(
-                    guest: guest,
-                    selectedIndex: branches.indexOf(selectedIndex),
-                    onDestinationSelected: (visibleIndex) =>
-                        selectBranch(branches[visibleIndex]),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: _glassScroll,
+                    builder: (context, compact, _) => IosGlassNavigation(
+                        compact: compact,
+                        guest: guest,
+                        unread:
+                            context.watch<ChatUnreadController?>()?.total ?? 0,
+                        selectedIndex: branches.indexOf(selectedIndex),
+                        onSelected: (visibleIndex) =>
+                            selectBranch(branches[visibleIndex]),
+                        fallback: _FlixieNavBar(
+                          guest: guest,
+                          selectedIndex: branches.indexOf(selectedIndex),
+                          onDestinationSelected: (visibleIndex) =>
+                              selectBranch(branches[visibleIndex]),
+                        )),
                   ),
                 ]),
         ),
@@ -1147,68 +1343,84 @@ class _FlixieNavBar extends StatelessWidget {
   final ValueChanged<int> onDestinationSelected;
 
   static const _destinations = [
-    _NavDest(icon: Icons.home_outlined, activeIcon: Icons.home, label: 'Home'),
     _NavDest(
-      icon: Icons.explore_outlined,
-      activeIcon: Icons.explore,
-      label: 'Discover',
+        icon: Icons.home_outlined,
+        activeIcon: Icons.home_outlined,
+        label: 'Home'),
+    _NavDest(
+      icon: Icons.search,
+      activeIcon: Icons.search,
+      label: 'Search',
     ),
     _NavDest(
-      icon: Icons.event_outlined,
-      activeIcon: Icons.event,
-      label: 'Plans',
+      icon: Icons.bookmark_outline,
+      activeIcon: Icons.bookmark,
+      label: 'Watchlist',
     ),
     _NavDest(
       icon: Icons.people_outline,
-      activeIcon: Icons.people,
+      activeIcon: Icons.people_outline,
       label: 'Social',
     ),
     _NavDest(
       icon: Icons.person_outline,
-      activeIcon: Icons.person,
+      activeIcon: Icons.person_outline,
       label: 'Profile',
     ),
   ];
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: context.colors.tabBarBackground.withValues(alpha: 0.98),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.28),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
-        border: Border(
-          top: BorderSide(
-            color: Colors.white.withValues(alpha: 0.05),
-            width: 0.5,
-          ),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(guest ? 3 : _destinations.length, (i) {
-              final dest = guest && i == 2
-                  ? const _NavDest(
-                      icon: Icons.person_outline,
-                      activeIcon: Icons.person,
-                      label: 'You')
-                  : _destinations[i];
-              final isSelected = i == selectedIndex;
-              return _NavItem(
-                dest: dest,
-                isSelected: isSelected,
-                onTap: () => onDestinationSelected(i),
-              );
-            }),
+    final largeText = MediaQuery.textScalerOf(context).scale(12) > 18;
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+        child: Align(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: context.colors.surfaceElevated.withValues(alpha: .98),
+                borderRadius: BorderRadius.circular(30),
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children:
+                      List.generate(guest ? 3 : _destinations.length, (i) {
+                    final dest = guest && i == 2
+                        ? const _NavDest(
+                            icon: Icons.person_outline,
+                            activeIcon: Icons.person_outline,
+                            label: 'You')
+                        : _destinations[i];
+                    final isSelected = i == selectedIndex;
+                    return _NavItem(
+                      dest: dest,
+                      showLabel: !largeText,
+                      isSelected: isSelected,
+                      onTap: () => onDestinationSelected(i),
+                    );
+                  }),
+                ),
+                if (largeText && selectedIndex >= 0)
+                  ExcludeSemantics(
+                      child: Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                          child: Text(
+                              guest && selectedIndex == 2
+                                  ? 'You'
+                                  : _destinations[selectedIndex].label,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: context.colors.white)))),
+              ]),
+            ),
           ),
         ),
       ),
@@ -1232,11 +1444,13 @@ class _NavItem extends StatelessWidget {
     required this.dest,
     required this.isSelected,
     required this.onTap,
+    this.showLabel = true,
   });
 
   final _NavDest dest;
   final bool isSelected;
   final VoidCallback onTap;
+  final bool showLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -1262,21 +1476,14 @@ class _NavItem extends StatelessWidget {
                 AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
+                    horizontal: 12,
                     vertical: 5,
                   ),
                   decoration: isSelected
                       ? BoxDecoration(
-                          color: FlixieColors.primary,
+                          color:
+                              context.colors.primaryText.withValues(alpha: .18),
                           borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color:
-                                  FlixieColors.primary.withValues(alpha: 0.32),
-                              blurRadius: 8,
-                              spreadRadius: 0,
-                            ),
-                          ],
                         )
                       : null,
                   child: Badge(
@@ -1295,25 +1502,24 @@ class _NavItem extends StatelessWidget {
                           ? 'Social, unread messages'
                           : null,
                       size: 22,
-                      color: isSelected ? Colors.white : context.colors.medium,
+                      color: isSelected
+                          ? context.colors.white
+                          : context.colors.light,
                     ),
                   ),
                 ),
-                const SizedBox(height: 2),
-                AnimatedDefaultTextStyle(
-                  duration: const Duration(milliseconds: 200),
-                  style: TextStyle(
-                    fontFamily:
-                        Theme.of(context).textTheme.labelSmall?.fontFamily,
-                    color: isSelected
-                        ? FlixieColors.primary
-                        : context.colors.medium,
-                    fontSize: 10,
-                    fontWeight:
-                        isSelected ? FontWeight.w700 : FontWeight.normal,
-                  ),
-                  child: Text(dest.label, textAlign: TextAlign.center),
-                ),
+                if (showLabel) ...[
+                  const SizedBox(height: 3),
+                  Text(dest.label,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight:
+                              isSelected ? FontWeight.w700 : FontWeight.w500,
+                          color: isSelected
+                              ? context.colors.white
+                              : context.colors.light)),
+                ],
               ],
             ),
           ),

@@ -1,4 +1,3 @@
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -131,6 +130,41 @@ void main() {
     expect(api.reviews, isEmpty);
     expect(find.byType(WriteReviewSheet), findsNothing);
   });
+
+  testWidgets('posted watch-plan review appears as a review and edits directly',
+      (tester) async {
+    final api = await open(tester);
+    await tap(tester, '7');
+    await tap(tester, 'Write a review next');
+    await tap(tester, 'Save & write review');
+    await tester.enterText(
+        find.widgetWithText(TextFormField, 'Still thinking about that ending'),
+        'A haunting fairytale');
+    final body = find.widgetWithText(
+        TextFormField, 'What made this one memorable?');
+    await tester.ensureVisible(body);
+    await tester.enterText(body, 'A memorable film night with a friend.');
+    await tap(tester, 'Post review');
+    expect(api.reviews.single['watchEntryId'], 'fixture-watch');
+    expect(api.diary.length, 1);
+    expect(find.byType(WriteReviewSheet), findsNothing);
+    expect(find.text('Your review'), findsOneWidget);
+    expect(find.text('Your diary note'), findsNothing);
+    await tester.ensureVisible(find.text('Edit review'));
+    await tester.tap(find.text('Edit review'));
+    await tester.tap(find.text('Edit review'));
+    await tester.pumpAndSettle();
+    expect(find.byType(WriteReviewSheet), findsOneWidget);
+    expect(find.byType(RewatchLogSheet), findsNothing);
+    expect(find.text('A haunting fairytale'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(WriteReviewSheet),
+            matching: find.text('A memorable film night with a friend.')),
+        findsOneWidget);
+    expect(api.reviews.length, 1);
+    expect(api.diary.length, 1);
+  });
   testWidgets(
       'editing a compact plan response loads and preserves its review title',
       (tester) async {
@@ -181,9 +215,9 @@ void main() {
     expect(editor.initialRecommended, false);
     expect(
         tester
-            .widget<FlixiePill>(
-                find.widgetWithText(FlixiePill, 'Contains spoilers'))
-            .selected,
+            .widgetList<Switch>(find.byType(Switch))
+            .last
+            .value,
         true);
   });
 }

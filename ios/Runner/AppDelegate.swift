@@ -48,6 +48,14 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    engineBridge.applicationRegistrar.register(
+      FlixieGlassNavigationFactory(messenger: engineBridge.applicationRegistrar.messenger()),
+      withId: "flixie/glass-navigation")
+    let glassChannel = FlutterMethodChannel(name: "flixie/glass-availability",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger())
+    glassChannel.setMethodCallHandler { _, result in
+      if #available(iOS 26.0, *) { result(true) } else { result(false) }
+    }
     registerChannels(with: engineBridge.applicationRegistrar.messenger())
   }
 
@@ -261,7 +269,7 @@ struct OpenFlixieSocialIntent: AppIntent {
 @available(iOS 16.0, *)
 struct OpenFlixieWatchlistIntent: AppIntent {
   static var title: LocalizedStringResource = "Open Flixie Watchlist"
-  static var description = IntentDescription("Open your saved movies and shows in Flixie.")
+  static var description = IntentDescription("Open your saved films and shows in Flixie.")
   static var openAppWhenRun: Bool = true
 
   @MainActor
@@ -304,4 +312,140 @@ private func openFlixieDestination(_ value: String) async throws {
     throw NSError(domain: "com.flixie.shortcuts", code: 1,
                   userInfo: [NSLocalizedDescriptionKey: "Flixie could not open this page. Please open the app and try again."])
   }
+}
+
+
+/// Native glass surface; routing remains owned by Flutter's navigation shell.
+private final class FlixieGlassNavigationFactory: NSObject, FlutterPlatformViewFactory {
+  let messenger: FlutterBinaryMessenger
+  init(messenger: FlutterBinaryMessenger) { self.messenger = messenger }
+  func createArgsCodec() -> FlutterMessageCodec & NSObjectProtocol { FlutterStandardMessageCodec.sharedInstance() }
+  func create(withFrame frame: CGRect, viewIdentifier viewId: Int64, arguments args: Any?) -> FlutterPlatformView {
+    FlixieGlassNavigation(frame: frame, id: viewId, args: args, messenger: messenger)
+  }
+}
+
+/// Match the radius to the live height, including the compact scroll state.
+private final class FlixieGlassNavigationSurface: UIVisualEffectView {
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    layer.cornerRadius = bounds.height / 2
+    layer.cornerCurve = .continuous
+  }
+}
+
+private final class FlixieGlassNavigation: NSObject, FlutterPlatformView {
+  private let root = UIView()
+  private let stack = UIStackView()
+  private var surface: FlixieGlassNavigationSurface!
+  private let channel: FlutterMethodChannel
+  private var buttons: [UIButton] = []
+  private var verticalInsets: [NSLayoutConstraint] = []
+  private var selected = 0
+  init(frame: CGRect, id: Int64, args: Any?, messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "flixie/glass-navigation/\(id)", binaryMessenger: messenger)
+    super.init()
+    root.frame = frame
+    let effect: UIVisualEffect
+    if #available(iOS 26.0, *) {
+      let glass = UIGlassEffect(style: .regular)
+      glass.isInteractive = true
+      effect = glass
+    } else { effect = UIBlurEffect(style: .systemMaterialDark) }
+    let surface = FlixieGlassNavigationSurface(effect: effect)
+    self.surface = surface
+    surface.translatesAutoresizingMaskIntoConstraints = false
+    surface.clipsToBounds = true
+    root.addSubview(surface)
+    stack.axis = .horizontal
+    stack.distribution = .fillEqually
+    stack.spacing = 2
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    surface.contentView.addSubview(stack)
+    verticalInsets = [
+      stack.topAnchor.constraint(equalTo: surface.contentView.topAnchor, constant: 5),
+      stack.bottomAnchor.constraint(equalTo: surface.contentView.bottomAnchor, constant: -5)
+    ]
+    NSLayoutConstraint.activate([
+      surface.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+      surface.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+      surface.topAnchor.constraint(equalTo: root.topAnchor),
+      surface.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+      stack.leadingAnchor.constraint(equalTo: surface.contentView.leadingAnchor, constant: 5),
+      stack.trailingAnchor.constraint(equalTo: surface.contentView.trailingAnchor, constant: -5)
+    ] + verticalInsets)
+    update(args as? [String: Any] ?? [:])
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "update" { self?.update(call.arguments as? [String: Any] ?? [:]) }
+      result(nil)
+    }
+  }
+  func view() -> UIView { root }
+  private func update(_ args: [String: Any]) {
+    selected = args["selected"] as? Int ?? 0
+    let guest = args["guest"] as? Bool ?? false
+    let unread = args["unread"] as? Int ?? 0
+    let compact = args["compact"] as? Bool ?? false
+    let dark = args["dark"] as? Bool ?? true
+    root.overrideUserInterfaceStyle = dark ? .dark : .light
+    if #available(iOS 26.0, *) {
+      // The regular glass effect follows the explicit app appearance above.
+    } else {
+      surface.effect = UIBlurEffect(style: dark ? .systemMaterialDark : .systemMaterialLight)
+    }
+    surface.contentView.backgroundColor = dark
+      ? UIColor(red: 0.098039, green: 0.101961, blue: 0.152941, alpha: 0.52)
+      : UIColor(red: 0.976471, green: 0.964706, blue: 1.0, alpha: 0.90)
+    let purple = UIColor(red: 0.411765, green: 0.192157, blue: 0.705882, alpha: 1.0)
+    let foreground = UIColor(red: 0.215686, green: 0.176471, blue: 0.274510, alpha: 1.0)
+    verticalInsets[0].constant = compact ? 1 : 5
+    verticalInsets[1].constant = compact ? -1 : -5
+    let labels = guest ? ["Home", "Search", "You"] : ["Home", "Search", "Watchlist", "Social", "Profile"]
+    let symbols = guest ? ["house", "magnifyingglass", "person"] : ["house", "magnifyingglass", "bookmark", "person.2", "person"]
+    buttons.forEach { stack.removeArrangedSubview($0); $0.removeFromSuperview() }
+    buttons = []
+    for (index, label) in labels.enumerated() {
+      let button = UIButton(type: .system)
+      var config = UIButton.Configuration.plain()
+      config.image = UIImage(systemName: symbols[index], withConfiguration: UIImage.SymbolConfiguration(pointSize: compact ? 20 : 22, weight: .medium))
+      config.preferredSymbolConfigurationForImage = UIImage.SymbolConfiguration(pointSize: compact ? 20 : 22, weight: .medium)
+      config.imagePlacement = .top
+      config.imagePadding = compact ? 0 : 3
+      config.contentInsets = .zero
+      config.title = compact ? nil : label
+      let titleWeight: UIFont.Weight = index == selected ? .semibold : .medium
+      config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { attributes in
+        var attributes = attributes
+        attributes.font = UIFont.systemFont(ofSize: 11, weight: titleWeight)
+        return attributes
+      }
+      config.baseForegroundColor = dark ? .white : (index == selected ? purple : foreground)
+      config.background.backgroundColor = index == selected
+        ? (dark ? UIColor.white.withAlphaComponent(0.19) : purple.withAlphaComponent(0.12))
+        : .clear
+      config.background.cornerRadius = compact ? 22 : 24
+      button.configuration = config
+      button.accessibilityLabel = label == "Social" && unread > 0 ? "Social, \(unread) unread messages" : label
+      button.accessibilityTraits = index == selected ? [.button, .selected] : [.button]
+      button.addAction(UIAction { [weak self] _ in self?.channel.invokeMethod("select", arguments: index) }, for: .touchUpInside)
+      stack.addArrangedSubview(button)
+      buttons.append(button)
+      if label == "Social" && unread > 0 {
+        let dot = UIView()
+        dot.backgroundColor = UIColor(red: 1, green: 173/255, blue: 102/255, alpha: 1)
+        dot.layer.cornerRadius = 3
+        dot.isUserInteractionEnabled = false
+        dot.isAccessibilityElement = false
+        dot.translatesAutoresizingMaskIntoConstraints = false
+        button.addSubview(dot)
+        NSLayoutConstraint.activate([
+          dot.widthAnchor.constraint(equalToConstant: 6),
+          dot.heightAnchor.constraint(equalToConstant: 6),
+          dot.centerXAnchor.constraint(equalTo: button.centerXAnchor, constant: 11),
+          dot.topAnchor.constraint(equalTo: button.centerYAnchor, constant: -12)
+        ])
+      }
+    }
+  }
+  deinit { channel.setMethodCallHandler(nil) }
 }

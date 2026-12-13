@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/utils/genre_catalogue.dart';
 import 'package:flixie_app/core/widgets/genre_icon.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
@@ -199,7 +200,7 @@ class _CommunityProfileScreenState extends State<CommunityProfileScreen> {
                   ],
                   if (profile.favourites.isNotEmpty) ...[
                     const SizedBox(height: 20),
-                    Text('Favourite films',
+                    Text(context.l10n.favouriteFilms,
                         style: Theme.of(context).textTheme.titleLarge),
                     for (final movie in profile.favourites)
                       ListTile(

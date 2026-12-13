@@ -1,5 +1,1175 @@
 # Regression testing
 
+## Watched action in film swipes — 13 December 2026
+
+The follow-up adds the standard watch editor to Tune your picks. The current
+workspace passes 51 focused checks, including cancelling without a write,
+watch-only saves with no assumed date, optional ratings, idempotent lost-response
+retry, preserving watches during Undo swipe, serial saves, account changes and
+preventing a stale sheet after its metadata request. Small phones, landscape and
+tablets retain access at doubled text; the shared watch form scrolls as a whole
+when enlarged content cannot fit around a fixed Save action. Strict scoped
+analysis also passes. Both dedicated native journeys pass with one executed test,
+zero failures and zero skips: iPhone/dark receipt
+`build/ios_results_1797182131764.xcresult` and iPad/light at doubled text receipt
+`build/ios_results_1797182351160.xcresult`. Eight actual simulator captures carry
+embedded origins in `.impeccable/review/taste-watched/`. Finish review and build
+204 are pending; build 203 below remains the prior completed release. Native
+fixtures use fictional local HTTP data and bundled posters, with no production
+account writes or Firebase calls.
+
+## Private film-interest swipes — 13 December 2026
+
+The isolated TestFlight 2.0.26 (203) candidate passes 73 focused checks across
+private swipe persistence, lost-response retry, neutral Skip, revision-checked
+Undo, optional Finish, system Back, account changes, reduced motion, Home
+recommendation-only refresh and existing discovery/taste journeys. Compact phone,
+landscape and tablet layouts retain scroll access at doubled text. Strict scoped
+analysis, 22 release-harness tests / 123 assertions and the iOS guard pass. An
+initial parallel candidate run was interrupted after four controller checks;
+the serial 73-check run is the release gate. No full Flutter regression suite or
+golden regeneration ran.
+
+Both final dedicated native journeys pass with zero failures/skips: iPhone/dark
+(including system Back after saved reactions), receipt
+`build/ios_results_1797176596175.xcresult`, and iPad/light at doubled text, receipt
+`build/ios_results_1797176140822.xcresult`. Eight actual simulator captures carry
+embedded origins. The finish review’s one material finding, the doubled-text
+stamp word break, was fixed and scored resolved; the verdict covers that fix.
+The design comparison preserves DESIGN.md and .impeccable/design.json. These are
+fictional local HTTP/bundled-art fixtures, not production users or a hardware
+performance benchmark.
+
+The API release passes 1,066 checks and build/type checking, including actual
+Prisma queries/transactions against disposable PostgreSQL, strict actor/payload
+validation, idempotent retries, CAS Undo, privacy constraints, profile staleness,
+negative/positive affinity effects and detaching stale pending recommendations.
+The two-schema rehearsal preserves watch rows and old column writers. The
+compatible private migration and accurate Prisma journal records were applied
+remotely before the requiring API. A full-export workflow was cancelled before
+its backup step; the code-only deployment at
+`7e76a95b3115f05b96bfcbafb3b40d46a0a42d4b` succeeded. Live source/health and anonymous
+route denial are verified without production fixture writes.
+
+Apple confirms build 203 is VALID / IN_BETA_TESTING with exact notes and the
+existing internal group, retaining build 202. All 3,888 frozen inputs and artifact
+hashes match after upload. Signed app/widget, production capabilities, Xcode 27.1
+and approved artwork validate. Evidence: `build/releases/ios/2.0.26-203/`,
+`build/releases/backend/20261213-taste-swipes/` and
+`build/verification/taste-swipes-20261213/`.
+
+## Activity swipe-back opacity — 13 December 2026
+
+All 37 focused checks pass across `activity_back_transition_test.dart`, existing
+`instant_swipe_page_test.dart`, activity tiles and Home people activity. Eight
+new phone/tablet, dark/light and doubled-text cases exercise the actual Community
+and Friends post pages on `InstantSwipePage.quick`. Rendered pixels cover the
+contrasting fixture feed/canvas during partial swipes, button Back and completed
+swipes; cancelling preserves the post and returning preserves feed position.
+The pre-fix phone cases reproduce transparent content. The initial tablet probe
+sampled translated text rather than the background; the final probe follows the
+page's blank margin, preserving all opacity/navigation assertions. Initial
+fixture/probe failures remain in evidence. Strict scoped analysis, final Dart
+MCP analysis and the layout scan are clean.
+
+All four dedicated native journeys pass: two on iPhone/dark and two on iPad/light
+at doubled text, with zero failures/skips. Receipts:
+`build/ios_results_1797159085296.xcresult` and
+`build/ios_results_1797159322737.xcresult`. All four held-gesture captures were
+inspected; the foreground covers the feed throughout its visible region.
+Fresh native fixture launches verify the changed runtime; no relevant activity
+development app was running for hot reload. Fixtures use fictional Robin/Alien
+activity and mocked services, with no Firebase initialization or real accounts.
+The red feed/canvas is an opacity witness; touch crosshairs and test labels remain
+visible in the native captures as instrumentation. Production changes only supply
+each Post scaffold's themed background. Source hashes remain unchanged after
+the native checks. No global transition timings, golden baselines, full regression
+suite, backend or TestFlight release are changed. Evidence:
+`build/verification/activity-back-transition-20261213/`.
+
+## Full-width episode descriptions — 13 December 2026
+
+All 15 focused checks pass across `show_episode_card_layout_test.dart`,
+`show_episode_updates_test.dart` and `show_episode_sheet_test.dart`. Six new
+cases cover small and large phones, landscape, tablet, light/dark themes and
+doubled text. They verify the full synopsis spans the card beneath the action,
+its final line remains reachable and opens details, and the enlarged Watched
+control keeps its independent action and at least a 50-pixel touch target. The
+width checks fail on the previous layout. Existing save/retry, spoiler and
+stable-progress behavior retain coverage. Scoped Dart analysis and the layout
+scan are clean. Offline native phone/dark and iPad/light at doubled text were
+inspected; both hot-reloaded without runtime errors. The fixture background was
+corrected to supply the app's themed canvas beneath its transparent Scaffold;
+the confirmation captures show readable copy and no overflow. Evidence:
+`build/verification/episode-list-layout-20261213/`.
+
+The fixture is `tool/preview_episode_list.dart`, with fictional episode copy and
+fallback artwork, no account/API initialization or production writes. At the
+user's subsequent TestFlight request, isolated 2.0.24 (201) reran all 15 focused
+checks and passed strict scoped analysis, 22 release-harness cases/123 assertions
+and the iOS guard. A test-only const lint was corrected without weakening any
+assertions. The initial harness Ruby/Bundler environment errors are preserved;
+the final supported-environment harness has zero errors/skips. TestFlight 201 is
+available internally: Apple/group readback at 10:05:44 UTC confirms VALID /
+IN_BETA_TESTING, COMPLETE without errors/warnings and exact tester notes. All
+3,870 frozen inputs, signed app/widget, capabilities, artwork and source/symbol
+artifacts validate. The local disk-space failure and post-acceptance resume-file
+error are retained; clearing rebuildable caches and distribution-only recovery
+completed delivery. No full regression suite, golden update or backend deployment
+ran. Release evidence: `build/releases/ios/2.0.24-201/`.
+
+## Home review body and alignment — 11 December 2026
+
+66 focused checks pass across the new review-body/layout cases and existing
+people-first activity, preview, action layout, tablet pairing and full-post
+journeys. New checks verify the full body reaches the Text widget, three rendered
+lines actually overflow to ellipsis, and title/score start at the body’s left
+edge below the avatar row on phone, tablet and enlarged text. Spoilers, rating
+privacy, avatar badges, reaction/comment actions and full-review/profile routes
+retain coverage. One existing missing-braces lint in the touched presentation
+model was fixed; fatal-info scoped analysis is clean.
+
+Both dedicated native iPhone journeys pass (2 successful, 0 failed/skipped).
+Receipt: `build/ios_results_1797029120003.xcresult`. The inspected native capture
+is a fictional review component with fallback artwork and visible test-runner
+instrumentation, not a real-account post. Evidence:
+`build/verification/home-review-preview-20261211/`. The development app
+hot-reloaded. At the user's subsequent request, isolated TestFlight 2.0.23 (200)
+reran all 135 combined focused checks and passed strict analysis, 22 release-harness
+cases/123 assertions and the iOS guard. Apple independently confirms VALID /
+IN_BETA_TESTING, COMPLETE without errors/warnings and exact en-GB notes at
+23:19:10 UTC; the existing internal group's access is verified at 23:19:11.
+All 3,868 frozen inputs and release artifact hashes match. Receipt:
+`build/releases/ios/2.0.23-200/`. No backend deployment, golden regeneration or
+full regression suite ran.
+
+## Season completion and saved-score clarity — 11 December 2026
+
+69 focused checks pass across Home completion/placement, season score widgets,
+controller/journey, reminder store/controller/widgets, completion hooks and the
+independent overall-score flow. Six overlapping Home/journey cases pass after
+adding the genuine-unrated overall response to the fictional Sharp Objects
+fixture. The two original user reports have failing-before/passing-after
+regressions: the saved completion card existed below discovery, and the personal
+9/10 was obscured by an empty Community chart. Scoped analysis is clean and the
+running development app hot-reloaded successfully.
+
+Three native journeys pass across the final dedicated iPhone runs. Home completion
+and the one-vote personal/community view pass in
+`build/ios_results_1797028169058.xcresult`; save/retry/remove, preserved overall
+score and account-change draft rejection pass in
+`build/ios_results_1797028751976.xcresult`. Earlier combined runs retain the save
+journey's failures: it used `ensureVisible` beneath pinned show tabs. The corrected
+journey scrolls to hit-testable controls, asserts each sheet opens, and waits for
+the independent overall-score result. Original behavioral assertions are retained.
+No failed/skipped cases remain in those final focused journeys.
+
+Four native captures were inspected in
+`build/verification/season-feedback-20261211/`. They use fictional progress/scores
+and image fallbacks, with the test-runner overlay visible. The Home capture is
+aligned to the card for review after the test first asserts that Rate was already
+visible at the completion position. Runtime changes are only Home placement and
+the season-ratings presentation; backend and persistence policies are unchanged.
+At the user's subsequent request, these fixes shipped with the review-preview
+changes in internal TestFlight 2.0.23 (200), independently verified at 23:19:10 UTC.
+Its exact candidate passes all 135 combined focused checks and release safeguards;
+see the release receipt above. No full regression suite, golden replacement or
+production account write was made.
+
+## Video publication dates — 11 December 2026
+
+20 focused checks pass across `title_videos_test.dart` (11),
+`title_videos_loading_test.dart` (3) and the existing loaded-thumbnail render
+tool (6). New British/US cases assert publisher/date copy, the spoken publication
+date and first-tap playback. Checks run with `TZ=America/Los_Angeles` to catch a
+midnight UTC publication shifting to the previous date. Layout coverage includes
+small phones at 2x text, landscape and light-mode tablets. Component captures
+were inspected at `build/verification/title-video-dates-20261211/`; they are not
+native full-page or playback evidence. Scoped analysis is clean and the running
+development app hot-reloaded successfully. At the user’s subsequent request,
+the exact isolated candidate reran all 20 checks and passed release safeguards.
+TestFlight 2.0.22 (199) is now available internally: Apple independently confirms
+VALID / IN_BETA_TESTING, COMPLETE without errors/warnings, exact testing notes
+and the existing internal group’s access at 22:02:51 UTC. All 3,861 source inputs
+and signed artifact hashes match. Receipt: `build/releases/ios/2.0.22-199/`.
+
+## Cast, favourites editing and shared-list profile links — 11 December 2026
+
+TestFlight 2.0.21 (198) is delivered internally. Independent Apple readback at
+18:24:42 UTC confirms VALID / IN_BETA_TESTING, COMPLETE without upload warnings
+or errors, exact testing notes and access through the existing Flixie group.
+The isolated candidate restores verified 197 plus only the scoped runtime and
+fixture changes; its 52 focused checks, clean analysis, 22 release-harness cases
+/123 assertions and iOS guard pass. Signed app/widget, production capabilities,
+approved artwork, portable source, symbols and all 3,860 post-upload input hashes
+are verified. The accepted upload's local resume-file error was completed with
+distribution-only recovery; no binary re-upload or public release. Receipt:
+`build/releases/ios/2.0.21-198/`.
+
+52 focused checks pass across Cast routing/state, guest public paths, profile
+removal/ranking, regional labels, TV metadata and existing list/member flows.
+New cases cover Person -> Back with query/sort/scroll retained, ready-cast reuse,
+direct-entry parent fallback, retry/empty search, favourite removal cancellation,
+failure/retry, last-item Done, ranking after removal, account-switch rejection,
+and member names/avatars returning to the filtered list. Small-phone, landscape
+and tablet checks include doubled text. The editor heading and feedback now
+scroll with its reorderable list so enlarged copy cannot overflow the sheet.
+
+The final dedicated iPhone Patrol run passes all three journeys (3 successful,
+0 failed/skipped), including the scrolling/body-typography adjustment. Receipt:
+`build/ios_results_1797009312491.xcresult`; the earlier pass is retained at
+`build/ios_results_1797008452428.xcresult`. Scoped analysis is clean. The final
+body/removal and cast-fixture reruns pass nine and eight cases respectively;
+these overlap the 52-case set rather than adding unique coverage.
+
+Native Cast light-mode screenshots were inspected on the dedicated iPhone
+iOS 27.0 and iPad iOS 26.5 simulators. These intentionally use fictional actors
+and image fallbacks; they verify page/grid layout rather than real image-server
+availability. The offline iPad app hot-reloaded successfully and reported no
+runtime errors. Dark appearance and larger-text layout have focused widget
+coverage; the native functional journeys also use the existing dark theme.
+No full regression suite, golden replacement or deployment ran.
+
+Offline previews: `flutter run -t tool/preview_feedback_navigation.dart -d
+<dedicated-simulator>`. `--dart-define=FEEDBACK_SURFACE=films`, `shows` or
+`members` selects the other fixtures; default `cast` uses the production router.
+`FEEDBACK_SCALE=2` and `FEEDBACK_DARK=false` support text/light checks. Fictional
+actors, favourite entries and list accounts use isolated HTTP/preferences;
+member profile destinations in that fixture are labelled routing stubs. No
+database seed or production account is needed for these navigation changes.
+Evidence: `build/verification/feedback-navigation-20261211/`.
+
+## Watchlist tab and contextual picking — 11 December 2026
+
+TestFlight 2.0.20 (196) was distributed internally at 16:29:12 UTC. Independent
+Apple readback at 16:30:15 confirms VALID / IN_BETA_TESTING, exact tester notes
+and access through the existing Flixie internal group. The isolated release
+candidate passes 200 focused checks, eight final Home/router checks after
+mechanical lint cleanup, strict scoped analysis, 22 release-harness cases /
+123 assertions and the iOS guard. These checks overlap the implementation
+runs below. All 3,852 frozen inputs and signed release artifacts match after
+upload. Public store state is unchanged. Receipt: `build/releases/ios/2.0.20-196/`.
+
+Implemented Home / Search / Watchlist / Social / Profile in the retained shell,
+native iOS bar and tablet sidebar. Focused checks cover Home's solo/shared
+actions before discovery, Social's shared entry across scopes, current-group
+preselection, valid audience/member counts, preserved Watchlist/Search queries,
+film-detail return, direct-link Home fallback, account changes and dismissed
+in-flight requests. Existing save feedback, profile/title library links,
+notification exits, guest navigation, Watchlist opening/help and guided picker
+behaviour retain their coverage.
+
+Evidence: `build/verification/watchlist-navigation-20261211/`. The primary set
+passed74 cases and the tab-entry/notification set passed77. Final changed UI
+checks pass on their targeted reruns (`router-final.log`,
+`social-entry-final.log`, and the passing navigation/Home/render cases in
+`final-ui-tests.log`). Existing guided picker/selection cases passed in
+`final-picker-tests.log`; its new direct-link case initially exposed a missing
+async library method in NavigationAuth and passes with that fixture corrected
+in `router-final.log`. These runs overlap; do not sum them as unique cases.
+Official Dart MCP scoped analysis reports No errors (`analysis-mcp.json`).
+
+The final `scripts/test-patrol.sh -d B49E1266-AB60-400F-B213-8AB3365CA331
+-t patrol_test/pick_navigation_test.dart` run passed on the dedicated Flixie
+Profile Patrol iOS27.0 simulator:1 successful,0 failed/skipped. It executes
+friend and preselected-group recommendation requests with fictional transport,
+checks exact submitted audience IDs, retains queries through native tab taps,
+returns from film details with source attribution and survives background/resume.
+Final native receipt: `build/ios_results_1797001687582.xcresult`;
+`patrol-ios-final.log`. The earlier native pass is retained separately. Swift
+symbols/labels were rebuilt. DTD found no development app for hot reload.
+
+Inspected renders cover the implemented Home controls, Social, group detail and
+Watchlist across phone,320px doubled text, landscape and tablet. An actual22px
+Social overflow was fixed with a bounded scrolling header. Enlarged navigation
+uses a full-width selected label rather than narrow fragments. Initial control
+renders used an unregistered test fallback font; final renders register the real
+font families and Home button styles retain theme typography. The new group
+action is readable/reachable at large text; existing group activity shared-list
+copy and group tabs still have cramped320px/2x presentation outside this scope.
+No golden baseline was changed. Some fixtures intentionally log failed optional
+reads; their assertions and API isolation remain. No full regression suite,
+physical-device/Android native run, database seed or backend deployment was performed.
+
+Local fixture preview: `flutter run -t tool/preview_pick_navigation.dart -d
+<dedicated-simulator>`. Casey, Robin, Jo, Alien fans, Alien and Spider-Man use
+only `test/support/pick_navigation_fixture.dart`; no production identity or
+transport is used. The source manifest covers17 implementation files. The
+saved starting-workspace patch covers15 of them; the result-card and discovery
+entry owners were discovered later and have only final hashes.
+
+## Paired backend completed — 11 December 2026
+
+TestFlight 2.0.18 (194)'s complete backend is now deployed and live verified as
+`2bf1a31e49a0fd2d4a77cecfd56d79524199b205` through
+[48785451542](https://github.com/lauradouglas/FlixieBE/actions/runs/48785451542).
+All 1,047 backend checks pass. Personal Continue Watching ordering is delivered;
+the earlier Azure-blocked status is superseded. The extra check of the old API
+before upload was removed; build/tests, backup and post-deployment checks remain.
+No new app binary was needed. Receipt:
+`build/releases/backend/20261211-remove-predeployment-check/release.json`.
+
+
+## Season ratings and startup — TestFlight 2.0.18 (194), delivered 10 December 2026
+
+Apple independently verified VALID / IN_BETA_TESTING and COMPLETE at 21:17 UTC.
+The existing Flixie internal group includes 194 automatically and retains 193.
+Includes the approved Back on Home season-completion reminder, optional separate
+overall-show rating underneath, splash loading dots and bounded first-Home
+preparation, preserving Rate & log from 193. 153 focused Flutter cases, clean
+scoped analysis, 22 release-harness cases/123 assertions and both native startup
+and season/overall journeys pass. Signed IPA, symbols and 3,843 source inputs are
+archived in `build/releases/ios/2.0.18-194/`. Internal distribution only; public
+store unchanged and release notifications disabled.
+
+Backend watch-recency sorting remains unverified: Azure OneDeploy and publishing
+service return 503; the separate management recovery credential has expired.
+The user has no Azure access. The user subsequently requested all pending backend
+changes, so the broader release is being reconciled against verified live source
+and current main. Do not describe Continue Watching ordering as live until exact
+backend revision verification succeeds. TestFlight notes omit that claim.
+
+
+## Optional overall ratings and personal Continue Watching order — 10 December 2026
+
+69 focused Flutter checks across 12 files pass, with strict scoped analysis clean.
+The updated native season-reminder journey passes on the dedicated Flixie Profile
+Patrol iOS 27.0 simulator (1 successful, 0 failed/skipped), covering separate
+overall/season saves, failed-save retries, preserved season draft/recommendation
+and persistent dismissal. Additional widget cases cover unloaded/failed reads,
+overall-only saves, Cancel/discard, account switches during reads/saves, and
+phone/320px doubled-text/landscape/tablet scrolling. Existing title/season editors,
+show episode actions, quick logging/Undo and presentation caches retain checks.
+
+Six focused backend cases and TypeScript pass. Real production SQL in isolated
+PostgreSQL proves mixed dated/undated watch recency, within-show episode selection,
+backdated edits, actor isolation, release-date independence and ordering before
+LIMIT. A Flutter regression preserves server order through parsing/cache restore.
+No new API field, schema, production fixture, full regression or golden update.
+
+Evidence: `build/verification/season-overall-20261210/`; native bundle:
+`build/ios_results_1796933825627.xcresult`. No development app was connected for
+hot reload; native verification launched fresh. No backend or TestFlight release
+was requested/performed. The ordering fix needs backend deployment for live users.
+
+## Completed-season Home reminders — 10 December 2026
+
+56 unique focused checks pass across completion selection, bounded local
+persistence, account/read guards, Home presentation, real Home/show save hooks,
+failed-save retry, concurrent episode completion, confirmed/rejected conditional
+Undo and existing season/episode/quick-action regressions. Strict scoped source
+and fixture analysis is clean. Four inspected renders use Manrope/Material icons
+and cover phone, 320px phone at 2× text, landscape and tablet, with full 2:3 posters
+and scroll access to controls. Initial optional-store queue/test-fixture failures
+were fixed with existing assertions retained; no golden baseline changed.
+
+`patrol_test/season_rating_reminder_test.dart` passes on the dedicated Flixie
+Profile Patrol iOS 27.0 simulator: 1 successful, 0 failed/skipped. It uses only
+fictional offline state and checks explicit sheet opening, retry, season-only
+save, retirement and persistent Not now. The native build launches fresh;
+DTD had no connected development app for hot reload. No full regression suite
+or production/backend/TestFlight deployment ran. Feature/fixture instructions:
+`docs/season-rating-reminders.md`; renders, focused logs, analysis and native
+receipt: `build/verification/season-reminder-20261210/`.
+
+## TestFlight 2.0.16 (192) — 9 December 2026
+
+The user requested all current app changes in TestFlight. The exact frozen
+candidate passes **347 focused Flutter checks** across 41 files, strict scoped
+analysis, 22 release-tool cases/123 assertions and the iOS release guard.
+Initial verification found five episode-detail failures: the cached preference
+future created in setup's real async zone completed after widget assertions.
+The toggle helper now drains that work before asserting and starting the next
+test. Existing assertions remain, and the full focused set passes on rerun;
+the correction changes only the test. No full regression or golden update ran.
+
+The projection/startup journey also passed on dedicated iPhone (iOS 27.0) and
+iPad (iOS 26.5) simulators and Android API 37.1, as recorded below. The signed
+IPA verifies the native projection launch storyboard, official F and approved
+wordmark, production capabilities, and strict app/widget signatures with matching
+2.0.16 (192) versions. All 3,820 frozen inputs and current app inputs still match
+after upload; the portable source, IPA and symbols are verified and hashed.
+
+Apple independently confirms VALID / IN_BETA_TESTING at 03:51:12 UTC, a COMPLETE
+upload without errors/warnings and exact en-GB testing notes. The local uploader
+resume-file error occurred after acceptance; distribution-only recovery completed
+the existing build. Public store versions remain unchanged. Release evidence:
+`build/releases/ios/2.0.16-192/`; native receipts:
+`build/verification/projection-splash-2026-12-08/`.
+
+## Independent Watchlist opening — 8 December 2026
+
+96 focused Watchlist/library/auth cases, eight Home startup/priority cases and
+seven backend Watchlist cases pass. Strict Dart analysis and TypeScript checking
+are clean. New feature tests cover narrow saved-title loading, honest unknown/
+empty/error state, retained refresh content, read/write account races, actual
+HTTP coalescing after edits and favourite prerequisites. The real router/Auth
+fixture renders the saved list body on the next frame while full hydration is
+held for four seconds, with no opening opportunity requests. These are fixture
+dependency timings, not production device/API measurements.
+
+All three dedicated native Patrol targets pass: `watchlist_opening_test.dart`,
+`watchlist_paging_test.dart` and `watchlist_opportunities_test.dart`. The new
+opening target shares the router fixture with the responsive widget tests;
+the opportunity journey checks zero requests before selection and preserves
+exact counts/filter/clear assertions after selection. Existing 400-title paging
+and provider/friend batch bounds remain covered. Reproduction commands, logs,
+source hashes and native result bundle are recorded in
+`build/verification/watchlist-opening-fix-20261208/README.md`. No full regression
+suite or golden regeneration ran.
+
+## Continue Watching without the Watch soon wait — 8 December 2026
+
+58 focused checks pass across immediate TV display, Watch soon priority,
+existing summary/store loading, full-show read budgets, carousel access,
+save/catch-up/Undo, personal fallbacks, responsive Home and startup recovery.
+Six new fresh/cache × empty/film/failure cases fail before the fix and pass
+after it: a ready card is visible at test-clock 0 ms while the priority response
+is held for 4,000 ms, with zero catalogue reads. These controlled timings do not
+measure production device/network latency.
+
+The real Home regression holds both library hydration and priority lookup,
+starts an episode save, then resolves a film priority. The same card element
+moves below Watch soon, completes its save and offers working Undo. Both normal
+and reduced motion pass. A separate logout-before-priority case rejects the
+late response. Existing small/large phone, tablet, landscape and 1×/2× text checks
+retain their assertions. A shared Home carousel GlobalKey preserves the episode
+controllers across the two mutually exclusive placements.
+
+Strict analysis is clean. No golden baseline was regenerated. No backend,
+database, production fixture or deployment change; the full regression and
+Patrol suites were not run. Dart tooling had no connected apps and Simulator
+inventory had no booted devices, so no native refresh or visual inspection is
+claimed. Local fictional fixtures, before/after logs and timing records:
+`build/verification/continue-watching-priority-fix-20261208/`.
+
+## Background profile loading and page readiness — 8 December 2026
+
+157 focused checks pass across background auth/profile loading, own/friend
+Profile controllers and screens, badge customisation/cache lifecycle, real-router
+readiness, Home controller/opening handoff and Settings. Held requests prove that
+startup can warm library/badges without Home, independent navigation stays usable,
+opening Profile joins badge warming and role borders survive library hydration.
+Tests also exercise optional badge failures, permission rechecks for friends,
+account/activity/save races, Watchlist recovery and genre selection hydration
+within its bounded root/safe-area sheet. Existing responsive checks cover small/
+large phones, tablets, landscape, both themes and doubled text.
+
+Initial verification found two pre-existing Home test failures expecting the old
+TrendingCarouselSkeleton and “Pick for me” text. Both failures reproduced in an
+isolated temporary source copy with this task's AuthProvider changes removed.
+Focused passing
+run: `/tmp/flixie-background-loading-verified.log`; baseline evidence:
+`/tmp/flixie-home-existing-baseline.log`. These temporary logs are session evidence,
+not release artifacts or performance measurements.
+
+**Home test follow-up, requested 8 December:** Both startup/recovery tests now
+match CompactTrendingCarousel/CompactTrendingSkeleton, the “Trending” source tab
+and “Pick a film” shortcut. They retain held-library/held-trending timing,
+single-flight hydration, independent recommendations, failure/manual recovery,
+resume throttling and account-switch assertions. The recovery test also switches
+between For you and Trending while both requests are pending and verifies the
+loaded film remains available through recommendation failure and manual recovery.
+Only tests and verification notes changed; no app refresh is needed for this
+follow-up. Both focused cases pass; strict analysis is clean. Session evidence:
+`/tmp/flixie-home-startup-fixes.log` and
+`/tmp/flixie-home-startup-fixes-analysis.log`.
+
+Dart tooling found no connected development apps, so hot restart/native visual
+inspection was unavailable. No full regression suite, Patrol, backend write,
+production fixture or deployment was performed. Existing guarded local badge
+seed data remains suitable for manual testing.
+
+## Home composition, watchlist labels and four-finger Pip — 12 November 2026
+
+The main focused set passes **78 checks** across Home availability/controller
+selection, personal priority, phone/tablet layout, discovery switching, finite Pip
+motion, friend previews, full-source paging, actual router destinations, startup
+handoff and the existing first/quiet save/log journey. A subsequent friend-post
+check brings this to **79 distinct cases**: an open post clears immediately on
+account change. The four friend checks pass together. After fixture improvements,
+all nine Home-router/opening checks pass again; these are reruns, not nine extra
+cases. TV-cue dismissal remains available and its two normal/doubled-text cases
+pass after the final change.
+
+Small/large phones, landscape and tablets are exercised at normal and doubled
+text. Posters keep full portrait artwork. Cinema release and Check showtimes are
+separate wrapping labels; service labels preserve their actual evidence. No
+visual golden was replaced. Live iPhone review confirmed the corrected Pip,
+completed popcorn stack, confirmed Newsroom progress and lower diary placement.
+The development app was rebuilt for the new asset and refreshed after functional
+edits; the last runtime-error query was clear. No frame-rate claim is made.
+
+Scoped analysis passed for 19 changed implementation/journey files, the five
+final privacy/fixture targets, and the three final TV/Home targets. The exact logs
+are retained in `output/home-composition-2026-11-12/`. Full regression was not run.
+The new native journey is `patrol_test/home_composition_test.dart`, sharing the
+actual router journey with `test/features/home/support/home_composition_journey.dart`.
+The first native build hit a full disk while compiling Firebase, before running
+tests. Generated Flutter/index caches were cleared, recovering 4 GB. The retry
+then passed **one isolated iOS journey with zero failures** on Flixie Profile
+Patrol, covering the source tabs, full watchlist, rich film details/sheet dismissal
+and picker. Result: `build/ios_results_1794480367619.xcresult`; the successful native
+log is retained with the focused logs. The everyday development simulator was not
+reinstalled by Patrol. The dedicated test simulator was shut down afterwards.
+
+The guarded backend seed `scripts/seed-dev-home-composition.ts` was dry-run,
+applied and rerun locally. Real friend and TV queries returned fictional Robin's
+Alien activity and Casey's Newsroom S1 E1. No real user's activity/preferences were
+overwritten. Existing startup/capture anchors now use A little inspiration, and
+the startup fixture supplies explicit included/free-offer evidence for its saved
+Alien card. Test logs may show existing fixture-rejected read-batch POSTs and
+unavailable detail subsections; no account-write endpoint is permitted by that
+fixture and the navigation assertions execute the actual screens.
+
+
+## TestFlight 166 delivery verified — 11 November 2026
+
+TestFlight **2.0.11 (166)** is independently verified **VALID / IN_BETA_TESTING**, build/receipt `70c43359-6746-4a3e-bbad-52cfc67d0902`, with exact tester notes and a COMPLETE upload receipt without errors/warnings. Accepted 2026-11-11T23:10:46Z, processed 2026-11-11T23:22:30Z, internally distributed 2026-11-11T23:22:32Z.
+
+The final IPA contains the exact user-approved lettering bytes. All 3,591 source
+inputs match through signing/upload; verified portable source and symbols are
+retained. App/widget versions, strict signatures, production capabilities,
+App Group and ZIP CRC pass. 62 approved-candidate focused checks pass and scoped
+analysis is clean. Evidence: `build/releases/ios/2.0.11-166/`. See the correction
+record below for the native recording limits and superseded lettering attempts.
+
+## Opening alignment correction after build 165 — 11 November 2026
+
+The real iOS root shell still had a default page slide, despite Home's own
+NoTransitionPage. A new real-router regression reproduced centre x=215 → 348 on
+a 430-point screen. The shell now uses an explicit NoTransitionPage, so the
+existing handoff measures its stationary AppBar target. Eight iOS/Android cases
+cover small/large phones, landscape and tablet, checking a leftward trajectory,
+a last-moving-frame landing within 0.1 logical pixel of the settled wordmark,
+and a padded location inside the actual AppBar. Existing deep-link interruption,
+retained navigation, reduced-motion and signup behavior remain covered.
+
+The final user-approved lettering is `wordmark-lowered-v2.png`, selected after
+the user requested two further downward nudges. Its exact review/runtime hashes
+are recorded in `lettering-approval.json`. Pixel assertions now protect that
+chosen optical balance rather than forcing the visible ink onto one baseline.
+All 62 checks pass again with the approved asset in the isolated candidate;
+scoped analysis is clean. The initial signed IPA was not uploaded and is stored
+separately from the final upload path. The earlier native recordings below
+establish the flight geometry; their lettering is superseded by this choice.
+
+The first whole-suffix upward correction looked too high to the user. The
+artwork generator now balances the suffix stem height and subpixel optical
+position from an unchanged original source, preserving the lettering. Nine
+bitmap checks cover the Flutter asset, all three iOS scales and all five legacy
+Android densities. The source/native artwork is intentionally regenerated;
+no visual golden is updated. **All 62 focused checks pass on the isolated 166
+candidate**, and scoped analysis reports no issues. Release guard passes.
+
+Final native recordings: `phone-fresh.mp4` and `tablet-fresh.mp4`, under
+`output/startup-left-handoff-2026-11-11/`. The tablet uses doubled text. Inspected
+opening/moving/landed/ready frames show the corrected position and lettering.
+Exception scans are clear, and all 175 phone / 167 tablet decoded frames have
+zero >90%-near-white screens. These fixture recordings begin after debugger sync;
+no cold-start latency, global smoothness or frame-rate claim is made. No new
+Patrol run is counted. The earlier delayed phone capture includes a fixture
+session timeout and is excluded from final opening evidence. Initial fixture
+cleanup and last-frame sampling failures remain recorded with the final passes.
+
+The everyday local app was rebuilt and confirmed at Casey's Home in
+`development-final.png`. Missing local Auth/Storage emulators and the absent
+fictional Auth login were restored using the guarded existing seed; the running
+Firestore process and existing database data were preserved. The separate partial
+emulator export retains the original saved snapshot. The optional local
+foreground database error remains unchanged. The full one-command service
+launcher was not verified with this partial emulator hub.
+
+Build/source/signing and Apple receipts: `build/releases/ios/2.0.11-166/`.
+The exact original 165 Xcode pre-action helper was restored after its omission
+from the portable archive was detected. It is included in 166's 3,591-entry source
+manifest, with an adjacent addendum for the unchanged 165 archive. App runtime
+scope remains the router and opening artwork only. Full regression was not run.
+
+## Internal TestFlight 2.0.11 (165) — 11 November 2026
+
+The isolated production candidate passed **144 focused app checks**: 131 across
+opening/Home/controller, diary/save/log guidance, routing and responsive behavior;
+13 additional Home image/subscription checks. Logs are retained under
+`build/releases/ios/2.0.11-165/`. The subscription fixture originally attempted a
+page gesture while the real opening overlay owned input and then waited on a
+repeating loading skeleton. It now advances the handoff before that gesture and
+uses bounded frame pumps. Original friend-fetch/profile/badge/exception assertions
+remain intact; the initial failure and final pass are both retained.
+
+Full-library analysis reports no errors/warnings and 12 informational lints.
+Fastlane harness: 22 runs, 123 assertions, no failures/errors/skips. Release guard
+passes. Native opening evidence below applies to the exact frozen startup source;
+no universal smoothness, cold-start latency or frame-rate claim is inferred.
+The full regression suite was not requested or run.
+
+Production main/API/Firebase settings, app/widget 2.0.11 (165), strict signatures,
+production entitlements, App Group, IPA CRC and artifact checksums pass. All 3,582
+portable source inputs remain unchanged through signing/upload; Fastlane's
+generated report is retained separately. Source archive bytes were verified
+against every manifest entry. Apple independently confirms **VALID /
+IN_BETA_TESTING**, exact notes and a COMPLETE receipt without errors/warnings.
+Internal distribution completed at 21:29:21 London, ID
+`dbde9583-f7f3-49cf-9d27-1aa1d47d051d`. The accepted upload was completed through
+distribute-only after the known local uploader resume-file error; no duplicate
+binary upload. No backend, App Review, external beta, Android or production
+fixture action. The earlier local-only status in the UI-validation record below
+is superseded by this user-authorized internal TestFlight delivery.
+
+## Seamless startup handoff — 11 November 2026
+
+Implemented the approved native wordmark → session splash → measured Home header
+handoff and independent Home loading. Native artwork is intentionally generated
+by `flutter test tool/render_startup_brand_test.dart`; no visual golden was
+regenerated. Native inspection caught a 47-pixel outgoing-placeholder overflow;
+retaining its natural layout fixed it without weakening exception assertions.
+The finish review also caught the late saved-film rail inserting above Trending.
+A size-only entrance could already be settled at the sampled native frame, so
+initial hydration now uses reserved portrait/title slots. Populated content has
+the same rail height; later empty/nonempty changes may resize briefly. Reduced
+motion bypasses these animations. Small-phone/doubled-text regressions verify
+that the position below the initial rail remains identical through hydration.
+
+Final focused checks: **77 passed** across handoff geometry, splash branding,
+trending placeholders, Home controller/recovery/personal sections, shared-link
+startup, watch-invite startup and first-open discovery routing. This includes the
+four new rail/reduced-motion checks; earlier 73/45/22/75-case runs overlap and
+are not additional distinct cases. Analysis of the final 16 runtime/test/fixture targets
+reported no issues. The full regression suite was not run.
+
+Dedicated native iPhone and iPad journeys each passed one test, zero failures and
+zero skips. They use the real router, auth provider and Home with a fictional
+identity, independently held session/library/trending/plans, bundled poster art
+on loopback and a mock API rejecting writes. They cover usable Home with pending
+data, subsequent placeholder replacement and retained navigation without replay.
+Commands use `scripts/test-patrol.sh -d <dedicated-device> --target
+patrol_test/startup_handoff_test.dart`. Receipts:
+`build/ios_results_1794423874735.xcresult` and
+`build/ios_results_1794426871429.xcresult`. The final iPhone run adds strict
+initial/intermediate/settled rail-height equality with trending/plans still held:
+`patrol-iphone-stable-final.log`, receipt
+`build/ios_results_1794429690494.xcresult` (one passed, zero failed/skipped).
+The earlier sampled-height failure is preserved in `patrol-iphone-motion.log`;
+`patrol-iphone-stable-rail.log` discovered zero tests and is excluded. Optional
+renderer PNGs existed inside the test sandbox (their paths are in exported
+native diagnostics); Patrol removed that sandbox. Current retained visuals are
+the separate native recording/frames, not those transient PNGs.
+
+The final Android startup journey also passed. Its aggregate Gradle command
+returned exit 1: XML records 14 instrumentation cases, 13 passed and the existing
+`AuthSessionPersistenceTest.sessionSurvivesProcessDeath` requirement failed at
+line 20 because ordinary Patrol supplies no `authPhase`. That fixture belongs to
+`scripts/test-android-auth-session.sh` and its separate phase sequence. This is
+the previously documented aggregate-run limitation, not a green aggregate run;
+no assertion was skipped or weakened. XML is retained as
+`output/startup-handoff-2026-11-11/android-native-test-results.xml`.
+
+Final native phone/tablet recordings include the rail correction, with no runtime
+exceptions. Every decoded frame was inspected for a >90%-near-white screen:
+177 final phone-preview frames and 442 tablet frames, zero matching frames. Full-viewport
+opening/loading/ready frames were also visually inspected. Light appearance and
+reduced-motion native captures plus responsive/large-text widget checks cover
+those adaptations. Recordings use controlled, deliberately held fixture data;
+durations are not startup-speed or frame-rate benchmarks, and these checks do
+not establish universal absence of jank or native Android visual fidelity.
+
+Evidence: `output/startup-handoff-2026-11-11/`, including original source snapshots,
+`final-77-focused-tests.log`, `final-analysis.log`, `stable-rail-analysis.log`,
+native Patrol logs, `phone-motion-final.mp4`/`tablet-final.mp4` and their timing
+JSON. `phone-stable-final-frames/inspection.json` audits the current phone preview;
+`tablet-postfix-frames/inspection.json` audits the tablet. The final rail is below
+the tablet capture's viewport, so its visible opening/loading appearance is
+unchanged. `flixie-seamless-implemented.mp4` copies the current video-only phone
+preview, recorded after debugger sync; `flixie-seamless-tablet.mp4` trims debugger
+setup. Review aliases retain original filenames; current frame times are mapped
+in `phone-stable-final-frames/review-aliases.json` and the tablet equivalent.
+Earlier phone recordings precede the reserved rail and are not final Home-loading
+visuals. Stale cached-layer screenshots and `patrol-current.png` (simulator home
+screen) are also excluded.
+
+Independent final finish review: **ship** for the two scored fixes (reserved
+rail continuity and architecture documentation), with no new visible regression.
+This is not a frame-rate or universal no-jank certification.
+
+The original resource interruption was resolved after the user freed resources;
+QA devices were then used sequentially. No production fixtures, release or
+deployment were performed. The existing local fixture iPhone app was rebuilt (41.1-second Xcode build),
+refreshed and visually confirmed at Home with Casey’s local diary/watchlist.
+`development-refresh.log` records the initial native rebuild;
+`development-final-refresh.log` and `development-final-home.png` retain the final
+UI refresh. The
+optional local `/foreground` endpoint still logs a Prisma P2010/500 also present
+in earlier backend logs; it does not prevent Home loading and was not changed
+for this UI work.
+
+## App Store and Google Play review build 164 — 8 November 2026
+
+Build 164 retains the verified TestFlight 163 feature set and adds the three-plan
+Home carousel to signed-in portrait iPads. Eighteen focused Home/carousel,
+navigation, responsiveness and locale checks pass; two store-fixture checks pass.
+Scoped analysis reports no issues. The three critical Android native journeys
+pass with zero failures or skips: retained Pick/navigation, multi-friend undated
+planning/attendance, and early rating/logging with linked review plus save retry.
+The signed iOS IPA passes entitlement validation; the Android AAB passes ZIP,
+manifest and signature checks and matches the previously released upload key.
+
+Thirty-two fresh native store captures cover en-GB/en-US on dedicated iPhone and
+iPad simulators. Fictional accounts use their own avatar badges. Readiness checks
+require decoded artwork, the requested locale, no runtime errors and no unexpected
+API requests; all pass. The current Pick tab, unified Plan screen and review
+option are visible. Approved Manrope/Pip framing is preserved and both complete
+contact sheets were inspected. Capture binaries now compile an explicit region
+per locale; runtime environment injection did not switch the iOS Dart locale.
+The US assets were compiled with Flutter assemble and packaged into the identical
+native simulator host, then recaptured and validated normally.
+
+All 955 application/native source inputs match between the signed candidates.
+Two screenshot-only tools changed after iOS signing; final and pre-signing hashes
+are retained separately. Android post-signing differences are local build
+properties and three fixture helpers; application/native inputs are unchanged.
+Four newer unrelated auth/guest/Social runtime edits in the working tree remain
+outside this release. Evidence, portable source, symbols, logs and store receipts:
+`build/releases/ios/2.0.10-164/` and `build/releases/android/2.0.10-164/`.
+Apple subsequently confirms WAITING_FOR_REVIEW with the exact build and 32
+checksum-matched screenshots; Google accepted the normal-review commit and a
+fresh API read confirms production 164. No full regression, golden regeneration
+or production fixture writes.
+
+## Watch Plan change and approval notifications — 8 November 2026
+
+Focused client verification: `flutter test test/notification_delivery_matrix_test.dart test/notification_inbox_test.dart test/notification_deep_link_test.dart` — 87 passed. Seven new payload cases cover unified invitations, proposal, approval, keeping current details, first confirmation, rescheduling and cancellation. Each refreshes plans, displays a foreground banner and opens the exact `/plans/:id` destination. All six relevant notification runtime files match the retained source hashes from TestFlight 2.0.10 (162); no app runtime change or new binary is required.
+
+Backend regression executes the actual unified service, transition policy and shared push transport, replacing only Prisma/Firebase boundaries. It covers venue/date/date-time/flexible proposals through approval and confirmation; pending/declined/blocked/departed audiences; preserving unanswered proposals; creation/reply deduplication; commit-before-push; and delivery failure isolation. Production build/type checking and 960 backend cases passed. GitHub deployment 42497417929 succeeded for commit 2763b5b98dccd27825fe20b126c45b324856c7b3; health/authentication checks passed. Main promotion remains pending explicit approval after automatic review rejected the default-branch push. Evidence: `build/releases/backend/2026-11-08-watch-plan-update-notifications/`. Firebase is mocked in tests; physical-device/APNs receipt remains for the tester after rollout, without sending synthetic production notifications.
+
+
+## Watch Plan invitation sender — 8 November 2026
+
+TestFlight 162 showed “Someone invited you” because unified-plan inbox rows
+were missing the derived `senderUser`. Backend actor enrichment now resolves
+canonical `data.senderId` for `MOVIE_WATCH_REQUEST` / `WATCH_PLAN` rows with a
+`simplePlanId`, using the existing public profile selector and each user's badges.
+Existing invitations are repaired at read time without changing stored rows.
+
+All 942 backend release cases, build/type checking and 30 focused Flutter checks
+pass. The backend regression first reproduced the missing lookup, then covered
+existing invitations, actual responders, log prompts, deduplicated profile reads,
+deleted users and malformed/unrelated metadata. Client checks cover the exact
+“dougasaur invited you to a watch plan” headline, avatar/badge mapping and refresh
+of a cached notification whose ID and timestamp have not changed.
+
+Client commands: `flutter test test/notification_inbox_test.dart
+test/notification_profile_badges_test.dart` (21 cases), and `flutter test
+test/features/profile/notifications/controller_test.dart` (nine cases). App changes
+for this fix are tests only; no development-app refresh or new binary is required.
+No full app regression, golden regeneration, production fixture or real-account
+notification test. Exact patch, before/after logs and deployment receipts:
+`build/releases/backend/2026-11-08-watch-plan-sender/`.
+
+## Guest Home authentication transition — 8 November 2026
+
+The moving text logo is retained, as the user clarified. Guest Home and the auth
+header now share the visible 24→30px wordmark. Inactive retained branches cannot
+supply their 64px You logo. The flight follows a direct path and interpolates its
+text size inside fitted bounds, avoiding clipped/wrapping glyphs during resizing.
+Native page timings and interactive swipe behavior remain unchanged; reduced
+motion skips the shared movement. This supersedes the initial static-logo fix.
+
+38 focused checks pass across `guest_auth_transition_test.dart`,
+`cinema_auth_navigation_test.dart`, `login_layout_test.dart`,
+`social_auth_layout_test.dart` and `guest_home_header_test.dart`. The new
+production-router regression visits You then Home and opens both forms on
+portrait/landscape iPad and iPhone, with and without reduced motion. It checks
+visible-logo geometry and size throughout both directions, plus a cancelled
+swipe retaining the draft/header. Existing checks cover completed back swipes,
+enlarged-text layouts and saved guest intent. Scoped Dart MCP analysis is clean.
+
+Native iPad/iPhone debug fixture hosts were refreshed from the corrected Dart
+source using hot restart/reload and visually checked. HTTP/auth state is isolated
+from real accounts. Current evidence is in
+`output/auth-transition-2026-11-08/moving-logo/`; earlier captures in its parent
+folder document the superseded static-logo implementation. No full regression
+suite, golden regeneration or release build was performed.
+
+## Complete release correction 162 — 7 November 2026
+
+409 focused checks and the seven-surface real-font render check passed. Both
+native iOS journeys passed with zero failures/skips: actual Pick tab navigation
+through Search/Social/Plans/detail/background/reset, and the new multi-friend
+plan with own undated attendance/rating. The retained native receipt is
+`build/releases/ios/2.0.10-162/native-tests.xcresult`. Phone/iPad captures were
+inspected; large-text and landscape coverage comes from widget checks/renders.
+Whole analysis has no errors/warnings and 20 infos. All current 830 lib runtime
+files and 60 native Runner/widget inputs match the frozen snapshot, preventing
+the scope omission reported in 161. Exact evidence: `scope-check.json` and
+`release-readiness.md` in that release directory. No full regression or golden
+regeneration; no production fixtures or live-account push test.
+
+## Watch Plans release 161 — 7 November 2026
+
+Frozen TestFlight 160 plus scoped Watch Plans changes passed 55 focused checks and
+nine dedicated iOS Patrol journeys (zero failures/skips). This includes the migrated
+composer journeys and eight responsive layouts at 2x text, save retries, film
+selection, personal borders, attendance, account-switch disposal and late saves.
+Broader analysis found old composer fixtures still using the retired wrapper API;
+they now exercise the approved simplified controls. Analysis has no errors/warnings,
+with 15 identical-baseline infos and five test-fixture style infos. Final native
+receipt: `build/releases/ios/2.0.10-161/native-tests.xcresult`. Backend release
+verification passed all 940 cases plus guarded real local HTTP/SQL scenarios.
+Production backup/migrations/deployment and independent TestFlight availability
+are confirmed; see `docs/fastlane.md` and the retained `release-readiness.md`.
+No production fixtures, full app regression suite or golden regeneration.
+
+## Unified Watch Plans and attendance — 7 November 2026
+
+The simplified Film / People / Where / When composer and `/plans` hub/detail
+use production widgets with fictional account/service fixtures. Focused command:
+
+```sh
+flutter test test/features/watch_plans/unified_watch_plans_test.dart \
+  test/features/watch_plans/watch_plan_preview_test.dart \
+  test/features/watch_plans/social_watch_plans_entry_test.dart \
+  test/watch_plan_friends_loading_test.dart \
+  test/app/router/pick_navigation_test.dart
+```
+
+The 31-case run passed in `design/watch-plans-2026-11-07/focused-tests.log`.
+After the platform-specific schedule correction, the final 16-case unified-plan set
+passed in `adaptive-tests.log`. These sets overlap; their counts are not additive.
+They cover retained failed drafts, solo without a recipient/date, several
+selected friends in one plan, existing groups, each person's badge border,
+no final divider, flexible personal logging, explicit date-only/timed choices,
+displayed-proposal consent, pending-invite edit guards, account changes,
+reminder eligibility, preview/hub actions and retained Pick navigation.
+Attendance coverage marks another person as unable to attend without changing
+their RSVP or logging them. Android coverage asserts a Material calendar and
+explicit numeric time in bounded bottom sheets; it is a widget regression, not
+an Android device test. Responsive detail/action checks include 320px/doubled
+text, a large phone, landscape/doubled text and tablet at 1.5 text scaling.
+Scoped analysis is clean in `analysis.log`.
+
+Run the dedicated native journey with:
+
+```sh
+scripts/test-patrol.sh -d <dedicated-simulator> -t patrol_test/unified_watch_plans_test.dart
+```
+
+The extended journey passed on Flixie Profile Patrol / iOS 27: one test, zero
+failures and zero skips. Final receipt:
+`build/ios_results_1794085501569.xcresult`; log:
+`design/watch-plans-2026-11-07/patrol-attendance.log`. It creates one plan for
+Jamie and Robin, inspects individual replies and an undated Log my watch action,
+marks Jamie as unable to attend, and saves only the viewer's undated rating with
+the attendance payload. The earlier multi-friend pass at
+`build/ios_results_1794083609410.xcresult` is superseded by this extended run.
+Its API/service boundaries are isolated fictional fixtures: it does not verify
+backend prompt delivery or a complete native matrix of every audience/place/date.
+
+Real-font native detail captures are
+`design/watch-plans-2026-11-07/native-phone.png` and `native-ipad.png`.
+These cover the iOS detail surface, not every composer/sheet state. No Android
+native device was available. Development hot restart succeeded for the new
+routes/cache initialization, and final hot reload succeeded. Both native detail
+captures were rebuilt from the corrected source using `preview-build-final.log`,
+then opened and validated: iPad at 21:09 and phone at 21:10 on 7 November.
+
+The complementary backend verification is documented in
+`../FlixieBE/docs/unified-watch-plans.md`: 14 focused policy/viewing/prompt/schedule
+cases and type checking passed. The guarded real local HTTP/PostgreSQL journey
+also passed, including solo/friend/multi-friend/group audiences, actor privacy,
+stale replies, partial/all declines, independent idempotent personal logging,
+automatic attendance exclusions and deduplication, concurrent same-film logs,
+preserving another logger's non-attendance report, and a later rating through
+the real Diary service using the exact linked viewing. An unrelated overall
+film rating must not prompt another plan. The native fixture journey and the
+real local HTTP/SQL journey provide different evidence; neither proves live
+Firebase identity, OS notification delivery or production behavior.
+
+Local database examples use the guarded, rerunnable
+`../FlixieBE/scripts/seed-dev-unified-watch-plans.ts`: fictional Maya, Jamie,
+Robin, Ellis and Film Club, with Alien, The Odyssey and Obsession, individual
+avatar borders, overlapping friendships/group membership and mixed replies.
+Only the two new additive migrations were applied to verified localhost;
+unrelated migration-history differences were retained. No full regression suite,
+production seed/migration, real-account message, deployment or store release
+was performed for this feature.
+
+## Account deletion navigation — 7 November 2026
+
+`test/features/settings/delete_account_navigation_test.dart` exercises the
+production AuthProvider/router with fictional Firebase and HTTP boundaries.
+The pre-fix regression reproduced a deleted/signed-out account leaving Settings
+visible in all four Android/iOS immediate/delayed-auth variants. The widget now
+waits for confirmation/progress removal and explicitly replaces the originating
+page with guest Home, preserving newer navigation.
+
+The first native run found a Terms-entry race that also reproduced in a focused
+widget regression: a stale `/terms-required` refresh after sign-out selected
+`/auth/signup?entry=protected_route`. The router now sends signed-out Terms-gate
+visits to Home. The public Terms document and deliberate signup links retain
+their existing behavior. Native failures and the deterministic red log remain
+in the evidence directory; no assertion was removed or weakened.
+
+58 focused checks pass across deletion navigation, Terms deletion, Settings
+logout, auth recovery and guest routing. Coverage includes password/password-free
+confirmation, pending deletion blocking Back, no old Settings back stack, Terms
+entry, cancellation, server failure, stale Terms refresh and late completion
+after a signup link. Targeted analysis is clean; development hot reload
+succeeded. Before/after logs and the runtime patches are in
+`output/account-deletion-navigation-2026-11-07/`. The dedicated native entrypoint
+is `patrol_test/settings_delete_account_test.dart`; all six cases pass on the
+dedicated iPhone 17 Pro/iOS 27 simulator. Independently verified Xcode receipt
+`build/ios_results_1794080406845.xcresult` has zero failures, skips and runtime
+warnings; the summary and test tree are retained with the logs. Native checks
+use the same fictional Auth/API boundaries, not live Firebase or backend
+deletion. No full regression suite, real-account deletion, backend change or
+new TestFlight build is part of this fix.
+
+## Signup chooser heading and Explore button — 7 November 2026
+
+Pip now sits beside the wrapping heading. The introduction explains building
+taste and profile, and the shared full-width purple button says “I’ll explore
+now”. The existing completion callback and four task/tick behaviors remain.
+57 focused checks pass across purpose choices/progress, signup journeys,
+router handoff and the offline render entrypoint. Responsive checks cover
+small/large phones, tablet and landscape at normal and doubled text sizes;
+all actions remain scroll-accessible. Targeted analysis is clean.
+
+`tool/signup_purpose_layout_render_test.dart` renders the real signup page with
+fictional account/API fixtures and bundled fonts/artwork. Captures and logs are
+in `design/signup-purpose-2026-11-07/`; final phone and small-phone enlarged-text
+renders were visually checked. These are widget renders, not native captures
+or visual goldens. Development hot reload succeeded. No full regression suite,
+real-account mutation or new TestFlight build was performed; this UI follow-up
+is local and is not included in build 160.
+
+## Pick navigation and Social Watch Plans — 7 November 2026
+
+The approved destinations are Home / Search / Pick / Social / Profile, with
+outline icons and an icon-only phone bar. Social's permanent next-plan preview
+opens the featured direct/group plan or the independent full Plans hub. Search
+opens with local history/guidance and no trending request. Home and feature
+discovery select the retained Pick branch; explicit reset and account changes
+are distinct from tab switches and movie-detail returns.
+
+Focused verification: 216 unit/widget checks passed across the production-router
+journey, preview selection/controller, Search history/query/modes/paging/privacy,
+navigation and native-bar fallback, picker flows, consent/attribution, Home tablet
+layout, plan back navigation and notification route matrices. Subsequent affected
+sets passed after the real-font responsive fixes (18 including rendering), and
+picker visibility-event checks (30); these overlap the 216 and are not additive.
+The full `scripts/test-regression.sh` was not run.
+
+Native iOS 27 journey on dedicated Flixie Profile Patrol
+(`B49E1266-AB60-400F-B213-8AB3365CA331`) passed: 1 test, 0 failures and 0 skips.
+Final receipt: `build/ios_results_1794067008452.xcresult`. This run exercises the
+actual Swift bar with native accessibility taps: mood → pick → Search → Social
+→ all Plans → featured plan → original pick → film details → background/resume
+→ original pick → explicit reset. The production router uses fictional HTTP and
+consent fixtures without real account writes. Assertions include no generation
+on tab taps, no Search trending reads, preserved results and distinct picker
+opens without retap duplication. Widget variants cover account/in-flight
+isolation and consent-gated, controlled telemetry. Earlier successful receipts
+`build/ios_results_1794066374379.xcresult` and
+`build/ios_results_1794066805282.xcresult` are superseded by the final run.
+
+`tool/navigation_preview_render_test.dart` renders current Flutter widgets with
+Manrope and Material icons in `design/navigation-2026-11-07/`: phone,
+320px/doubled text, landscape/doubled text, tablet, light theme, Search and Pick.
+These are widget renders, not native captures. Real-font checking caught a
+small-phone overflow; the responsive audience strip and bounded plan preview
+fixed it. Final renders have no layout exceptions. Full preview text remains
+scroll-accessible and See all remains available at enlarged sizes. Tablet's
+companion retains people shortcuts without repeating the plan cards.
+
+Native iPhone and iPad captures are `design/navigation-2026-11-07/native-phone.png`
+and `native-ipad.png`, using the fresh, rebuilt debug fixture app. No development
+app was connected at task start. The later Dart MCP hot-reload attempt returned
+“No active debug session”; refresh evidence is the fresh native build/launch,
+not a successful hot reload. Final focused CLI analysis is clean, including the
+explicitly isolated fixture-only preferences used by Patrol and offline renders.
+
+Re-run the native journey with `scripts/test-patrol.sh -d <dedicated-simulator>
+-t patrol_test/pick_navigation_test.dart`. The debug target
+`flutter run -t tool/preview_pick_navigation.dart -d <dedicated-simulator>` starts
+on Social using the same fictional production-router fixture. It is a focused
+navigation preview, not a live API or full-account test. Existing guarded local
+database fixtures remain in the backend's `scripts/seed-dev-pick-journey.ts`,
+`scripts/seed-dev-picker-groups.ts`, `scripts/seed-dev-watch-plan-dates.ts` and
+`scripts/seed-dev-movie-opinions.ts`; no new data shape or seed write is needed.
+No backend deployment, production migration, store build or upload was performed.
+
+## Signup purpose completion — 7 November 2026
+
+The purpose chooser includes optional avatar selection and independent circled
+ticks after at least one confirmed Watchlist/Favourite/watch save or a saved
+avatar. Completed choices remain usable. Progress uses successful journey
+mutations plus active account records, excludes removed records, follows avatar
+undo and does not carry into a different account. The existing shared avatar
+editor retains its root navigator, safe area, bounded scrolling, saved-selection
+error handling and user badge preview.
+
+63 focused checks pass across `features/authentication/{signup_purpose_choices,
+signup_purpose_progress,signup_journey,cinema_auth_navigation}_test.dart` and
+`app/router/{signup_handoff,bookmark_signup}_test.dart`. Includes cancel/failure/
+retry/undo, cancelled later log drafts, independent favourite/watchlist saves,
+film/show snapshots, small/large phone, tablet/landscape and doubled text. Targeted
+analysis is clean. Fictional fixtures require no real-account/database writes.
+`patrol_test/signup_purpose_progress_test.dart` adds the combined native journey
+and exports initial/completed captures to the dedicated test app's temp directory.
+Native verification passed on dedicated Flixie Profile Patrol, iPhone 17 Pro /
+iOS 27 (1/1, zero failures/skips); independently read Xcode receipt:
+`build/ios_results_1794067359013.xcresult`. Captures copied to
+`output/signup-purpose-2026-11-07/` and inspected for the four rows and ticks.
+These are native-run widget captures: the first precedes Pip image decoding;
+the completed state is scrolled and includes the save toast. Avatar media uses
+the existing initials fallback to keep the fixture offline. Current font/spacing,
+action wiring and completion behavior are covered; these are not visual goldens,
+production Firebase tests or hardware frame-time measurements. No development
+session was connected for hot reload; the dedicated test app rebuilt the source.
+No full regression suite or production release is part of this change.
+
+Same-day TestFlight delivery: the user explicitly requested these signup changes.
+Frozen build **2.0.10 (159)** contains exactly the three signup runtime changes
+above verified 158, excluding newer navigation/search/social work. Its 63 focused
+checks and native journey passed again from the frozen source; Xcode receipt is
+retained in `build/releases/ios/2.0.10-159/native-tests.xcresult`. All 2,311 source
+inputs stayed unchanged through signing. Apple independently confirms VALID /
+IN_BETA_TESTING, COMPLETE upload and exact tester notes (`apple-final.json`).
+Internal distribution completed at 16:34:57 London. This supersedes local-only
+delivery status for this feature; full app performance coverage remains partial.
+
+Same-day continuation fixes after build 159: the retired six-step wizard and
+unused supporting code are removed; unfinished cold starts recover the current
+chooser. Saved watches/reviews use **Back to setup** and retain the chooser's
+ticks and optional avatar. Only explicit Explore finishes optional setup.
+107 focused checks passed across router resume/handoff/invite/shared links,
+signup journeys/progress/layout, retained service/alert/catalogue APIs,
+favourites persistence and private-taste recommendation retrieval. Both native
+continuations passed (2/2, zero failures/skips), independently verified in
+`build/ios_results_1794073373165.xcresult`. Logs, summary and inspected captures:
+`output/signup-flow-cleanup-2026-11-07/`. Targeted analysis is clean; analysis of
+`lib test patrol_test` has no errors/warnings and 15 existing unrelated infos.
+The dedicated simulator rebuilt the current source; no development session was
+connected for hot reload. Fictional fixtures verify cold auth/router recreation,
+not OS process death or live Firebase restoration. No full suite, real-account
+mutation or new release was performed; these fixes are not in TestFlight 159.
+
+## Settings logout continuation — 7 November 2026
+
+User reported that logout in TestFlight closes its confirmation sheet but leaves
+Settings visible until Back. Normal production-router checks did not reproduce
+the exact phone symptom. A controlled delayed completion did reproduce an old
+logout overwriting a subsequently opened signup link. The sheet now ignores
+removed routes, awaits its root dismissal before final Home navigation and
+preserves a changed destination.
+
+41 focused checks pass across `test/features/settings/logout_navigation_test.dart`,
+`test/logout_sheet_test.dart` and `test/auth_recovery_test.dart`. These use the
+real AuthProvider/router with fictional Auth/API boundaries, cover Android/iOS,
+immediate/deferred and post-completion auth events, cancellation/failure and
+responsive sheets. The new regression awaits the real logout Future rather
+than allowing a pending native fixture to time out unnoticed. The red
+signup-link case is retained in the release evidence.
+
+Frozen build-160 verification passes 246 focused checks and all six dedicated
+iPhone journeys: four logout cases plus signup cold recovery and the
+watch → chooser → avatar/ticks journey. These counts overlap the local checks;
+they are not additive. The independently verified Xcode receipt has zero
+failures/skips/runtime warnings and is retained in
+`build/releases/ios/2.0.10-160/native-tests.xcresult`. The development app hot reload
+succeeded. No full regression suite or real-account native test was performed.
+Retest the original symptom on the physical phone after installing the release.
+
+TestFlight delivery completed at 19:08:31 London: **2.0.10 (160), VALID /
+IN_BETA_TESTING**. Apple independently confirms the exact tester notes and a
+COMPLETE receipt without errors/warnings. All 2,273 frozen inputs stayed
+unchanged through signing; app/widget versions, signatures, production
+entitlements and App Group pass. Release record:
+`build/releases/ios/2.0.10-160/release-readiness.md`. This supersedes the earlier
+local-only delivery status for the signup and unreferenced-widget follow-ups.
+
+## Unreferenced widget cleanup — 7 November 2026
+
+Removed the user-approved first batch of twenty unreferenced widgets (2,970
+lines). Audit hashes and all surviving import/public-symbol references were
+rechecked before deletion. All 802 runtime-reachable files and all 1,566
+surviving Dart files are byte-identical; existing tests and preview tooling
+remain intact, including the thirteen candidates needing coverage migration.
+Exact removed working copies, source hashes and logs are retained in
+`output/unused-code-cleanup-2026-11-07/`.
+
+The same 105 focused checks passed before and after removal:
+
+```sh
+flutter test \
+  test/features/home/recommendations_loading_card_test.dart \
+  test/home_watch_plan_card_test.dart \
+  test/features/movies/movie_friends_section_test.dart \
+  test/features/movies/movie_watch_providers_section_test.dart \
+  test/profile_favourites_library_test.dart \
+  test/features/profile/profile_screen_test.dart \
+  test/features/profile/friend_profile_screen_test.dart \
+  test/notification_inbox_navigation_test.dart \
+  test/features/authentication/signup_purpose_progress_test.dart \
+  test/features/social/group_detail/page_test.dart \
+  test/features/watch_plans/group_watch_plan_screen_test.dart \
+  test/features/watch_plans/friend_plan_saved_actions_test.dart
+```
+
+`dart analyze lib test patrol_test tool` reports no errors; its nine warnings
+are pre-existing preview-tool unused imports/names and test-only API usage.
+Twenty-two informational findings remain. Those files are unchanged by this
+batch. Connected **Flixie Screenshots iPhone Current** app hot reload succeeded,
+with no runtime errors before or after. These checks do not measure a runtime
+performance gain. No full regression suite, Patrol reinstall or release was
+performed for this deletion-only batch.
+
+## Watch soon — 7 November 2026
+
+User approved the Watchlist priority section and small Home reminder. Local
+implementation adds a private film-only priority with no date, companion, plan or
+push. One-tap actions exist on saved film rows/details; Watchlist shows three
+priorities initially with expansion and Home shows the newest. Both reuse the
+existing full watch-log flows. Successful new watches and watchlist removal clear
+the actor's priority; priority-only removal retains the saved film.
+
+Verification: 62 focused Flutter checks pass across the new controller/widget/API
+journey, current-widget visual render check, existing row/screen/action-flow,
+Home tablet and movie detail loading tests. Includes stale reads, account changes,
+failed writes, repeated taps, 320px/large phone/tablet/landscape and 2× text.
+47 focused backend checks pass across the new actor-bound API/atomic cleanup,
+solo/companion/direct/group watch completion, cinema, retry and existing user
+controller/viewing-identity cases. TypeScript checking and targeted Flutter
+analysis pass with no issues; whitespace checks pass. These counts include unique
+checks across focused invocations, not a full regression-suite run.
+
+Both native iPhone 17 Pro / iOS 27 simulator journeys pass with no failures or
+skips: Watchlist save → Home reminder → remove priority → saved film retained,
+and the existing 400-title watchlist paging journey. Final independently verified
+receipt: `build/ios_results_1794052651989.xcresult`. The first invocation's CLI
+summary did not enumerate successful cases; its actual Xcode receipt also shows
+both passed (`build/ios_results_1794052208004.xcresult`). The final run confirms the
+latest runtime changes. Fixtures are fictional and do not verify production
+Firebase or real-account access. Existing full log journeys remain unchanged;
+backend completion tests verify priority clearing while preserving their fields.
+
+Both additive migrations were applied/recorded only on guarded localhost; its
+unrelated restored migration-history drift was preserved. The rerunnable
+`../FlixieBE/scripts/seed-dev-watch-soon.ts` supplies fictional dev_watch_soon
+Alien/The Odyssey priorities and saved Spider-Man examples without production
+writes. `scripts/test-watch-soon-local.ts` in the backend passes against the real
+local database, including shared completion cleanup and backdated logging, then
+restores the fixture's original state. This script uses an isolated local API
+harness, not authentication bypass code in the running app/server. It does not
+create a Firebase login.
+
+Offline interactive Flutter Widget Previewer entries:
+`lib/features/watchlist/presentation/widgets/watch_soon_previews.dart`.
+Six rendered widget previews inspected under `design/watch-soon-2026-11-07/`
+(phone, Home, tablet, landscape, large text and light mode); these are current
+widgets rather than full-app native screenshots. No production migration,
+backend deployment, store build, full regression run or real account mutation.
+
 ## Release 119 rollout — 16 October 2026
 
 User authorised a new TestFlight build and website publication after the release
@@ -988,34 +2158,29 @@ See the [dated investigation](performance/2026-10-09-search-memory.md) for resul
 and limits. These captures reinstall the dedicated app and temporarily substitute
 demo iOS Firebase configuration, which is restored afterward.
 
-### Onboarding ownership and mounted baseline
+### Signup ownership and continuation checks
 
-Run the existing setup suites plus the account/controller regressions:
+The old six-step wizard and its dedicated UI/controller tests and capture runner
+were retired on 7 November 2026. Retained country/services/alerts checks are now
+`signup_services_controller_test.dart`, `signup_services_details_test.dart` and
+`signup_alert_choices_test.dart` under `test/features/authentication/`. Catalogue,
+watchlist/favourite API and legacy private-taste retrieval checks remain active.
 
-```sh
-flutter test test/onboarding_screen_test.dart test/setup_flow_test.dart test/setup_activation_test.dart test/setup_communities_test.dart test/setup_destination_test.dart test/features/authentication/
-python3 -m unittest discover -s scripts/tests -p 'test_onboarding_capture.py'
-```
-
-On a dedicated simulator, `patrol_test/onboarding_journeys_test.dart` groups the
-existing setup save/resume and explicit community join/resume journeys. Run
-`patrol_test/signup_activation_test.dart` for explicit public-favourites consent.
-Use `scripts/test-patrol.sh -d <dedicated-simulator> -t <test-file>`.
-
-With the existing isolated runtime fixture server running on port 3007:
+Run the current chooser and restart regressions with:
 
 ```sh
-python3 scripts/capture-onboarding-baseline.py --device <dedicated-Patrol-simulator> --output <new-directory>
+flutter test test/app/router/signup_resume_test.dart test/app/router/signup_handoff_test.dart test/features/authentication/signup_journey_test.dart test/features/authentication/signup_purpose_progress_test.dart test/features/authentication/signup_services_controller_test.dart test/features/authentication/signup_services_details_test.dart test/features/authentication/signup_alert_choices_test.dart
+scripts/test-patrol.sh -d <dedicated-simulator> -t patrol_test/signup_resume_test.dart -t patrol_test/signup_purpose_progress_test.dart
 ```
 
-This capture reinstalls the dedicated app and restores temporary demo iOS Firebase
-configuration afterward. It records five mounted visits after one warm-up, checks
-four successful catalogue reads per visit and verifies movie/show taste plus one
-watchlist save. The catalogue comes from the populated local database snapshot;
-country/provider reference data and account writes/completion stay in fictional
-fixtures. Images are absent. It does not measure real write latency, full signup,
-authentication, production recommendation latency or physical-device performance.
-See the [Onboarding cleanup report](performance/2026-10-09-onboarding-cleanup.md).
+The native fixtures cover cold auth/router recreation, saved ticks and logging
+returning to the chooser before avatar selection. They use fictional in-memory
+accounts/API responses, not real Firebase identities or production writes. They
+do not simulate OS process-death restoration of Firebase credentials. Existing
+local/live signup journeys also explicitly finish through the chooser; their
+server-side assertions remain intact. The former mounted six-step benchmark
+[report](performance/2026-10-09-onboarding-cleanup.md) remains historical evidence;
+its deleted capture runner is not a current app verification command.
 
 ### Notification legacy-card cleanup — 9 October 2026
 
@@ -1793,3 +2958,469 @@ Curated list focused checks: `flutter test test/features/curated_lists`. Include
 28 October 2026: curated-list Patrol journey passed on dedicated Flixie Profile Patrol simulator B49E1266-AB60-400F-B213-8AB3365CA331 (one test). Result bundle: `build/ios_results_1793209811084.xcresult`. Focused Flutter checks passed (37 tests including signup handoff); Dart analysis clean. Development iPad hot reload succeeded with no recorded runtime errors.
 
 Watch-and-rate refinement: nine curated-list checks and six ordinary diary-sheet checks passed, including refusing an unrated challenge log before any diary write. Backend progression regression asserts the rated-entry query and no reward for an unrated watched film; type checks and admin build passed. Dedicated native Patrol journey passed again: `build/ios_results_1793210745647.xcresult`.
+
+29 October 2026: guest diary drafts now use the approved empty state and compact portrait-poster cards, with a centred page title. Focused guest diary/store/continuation and large-text checks passed (12 tests). `scripts/seed-guest-diary-simulator.py <dedicated-simulator-id>` adds Alien and Jurassic Park device-only examples on booted Patrol/Screenshots simulators, preserving existing drafts; it never seeds app users or production.
+
+29 October 2026: approved A diary-paper preview now includes full portrait artwork, formatted watch dates, optional score/recommendation, note and inline edit action. Draft library cards share the lilac paper palette. Preview reflows at 320/390/768 widths with 2x text; focused diary checks pass (15 tests), including account continuation and owner isolation. Phone and iPad hot reload succeeded.
+
+29 October 2026: reviews now use the approved guest signup invite, first-review empty state, compact populated cards and bounded opened-review sheet. Film/show context and full 2:3 artwork propagate into opened sheets; author-specific borders, score privacy, spoiler reveal and Pip reactions are preserved. Safety actions moved to the review menu; delete confirmation uses the shared root/safe-area prompt sheet. Focused review/actions/safety tests pass (26); rendered four-state board inspected at /tmp/flixie-review-states-implemented.png. Narrow 2x text invitations, guest content exclusion, signup callbacks, owner-only deletion and cancellation covered.
+
+Friend/public profile presentation (29 October 2026):
+`test/features/profile/friend_profile_favourites_test.dart` covers saved rank order,
+removed entries, explicitly chosen people, missing/cleared highlights, correct
+film/show/person routes and responsive layouts at 1×/2× text. The shared screen
+fixture includes fictional highlights and show rankings. The friend-profile
+Patrol journey opens the shared ranked gallery and returns between tabs.
+`test/list_preview_cache_test.dart` now opens a list and returns to verify that
+refreshing the preview does not return a Future from `setState`.
+
+Quick social-profile returns reuse `InstantSwipePage.quick`; focused navigation
+checks cover back-button completion, completed edge swipe and cancelled swipe.
+
+Review posting flow (30 October 2026): `test/features/movies/companion_review_flow_test.dart` runs successful post and rejected-post/retry journeys using the real movie logging action, companion picker, review editor/API and Watch Plan recap. The shared fixture/journey is `patrol_test/support/companion_review_journey.dart`; the native wrapper is `patrol_test/companion_review_test.dart` (tag `companion-review`). Fictional Robin and Pan's Labyrinth are isolated from production. Assertions cover exactly one watch/review, linked watch ID, rating, title, spoiler preservation, visible retry feedback and retained draft, review-only recap without a diary note, and direct review edit. The existing `review-continuation` Patrol case additionally covers a real note alongside a review and a secondary rating-sync failure. Repeated Edit review taps are covered by the widget continuation test.
+
+Focused native command: `scripts/test-patrol.sh -d <dedicated-simulator> --target patrol_test/watch_plans_test.dart --target patrol_test/companion_review_test.dart --tags 'review-continuation || companion-review' --no-record-video`. Do not use a real signed-in account or the user's active device; Patrol reinstalls the app. The 22 focused widget/contract checks pass against the isolated 148 app source.
+
+Final native verification: both selected Patrol cases passed (2 passed, 0 failed, 0 skipped) on dedicated Flixie Profile Patrol simulator B49E1266-AB60-400F-B213-8AB3365CA331, including keyboard entry and background/return. Evidence: `output/aso-2026-10-30/patrol-review-verified.log` and `build/ios_results_1793395913041.xcresult`. All 22 focused widget/contract tests passed; targeted analysis reports no issues. No full regression suite was run.
+
+Android verification of the same two review journeys also passed on dedicated Flixie_Patrol emulator-5554, including native keyboard text entry and background/return. Evidence: `output/aso-2026-10-30/patrol-review-android.log`. The pinned Android runner also executes the existing native widget instrumentation checks; those are not substitutes for the two named Dart journeys.
+
+Android aggregate-run limitation: the runner returned exit 1 despite the two review journeys passing. Its XML records 15 instrumentation cases, 14 passed and one unrelated `AuthSessionPersistenceTest.sessionSurvivesProcessDeath` failure at line 20 because the general Patrol invocation supplied no required `authPhase` argument. That test belongs to `scripts/test-android-auth-session.sh` and requires its dedicated Firebase-emulator phase sequence. Its assertion was preserved; no test was skipped or weakened. Exact result archived at `build/releases/android/2.0.7-148/native-test-results.xml`. Do not describe the aggregate Android command as fully green.
+
+## Release readiness audit — 31 October 2026
+
+User confirmed all current app changes as the candidate scope: picker, title data,
+signup attribution and startup/assets. iOS build 148 is the comparison baseline.
+Full backend type checking and 845 tests passed. All 145 focused candidate tests,
+30 separately approved release-mode foreground/account notification tests, and
+8 native Watch Plan composer journeys passed. The three previous native composer
+pumpAndSettle timeouts did not reproduce in the isolated checkout; no timeout
+limit was increased. Static analysis across lib/test/patrol_test is clean.
+
+The initial complete Flutter run had 2,684 passes and 148 failures across 50 files.
+Several stale tests/fixtures were repaired and passed focused rechecks while that
+run continued, so this is not a final immutable-candidate gate result. Do not call
+the release ready. Remaining failures include notification environment assumptions,
+visual baselines, stale profile/title/guest fixtures and behavior requiring triage.
+No goldens were regenerated. Signed release artifact smoke checks are deferred
+until the app-wide gate passes. No deployment or submission was performed by this
+audit. A concurrent release build belongs to another chat and is not certified by
+these results.
+
+Evidence and the complete failure inventory:
+`output/release-readiness-2026-10-31/release-readiness.md`.
+Native result: `/private/tmp/flixie-readiness-candidate/build/ios_results_1793484832857.xcresult`.
+The regression script keeps the two user-approved foreground/account notification
+files in a separate release-setting invocation, with their coverage in
+`coverage/lcov-notifications.info`; the normal tests retain emulator defaults.
+
+
+## Release audit follow-up fixes — 31 October 2026
+
+Supersedes the initial HOLD assessment above for the source test gate. The final
+normal `scripts/test-regression.sh` run passed static analysis across lib/test/
+patrol_test and all **2,832 tests with coverage** (9m20s). Backend's final CI gate
+passed **846/846 tests**. No inventoried app source changed during the final run;
+backend inputs were checked for drift after its gate.
+
+Fixed guest actions opened from root sheets/imperative routes, local notification
+account/navigation setup in emulator mode and accessible artwork-choice sizing.
+Repaired isolated fixtures/current interaction assertions and reviewed seven
+intended golden changes. The regression script is restored to its normal single
+test invocation with emulator defaults; the temporary separate release-Firebase
+notification invocation described above is no longer used. No tests were skipped.
+
+Four native guest-diary and notification journeys passed in the isolated checkout
+on the dedicated simulator. Earlier native Watch Plan composer coverage passed
+eight journeys. Fastlane passed 22 tests/123 assertions and the iOS entry-point
+guard passed. These results do not certify the concurrently produced signed
+release binary; signed artifact/device smoke validation remains. No deployment
+or store submission was performed.
+
+Root causes, resolutions and evidence:
+`output/release-readiness-2026-10-31/fix-report.md`. The original 148-case discovery
+inventory is retained separately from the final passing logs.
+
+
+## Rewatch reflections — 3 November 2026
+
+Then & now adds an optional private step after the full watch form commits.
+Focused validation: 30 Flutter checks, two backend owner/migration checks and
+TypeScript/targeted Dart analysis passed. The shared native/widget journey in
+`patrol_test/support/companion_review_journey.dart` uses actual movie detail
+logging, companion selection, cinema, diary note, private reflection API and
+reopened history against isolated fictional HTTP fixtures. It asserts one watch
+write, separate reflection text, unchanged earlier rating/note, and no published
+review. `patrol_test/rewatch_reflection_test.dart` passed 1/1 on the dedicated
+Flixie Profile Patrol simulator; result `build/ios_results_1793747137120.xcresult`.
+These are fixture/native UI checks, not live production API/database checks.
+The additive migration was tested with PGlite; local fixture preflight passed,
+but the local database has pre-existing migration drift so no bulk migration or
+seed was applied. See `docs/rewatch-reflections.md` for rollout and preview.
+
+7 November follow-up — full local app screenshots requested and captured.
+`tool/run_watch_soon_local.dart` launches the normal main app (no mocked API
+transport) against localhost, signing into fictional dev_watch_soon using the
+local Firebase Auth emulator. The guarded backend
+`scripts/seed-dev-watch-soon-auth.ts` now supplies that local login separately
+from the database seed. Watchlist and Home screenshots are native iPhone
+simulator captures at `design/watch-soon-2026-11-07/local-simulator/watchlist.png`
+and `home.png`; both show database-backed Alien priority, with The Odyssey also
+in Watchlist. Optional analytics was declined only in this dedicated preview.
+Missing local Auth/Storage services were restarted while existing Firestore
+remained running. Full initial build also compiled an unneeded Intel simulator
+architecture; ARM-only XCODE_XCCONFIG_FILE avoided the remaining duplicate work.
+The dedicated screenshot simulator remains open on Home. This follow-up changes
+only local preview tooling/fixture setup; no release or production write.
+
+## Saved-film Watchlist shortcuts — 7 November 2026
+
+Implemented compact counted filters for New on your services (seven days), New
+cinema releases (28 days, regional theatrical dates), and On your services.
+Checks are on demand in batches of four. Provider history starts with a quiet
+baseline, resets after preference/context changes, and requires distinct source
+snapshots before confirming an arrival. Existing metadata caching can delay
+discovery; this is not a historical backfill or a scheduled scanner.
+
+Focused Flutter validation passed 53 tests, with additional screen-state checks
+passing separately. The shared shortcut journey covers normal phones, narrow
+phones at 2x text scale, and tablets. Ten backend policy/route/cache tests and
+TypeScript typechecking passed, alongside targeted Dart analysis.
+
+Native shortcut filtering passed 1/1 on the dedicated Flixie Profile Patrol
+iPhone simulator: `build/ios_results_1794060835320.xcresult` (receipt verified).
+The existing 400-title paging journey passed in the earlier combined run,
+`build/ios_results_1794059877857.xcresult`. That combined run's shortcut test
+failed, as did isolated receipts `1794060196625` and `1794060527491`: matcher
+assertions inside an asynchronous HTTP fixture conflicted with guarded native
+pumps. Fixtures now record requests and assert them in the test body; request,
+filter, and saved-collection assertions remain intact. Earlier receipts are
+retained rather than replaced.
+
+The guarded local migration and fictional fixture were applied locally only.
+The real local API checked five saved films: two on selected services, one new
+service arrival, and one recent cinema release; zero notifications were created
+with notification opt-in off. Alien's arrival history is explicitly synthetic;
+Wildwood's UK theatrical date was verified from regional source data.
+Actual native local-app capture:
+`design/watchlist-updates-2026-11-07/watchlist-local.png`.
+
+No full regression run, production migration, deployment, or store upload was
+performed. The local preview remains available; unrelated background local-app
+database errors are not certified by these focused feature checks.
+
+### Watch Plan logging and Home follow-up — 8 November 2026
+
+The frozen build 163 candidate passes 59 focused app cases covering early
+logging for flexible/date/timed plans, editable shared actual dates, unknown and
+separate dates, retained drafts after save errors, safe post-save refresh failure,
+exact owned-entry review links, review retry/editing, solo location choices,
+poster stacks, Home's three-card/total-count behaviour, avatar borders, account
+guards and existing hub/detail routes. Responsive cases cover small/large phones,
+tablet, landscape and increased text scaling. Scoped static analysis, the iOS
+release guard and 22 Fastlane tests (123 assertions) pass. The full app regression
+suite was not run.
+
+Two native Patrol journeys pass on dedicated devices: iPhone logging an early
+watch with rating/recommendation, writing a linked spoiler review, retrying a
+rejected review and retaining exactly one watch entry; and iPad opening the Home
+carousel/See all, adding a second film to the poster stack, and choosing solo
+At home without shared-viewing or host controls. Successful receipts are
+`/private/tmp/flixie-testflight-161/build/ios_results_1794163731460.xcresult`
+and `build/ios_results_1794164414329.xcresult`. Earlier failed native runs are
+retained; the review fixture needed explicit UTF-8 JSON headers so its intended
+API rejection reached the app. Assertions were preserved.
+
+Backend build/type checking and all 963 tests pass. Guarded fictional real
+local HTTP/SQL journeys verify early logs, first actual-date projection, separate
+personal dates, attendance/prompt exclusions and no writes to another person's
+diary. Rerunnable local fixtures add early-watched and separately-watched plans.
+No production fixtures or synthetic real-account notifications were sent.
+Release evidence lives under `build/releases/ios/2.0.10-163/` and
+`build/releases/backend/2026-11-08-watch-plan-logging/`.
+## Save/log return journey (11 November 2026)
+
+Focused checks live in `watchlist_save_feedback_test.dart`,
+`watch_log_feedback_test.dart`, `home_personal_section_test.dart`,
+`home_controller_test.dart`, `latest_diary_entry_test.dart`, and
+`watch_soon_test.dart` under their owning feature test paths. They cover once-only
+guidance after persistence, restart/account isolation, optional priority/retry,
+actual and unknown dates, nullable diary refresh, stale response rejection, and
+phone/tablet/landscape layouts at normal and doubled text sizes.
+
+The fictional offline native journey is `patrol_test/film_guidance_test.dart`,
+sharing `test/support/film_guidance_journey.dart` with the focused widget journey.
+Run on a dedicated simulator with
+`scripts/test-patrol.sh -d <test-device> --target patrol_test/film_guidance_test.dart`.
+Patrol reinstalls its app. The journey checks confirmed-result presentation and
+navigation with fictional data; it is not a production API end-to-end test.
+
+`flutter test test/features/home/return_journey_capture_test.dart` renders genuine
+widgets to `output/ui/return-journey/` for visual review. These are review captures,
+not golden baselines. Preview annotations for diary/log states live in
+`return_journey_previews.dart`; no API or account writes occur in those previews.
+
+For manual local API testing, backend scripts `seed-dev-return-journey.ts` and
+`seed-dev-return-journey-auth.ts` use the existing local-database and emulator
+guards. First run the database script with `--dry-run`; then run it without that
+flag and run the Auth script with the established `.env.local` development setup.
+Fixture login: `dev_return_journey@example.invalid`, password `FlixieLocal1!`,
+local emulator only. The fixed fictional account has Alien logged on 3 April 2026
+and The Odyssey/Spider-Man saved. Scripts preserve existing fixture edits.
+The existing `dev_watch_soon` fixture covers multiple explicit priorities.
+
+Verification for this change: 126 focused app checks, four Flutter review captures,
+two backend preview cases, scoped Dart analysis and backend type checking passed.
+The new isolated iPhone Patrol journey passed. No full regression suite or golden
+baseline regeneration was run. All simulators were then shut down at the user's
+request. No development app was connected for hot reload; native validation used
+a rebuilt test app. Local database fixtures were seeded successfully. Auth fixture
+setup was attempted but the local emulator on 127.0.0.1:9099 was off; run its guarded
+script after starting the normal local emulator. Nothing was deployed.
+
+Manual testing follow-up, 11 November: restarted the local Firebase emulator stack,
+completed the fictional Auth fixture and opened the full current app on
+`Flixie Screenshots iPhone Current` (`D985FE77-51C0-43B7-A0E8-8D22B42BEDEC`).
+`scripts/run-local.sh -t tool/run_return_journey_local.dart -d <simulator>` uses a
+debug-only, localhost/emulator-guarded launcher to select this existing test
+account. Home was visually verified with the real seeded Alien entry, its
+3 April date, score and note, followed by the picker and saved Spider-Man/Odyssey
+posters. First-save/log introductions were left untouched for the user to try.
+The app and local emulators remain running for this manual session. No cloud
+deployment or production data writes occurred.
+
+
+Home available-now highlights (11 November 2026): run focused
+`home_watchlist_selection_test.dart`, `home_watchlist_controller_test.dart`,
+`home_watchlist_rail_test.dart` and `home_personal_section_test.dart` under
+`test/features/home/`. Coverage includes regional release weighting, explicit
+service inclusion, free/rental/purchase labels, upcoming/preorder exclusion,
+stale context, bounded concurrency/timeouts, refresh, routing, accessibility
+text, phone/tablet/landscape and stable loading height. Native illustrative
+preview: `flutter run -t tool/preview_home_watch_now.dart -d <simulator>`;
+its dated offers are fictional and confined to this entrypoint. The everyday
+local account can instead use real metadata: in FlixieBE run
+`NODE_ENV=development node -r ts-node/register scripts/seed-dev-home-watch-now.ts`
+(after the return-journey seed). `--dry-run` checks identity/catalogue without
+writes. The script refuses remote databases and other identities; reruns retain
+existing saves, removals, viewing history and service preferences.
+
+
+Home card polish and confirmed service-only scope (12 November 2026):
+`home_watchlist_rail_test.dart` now covers horizontal browsing to the last card
+and paid-only results offering See all without unqualified Home cards.
+`home_watchlist_selection_test.dart` confirms paid-only and unselected services
+(including unselected free offers) are excluded. Selected free offers remain
+eligible. Guidance fixtures explicitly select their included service. The native
+preview uses illustrative selected Netflix/Apple TV offers and a cinema example;
+earlier rent/buy screenshots are superseded. Final scope/source evidence is in
+`build/releases/ios/2.0.11-168/` and `output/home-watchlist-cards-2026-11-12/`.
+
+Compact split Trending (12 November 2026): run
+`test/features/home/compact_trending_carousel_test.dart` together with
+`home_composition_journey_test.dart`, `trending_carousel_test.dart` and
+`home_hero_card_test.dart` in that folder. Coverage includes narrow, large-phone,
+tablet, landscape, light and large-text layouts; full poster fitting; one- and
+two-card paging; dates without weekdays; save/trailer/detail callbacks; disabled
+pending saves; retries; deduplicated watchlist/favourite states; own badge borders;
+safe people sheets with separators only between rows; and account invalidation.
+The shared Home journey additionally opens/closes the real friends sheet before
+watchlist, film-detail and picker navigation. Its dedicated native run passed:
+`scripts/test-patrol.sh -d B49E1266-AB60-400F-B213-8AB3365CA331 -t patrol_test/home_composition_test.dart`.
+42 focused widget/journey/render cases pass across final runs and scoped analysis
+is clean. Existing cinema/full-source renderers remain covered by their focused
+carousel checks. Visual artifacts and logs: `output/compact-trending-2026-11-12/`;
+`tool/compact_trending_render_test.dart` renders only new review artifacts, without
+regenerating visual-golden baselines. Interactive offline Flutter previews live in
+`compact_trending_previews.dart` under Home's presentation widgets. The real local
+development iPhone also shows the updated split card and date.
+
+Fictional database examples: after the return-journey and Home-composition seeds,
+run `NODE_ENV=development node -r ts-node/register scripts/seed-dev-home-trending.ts`
+in FlixieBE (first append `--dry-run` to check). It refuses non-local targets and
+identity collisions, retains existing fixture edits and real-user activity, and
+adds Jo watchlist-only, Robin favourite-only and Alex with both for Alien. Both
+repeat runs and the real local membership service were verified. No production
+data or backend deployment is involved.
+
+
+People first Home activity: focused coverage lives in
+`test/features/home/home_people_activity_test.dart` (all activity enum types,
+responsive layouts, rating privacy and spoiler-safe excerpts),
+`home_people_journey_test.dart` (review reveal, profile, list and plan navigation),
+`test/profile_avatar_size_test.dart`, and the existing friend/community section
+checks. The shared review journey also runs natively with
+`scripts/test-patrol.sh -d <dedicated-device> -t patrol_test/home_people_activity_test.dart`.
+The native journey uses fictional identity and mocked API I/O; it never seeds
+or signs into a live account.
+
+## Search/Profile loading and tablet activity — 24 November 2026
+
+Six new `test/app/router/library_readiness_test.dart` checks pass against the
+production router with a held fictional library: immediate search submission,
+visible badged identity and independent Profile tabs, hydrated Taste reveal,
+inline failure/retry, navigation back to Search, narrow/landscape/tablet layouts
+and doubled text. Three `test/features/home/home_community_tablet_test.dart`
+checks pass for equal-height mixed rating/review cells, aligned action rows,
+visible section/column separators, spoiler withholding, existing links and large
+text stacking without a trailing list divider. Existing Profile screen/controller,
+auth recovery, lazy Stats/combined activity, Home preview and Home-to-games spacing
+checks also passed. Old Profile fixtures explicitly model hydrated collections;
+their user snapshots retain identity through notification-only updates.
+
+Inspected light/dark widget renders in
+`design/qa/library-readiness-2026-11-24/`. These use fictional activity and poster
+placeholders, not live iPad captures. Both running local iPhone apps were hot
+reloaded with no runtime errors. The iPad simulator was closed before attachment,
+so a native post-change iPad capture is not claimed. No full regression suite,
+golden regeneration, real account write or deployment was run for this change.
+
+Native follow-up: after simulator controls recovered, Search and own Profile
+were opened and visually checked on Flixie Profile Patrol. The temporary system
+Open prompt was cleared. Profile retained its actual avatar badge border and
+header, and Search showed its input/modes normally. Deliberately pending library
+behaviour remains covered by the fictional held-request tests, not that already
+hydrated native session. No account action was submitted.
+
+## Home activity spacing — 28 November 2026
+
+Reduced the shared activity preview's vertical padding from 8 to 4 logical
+pixels, content/action gap from 16 to 8, and Friends/Around Flixie between-entry
+separator extent from 24 to 16. Stacked repeated entries save 24 logical pixels
+without changing typography, 72×108 full artwork, 40-pixel avatar images or
+44-pixel minimum controls. Tablet pairs retain equal heights and aligned actions.
+
+All **80 focused checks** pass across activity spacing, action layout, activity
+types/privacy/spoilers, the games boundary, tablet layout and reaction journeys.
+The new spacing fixture renders both actual Home sections with fictional Robin,
+read-only mocked activity-state responses and placeholder portraits at 320, 402,
+430, 844 and 820 widths, including doubled text and light/dark appearances.
+Scoped analysis is clean. The initial run exposed an existing tablet assertion
+that still expected internal action-row dividers; it now explicitly asserts no
+internal or final divider and verifies the between-post separator's position.
+
+Reviewed responsive widget captures in `design/qa/activity-spacing-2026-11-28/`;
+these are isolated Flutter renders, not physical-device captures. The first
+capture pass omitted the theme surface behind transparent entries; the fixture
+now paints that surface and includes signed-in reaction controls. No golden was
+updated. No running debug app was available for refresh. No full regression
+suite, account write or TestFlight upload was performed.
+
+Release follow-up: the user then requested TestFlight delivery. **2.0.12 (184)**
+is independently verified VALID / IN_BETA_TESTING at 15:46:23 UTC on 28 November.
+All 125 focused checks on the isolated 183-plus-Search/spacing candidate pass,
+along with strict scoped analysis and release guards. The signed source differs
+from 183 in only four runtime files; all 3,729 inputs remained unchanged through
+signing/upload. Source, symbols, IPA and Apple receipts are preserved in
+`build/releases/ios/2.0.12-184/`. No full regression or new native journey was run.
+
+## F projection splash — 8 December 2026
+
+User approved the upright, small-to-large F and continuous projection light,
+followed by the existing wordmark beneath. Focused startup verification passes:
+69 distinct checks across the main 67-case run, the added mid-intro Reduce Motion
+case and the real-router projection journey. Follow-up shared-fixture/component
+run: 23 passed (overlapping coverage, not 23 additional checks). Analyzer reports
+no errors for the runtime, generator, fixture and changed test targets. Native
+storyboard/Android XML parses. No full regression suite or golden update.
+
+The intentional `tool/render_projection_launch_test.dart` export passes; a pixel
+regression compares the iOS 88-point F with the first full-screen Flutter frame.
+Small/large phone, tablet, landscape and doubled text are covered. Recovery pins
+Retry/offline browsing; the compact error layout reflows below 650 points.
+Cold/direct routing, one-time behavior, background pause and reduced motion are
+checked. The production router fixture verifies Home remains independently usable
+with held library, trending, recommendations and plan reads.
+
+Initial native attempts exposed fixture assumptions: empty taste starts on
+Trending, and the tablet navigation has an additional wordmark outside Home's
+AppBar. The journey now explicitly selects For you and scopes the header check
+to its AppBar. It holds recommendations until released and uses bounded frame
+pumps so debug frame round-trips do not consume the library request's real
+ten-second deadline. The live frame policy remains enabled during Patrol
+discovery, switches to controlled pumping inside the test, and is restored on
+teardown. Loading/ready, rail-height and navigation assertions remain intact.
+
+### Home check and native follow-up — completed
+
+The shared fixture's `GET /watchlists` response was an array, while Home expects
+an object containing `movieWatchlistWithWatchedStatus` and
+`showWatchlistWithWatchedStatus`. It now returns that contract from the fictional
+user's data. The production-router check covers phone and tablet sizes on both
+iOS and Android themes, requires a reachable For you control, checks loading to
+ready, and rejects Home/plan error banners. Account writes remain forbidden.
+
+All **38 focused checks pass** across projection widgets, projection routing,
+startup handoff, Continue Watching placement, Home plan context, recommendation
+actions and Watchlist opening. Scoped Dart analysis and `bash -n
+scripts/test-patrol.sh` pass. These checks overlap the earlier startup run;
+their counts are not additive.
+
+The same `patrol_test/startup_handoff_test.dart` journey now passes natively:
+
+| Dedicated test device | Result | Saved receipt |
+| --- | --- | --- |
+| iPhone simulator, iOS 27.0 | 1 passed, 0 failures | `iphone-home-final-direct.xcresult` |
+| iPad simulator, iOS 26.5 | 1 passed, 0 failures | `ipad-home-final-direct.xcresult` |
+| Android emulator, API 37.1 | 1 passed, 0 failures | `android-standard/` |
+
+Each verifies intro removal, Home use with held independent reads, recommendation
+loading and completion, stable saved-film rail height during hydration, Alien's
+appearance, no error banners, and Search-to-Home navigation without replaying the
+splash. Requests are fictional, mocked and read-only. Controlled test pumping
+verifies behavior; it is not a frame-rate or startup-speed benchmark.
+
+The standard Android wrapper now scopes instrumentation to Patrol's
+`com.flixie.app.MainActivityTest`, preserving explicit caller filters. A mixed
+instrumentation attempt had also invoked the separate native auth-session test
+without its required phase arguments; that test retains its dedicated
+`scripts/test-android-auth-session.sh` runner and unchanged assertions. The final
+ordinary command passes without an external class-filter override:
+
+```sh
+scripts/test-patrol.sh -d emulator-5554 --target patrol_test/startup_handoff_test.dart --no-label
+```
+
+The existing Android AVD lacked installation space. The final run uses a separate
+`Flixie_Startup_20261208` AVD with an 8 GB data partition; the existing AVD is
+preserved. Earlier iOS attempts stalled before the test body. Restarting the
+unresponsive Device Hub process and launching its executable directly recovered
+the runner connection. Both final iOS runs use the rebuilt simulator bundle with
+`xcodebuild test-without-building`, explicit destinations and parallel testing
+disabled. Only dedicated simulators/emulators were used; no physical phone was
+reinstalled.
+
+Evidence: `build/verification/projection-splash-2026-12-08/`, focused logs under
+`/tmp/flixie-projection-*.log`. `iphone-cold-launch.mp4` confirms the small native
+F appears during the OS opening animation, before Flutter. The reviewed
+`iphone-final-animation.mp4` and overview capture also show the upright growth,
+projected wordmark and retained final composition inside Patrol. These debug
+recordings provide visual evidence; the successful native journeys above supply
+the completed behavior checks. The focused follow-up log is
+`home-fixture-final-checks.log`, scoped analysis is `home-verified-analysis.log`,
+and the final native logs and receipts are saved in the same evidence directory.
+Earlier failures remain recorded separately and are superseded by those final
+passes. No full regression suite, golden update or TestFlight upload was run.
+
+
+## Home first-card loading — 13 December 2026
+
+`test/features/home/home_first_cards_test.dart` and
+`support/home_first_cards_journey.dart` exercise real Home with fictional HTTP
+responses: the daily summary and fresh first Continue Watching card render while
+full progress and optional details are held. The Watched action is enabled,
+partial progress has no complete-list count, and releasing the background reads
+restores access to the whole collection. Phone/tablet (2x text) share this
+journey with `patrol_test/home_first_cards_test.dart`; run it on a dedicated
+simulator using `scripts/test-patrol.sh -d <device> -t
+patrol_test/home_first_cards_test.dart`. Fixtures forbid writes and reset caches;
+no production seed is required.
+
+121 focused candidate checks pass, with 1,061 backend checks. The unchanged
+Home compact-friend-read assertion in `home_subscriptions_test.dart` also fails
+against released build 201; its existing failure is retained in the evidence.
+Patrol rejects `/` inside test descriptions: the first native attempt discovered
+zero tests and does not count as success. The corrected native journey passes (one test, zero failures/skips); build
+202 is VALID/IN_BETA_TESTING with internal-group access confirmed. Its receipt
+and complete release checks live in `build/verification/home-first-cards-20261213/`
+and `build/releases/ios/2.0.25-202/`.

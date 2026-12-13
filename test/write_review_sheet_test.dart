@@ -1,6 +1,6 @@
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
+import 'package:flixie_app/features/movies/presentation/widgets/review/review_rating_tiles.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/write_review_sheet.dart';
@@ -18,12 +18,12 @@ void main() {
                 movieId: 1, userId: 'user-1', onSubmitted: (_) {}))));
     expect(find.text('5 / 10'), findsNothing);
     expect(
-        tester.widgetList<FlixiePill>(find.byType(FlixiePill)).where((p) =>
-            p.selected && int.tryParse((p.label as Text).data ?? '') != null),
-        isEmpty);
+        tester.widget<ReviewRatingTiles>(find.byType(ReviewRatingTiles)).rating,
+        isNull);
     expect(tester.widget<ElevatedButton>(find.byType(ElevatedButton)).onPressed,
         isNull);
     await tester.ensureVisible(find.text('8'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('8'));
     await tester.pump();
     expect(find.text('8 / 10'), findsOneWidget);
@@ -55,20 +55,11 @@ void main() {
     await tester.ensureVisible(find.text('Change rating'));
     await tester.tap(find.text('Change rating'));
     await tester.pumpAndSettle();
-    final selectedRatings = tester
-        .widgetList<FlixiePill>(find.byType(FlixiePill))
-        .where((chip) =>
-            chip.selected &&
-            int.tryParse((chip.label as Text).data ?? '') != null)
-        .toList();
-    expect(selectedRatings, hasLength(1));
-    expect((selectedRatings.single.label as Text).data, '9');
     expect(
-        tester
-            .widget<FlixiePill>(find.widgetWithText(FlixiePill, 'Recommend'))
-            .selected,
-        isFalse);
-    expect(find.byIcon(Icons.star_rounded), findsNWidgets(10));
+        tester.widget<ReviewRatingTiles>(find.byType(ReviewRatingTiles)).rating,
+        9);
+    expect(tester.widgetList<Switch>(find.byType(Switch)).first.value, isFalse);
+    expect(find.byIcon(Icons.star_rounded), findsOneWidget);
   });
 
   testWidgets('supports the same review flow for a TV show', (tester) async {
@@ -90,7 +81,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Dear TV diary…'), findsOneWidget);
+    expect(find.text('Write your review'), findsOneWidget);
     expect(find.text('8 / 10'), findsOneWidget);
     expect(find.text('Recommend'), findsOneWidget);
     expect(find.text('What made this one memorable?'), findsOneWidget);

@@ -1,5 +1,7 @@
 import 'package:flixie_app/features/pip/presentation/widgets/pip_companion.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'ios_glass_navigation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -12,12 +14,12 @@ const flixieTabletNavigationBreakpoint = 1000.0;
 const flixieDestinationPaths = [
   '/',
   '/search',
-  '/plans',
+  '/watchlist',
   '/social',
   '/profile'
 ];
 
-/// Tablet counterpart of the retained phone tabs, plus a library shortcut.
+/// Tablet counterpart of the retained phone tabs.
 class FlixieTabletNavigation extends StatelessWidget {
   const FlixieTabletNavigation({
     super.key,
@@ -56,34 +58,23 @@ class FlixieTabletNavigation extends StatelessWidget {
                     context,
                     label: [
                       'Home',
-                      'Discover',
-                      'Plans',
+                      'Search',
+                      'Watchlist',
                       'Social',
                       guest ? 'You' : 'Profile'
                     ][index],
                     icon: [
                       Icons.home_outlined,
-                      Icons.explore_outlined,
-                      Icons.event_outlined,
+                      Icons.search,
+                      Icons.bookmark_outline,
                       Icons.people_outline,
                       Icons.person_outline
                     ][index],
-                    selected: !watchlistSelected && selectedIndex == index,
+                    selected: (watchlistSelected && index == 2) ||
+                        (!watchlistSelected && selectedIndex == index),
                     unread: index == 3 ? unreadMessages : 0,
-                    onTap: () => onSelected(index),
+                    onTap: () => index == 2 ? onWatchlist() : onSelected(index),
                   ),
-                if (!guest) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    child:
-                        Divider(height: 1, color: context.colors.tabBarBorder),
-                  ),
-                  _destination(context,
-                      label: 'Watchlist',
-                      icon: Icons.bookmark_outline,
-                      selected: watchlistSelected,
-                      onTap: onWatchlist),
-                ],
               ],
             ),
           ),
@@ -130,12 +121,17 @@ class FlixieTabletNavigation extends StatelessWidget {
       );
 }
 
-/// Root detail routes keep tablet navigation while retaining phone back routes.
+/// Root detail routes retain back navigation, with a tablet sidebar and an
+/// optional compact native iOS bar for movie/show pages.
 class FlixieTabletRouteFrame extends StatefulWidget {
   const FlixieTabletRouteFrame(
-      {super.key, required this.child, this.watchlist = false});
+      {super.key,
+      required this.child,
+      this.watchlist = false,
+      this.titleNavigation = false});
   final Widget child;
   final bool watchlist;
+  final bool titleNavigation;
 
   @override
   State<FlixieTabletRouteFrame> createState() => _FlixieTabletRouteFrameState();
@@ -143,13 +139,47 @@ class FlixieTabletRouteFrame extends StatefulWidget {
 
 class _FlixieTabletRouteFrameState extends State<FlixieTabletRouteFrame> {
   final _contentKey = GlobalKey();
+  final _glassScroll = GlassNavigationScrollController();
+
+  @override
+  void dispose() {
+    _glassScroll.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) =>
       LayoutBuilder(builder: (context, constraints) {
         final content = KeyedSubtree(key: _contentKey, child: widget.child);
         if (constraints.maxWidth < flixieTabletNavigationBreakpoint) {
-          return content;
+          if (!widget.titleNavigation ||
+              kIsWeb ||
+              defaultTargetPlatform != TargetPlatform.iOS) {
+            return content;
+          }
+          final guest =
+              context.select<AuthProvider, bool>((auth) => auth.dbUser == null);
+          final branches = guest ? const [0, 1, 4] : const [0, 1, 2, 3, 4];
+          return Scaffold(
+            backgroundColor: context.colors.background,
+            extendBody: true,
+            body: NotificationListener<ScrollNotification>(
+              onNotification: _glassScroll.handleNotification,
+              child: content,
+            ),
+            bottomNavigationBar: ValueListenableBuilder<bool>(
+              valueListenable: _glassScroll,
+              builder: (context, compact, _) => IosGlassNavigation(
+                selectedIndex: -1,
+                compact: compact,
+                guest: guest,
+                unread: context.watch<ChatUnreadController?>()?.total ?? 0,
+                onSelected: (index) =>
+                    context.go(flixieDestinationPaths[branches[index]]),
+                fallback: const SizedBox.shrink(),
+              ),
+            ),
+          );
         }
         return ColoredBox(
           color: context.colors.background,
@@ -163,7 +193,7 @@ class _FlixieTabletRouteFrameState extends State<FlixieTabletRouteFrame> {
                   context.watch<ChatUnreadController?>()?.total ?? 0,
               onSelected: (index) => context.go(flixieDestinationPaths[index]),
               onWatchlist: () {
-                if (!widget.watchlist) context.push('/watchlist');
+                if (!widget.watchlist) context.go('/watchlist');
               },
             ),
             Expanded(

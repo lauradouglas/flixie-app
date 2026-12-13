@@ -1,3 +1,5 @@
+import '../home_release_date.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import '../models/home_image_urls.dart';
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
@@ -28,9 +30,11 @@ class HomeHeroCard extends StatelessWidget {
       required this.onTrailer,
       required this.onFriendsRetry,
       this.showFriendActivity = true,
-      this.contentSized = false});
+      this.contentSized = false,
+      this.showDescription = false});
   final bool showFriendActivity;
   final bool contentSized;
+  final bool showDescription;
   final MovieShort movie;
   final double posterHeight;
   final bool inWatchlist,
@@ -74,6 +78,9 @@ class HomeHeroCard extends StatelessWidget {
                                 ImageFilter.blur(sigmaX: 18, sigmaY: 18),
                             child: CachedNetworkImage(
                               imageUrl: posterUrl,
+                              fadeInDuration: const Duration(milliseconds: 180),
+                              placeholder: (_, __) =>
+                                  const SkeletonBox(borderRadius: 0),
                               fit: BoxFit.cover,
                               color: Colors.black.withValues(alpha: .38),
                               colorBlendMode: BlendMode.darken,
@@ -89,6 +96,10 @@ class HomeHeroCard extends StatelessWidget {
                               aspectRatio: 2 / 3,
                               child: CachedNetworkImage(
                                 imageUrl: posterUrl,
+                                fadeInDuration:
+                                    const Duration(milliseconds: 180),
+                                placeholder: (_, __) =>
+                                    const SkeletonBox(borderRadius: 0),
                                 fit: BoxFit.contain,
                                 alignment: Alignment.center,
                                 errorWidget: (_, __, ___) =>
@@ -150,7 +161,7 @@ class HomeHeroCard extends StatelessWidget {
                               if ((movie.releaseDate ?? '').isNotEmpty) ...[
                                 const SizedBox(height: 4),
                                 Text(
-                                  _formatHeroDate(movie.releaseDate!),
+                                  formatHomeReleaseDate(movie.releaseDate!),
                                   style: TextStyle(
                                     color: context.colors.medium,
                                     fontSize: 12,
@@ -177,7 +188,8 @@ class HomeHeroCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if ((movie.overview ?? '').isNotEmpty) ...[
+                    if (showDescription &&
+                        (movie.overview ?? '').isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Text(
                         movie.overview!,
@@ -302,26 +314,6 @@ class HomeHeroCard extends StatelessWidget {
       ),
     );
   }
-}
-
-String _formatHeroDate(String raw) {
-  final date = DateTime.tryParse(raw);
-  if (date == null) return raw;
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return '${date.day} ${months[date.month - 1]} ${date.year}';
 }
 
 class _FriendInteractionAvatarStack extends StatelessWidget {
@@ -498,7 +490,7 @@ class HomeFriendActivityFooter extends StatelessWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  'No friends have saved or favourited this yet',
+                  context.l10n.noFriendsHaveSavedOrFavouritedThisYet,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

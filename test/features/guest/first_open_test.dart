@@ -4,21 +4,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/app/router/router.dart';
+import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/guest/data/first_open_store.dart';
-import 'package:flixie_app/features/guest/presentation/guest_home_screen.dart';
+import 'package:flixie_app/features/discovery/presentation/pages/first_open_intro_screen.dart';
 import 'guest_router_test.dart';
 import '../movies/movie_detail_action_flow_test.dart' show ActionAnalytics;
+import '../../app/router/watch_invite_startup_test.dart' show InviteAuth;
 
 void main() {
   for (final (label, destination) in [
-    ('Already a member? Sign in', '/auth/login'),
+    ('Sign in', '/auth/login'),
     ('Create account', '/auth/signup'),
   ]) {
     testWidgets('$label preserves welcome beneath auth and Back returns to it',
         (tester) async {
       final router = GoRouter(initialLocation: '/welcome', routes: [
         GoRoute(
-            path: '/welcome', builder: (_, __) => const GuestWelcomeScreen()),
+            path: '/welcome', builder: (_, __) => const FirstOpenIntroScreen()),
         GoRoute(
             path: destination,
             builder: (context, _) => Scaffold(
@@ -35,7 +37,7 @@ void main() {
       expect(router.canPop(), isTrue);
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
-      expect(find.text('Explore Flixie'), findsOneWidget);
+      expect(find.text('What shall\nwe watch?'), findsOneWidget);
       expect(router.routeInformationProvider.value.uri.path, '/welcome');
       await tester.pumpWidget(const SizedBox());
       router.dispose();
@@ -55,19 +57,33 @@ void main() {
       context = c;
       return const SizedBox();
     })));
-    for (final expected in ['/', '/']) {
+    Future<String> parseLaunch() async {
+      await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+        context = c;
+        return const SizedBox();
+      })));
       final router = buildRouter(auth, analytics, GuestReferrals());
       router.go('/');
       final match = await router.routeInformationParser
           .parseRouteInformationWithDependencies(
               router.routeInformationProvider.value, context);
-      expect(match.uri.path, expected);
       router.dispose();
+      return match.uri.path;
     }
+
+    expect(await parseLaunch(), '/welcome');
+    expect(
+        (await SharedPreferences.getInstance())
+            .getBool(FirstOpenStore.welcomeSeenKey),
+        isNot(true),
+        reason: 'A route decision alone has not displayed the welcome');
+    await tester.pumpWidget(const MaterialApp(home: FirstOpenIntroScreen()));
+    await tester.pumpAndSettle();
     expect(
         (await SharedPreferences.getInstance())
             .getBool(FirstOpenStore.welcomeSeenKey),
         isTrue);
+    expect(await parseLaunch(), '/');
     auth.dispose();
     analytics.dispose();
   });
@@ -87,6 +103,38 @@ void main() {
             router.routeInformationProvider.value, context);
     expect(match.uri.path, '/why-flixie');
     expect(GuestAccess.awaitingAccount, isFalse);
+    router.dispose();
+    auth.dispose();
+    analytics.dispose();
+  });
+  testWidgets('restored members and later sign-out do not restart the intro',
+      (tester) async {
+    final auth = InviteAuth()
+      ..current = AuthStatus.authenticated
+      ..setup = true;
+    final analytics = ActionAnalytics();
+    late BuildContext context;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+      context = c;
+      return const SizedBox();
+    })));
+    final router = buildRouter(auth, analytics, GuestReferrals());
+    Future<String> parse() async {
+      router.go('/');
+      return (await router.routeInformationParser
+              .parseRouteInformationWithDependencies(
+                  router.routeInformationProvider.value, context))
+          .uri
+          .path;
+    }
+
+    expect(await parse(), '/');
+    auth.current = AuthStatus.unauthenticated;
+    expect(await parse(), '/');
+    expect(
+        (await SharedPreferences.getInstance())
+            .getBool(FirstOpenStore.welcomeSeenKey),
+        true);
     router.dispose();
     auth.dispose();
     analytics.dispose();
@@ -118,11 +166,11 @@ void main() {
       await tester.pumpWidget(const MaterialApp(
           home: MediaQuery(
         data: MediaQueryData(textScaler: TextScaler.linear(2)),
-        child: GuestWelcomeScreen(),
+        child: FirstOpenIntroScreen(),
       )));
-      await tester.ensureVisible(find.text('Already a member? Sign in'));
+      await tester.ensureVisible(find.text('Sign in'));
       await tester.pump();
-      expect(find.text('Explore Flixie'), findsOneWidget);
+      expect(find.text('What shall\nwe watch?'), findsOneWidget);
       expect(find.text('Create account'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/reviews/app_review_service.dart';
 import 'dart:async';
 import '../../taste/data/taste_setup_store.dart';
@@ -6,6 +7,10 @@ import 'widgets/title_rating_editor.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import 'controllers/show_detail_controller.dart';
+import 'controllers/season_ratings_controller.dart';
+import '../data/season_rating_reminder_store.dart';
+import '../models/season_rating.dart';
+import 'widgets/season_rating_sheet.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/favourite_ranking_sheet.dart';
 import 'package:flixie_app/features/sharing/models/share_card_data.dart';
 import 'package:flixie_app/features/sharing/presentation/share_card_sheet.dart';
@@ -37,6 +42,76 @@ class ShowDetailActionFlow {
   final int _generation;
   final String? _viewer;
   bool get mounted => context.mounted && _data.owns(_generation, _viewer);
+
+  Future<void> showSeasonRatingSheet(
+      SeasonRatingsController ratings, SeasonRating season) async {
+    if (!await GuestAccess.require(context,
+        title: 'Rate this season',
+        message:
+            'Create an account to rate individual seasons and keep track of your favourites.',
+        path: '/shows/${_data.showId}',
+        mediaTitle: _data.show?.name,
+        mediaPoster: _data.show?.posterPath,
+        intent: 'rate-season',
+        selectedSeasonNumber: season.seasonNumber)) {
+      return;
+    }
+    if (!context.mounted || !mounted) return;
+    BuildContext? activeSheet;
+    ModalRoute<dynamic>? ratingRoute;
+    var removed = false;
+    void closeIfAccountChanged() {
+      if (_data.auth.dbUser?.id != _viewer && activeSheet?.mounted == true) {
+        final route = ratingRoute;
+        if (route != null && route.isActive) {
+          Navigator.of(activeSheet!).removeRoute(route);
+        }
+      }
+    }
+
+    _data.auth.addListener(closeIfAccountChanged);
+    try {
+      final saved = await showModalBottomSheet<bool>(
+          context: context,
+          useRootNavigator: true,
+          useSafeArea: true,
+          isScrollControlled: true,
+          isDismissible: false,
+          enableDrag: false,
+          builder: (sheet) {
+            activeSheet = sheet;
+            ratingRoute = ModalRoute.of(sheet);
+            return SeasonRatingSheet(
+                showTitle: _data.show?.name ?? 'Show',
+                seasonNumber: season.seasonNumber,
+                initialRating: season.userRating,
+                overallRating: _data.userRating,
+                showId: _data.showId,
+                onOverallSaved: (value) {
+                  if (mounted) {
+                    _data.change(() {
+                      _data.userRating = value.score;
+                      _data.userRecommendation = value.recommendation;
+                    });
+                  }
+                },
+                onSave: (value) async {
+                  if (!mounted) throw StateError('Your account changed.');
+                  await ratings.save(season.seasonNumber, value);
+                  removed = value == null;
+                });
+          });
+      if (saved == true && context.mounted && mounted) {
+        ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
+            type: FlixieToastType.success,
+            content: Text(
+                removed ? 'Season rating removed' : 'Season rating saved')));
+      }
+    } finally {
+      _data.auth.removeListener(closeIfAccountChanged);
+    }
+  }
+
   void _tasteReady() {
     if (!mounted) return;
     final id = context.read<AuthProvider>().dbUser?.id;
@@ -150,7 +225,7 @@ class ShowDetailActionFlow {
 
   Future<void> toggleFavorite({bool offerUndo = true}) async {
     if (!await GuestAccess.require(context,
-        title: 'Save your favourites',
+        title: context.l10n.saveYourFavourites,
         path: '/shows/${_data.showId}',
         mediaTitle: _data.show?.name,
         mediaPoster: _data.show?.posterPath,
@@ -212,8 +287,9 @@ class ShowDetailActionFlow {
       final savedState = _data.isFavorite;
       ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
         type: FlixieToastType.success,
-        content: Text(
-            savedState ? 'Added to favourites' : 'Removed from favourites'),
+        content: Text(savedState
+            ? context.l10n.addedToFavourites
+            : context.l10n.removedFromFavourites),
         action: savedState
             ? SnackBarAction(
                 label: 'Rank',
@@ -246,7 +322,7 @@ class ShowDetailActionFlow {
       } else {
         ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
           type: FlixieToastType.error,
-          content: const Text('Couldn’t update your favourites'),
+          content: Text(context.l10n.couldnTUpdateYourFavourites),
           action: SnackBarAction(
               label: 'Retry',
               onPressed: () {
@@ -375,9 +451,12 @@ class ShowDetailActionFlow {
     if (!mounted || _data.updatingSeasonNumbers.contains(seasonNumber)) return;
     if (episodes.any((e) => _data.updatingEpisodeIds.contains(e.id))) return;
     _data.change(() => _data.updatingSeasonNumbers.add(seasonNumber));
+    final analytics = context.read<AnalyticsController?>();
+    final before = _data.show!;
+    final auth = _data.auth;
     final applied = <TvEpisode>[];
     for (final episode in episodes) {
-      if (!context.mounted || !mounted) return;
+      if (!context.mounted || !mounted) break;
       try {
         await ShowService.updateEpisodeProgress(
           userId: userId,
@@ -395,26 +474,41 @@ class ShowDetailActionFlow {
               : null,
         );
         applied.add(episode);
+        if (watched && !undo && !episode.watched && mounted) {
+          unawaited(analytics?.episodeWatched(
+                  showId: showId,
+                  episodeId: episode.id,
+                  seasonNumber: episode.seasonNumber) ??
+              Future<void>.value());
+        }
       } catch (_) {
         // Keep the successful subset so Undo never alters untouched episodes.
       }
     }
-    if (!context.mounted || !mounted) return;
-    _data.change(() {
-      _data.show = _data.show!.withEpisodeProgress({
-        for (final episode in applied)
-          episode.id: episode.withWatched(
-              watched,
-              watched
-                  ? (undo
-                      ? episode.watchedAt
-                      : recordWatchDate
-                          ? DateTime.now()
-                          : null)
-                  : null),
-      });
-      _data.updatingSeasonNumbers.remove(seasonNumber);
+    final confirmed = (mounted ? _data.show! : before).withEpisodeProgress({
+      for (final episode in applied)
+        episode.id: episode.withWatched(
+            watched,
+            watched
+                ? (undo
+                    ? episode.watchedAt
+                    : recordWatchDate
+                        ? DateTime.now()
+                        : null)
+                : null),
     });
+    if (mounted) {
+      _data.change(() {
+        _data.show = confirmed;
+        _data.updatingSeasonNumbers.remove(seasonNumber);
+      });
+    }
+    if (applied.isNotEmpty) {
+      await SeasonRatingReminderStore.shared.observe(userId, before, confirmed,
+          allowNew: watched && !undo && applied.length == episodes.length,
+          isCurrent: () => auth.dbUser?.id == userId);
+    }
+    if (!context.mounted || !mounted) return;
     context.read<AuthProvider>().markActivityChanged();
     _tasteReady();
     final failed = episodes.length - applied.length;
@@ -470,6 +564,8 @@ class ShowDetailActionFlow {
     }
 
     _data.change(() => _data.updatingEpisodeIds.add(episode.id));
+    final before = _data.show!;
+    final auth = _data.auth;
     try {
       await ShowService.updateEpisodeProgress(
         userId: userId,
@@ -482,12 +578,25 @@ class ShowDetailActionFlow {
                 .toIso8601String()
             : null,
       );
+      // Merge acknowledged writes before optional reminder storage. Concurrent
+      // episode saves must see each other's progress when detecting completion.
+      final confirmed = (mounted ? _data.show! : before).withEpisodeProgress({
+        episode.id: episode.withWatched(watched,
+            watched ? (undo ? episode.watchedAt : DateTime.now()) : null)
+      });
+      if (mounted) _data.change(() => _data.show = confirmed);
+      await SeasonRatingReminderStore.shared.observe(userId, before, confirmed,
+          allowNew: watched && !undo,
+          isCurrent: () => auth.dbUser?.id == userId);
       if (!context.mounted || !mounted) return;
+      if (watched && !undo && !episode.watched) {
+        unawaited(context.read<AnalyticsController?>()?.episodeWatched(
+                showId: showId,
+                episodeId: episode.id,
+                seasonNumber: episode.seasonNumber) ??
+            Future<void>.value());
+      }
       HapticFeedback.selectionClick();
-      _data.change(() => _data.show = _data.show!.withEpisodeProgress({
-            episode.id: episode.withWatched(watched,
-                watched ? (undo ? episode.watchedAt : DateTime.now()) : null),
-          }));
       context.read<AuthProvider>().markActivityChanged();
       _tasteReady();
       if (context.mounted && mounted) {
@@ -540,6 +649,7 @@ class ShowDetailActionFlow {
         contentType: 'show',
         contentId: showId,
         source: 'show_detail',
+        recommendationChoice: recommendation,
       );
       final updatedVoteAverage = _parseDouble(response['voteAverage']);
       final updatedVoteCount = _parseInt(response['voteCount']);
@@ -548,7 +658,9 @@ class ShowDetailActionFlow {
       _data.change(() {
         _data.userRating = rating;
         _data.userRecommendation = recommendation;
-        if (updatedVoteAverage != null || updatedVoteCount != null) {
+        if (updatedVoteAverage != null ||
+            updatedVoteCount != null ||
+            response.containsKey('flixieRatingCount')) {
           final current = _data.show!;
           _data.show = TvShow(
             id: current.id,
@@ -560,12 +672,18 @@ class ShowDetailActionFlow {
             backdropPath: current.backdropPath,
             popularity: current.popularity,
             voteAverage: updatedVoteAverage ?? current.voteAverage,
-            tmdbRating: current.tmdbRating,
+            tmdbRating:
+                _parseDouble(response['tmdbRating']) ?? current.tmdbRating,
             imdbRating: current.imdbRating,
             imdbRatingLabel: current.imdbRatingLabel,
             rottenTomatoRatingLabel: current.rottenTomatoRatingLabel,
             metascoreRatingLabel: current.metascoreRatingLabel,
-            flixieScore: current.flixieScore,
+            flixieScore:
+                _parseDouble(response['flixieScore']) ?? current.flixieScore,
+            flixieRatingCount: _parseInt(response['flixieRatingCount']) ??
+                current.flixieRatingCount,
+            tmdbVoteCount:
+                _parseInt(response['tmdbVoteCount']) ?? current.tmdbVoteCount,
             friendRating: current.friendRating,
             friendRecommendPercent: current.friendRecommendPercent,
             voteCount: updatedVoteCount ?? current.voteCount,
@@ -668,7 +786,16 @@ class ShowDetailActionFlow {
               padding: const EdgeInsets.all(24),
               child: TitleRatingEditor(
                   title: 'Rate this show',
-                  subtitle: 'Choose a score for the overall series.',
+                  subtitle: 'Your rating for the overall series',
+                  mediaTitle: _data.show?.name,
+                  posterPath: _data.show?.posterPath,
+                  metadata: [
+                    if ((_data.show?.firstAirDate ?? '').length >= 4)
+                      '${_data.show!.firstAirDate!.substring(0, 4)}${(_data.show?.lastAirDate ?? '').length >= 4 ? '–${_data.show!.lastAirDate!.substring(0, 4)}' : ''}',
+                    if (_data.show?.numberOfSeasons != null)
+                      '${_data.show!.numberOfSeasons} seasons',
+                  ].join(' · '),
+                  onClose: () => Navigator.pop(sheetContext),
                   initialRating: _data.userRating,
                   initialRecommendation: _data.userRecommendation,
                   onSave: (rating, recommendation) async {
@@ -703,6 +830,7 @@ class ShowDetailActionFlow {
       builder: (_) => WriteReviewSheet(
         showId: show.id,
         mediaTitle: show.name,
+        mediaPoster: show.posterPath,
         userId: user.id,
         initialRating: _data.userRating?.toDouble(),
         onSubmitted: (review) {

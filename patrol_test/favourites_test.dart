@@ -9,9 +9,15 @@ import 'package:flixie_app/features/profile/presentation/widgets/favourite_ranki
 import 'support/fixture_app.dart';
 
 void main() {
-  for (final shows in [false, true]) {
+  for (final (shows, region) in [
+    (false, 'GB'),
+    (true, 'GB'),
+    (false, 'US'),
+    (true, 'US')
+  ]) {
+    final favourite = region == 'US' ? 'Favorite' : 'Favourite';
     final kind = shows ? 'shows' : 'movies';
-    patrolTest('$kind ranking saves, confirms and survives reopening',
+    patrolTest('$region $kind ranking saves, confirms and survives reopening',
         ($) async {
       final auth = FixtureAuth(count: 3);
       addTearDown(auth.dispose);
@@ -29,11 +35,12 @@ void main() {
                           showFavouriteRankingSheet(context, shows: shows),
                       child: const Text('Edit ranking'))),
             ),
-            dark: shows));
+            dark: shows,
+            locale: Locale('en', region)));
         await $('Edit ranking').tap();
         await $(find.byTooltip('Move down').first).tap();
         await $('Save ranking').tap();
-        await $('Favourite $kind ranking saved').waitUntilVisible();
+        await $('$favourite ${shows ? 'shows' : 'films'} ranking saved').waitUntilVisible();
         expect(saves, 1);
         expect(find.byType(BottomSheet), findsNothing);
         await $('Edit ranking').tap();
@@ -68,6 +75,9 @@ void main() {
                     headers: {'content-type': 'application/json'});
               }));
     });
+
+    // Existing replacement/cancel journeys retain their British fixture.
+    if (region == 'US') continue;
 
     patrolTest('$kind replacement removes only the chosen favourite',
         ($) async {
@@ -171,7 +181,7 @@ void main() {
       expect(auth.dbUser.favoriteMovies!.first.movieId, 1);
       expect(find.byType(BottomSheet), findsOneWidget);
       await $('Save ranking').tap();
-      await $('Favourite movies ranking saved').waitUntilVisible();
+      await $('Favourite films ranking saved').waitUntilVisible();
       expect(calls, 2);
       expect(auth.dbUser.favoriteMovies!.first.movieId, 2);
     },

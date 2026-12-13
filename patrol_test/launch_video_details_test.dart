@@ -12,7 +12,7 @@ import '../test/support/api_fixture.dart';
 import 'support/store_screenshot_fixture.dart';
 
 const storeScreenshotScenes = [
-  ('01-home', '/', 'Trending now'),
+  ('01-home', '/', 'A little inspiration'),
   ('02-profile', '/profile', 'alexriver'),
   ('03-watchlist', '/watchlist', 'Interstellar'),
   ('04-watch-plan', '/watch-requests/store-movie-night', 'Alien'),
@@ -70,7 +70,7 @@ void main() {
       await $.pumpAndSettle();
       final target = find.textContaining(label).first;
       if (name == '08-rating') {
-        await $.tester.tap(find.text('Log watch').first);
+        await $.tester.tap(find.text('Rate & log').first);
         await $.pumpAndSettle();
         await $.tester.tap(find.widgetWithText(TextButton, '9'));
         await $.pumpAndSettle();

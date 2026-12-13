@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/discovery/presentation/widgets/context_guide.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/show.dart';
@@ -64,12 +65,14 @@ class ShowViewingTimeline extends StatelessWidget {
           border: Border.all(color: context.colors.tabBarBorder),
           borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title,
+        Row(children: [Expanded(child: Text(title,
             style: TextStyle(
                 color: context.colors.white,
                 fontSize: 22,
                 height: 1.2,
-                fontWeight: FontWeight.w700)),
+                fontWeight: FontWeight.w700))),
+          ContextGuideButton(key: ValueKey(show.id), guide: ContextGuide.tv, onStart: onViewEpisodes),
+        ]),
         if (returning)
           Padding(
               padding: const EdgeInsets.only(top: 8),

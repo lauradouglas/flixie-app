@@ -15,6 +15,7 @@ import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/models/movie_short.dart';
+import 'package:flixie_app/models/watchlist_movie.dart';
 
 class Identity implements fb.User {
   Identity(this.uid);
@@ -197,7 +198,7 @@ void main() {
   });
 
   testWidgets(
-      'library read begun before an edit is discarded and can be retried',
+      'an edit discards the old library and completes background hydration with a fresh read',
       (tester) async {
     final auth = Auth._();
     final library = Completer<User>();
@@ -220,9 +221,18 @@ void main() {
     await tester.pumpAndSettle();
     final loading = provider.ensureLibraryLoaded();
     provider.updateUserList(movieWatchlist: []);
-    library.complete(libraryProfile('one'));
-    expect(await loading, false);
-    expect(provider.libraryReady, false);
+    library.complete(libraryProfile('one').copyWith(movieWatchlist: [
+      const WatchlistMovie(
+          id: 'old-alien',
+          userId: 'one',
+          movieId: 348,
+          movie: WatchlistMovieDetails(id: 348, title: 'Alien'))
+    ]));
+    expect(await loading, true);
+    expect(reads, 2);
+    expect(provider.libraryReady, true);
+    expect(provider.dbUser!.movieWatchlist, isEmpty,
+        reason: 'The held response must not restore the removed Alien entry');
     expect(await provider.ensureLibraryLoaded(), true);
   });
 
@@ -550,20 +560,27 @@ void main() {
     identity.token = (_) => held.future;
     provider.didChangeAppLifecycleState(AppLifecycleState.paused);
     provider.didChangeAppLifecycleState(AppLifecycleState.resumed);
-    final overlapping = provider.handleAppResumed();
+    final overlapping = provider.handleAppResumed(force: true);
     await tester.pump();
     expect(identity.calls.length, 2);
     await tester.pump(const Duration(seconds: 8));
+    await tester.pump();
     await overlapping;
-    expect(provider.recoveryError, isNotNull);
+    expect(provider.recoveryError, isNull,
+        reason: 'background recovery stays quiet while retrying saved content');
     expect(provider.dbUser?.id, 'one');
     expect(provider.status, AuthStatus.authenticated);
     identity.token = (_) async => 'reconnected';
     failProfile = true;
-    await provider.handleAppResumed();
-    expect(provider.recoveryError, isNotNull);
+    for (final delay in [5, 15]) {
+      await tester.pump(Duration(seconds: delay));
+      expect(provider.recoveryError, isNull);
+    }
+    await tester.pump(const Duration(seconds: 30));
+    expect(provider.recoveryError, isNotNull,
+        reason: 'exhausted recovery offers an explicit retry');
     failProfile = false;
-    await tester.pump(const Duration(seconds: 5));
+    await provider.retrySession();
     expect(provider.recoveryError, isNull);
     expect(ApiClient.getToken(), 'reconnected');
     final count = profiles;

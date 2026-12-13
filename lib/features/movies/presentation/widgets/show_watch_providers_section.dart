@@ -96,8 +96,9 @@ class _ShowWatchProvidersSectionState extends State<ShowWatchProvidersSection> {
             children: _ShowProviderTab.values
                 .map((tab) => Expanded(child: _providerTabButton(tab)))
                 .toList()),
-      for (final provider in providers.take(2))
-        _buildCompactProviderCard(provider),
+      for (var index = 0; index < providers.take(2).length; index++)
+        _buildCompactProviderCard(providers[index],
+            showDivider: index < providers.take(2).length - 1),
       if (providers.isEmpty)
         Padding(
             padding: const EdgeInsets.only(top: 4, bottom: 8),
@@ -189,7 +190,8 @@ class _ShowWatchProvidersSectionState extends State<ShowWatchProvidersSection> {
       _userProviderIds.contains(provider.id) ||
       _userProviderMatchKeys.contains(provider.matchKey);
 
-  Widget _buildCompactProviderCard(WatchProvider provider) {
+  Widget _buildCompactProviderCard(WatchProvider provider,
+      {bool showDivider = false}) {
     final owned = _isUserProvider(provider) &&
         _watchProviderTab == _ShowProviderTab.stream;
     final label = _watchProviderTab == _ShowProviderTab.rent
@@ -205,9 +207,11 @@ class _ShowWatchProvidersSectionState extends State<ShowWatchProvidersSection> {
         provider: provider,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-              border: Border(
-                  bottom: BorderSide(color: context.colors.tabBarBorder))),
+          decoration: showDivider
+              ? BoxDecoration(
+                  border: Border(
+                      bottom: BorderSide(color: context.colors.tabBarBorder)))
+              : null,
           child: Row(children: [
             Container(
                 width: 40,
@@ -290,7 +294,11 @@ class _ShowWatchProvidersSectionState extends State<ShowWatchProvidersSection> {
                         fontWeight: FontWeight.w800)),
                 const SizedBox(height: 12),
                 Column(
-                  children: providers.map(_buildCompactProviderCard).toList(),
+                  children: [
+                    for (var index = 0; index < providers.length; index++)
+                      _buildCompactProviderCard(providers[index],
+                          showDivider: index < providers.length - 1)
+                  ],
                 ),
                 Padding(
                     padding: const EdgeInsets.only(top: 12),

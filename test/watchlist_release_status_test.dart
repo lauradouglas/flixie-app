@@ -91,7 +91,7 @@ void main() {
       expect(titles(),
           ['Soonest show', 'Soonest movie', 'Middle movie', 'Latest movie']);
       expect(find.text('Soonest first · 4'), findsOneWidget);
-      await tester.tap(find.text('Movies'));
+      await tester.tap(find.text('Films'));
       await tester.pumpAndSettle();
       expect(titles(), ['Soonest movie', 'Middle movie', 'Latest movie']);
       await tester.tap(find.text('All releases'));

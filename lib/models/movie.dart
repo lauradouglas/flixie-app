@@ -17,6 +17,7 @@ class Movie {
   final int? runtime;
   final String? tagline;
   final String? status;
+  final String? originalLanguage;
   final int? budget;
   final List<Genre>? genres;
   final List<MovieVideo>? videos;
@@ -42,6 +43,7 @@ class Movie {
     this.runtime,
     this.tagline,
     this.status,
+    this.originalLanguage,
     this.budget,
     this.genres,
     this.videos,
@@ -52,6 +54,21 @@ class Movie {
     this.collection,
     this.reviews,
   });
+
+  bool get usesFlixScore =>
+      (voteCount ?? 0) >= 20 &&
+      voteAverage != null &&
+      voteAverage! > 0 &&
+      voteAverage! <= 10;
+  double? get displayScore {
+    if (usesFlixScore) return voteAverage;
+    final score = tmdbVoteAverage;
+    return score != null && score.isFinite && score > 0 && score <= 10
+        ? score
+        : null;
+  }
+
+  String get displayScoreSource => usesFlixScore ? 'FlixScore' : 'TMDB';
 
   factory Movie.fromJson(Map<String, dynamic> json) {
     return Movie(
@@ -73,6 +90,8 @@ class Movie {
       runtime: _parseInt(json['runtime']),
       tagline: _nullableString(json['tagline']),
       status: _nullableString(json['status']),
+      originalLanguage: _nullableString(
+          json['originalLanguage'] ?? json['original_language']),
       budget: _parseInt(json['budget']),
       genres: json['genres'] != null
           ? (json['genres'] as List<dynamic>)
@@ -144,6 +163,7 @@ class Movie {
     int? runtime,
     String? tagline,
     String? status,
+    String? originalLanguage,
     int? budget,
     List<Genre>? genres,
     List<MovieVideo>? videos,
@@ -169,6 +189,7 @@ class Movie {
       runtime: runtime ?? this.runtime,
       tagline: tagline ?? this.tagline,
       status: status ?? this.status,
+      originalLanguage: originalLanguage ?? this.originalLanguage,
       budget: budget ?? this.budget,
       genres: genres ?? this.genres,
       videos: videos ?? this.videos,
@@ -198,6 +219,7 @@ class Movie {
       'runtime': runtime,
       'tagline': tagline,
       'status': status,
+      'originalLanguage': originalLanguage,
       'genres': genres?.map((e) => e.toJson()).toList(),
       'videos': videos?.map((e) => e.toJson()).toList(),
     };

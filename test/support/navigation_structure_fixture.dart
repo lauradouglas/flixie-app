@@ -3,17 +3,26 @@ import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/router/router.dart';
 
 GoRouter navigationStructureFixture(
-        {Future<void> Function(String)? onRefresh}) =>
+        {Future<void> Function(String)? onRefresh,
+        bool honorBottomInset = true}) =>
     GoRouter(routes: [
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => MainNavigationShell(navigationShell: shell),
         branches: [
-          for (final path in ['/', '/search', '/plans', '/social', '/profile'])
+          for (final path in [
+            '/',
+            '/search',
+            '/watchlist',
+            '/social',
+            '/profile'
+          ])
             StatefulShellBranch(routes: [
               GoRoute(
                   path: path,
-                  builder: (_, __) =>
-                      _Destination(path: path, onRefresh: onRefresh))
+                  builder: (_, __) => _Destination(
+                      path: path,
+                      onRefresh: onRefresh,
+                      honorBottomInset: honorBottomInset))
             ]),
         ],
       ),
@@ -27,7 +36,9 @@ GoRouter navigationStructureFixture(
     ]);
 
 class _Destination extends StatefulWidget {
-  const _Destination({required this.path, this.onRefresh});
+  const _Destination(
+      {required this.path, this.onRefresh, required this.honorBottomInset});
+  final bool honorBottomInset;
   final Future<void> Function(String)? onRefresh;
   final String path;
   @override
@@ -46,23 +57,28 @@ class _DestinationState extends State<_Destination> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-          body: SafeArea(
-              child: Column(children: [
-        Text('Screen ${widget.path}'),
-        TextField(
-            controller: query,
-            decoration: const InputDecoration(labelText: 'Search titles')),
-        Expanded(
-            child: RefreshIndicator(
-                onRefresh: () async {
-                  await widget.onRefresh?.call(widget.path);
-                },
-                child: ListView.builder(
-                    controller: scroll,
-                    itemExtent: 64,
-                    itemCount: 50,
-                    itemBuilder: (_, i) => ListTile(
-                        title: Text('Film $i'),
-                        onTap: () => context.push('/detail'))))),
-      ])));
+      body: SafeArea(
+          bottom: widget.honorBottomInset,
+          child: Column(children: [
+            Text('Screen ${widget.path}'),
+            TextField(
+                controller: query,
+                decoration: const InputDecoration(labelText: 'Search titles')),
+            Expanded(
+                child: RefreshIndicator(
+                    onRefresh: () async {
+                      await widget.onRefresh?.call(widget.path);
+                    },
+                    child: ListView.builder(
+                        controller: scroll,
+                        padding: widget.honorBottomInset
+                            ? null
+                            : EdgeInsets.only(
+                                bottom: MediaQuery.paddingOf(context).bottom),
+                        itemExtent: 64,
+                        itemCount: 50,
+                        itemBuilder: (_, i) => ListTile(
+                            title: Text('Film $i'),
+                            onTap: () => context.push('/detail'))))),
+          ])));
 }

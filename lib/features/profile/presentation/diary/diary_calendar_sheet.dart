@@ -66,7 +66,7 @@ class _DiaryCalendarSheetState extends State<DiaryCalendarSheet> {
                                       const Icon(Icons.close, color: diaryInk))
                             ]),
                             const SizedBox(height: 8),
-                            text('A little dot, a movie memory.', 13),
+                            text('A little dot, a film memory.', 13),
                             Row(children: [
                               IconButton(
                                   tooltip: 'Previous month',

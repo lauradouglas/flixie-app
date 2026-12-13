@@ -40,8 +40,8 @@ class ProfileViewingInsights extends StatelessWidget {
                         children: [
                       Text(
                           ratings
-                              ? 'All-time movie ratings · Minimum 3 ratings per genre'
-                              : 'Unique movies watched in $year',
+                              ? 'All-time film ratings · Minimum 3 ratings per genre'
+                              : 'Unique films watched in $year',
                           style: TextStyle(color: context.colors.medium)),
                       if (rows.isEmpty)
                         const Padding(
@@ -80,7 +80,7 @@ class ProfileViewingInsights extends StatelessWidget {
           style: TextStyle(color: context.colors.medium, fontSize: 13)),
       const SizedBox(height: 18),
       Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-        Expanded(child: _ViewingTotal('$movies', 'Movies')),
+        Expanded(child: _ViewingTotal('$movies', 'Films')),
         Container(width: 1, height: 36, color: context.colors.tabBarBorder),
         Expanded(child: _ViewingTotal('${insights['episodes']}', 'Episodes')),
         Container(width: 1, height: 36, color: context.colors.tabBarBorder),
@@ -130,7 +130,7 @@ class ProfileViewingInsights extends StatelessWidget {
               overflowAlignment: OverflowBarAlignment.end,
               spacing: 12,
               children: [
-                Text('Based on your recorded movie history.',
+                Text('Based on your recorded film history.',
                     style:
                         TextStyle(color: context.colors.medium, fontSize: 12)),
                 Text('${first + repeat} total',
@@ -172,7 +172,7 @@ class ProfileViewingInsights extends StatelessWidget {
       const SizedBox(height: 12),
       for (final entry in const {
         'Highest-rated genres': 'highestRatedGenres',
-        'Movies by decade': 'decades',
+        'Films by decade': 'decades',
         'Original languages explored': 'languages'
       }.entries)
         ListTile(

@@ -1,20 +1,24 @@
+import 'package:flixie_app/l10n/localization.dart';
+import 'change_avatar_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import '../../data/milestone_badge_service.dart';
 import '../../models/milestone_badge.dart';
 import 'film_milestone_badge.dart';
+import 'profile_badges.dart';
 
 class ProfileMilestoneBadges extends StatefulWidget {
   const ProfileMilestoneBadges(
       {super.key,
       required this.userId,
       this.editable = false,
-      this.identityBadges,
+      this.identityBadges = const [],
       this.service = const MilestoneBadgeService()});
-  final Widget? identityBadges;
+  final List<String> identityBadges;
   final String userId;
   final bool editable;
   final MilestoneBadgeService service;
@@ -134,45 +138,101 @@ class _ProfileMilestoneBadgesState extends State<ProfileMilestoneBadges> {
     }
   }
 
+  void _explain(MilestoneBadge badge) {
+    final viewer = _viewer;
+    if (viewer == null) return;
+    showFlixiePromptSheet<void>(
+      context: context,
+      builder: (context) => ListenableBuilder(
+        listenable: _auth!,
+        builder: (context, _) => _auth?.dbUser?.id != viewer
+            ? const Text(
+                'Your account has changed. Close this sheet to continue.')
+            : FlixiePromptSheetContent(
+                title: Text('${badge.label} watched'),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FilmMilestoneBadge(badge: badge),
+                    const SizedBox(height: 12),
+                    Text(
+                        '${badge.metal[0].toUpperCase()}${badge.metal.substring(1)} film milestone'),
+                    const SizedBox(height: 8),
+                    Text(
+                        'Earned by logging at least ${badge.target} different films on Flixie. Rewatches of the same film count once towards this badge.'),
+                    const SizedBox(height: 8),
+                    const Text(
+                        'Once earned, this badge stays in your collection.'),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Got it'),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final shown = _badges.where((b) => b.displayOrder != null).toList()
       ..sort((a, b) => a.displayOrder!.compareTo(b.displayOrder!));
-    return Wrap(
-        spacing: 12,
-        runSpacing: 0,
-        crossAxisAlignment: WrapCrossAlignment.center,
+    return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (widget.identityBadges != null) widget.identityBadges!,
-          if (shown.isNotEmpty)
-            Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Wrap(spacing: 12, runSpacing: 12, children: [
-                  for (final badge in shown)
-                    Tooltip(
-                        message: '${badge.metal} · ${badge.label}',
-                        child: FilmMilestoneBadge(badge: badge, size: 48))
-                ])),
+          ProfileBadgePills(
+            badges: widget.identityBadges,
+            compact: true,
+            additionalBadges: [
+              for (final badge in shown)
+                FlixiePill.action(
+                  tooltip: '${badge.label} watched',
+                  label: Semantics(
+                    label: '${badge.label} watched, ${badge.metal} milestone',
+                    child: ExcludeSemantics(
+                      child: FilmMilestoneBadge(badge: badge, size: 18),
+                    ),
+                  ),
+                  onPressed: () => _explain(badge),
+                ),
+            ],
+          ),
           if (widget.editable && _viewer == widget.userId)
-            TextButton.icon(
-                style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    minimumSize: const Size(44, 44),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.standard),
-                onPressed: _loading
-                    ? null
-                    : _failed
-                        ? _load
-                        : _customise,
-                icon: const Icon(Icons.workspace_premium_outlined, size: 18),
-                label: Text(
-                    _loading
-                        ? 'Loading badges…'
-                        : _failed
-                            ? 'Retry badges'
-                            : 'Customise badges',
-                    style: const TextStyle(fontSize: 13))),
+            Wrap(
+                spacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TextButton.icon(
+                      onPressed: () => showCustomiseAvatarSheet(context),
+                      icon: const Icon(Icons.account_circle_outlined, size: 18),
+                      label: Text(context.l10n.customiseAvatar,
+                          style: const TextStyle(fontSize: 13))),
+                  TextButton.icon(
+                      style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          minimumSize: const Size(44, 44),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          visualDensity: VisualDensity.standard),
+                      onPressed: _loading
+                          ? null
+                          : _failed
+                              ? _load
+                              : _customise,
+                      icon: const Icon(Icons.workspace_premium_outlined,
+                          size: 18),
+                      label: Text(
+                          _loading
+                              ? 'Loading badges…'
+                              : _failed
+                                  ? 'Retry badges'
+                                  : context.l10n.customiseBadges,
+                          style: const TextStyle(fontSize: 13))),
+                ]),
         ]);
   }
 }
@@ -216,7 +276,7 @@ class _MilestoneBadgePickerState extends State<MilestoneBadgePicker> {
   Widget build(BuildContext context) => PopScope(
       canPop: !_saving,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Customise badges',
+        Text(context.l10n.customiseBadges,
             style: TextStyle(
                 color: context.colors.primaryText,
                 fontSize: 24,

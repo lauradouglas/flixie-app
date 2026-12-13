@@ -1,5 +1,11 @@
+import 'package:flixie_app/features/movies/models/title_video.dart';
+import 'package:flixie_app/features/movies/presentation/widgets/guest_movie_conversion.dart';
+import 'package:go_router/go_router.dart';
+import 'package:flixie_app/features/guest/data/guest_diary_store.dart';
+import 'package:flixie_app/features/movies/data/regional_title_info_service.dart';
+import 'package:flixie_app/core/storage/movie_cache_service.dart';
+import 'package:flixie_app/core/analytics/detail_source.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flixie_app/features/movies/presentation/widgets/movie_detail_loading_sections.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -16,6 +22,12 @@ import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/movies/presentation/pages/movie_detail_screen.dart';
 
+class FixtureRegionalInfo extends RegionalTitleInfoService {
+  @override
+  Future<Map<String, dynamic>> load(int id, bool isShow, String region) async =>
+      {'region': region, 'certifications': [], 'releases': []};
+}
+
 class GuestAuth extends ChangeNotifier implements AuthProvider {
   @override
   User? get dbUser => null;
@@ -24,6 +36,8 @@ class GuestAuth extends ChangeNotifier implements AuthProvider {
 }
 
 class DelayedMovies extends MovieService {
+  @override
+  Future<List<TitleVideo>> getExtras(int id, String region) async => [];
   final core = <int, Completer<Movie>>{};
   var reviews = Completer<List<Review>>();
   var providers = Completer<List<WatchProvider>>();
@@ -57,20 +71,56 @@ class DelayedMovies extends MovieService {
 }
 
 Widget app(GuestAuth auth, DelayedMovies movies, String id,
-        {double textScale = 1}) =>
-    MultiProvider(
-        providers: [
-          ChangeNotifierProvider<AuthProvider>.value(value: auth),
-          Provider<MovieService>.value(value: movies),
-        ],
-        child: MaterialApp(
-            builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(textScaler: TextScaler.linear(textScale)),
-                child: child!),
-            home: MovieDetailScreen(movieId: id)));
+    {double textScale = 1, DetailSource source = DetailSource.unknown}) {
+  final router = GoRouter(initialLocation: '/movies/$id', routes: [
+    GoRoute(
+        path: '/movies/:id',
+        builder: (_, state) => MovieDetailScreen(
+            movieId: state.pathParameters['id']!, source: source)),
+    GoRoute(
+        path: '/guest-diary',
+        builder: (_, __) =>
+            const Scaffold(body: Text('Guest diary destination'))),
+  ]);
+  addTearDown(router.dispose);
+  return MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        Provider<MovieService>.value(value: movies),
+        Provider<RegionalTitleInfoService>(
+            create: (_) => FixtureRegionalInfo()),
+      ],
+      child: MaterialApp.router(
+        routerConfig: router,
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!),
+      ));
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  for (final source in [DetailSource.notification, DetailSource.watchlist]) {
+    testWidgets('${source.value} movie entry handles cached empty availability',
+        (tester) async {
+      final auth = GuestAuth();
+      final movies = DelayedMovies();
+      final cache = MovieCacheService()..clearCache();
+      addTearDown(auth.dispose);
+      addTearDown(cache.clearCache);
+      cache.cacheWatchProviders(1, 'GB', []);
+      cache.cacheWatchProviders(2, 'GB', []);
+      await tester.pumpWidget(app(auth, movies, '1', source: source));
+      expect(cache.getWatchProviders(1, 'GB'),
+          source == DetailSource.notification ? isNull : isEmpty);
+      expect(cache.getWatchProviders(2, 'GB'), isEmpty,
+          reason: 'Opening an alert must preserve unrelated title caches');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
   testWidgets('narrow movie header reflows with large text and long title',
       (tester) async {
     tester.view.physicalSize = const Size(320, 740);
@@ -108,20 +158,20 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Useful movie'), findsWidgets);
-    expect(find.text('Watchlist'), findsOneWidget);
+    expect(find.text('Save for later'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
-    expect(find.text('Log watch & rate'), findsOneWidget);
+    expect(find.text('Rate & log'), findsOneWidget);
     expect(find.text('Rate this film'), findsNothing);
-    await tester.ensureVisible(find.text('Log watch & rate'));
-    await tester.tap(find.text('Log watch & rate'));
+    await tester.ensureVisible(find.text('Rate & log'));
+    await tester.tap(find.text('Rate & log'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('Log your watch of Useful movie'), findsOneWidget);
-    expect(find.text('Create account & log'), findsOneWidget);
-    await tester.ensureVisible(find.text('Keep exploring'));
-    await tester.tap(find.text('Keep exploring'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('Guest diary destination'), findsOneWidget);
+    final draft = (await GuestDiaryStore.instance.list(null)).single;
+    expect(draft.movieId, 1);
+    expect(draft.logWatch, isTrue);
+    GoRouter.of(tester.element(find.text('Guest diary destination'))).pop();
+    await tester.pumpAndSettle();
     for (final label in ['Favourite', 'List', 'Plan', 'Watched', 'Rate']) {
       expect(find.text(label), findsNothing);
     }
@@ -130,7 +180,9 @@ void main() {
     expect(movies.imageCalls, 1);
     expect(movies.reviews.isCompleted, false);
     expect(movies.providers.isCompleted, false);
-    expect(find.byType(MovieProvidersSkeleton), findsOneWidget);
+    await tester.scrollUntilVisible(find.byType(GuestMovieWatchOptions), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Join free to see watch options'), findsOneWidget);
     // The core is useful at virtual t=100ms. Full loading is still pending.
     await tester.pump(const Duration(milliseconds: 4900));
     movies.providers.complete([]);
@@ -156,7 +208,7 @@ void main() {
     await tester.drag(find.byType(Scrollable).first, const Offset(0, 3000));
     await tester.pumpAndSettle();
     expect(find.text('Useful movie'), findsWidgets);
-    expect(find.text('Watchlist'), findsOneWidget);
+    expect(find.text('Save for later'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
     for (final label in ['Favourite', 'List', 'Plan', 'Watched', 'Rate']) {
       expect(find.text(label), findsNothing);

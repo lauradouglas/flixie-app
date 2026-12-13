@@ -78,22 +78,26 @@ class MovieListMembersStrip extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      membership.scope == 'GROUP'
-                          ? '${membership.groupName ?? 'Group'} · ${membership.members.length} members'
-                          : contributorCount == 0
-                              ? 'Only you can edit this list'
-                              : '$contributorCount contributor${contributorCount == 1 ? '' : 's'}',
+                      !membership.canEdit
+                          ? 'View only'
+                          : membership.scope == 'GROUP'
+                              ? '${membership.groupName ?? 'Group'} · ${membership.members.length} members'
+                              : contributorCount == 0
+                                  ? 'Only you can edit this list'
+                                  : '$contributorCount contributor${contributorCount == 1 ? '' : 's'}',
                       style: TextStyle(
                         color: context.colors.light,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
-                      everyoneCanAdd
-                          ? membership.scope == ListScope.group
-                              ? 'Every group member can add titles'
-                              : 'Everyone can add titles'
-                          : 'Only the owner can edit this list',
+                      !membership.canEdit
+                          ? 'Browse titles in this list'
+                          : everyoneCanAdd
+                              ? membership.scope == ListScope.group
+                                  ? 'Every group member can add titles'
+                                  : 'Everyone can add titles'
+                              : 'Only the owner can edit this list',
                       style: TextStyle(
                         color: context.colors.medium,
                         fontSize: 11,

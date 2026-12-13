@@ -3,7 +3,6 @@ import 'package:flixie_app/features/guest/presentation/guest_diary_page.dart';
 import 'package:flixie_app/core/auth/referral_attribution_store.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
-import 'package:flixie_app/features/movies/presentation/widgets/watch_invite_signup_context.dart';
 import 'package:flixie_app/features/movies/presentation/pages/watch_invite_saved_screen.dart';
 import '../../app/router/watch_invite_startup_test.dart' show InviteAuth;
 import 'package:flutter/services.dart';
@@ -340,9 +339,9 @@ Future<void> externalGuestJourney(WidgetTester tester) async {
   await tester.tap(find.byType(CheckboxListTile));
   await tester.pumpAndSettle();
   await tester.scrollUntilVisible(
-      find.text('Create account & keep my entry').hitTestable(), 250,
+      find.text('Create account & keep entry').hitTestable(), 250,
       scrollable: find.byType(Scrollable).first);
-  await tester.tap(find.text('Create account & keep my entry'));
+  await tester.tap(find.text('Create account & keep entry'));
   await tester.pumpAndSettle();
   expect(await SharedPreferencesReferralAttributionStore().read(), 'FLXLAURA');
   expect(writes, isEmpty);
@@ -375,6 +374,6 @@ Future<void> externalGuestJourney(WidgetTester tester) async {
   expect(writes.last['rating'], 8);
   expect(writes.last['reviewText'], 'My own Alien memory');
   expect(writes.last['publishReview'], false);
-  expect(find.text('One movie night. Your own take.'), findsOneWidget);
+  expect(find.text('One film night. Your own take.'), findsOneWidget);
   expect(await GuestDiaryStore.instance.list('fixture'), isEmpty);
 }

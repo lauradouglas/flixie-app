@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import '../../person_filmography_selection.dart';
@@ -201,7 +202,9 @@ class _PersonFilmographyControlsState extends State<PersonFilmographyControls> {
                   padding: const EdgeInsets.only(right: 8),
                   child: FlixiePill.choice(
                       avatar: Icon(filter.icon, size: 16),
-                      label: Text(filter.label),
+                      label: Text(filter == PersonPersonalFilter.favourites
+                          ? context.l10n.favourites
+                          : filter.label),
                       selected: selected,
                       showCheckmark: false,
                       onSelected: (_) =>

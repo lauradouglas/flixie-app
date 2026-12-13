@@ -184,7 +184,7 @@ void main() {
     final scroll = find.descendant(
         of: find.byType(BottomSheet), matching: find.byType(Scrollable));
     await tester.scrollUntilVisible(find.text('Friend number 19'), 300,
-        scrollable: scroll);
+        scrollable: scroll.last);
     expect(tester.takeException(), isNull);
   });
   testWidgets('date and remove live in overflow', (tester) async {

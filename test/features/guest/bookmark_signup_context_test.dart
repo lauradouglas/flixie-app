@@ -6,6 +6,22 @@ import 'package:flixie_app/features/guest/presentation/widgets/bookmark_signup_c
 void main() {
   setUp(GuestAccess.clear);
   tearDown(GuestAccess.clear);
+  testWidgets(
+      'watch-options signup shows the selected film poster and relevant copy',
+      (tester) async {
+    GuestAccess.destination = '/movies/348';
+    GuestAccess.action = 'watch-options';
+    GuestAccess.bookmarkTitle = 'Alien';
+    GuestAccess.poster = '/alien-poster.jpg';
+    await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: BookmarkSignupContext())));
+    expect(find.text('Where to watch: Alien'), findsOneWidget);
+    expect(find.text('Your first watch: Alien'), findsNothing);
+    final image = tester.widget<Image>(find.byType(Image));
+    expect((image.image as NetworkImage).url,
+        'https://image.tmdb.org/t/p/w154/alien-poster.jpg');
+    expect(image.fit, BoxFit.contain);
+  });
   for (final width in [320.0, 844.0, 1024.0]) {
     testWidgets('bookmark context wraps at $width with large text',
         (tester) async {

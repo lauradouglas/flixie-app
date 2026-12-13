@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/pip_reaction.dart';
 import 'package:flixie_app/features/social/data/activity_state_batch.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'dart:convert';
@@ -67,13 +68,21 @@ void main() {
           ActivityTile(item: item, community: true),
         ]))));
     await tester.pumpAndSettle();
-    expect(find.text('❤️ 1'), findsNWidgets(2));
-    await tester.tap(find.byTooltip('Love this · Tap to remove').last);
+    expect(
+        find.byWidgetPredicate(
+            (w) => w is PipReactionCount && w.value == '❤️' && w.count == 1),
+        findsNWidgets(2));
+    await tester.tap(find.byTooltip('Add reaction').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Love'));
     await tester.pumpAndSettle();
     final cards =
         tester.widgetList<ActivityFeedCard>(find.byType(ActivityFeedCard));
     expect(cards.every((card) => card.reactions.mine == null), isTrue);
-    expect(find.text('❤️ 1'), findsNothing);
+    expect(
+        find.byWidgetPredicate(
+            (w) => w is PipReactionCount && w.value == '❤️' && w.count == 1),
+        findsNothing);
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets('Friends comments action opens the private activity route',

@@ -6,7 +6,7 @@ import 'package:patrol/patrol.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/signup_screen.dart';
 import 'package:flixie_app/features/guest/presentation/guest_home_screen.dart';
-import 'package:flixie_app/features/authentication/presentation/widgets/onboarding/onboarding_services_step.dart';
+import 'package:flixie_app/features/authentication/presentation/widgets/signup_services_step.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/movies/data/show_service.dart';
 import 'package:flixie_app/features/movies/presentation/pages/movie_detail_screen.dart';
@@ -111,7 +111,7 @@ void main() {
       await h.tap(find.descendant(
           of: find.byType(SignupJourneyPage), matching: find.text('Continue')));
       await h.until(
-          () => find.byType(OnboardingServicesStep).evaluate().isNotEmpty,
+          () => find.byType(SignupServicesStep).evaluate().isNotEmpty,
           'existing provider selector');
       await h.finishWith('Skip for now');
       expect(
@@ -158,7 +158,7 @@ void main() {
         expect(profile.favoriteMovies!.where((m) => m.movieId == 348),
             hasLength(1));
       }
-      await h.finishWith('Done for now');
+      await h.finishWith('Back to setup');
     }, timeout: const Timeout(Duration(minutes: 4)));
     patrolTest(
         'local ${show ? 'TV' : 'film'} review: original editor, exactly one server review, optional diary',
@@ -200,9 +200,9 @@ void main() {
             'invite copied');
         expect((await Clipboard.getData(Clipboard.kTextPlain))?.text,
             contains('watch='));
-        await h.finishWith('Back to the film');
+        await h.finishWith('Back to setup');
       } else {
-        await h.finishWith('Done for now');
+        await h.finishWith('Back to setup');
       }
     }, timeout: const Timeout(Duration(minutes: 4)));
   }
@@ -233,7 +233,7 @@ void main() {
         .io(() => UserService.getMovieWatchHistory(h.auth.dbUser!.id, 348));
     expect(watches, hasLength(1));
     expect(watches.single.externalInvite?.displayName, 'Sam Fixture');
-    await h.finishWith('Back to the film');
+    await h.finishWith('Back to setup');
   }, timeout: const Timeout(Duration(minutes: 4)));
   patrolTest(
       'local failed bookmark and setup completion recover without losing original title',
@@ -330,7 +330,7 @@ void main() {
             .where((e) => e.watched)
             .map((e) => e.id),
         [selected!.id]);
-    await h.finishWith('Back to the show');
+    await h.finishWith('Back to setup');
   }, timeout: const Timeout(Duration(minutes: 4)));
   patrolTest(
       'local watchlist provider choices persist through the existing country and provider selector',
@@ -357,7 +357,7 @@ void main() {
     final tile = find.byType(CheckboxListTile).first;
     final name = ($.tester.widget<CheckboxListTile>(tile).title as Text).data!;
     await h.tap(tile);
-    await h.finishWith('Save services & open watchlist');
+    await h.finishWith('Save and go back');
     final saved =
         await h.io(() => UserService.getUserWatchProviders(h.auth.dbUser!.id));
     expect(saved.any((p) => p.providerName == name), true);

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/person.dart';
@@ -18,9 +19,9 @@ class PersonKnownForSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final knownFor = credits.knownForCredits;
     if (knownFor.isEmpty) {
-      return const PersonEmptySection(
+      return PersonEmptySection(
         'No known titles yet',
-        'Recognisable titles will appear here once they are available.',
+        context.l10n.recognisableTitles,
         Icons.local_movies_outlined,
       );
     }

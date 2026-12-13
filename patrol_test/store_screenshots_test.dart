@@ -11,12 +11,12 @@ import '../test/support/api_fixture.dart';
 import 'support/store_screenshot_fixture.dart';
 
 const storeScreenshotScenes = [
-  ('01-home', '/', 'Trending now'),
+  ('01-home', '/pick-for-us', 'Tonight’s pick'),
   ('02-diary', '/profile/diary', 'Dear film diary,'),
   ('03-watchlist', '/watchlist', 'Interstellar'),
-  ('04-watch-plan', '/watch-requests/store-movie-night', 'Alien'),
+  ('04-watch-plan', '/plans/store-movie-night', 'Alien'),
   ('05-community', '/community/spaces/18', 'The shows that stay with you'),
-  ('06-interstellar', '/movies/1368337', 'The Odyssey'),
+  ('06-interstellar', '/movies/157336', 'Interstellar'),
   ('07-the-newsroom', '/shows/15621', 'The Newsroom'),
   ('08-rating', '/movies/157336', 'Interstellar'),
 ];
@@ -30,7 +30,9 @@ void main() {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
     // ignore: invalid_use_of_visible_for_testing_member
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({
+      'build_taste_v1:store-viewer:hidden': true,
+    });
     final fixture = StoreScreenshotFixture();
     useApiFixture(fixture.client);
     final auth = StoreScreenshotAuth();
@@ -52,9 +54,17 @@ void main() {
       const selected = String.fromEnvironment('SCREENSHOT_SCENES');
       if (selected.isNotEmpty && !selected.split('|').contains(name)) continue;
       // Match actual navigation, including the back button on detail routes.
-      router.go(route == '/profile' ? route : '/');
-      await $.pumpAndSettle();
-      if (route != '/' && route != '/profile') {
+      final rootRoute = route == '/profile' ? route : '/';
+      // Do not replace an already-visible Home shell during its native
+      // semantics/startup handoff. Navigate only when the route changes.
+      if (router.routeInformationProvider.value.uri.path != rootRoute) {
+        router.go(rootRoute);
+        await $.pumpAndSettle();
+      }
+      if (name == '01-home') {
+        router.go(route);
+        await $.pumpAndSettle();
+      } else if (route != '/' && route != '/profile') {
         router.push<void>(route);
         await $.pumpAndSettle();
       }
@@ -66,9 +76,19 @@ void main() {
       expect($.tester.view.viewPadding.top, greaterThan(0),
           reason: 'Native safe area lost on $name');
       await $.pumpAndSettle();
+      if (name == '01-home') {
+        await $.tester.tap(find.text('Get hooked'));
+        await $.pumpAndSettle();
+        await $.tester.tap(find.text('Continue'));
+        await $.pumpAndSettle();
+        await $.tester.tap(find.text('3 hours'));
+        await $.pumpAndSettle();
+        await $.tester.tap(find.text('Find my film'));
+        await $.pumpAndSettle();
+      }
       final target = find.textContaining(label).first;
       if (name == '08-rating') {
-        await $.tester.tap(find.text('Log watch').first);
+        await $.tester.tap(find.text('Rate & log').first);
         await $.pumpAndSettle();
         await $.tester.tap(find.widgetWithText(TextButton, '9'));
         await $.pumpAndSettle();

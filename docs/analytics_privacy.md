@@ -20,8 +20,10 @@ or preference-storage failures never interrupt app actions.
 
 | Event | Trigger | Permitted parameters |
 | --- | --- | --- |
-| `signup_started` | Valid signup form proceeds to the signup request | None |
-| `signup_completed` | Firebase/backend signup and avatar selection succeed | None |
+| `app_first_open` | A fresh native release installation allows analytics for the first time | None |
+| `signup_viewed` | Signup screen is presented | Existing controlled acquisition attribution; `signup_platform`: `app` or `web` |
+| `signup_started` | Valid signup form proceeds to the signup request | Existing controlled acquisition attribution; `signup_platform`: `app` or `web` |
+| `signup_completed` | Firebase/backend signup and avatar selection succeed | Existing controlled acquisition attribution; `signup_platform`: `app` or `web` |
 | `onboarding_started` | Onboarding screen is first presented | None |
 | `favourite_selected` | A new onboarding favourite is selected | `favourite_count` (1–5) |
 | `onboarding_completed` | Onboarding data and completion request succeed | `favourite_count` (1–5) |
@@ -48,6 +50,22 @@ or preference-storage failures never interrupt app actions.
 Raw event-name strings are confined to the analytics module. Events are ignored
 unless consent is accepted. Lifecycle funnel events are deduplicated within the
 running app session.
+
+`signup_platform` is a coarse runtime-derived event property, not an account
+field, user property or identifier. The website's corresponding
+`website_signup_viewed`, `website_signup_started` and
+`website_signup_completed` events use `web` through the separate browser consent
+gate. Returning sign-ins do not become new sign-ups. Neither surface replays
+registrations that happened before analytics consent. New labels require the
+website deployment and app release described in `analytics.md`.
+
+`app_first_open` instead uses a persistent installation marker. Existing app
+preferences prevent upgrade backfill, unknown consent defers dispatch, and a
+decline suppresses later replay. No account is required. It is claimed before
+best-effort dispatch to prevent duplicate alerts and is disabled in
+debug/profile/web/emulator bootstrap. Reinstalls and restored preferences mean
+it is not an authoritative download or unique-person count. See
+`analytics.md` for the pending app-release requirement.
 
 ## Automatic Firebase collection
 
@@ -101,8 +119,11 @@ configure IP geolocation and retention in the project settings before release.
 Previously accepted v1 consent is re-requested because a provider was added;
 a previous decline remains declined. Provider failures are isolated.
 
-Slack receives only consented events through PostHog's server-side destinations
-and aggregate dashboard subscriptions. Counts therefore represent opted-in app
-usage, not all accounts or authoritative backend transactions. Review PostHog,
-Slack and Firebase disclosures in the external privacy policy and store forms
-before distributing a configured build.
+Slack receives consented app events through PostHog's server-side destinations
+and aggregate dashboard subscriptions. Those counts represent opted-in app
+usage, not all accounts or authoritative backend transactions. The separate
+Apple download report in the private downloads channel uses aggregate App Store
+Connect reports, independently of app analytics consent. It includes no
+individual downloader identities and must not imply person-level conversion.
+Review PostHog, Slack and Firebase disclosures in the external privacy policy
+and store forms before distributing a configured build.

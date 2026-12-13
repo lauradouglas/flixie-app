@@ -10,14 +10,14 @@ import 'package:flixie_app/models/movie_watch_entry.dart';
 import 'package:flixie_app/models/user.dart';
 
 const fixtureId = 'ac040000-0000-4000-a000-000000000001';
-CuratedList fixtureList({int? target = 1}) => CuratedList(
+CuratedList fixtureList({int? target = 1, DateTime? startsAt}) => CuratedList(
         id: fixtureId,
         theme: CuratedListTheme.christmas,
         title: 'Did someone say Christmas?',
         description: 'A few festive favourites, picked by Flixie.',
         filmCount: 2,
         completionTarget: target,
-        startsAt: DateTime.now().subtract(const Duration(days: 1)),
+        startsAt: startsAt ?? DateTime.now().subtract(const Duration(days: 1)),
         endsAt: DateTime.now().add(const Duration(days: 1)),
         films: const [
           CuratedFilm(id: 71, title: 'Elf', releaseDate: '2003-11-07'),

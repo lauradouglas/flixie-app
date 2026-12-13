@@ -129,11 +129,11 @@ void main() {
                 child: Scaffold(
                     body: SingleChildScrollView(
                         child: MovieRatingPrivacySetting()))))));
-    expect(find.text('Rate movies first'), findsOneWidget);
+    expect(find.text('Rate films first'), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(find.byType(SwitchListTile), findsNothing);
     expect(find.byType(Divider), findsOneWidget);
-    await tester.tap(find.text('Rate movies first'));
+    await tester.tap(find.text('Rate films first'));
     await tester.runAsync(settle);
     await tester.pumpAndSettle();
     expect(privacy.enabled, isTrue);

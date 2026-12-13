@@ -70,11 +70,11 @@ void main() {
     });
 
     test('background color has correct value', () {
-      expect(FlixieColors.background, const Color(0xFF120A24));
+      expect(FlixieColors.background, const Color(0xFF151522));
     });
 
     test('surface color has correct value', () {
-      expect(FlixieColors.surface, const Color(0xFF1A1033));
+      expect(FlixieColors.surface, const Color(0xFF1E1F30));
     });
 
     test('danger color has correct value', () {

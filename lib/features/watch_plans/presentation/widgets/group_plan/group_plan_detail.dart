@@ -93,7 +93,7 @@ class GroupPlanDetail extends StatelessWidget {
           groupPlanText(
             context,
             actions.processing,
-            'Change movie options',
+            'Change film options',
             Icons.playlist_add_rounded,
             () => actions.reopenChoices(request),
           ),
@@ -124,14 +124,14 @@ class GroupPlanDetail extends StatelessWidget {
         GroupPlanStage.waitingMovie => groupPlanMessage(
             context,
             actions.processing,
-            'Waiting for the final movie',
+            'Waiting for the final film',
             'The plan owner will choose from the group’s saved picks.',
           ),
         GroupPlanStage.chooseTime => groupPlanMessage(
             context,
             actions.processing,
             'Choose a date',
-            'The movie is set. Propose when and where the group should watch.',
+            'The film is set. Propose when and where the group should watch.',
             action: 'Propose a date',
             icon: Icons.calendar_month_rounded,
             onTap: () => actions.propose(request),

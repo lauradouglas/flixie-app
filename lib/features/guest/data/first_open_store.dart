@@ -1,13 +1,17 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Records the welcome independently of account and sign-out state.
+/// Normal guest entry is recorded only after the welcome actually renders.
+/// Restored members and explicit destinations can intentionally skip it.
 class FirstOpenStore {
   static const welcomeSeenKey = 'guest_welcome_seen_v1';
 
-  Future<bool> consumeWelcome() async {
+  Future<bool> shouldShowWelcome() async {
     final preferences = await SharedPreferences.getInstance();
-    if (preferences.getBool(welcomeSeenKey) == true) return false;
+    return preferences.getBool(welcomeSeenKey) != true;
+  }
+
+  Future<void> markWelcomeSeen() async {
+    final preferences = await SharedPreferences.getInstance();
     await preferences.setBool(welcomeSeenKey, true);
-    return true;
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/api/api_client.dart';
@@ -82,7 +83,7 @@ class _CommunityPollComposerState extends State<CommunityPollComposer> {
       await widget.service.post(widget.communityId, '/discussions', {
         'title': _question.text.trim(),
         'body': _body.text.trim().isEmpty
-            ? 'Pick your favourite, or add another title to the poll.'
+            ? context.l10n.pickYourFavouriteOrAddAnotherTitleToThePoll
             : _body.text.trim(),
         'spoiler': 'none',
         'poll': {

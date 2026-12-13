@@ -1,5 +1,5 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -68,6 +68,15 @@ class RecordingExport extends ShareCardExportService {
 }
 
 void main() {
+  setUpAll(() async {
+    await (FontLoader('Manrope')
+          ..addFont(
+              rootBundle.load('assets/fonts/Manrope-VariableFont_wght.ttf')))
+        .load();
+    await (FontLoader('MaterialIcons')
+          ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf')))
+        .load();
+  });
   setUpAll(() async {
     await (FontLoader('Manrope')
           ..addFont(
@@ -142,8 +151,9 @@ void main() {
             showNote ? findsOneWidget : findsNothing);
         expect(find.text('The Lord of the Rings: The Return of the King'),
             findsOneWidget);
-        if (style == RatingCardStyle.cinemaTicket)
+        if (style == RatingCardStyle.cinemaTicket) {
           expect(find.text('ADMISSION 1'), findsOneWidget);
+        }
         if (style == RatingCardStyle.posterSticker) {
           final pip = find.byKey(const ValueKey('sticker-top-pip'));
           final title = find.byKey(const ValueKey('share-card-title'));
@@ -151,8 +161,10 @@ void main() {
         }
         if (style == RatingCardStyle.fullStory) {
           final pip = find.byKey(const ValueKey('full-story-pip'));
-          final attribution = find.byKey(const ValueKey('share-card-attribution'));
-          expect(t.getRect(pip).left, greaterThan(t.getRect(attribution).right));
+          final attribution =
+              find.byKey(const ValueKey('share-card-attribution'));
+          expect(
+              t.getRect(pip).left, greaterThan(t.getRect(attribution).right));
           expect(t.getCenter(pip).dy, closeTo(t.getCenter(attribution).dy, 1));
         }
         if (style == RatingCardStyle.polaroid) {
@@ -211,7 +223,7 @@ void main() {
         expect(outline.border, isNotNull);
       }
       // Blank point inside the left edge of the circle, away from text/art.
-      final offset = (320 * 360 + 40) * 4;
+      const offset = (320 * 360 + 40) * 4;
       expect(bytes.getUint8(offset + 3),
           background == RatingCardBackground.transparent ? 0 : 255);
       if (background == RatingCardBackground.bone) {
@@ -264,20 +276,26 @@ void main() {
               ? 2
               : 0;
       await openEditorTab(t, tab);
-      final chip = tab == 2 ? find.byKey(ValueKey('pip-option-$text')) : find.widgetWithText(ChoiceChip, text);
+      final chip = tab == 2
+          ? find.byKey(ValueKey('pip-option-$text'))
+          : find.widgetWithText(FlixiePill, text);
       await t.ensureVisible(chip);
       await t.tap(chip);
       await t.pumpAndSettle();
     }
 
     await choose('Circle stamp');
-    final zoom = t.widget<Transform>(
-        find.byKey(const ValueKey('share-preview-zoom')));
+    final zoom =
+        t.widget<Transform>(find.byKey(const ValueKey('share-preview-zoom')));
     expect(zoom.transform.storage[0], 1.45);
     expect(t.getSize(find.byType(RatingShareCard)), const Size(360, 640));
     await choose('Full Story');
-    expect(t.widget<Transform>(find.byKey(const ValueKey('share-preview-zoom')))
-        .transform.storage[0], 1);
+    expect(
+        t
+            .widget<Transform>(find.byKey(const ValueKey('share-preview-zoom')))
+            .transform
+            .storage[0],
+        1);
     for (final background in RatingCardBackground.values) {
       await choose(background.label);
       final card = t.widget<RatingShareCard>(find.byType(RatingShareCard));
@@ -300,7 +318,7 @@ void main() {
               ? const Color(0xFF15121C)
               : Colors.white);
     }
-    expect(find.widgetWithText(ChoiceChip, 'Compact poster'), findsNothing);
+    expect(find.widgetWithText(FlixiePill, 'Compact poster'), findsNothing);
     await choose('Ticket');
     expect(find.text('Ticket type'), findsOneWidget);
     await choose('Pocket ticket');
@@ -362,6 +380,18 @@ void main() {
       final before = t.getRect(actions);
       expect(before.bottom, lessThanOrEqualTo(size.height));
       expect(before.bottom, greaterThan(size.height - 24));
+      if (const bool.fromEnvironment('SHARE_LAYOUT_CAPTURE')) {
+        final boundary = t.renderObject<RenderRepaintBoundary>(
+            find.byType(RepaintBoundary).first);
+        await t.runAsync(() async {
+          final image = await boundary.toImage();
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          await File(
+                  '/private/tmp/flixie-share-large-${size.width.toInt()}.png')
+              .writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
       await openEditorTab(t, 2);
       expect(t.getRect(actions), before);
 
@@ -389,7 +419,7 @@ void main() {
     await save();
     await save();
     expect(export.renders, 1);
-    final chip = find.widgetWithText(ChoiceChip, 'Circle stamp');
+    final chip = find.widgetWithText(FlixiePill, 'Circle stamp');
     await t.ensureVisible(chip);
     await t.tap(chip);
     await t.pumpAndSettle();
@@ -468,8 +498,7 @@ void main() {
                     MemoryImage(Uint8List.fromList([0, 1, 2, 3]))))));
     expect(
         t
-            .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Share…'))
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Share…'))
             .onPressed,
         isNull);
     await t.runAsync(
@@ -478,8 +507,7 @@ void main() {
     expect(find.text('Retry poster'), findsOneWidget);
     expect(
         t
-            .widget<FilledButton>(
-                find.widgetWithText(FilledButton, 'Share…'))
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Share…'))
             .onPressed,
         isNotNull);
     expect(t.takeException(), isNull);

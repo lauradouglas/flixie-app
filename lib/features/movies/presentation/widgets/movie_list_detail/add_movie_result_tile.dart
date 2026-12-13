@@ -88,7 +88,7 @@ class AddMovieResultTile extends StatelessWidget {
                     ...[
                       const SizedBox(height: 4),
                       Text(
-                        '${movie.mediaType == 'tv' ? 'Show' : 'Movie'}${year == null ? '' : ' · $year'}',
+                        '${movie.mediaType == 'tv' ? 'Show' : 'Film'}${year == null ? '' : ' · $year'}',
                         style: TextStyle(
                           color: context.colors.medium,
                           fontSize: 12,

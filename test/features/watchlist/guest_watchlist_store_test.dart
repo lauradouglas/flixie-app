@@ -7,6 +7,8 @@ import 'package:flixie_app/features/authentication/data/setup_service.dart';
 class RejectingPreferences extends InMemorySharedPreferencesStore {
   RejectingPreferences(super.data) : super.withData();
   @override
+  Future<bool> remove(String key) async => false;
+  @override
   Future<bool> setValue(String valueType, String key, Object value) async =>
       false;
 }
@@ -43,6 +45,11 @@ void main() {
     await store.merge(active: () => true, save: (p) async => saved.add(p.key));
     expect(await store.read(), isEmpty);
     expect(saved, [alien.key, show.key]);
+    expect(
+        (await SharedPreferences.getInstance())
+            .containsKey(GuestWatchlistStore.storageKey),
+        isFalse);
+    expect(store.homeKeys, isEmpty);
   });
   test('account switch retains pick even after late successful response',
       () async {

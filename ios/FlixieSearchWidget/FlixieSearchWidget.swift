@@ -51,7 +51,7 @@ private struct SearchWidgetView: View {
             HStack(spacing: 10) {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 20, weight: .semibold))
-                Text(family == .systemSmall ? "Search" : "Search movies & shows")
+                Text(family == .systemSmall ? "Search" : "Search films & shows")
                     .font(.system(size: 16, weight: .semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

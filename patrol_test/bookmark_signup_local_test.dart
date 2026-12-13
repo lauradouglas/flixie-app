@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/signup_journey_page.dart';
-import 'package:flixie_app/features/authentication/presentation/widgets/onboarding/onboarding_services_step.dart';
+import 'package:flixie_app/features/authentication/presentation/widgets/signup_services_step.dart';
 import 'package:flixie_app/features/watchlist/presentation/pages/watchlist_screen.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -13,7 +13,6 @@ import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/auth/firebase_environment.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/signup_screen.dart';
-import 'package:flixie_app/features/authentication/presentation/pages/onboarding_screen.dart';
 import 'package:flixie_app/features/movies/presentation/pages/search_screen.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/search/search_content.dart';
 import 'package:flixie_app/features/movies/presentation/pages/movie_detail_screen.dart';
@@ -127,7 +126,7 @@ void main() {
     await until(
         () => find.text('Anything else for later?').evaluate().isNotEmpty,
         'saved confirmation before optional extras');
-    expect(find.byType(OnboardingScreen), findsNothing);
+    expect(find.text('What stays with you?'), findsNothing);
     final context = $.tester.element(find.byType(SignupJourneyPage));
     final auth = context.read<AuthProvider>();
     expect(auth.dbUser!.username, username);
@@ -141,12 +140,18 @@ void main() {
         persisted.movieWatchlist!.where((entry) => entry.movieId == 348).length,
         1);
     await $.tester.tap(find.text('Continue').first);
-    await until(() => find.byType(OnboardingServicesStep).evaluate().isNotEmpty,
+    await until(() => find.byType(SignupServicesStep).evaluate().isNotEmpty,
         'existing provider selector after original save');
     await capture('05-optional-setup');
     expect(auth.dbUser!.completedSetup, false);
     await $.tester.ensureVisible(find.text('Skip for now'));
     await $.tester.tap(find.text('Skip for now'));
+    await until(
+        () => find.text('What brings you to Flixie?').evaluate().isNotEmpty,
+        'optional tasks remain open');
+    expect(auth.dbUser!.completedSetup, false);
+    await $.tester.ensureVisible(find.text('I’ll explore now'));
+    await $.tester.tap(find.text('I’ll explore now'));
     await until(() => find.byType(WatchlistScreen).evaluate().isNotEmpty,
         'saved title in the usable watchlist');
     expect(auth.dbUser!.completedSetup, true);

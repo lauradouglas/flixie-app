@@ -1,3 +1,8 @@
+import '../../test/support/watchlist_opportunity_fixture.dart';
+import 'package:flixie_app/features/pick_for_us/pick_for_us_screen.dart';
+import 'store_pick_fixture.dart';
+import 'package:flixie_app/features/watch_plans/presentation/pages/unified_watch_plans_page.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/features/profile/presentation/pages/profile_diary_screen.dart';
 import 'package:flixie_app/app/router/flixie_tablet_navigation.dart';
 import 'package:flixie_app/features/social/presentation/pages/social_screen.dart';
@@ -348,20 +353,73 @@ const screenshotShow = <String, dynamic>{
     }
   ],
 };
-const screenshotPerson = <String, dynamic>{
-  'id': 'store-viewer',
-  'username': 'alexriver',
-  'firstName': 'Alex',
-  'lastName': 'River',
-  'profileBadges': ['FOUNDER'],
-};
-const screenshotFriend = <String, dynamic>{
-  'id': 'store-jamie',
-  'username': 'jamie',
-  'firstName': 'Jamie',
-  'lastName': 'Park',
-  'profileBadges': ['FOUNDER'],
-};
+const _screenshotAssetHost = String.fromEnvironment('SCREENSHOT_ASSET_HOST');
+
+Map<String, dynamic>? screenshotAvatar(String key) =>
+    _screenshotAssetHost.isEmpty
+        ? null
+        : {
+            'id': key == 'cat' ? 1 : 2,
+            'key': key,
+            'displayName': key,
+            'storagePath': 'fictional-store-avatar/$key.png',
+            'imageUrl': '$_screenshotAssetHost/avatars/$key.png',
+          };
+
+Map<String, dynamic> get screenshotPerson => {
+      'id': 'store-viewer',
+      'username': 'alexriver',
+      'firstName': 'Alex',
+      'lastName': 'River',
+      'profileBadges': ['FOUNDER'],
+      if (screenshotAvatar('cat') case final avatar?) 'avatar': avatar,
+    };
+Map<String, dynamic> get screenshotFriend => {
+      'id': 'store-jamie',
+      'username': 'jamie',
+      'firstName': 'Jamie',
+      'lastName': 'Park',
+      'profileBadges': ['EARLY_ADOPTER'],
+      if (screenshotAvatar('astronaut') case final avatar?) 'avatar': avatar,
+    };
+
+Map<String, dynamic> get screenshotUnifiedPlan => {
+      'id': 'store-movie-night',
+      'revision': 1,
+      'version': 1,
+      'ownerId': 'store-viewer',
+      'status': 'active',
+      'groupName': null,
+      'groupId': null,
+      'arranged': false,
+      'confirmed': true,
+      'confirmedFor': ['store-viewer', 'store-jamie'],
+      'originalId': null,
+      'movies': [348],
+      'selectedMovieId': 348,
+      'votes': {
+        'store-viewer': [348]
+      },
+      'films': [screenshotMovies[1]],
+      'people': [
+        for (final person in [screenshotPerson, screenshotFriend])
+          {
+            'id': person['id'],
+            'response': 'joined',
+            'logged': false,
+            'missed': false,
+            'watchEntryId': null,
+            'user': person,
+          },
+      ],
+      'where': {
+        'kind': 'cinema',
+        'hostId': null,
+        'venue': 'Movie House Cinema'
+      },
+      'schedule': {'at': '2026-11-14T19:30:00Z', 'dateOnly': false},
+      'proposal': null,
+    };
 
 Map<String, dynamic> get screenshotPlan => {
       'id': 'store-movie-night',
@@ -371,7 +429,7 @@ Map<String, dynamic> get screenshotPlan => {
       'requester': screenshotPerson,
       'recipient': screenshotFriend,
       'status': 'ACCEPTED',
-      'message': 'Movie night? Let’s finally watch Alien together.',
+      'message': 'Film night? Let’s finally watch Alien together.',
       'movieId': 348,
       'movie': screenshotMovies[1],
       'scheduleStatus': 'AGREED',
@@ -391,6 +449,9 @@ Map<String, dynamic> get screenshotPlan => {
     };
 
 class StoreScreenshotAuth extends TestAuth {
+  StoreScreenshotAuth({this.americanEnglish = false});
+
+  final bool americanEnglish;
   @override
   Future<bool> ensureLibraryLoaded() async => true;
 
@@ -401,8 +462,8 @@ class StoreScreenshotAuth extends TestAuth {
         'iconColorId': 0,
         'completedSetup': true,
         'darkMode': true,
-        'bio': 'Big stories, small cinemas. Always up for a movie night.',
-        'watchProviderRegion': 'GB',
+        'bio': 'Big stories, small cinemas. Always up for a film night.',
+        'country': {'isoCode': americanEnglish ? 'US' : 'GB'},
         'favoriteMovies': [
           for (final i in [1, 3])
             {
@@ -445,7 +506,8 @@ class StoreScreenshotAuth extends TestAuth {
   @override
   Map<int, List<WatchProvider>> get cachedWatchProvidersByMovieId => {
         for (final movie in screenshotMovies)
-          movie['id'] as int: screenshotProviders(movie['id'] as int)
+          movie['id'] as int: screenshotProviders(movie['id'] as int,
+                  region: americanEnglish ? 'US' : 'GB')
               .map(WatchProvider.fromJson)
               .toList(),
       };
@@ -454,20 +516,52 @@ class StoreScreenshotAuth extends TestAuth {
 }
 
 class StoreScreenshotFixture {
+  StoreScreenshotFixture({this.americanEnglish = false, this.planCount = 1});
+  final bool americanEnglish;
+  final int planCount;
   final unexpectedRequests = <String>[];
   late final client = MockClient((request) async {
+    final opportunity = watchlistOpportunityFixtureResponse(request,
+        region: americanEnglish ? 'US' : 'GB');
+    if (opportunity != null) return opportunity;
     final data = response(request);
     return http.Response(jsonEncode(data), 200,
-        headers: {'content-type': 'application/json'});
+        headers: {'content-type': 'application/json; charset=utf-8'});
   });
 
   Object? response(http.Request request) {
     final path = request.url.path;
+    if (path == '/watch-plans') {
+      return {
+        'plans': [
+          for (var i = 0; i < planCount; i++)
+            {
+              ...screenshotUnifiedPlan,
+              'id': i == 0 ? 'store-movie-night' : 'store-movie-night-$i',
+            }
+        ],
+        'nextCursor': null
+      };
+    }
+    if (path == '/watch-plans/store-movie-night') return screenshotUnifiedPlan;
+    if (path == '/users/me/watch-soon') return {'items': []};
+    if (path.endsWith('/regional-info')) {
+      return {
+        'region': request.url.queryParameters['region'] ?? 'US',
+        'certifications': ['PG-13'],
+        'releases': []
+      };
+    }
+    if (path == '/users/store-viewer/milestone-badges') return {'badges': []};
+    if (path == '/curated-lists') return {'items': []};
     if (path == '/trending/all/day') {
       return [
         for (final movie in screenshotMovies) {...movie, 'mediaType': 'MOVIE'},
         {...screenshotShow, 'mediaType': 'SHOW'}
       ];
+    }
+    if (path == '/movies/id/348') {
+      return screenshotMovies.firstWhere((movie) => movie['id'] == 348);
     }
     if (path == '/movies/id/1368337') return screenshotMovies[2];
     if (path.contains('/1368337')) {
@@ -541,7 +635,14 @@ class StoreScreenshotFixture {
       ];
     }
     if (path == '/movies/id/157336') return screenshotMovies.first;
-    if (path == '/shows/id/15621') return screenshotShow;
+    if (path == '/shows/id/15621') {
+      return {
+        ...screenshotShow,
+        if (americanEnglish)
+          'overview': (screenshotShow['overview'] as String)
+              .replaceAll('programme', 'program'),
+      };
+    }
     if (path == '/movies/157336/images') {
       return {'backdrops': [], 'posters': []};
     }
@@ -633,7 +734,7 @@ class StoreScreenshotFixture {
     if (path == '/users/store-viewer/watch-providers') {
       return {'watchProviders': []};
     }
-    if (path == '/requests/store-viewer/all') return [screenshotPlan];
+    if (path == '/requests/store-viewer/all') return [];
     if (path == '/watch-requests/store-movie-night/state') {
       return {
         'request': screenshotPlan,
@@ -652,8 +753,9 @@ class StoreScreenshotFixture {
             'id': 'store-discussion',
             'user': screenshotFriend,
             'title': 'The shows that stay with you',
-            'body':
-                'The Newsroom makes me want to watch just one more episode. What’s your favourite character-driven drama?',
+            'body': americanEnglish
+                ? 'The Newsroom makes me want to watch just one more episode. What’s your favorite character-driven drama?'
+                : 'The Newsroom makes me want to watch just one more episode. What’s your favourite character-driven drama?',
             'spoiler': 'none',
             'replyCount': 12,
             'createdAt': DateTime.now()
@@ -677,9 +779,12 @@ class StoreScreenshotFixture {
         'nextCursor': null
       };
     }
-    final providers =
-        RegExp(r'^/(movies|shows)/(\d+)/GB/watch/providers$').firstMatch(path);
-    if (providers != null) return screenshotProviders(int.parse(providers[2]!));
+    final providers = RegExp(r'^/(movies|shows)/(\d+)/(GB|US)/watch/providers$')
+        .firstMatch(path);
+    if (providers != null) {
+      return screenshotProviders(int.parse(providers[2]!),
+          region: providers[3]!);
+    }
     final interactions =
         RegExp(r'^/friends/store-viewer/interactions/movie/(\d+)$')
             .firstMatch(path);
@@ -720,7 +825,8 @@ class StoreScreenshotFixture {
   }
 }
 
-GoRouter storeScreenshotRouter({bool tabletReview = false}) =>
+GoRouter storeScreenshotRouter(
+        {bool tabletReview = false, bool americanEnglish = false}) =>
     GoRouter(routes: [
       StatefulShellRoute.indexedStack(
         builder: (_, __, shell) => MainNavigationShell(navigationShell: shell),
@@ -728,7 +834,15 @@ GoRouter storeScreenshotRouter({bool tabletReview = false}) =>
           for (final (path, screen) in <(String, Widget)>[
             ('/', const HomeScreen()),
             ('/search', const SizedBox.shrink()),
-            ('/plans', const WatchRequestsScreen()),
+            (
+              '/pick-for-us',
+              PickForUsScreen(
+                userId: 'store-viewer',
+                embedded: true,
+                service:
+                    StorePickService(region: americanEnglish ? 'US' : 'GB'),
+              )
+            ),
             (
               '/social',
               tabletReview ? const SocialScreen() : const SizedBox.shrink()
@@ -740,15 +854,19 @@ GoRouter storeScreenshotRouter({bool tabletReview = false}) =>
         ],
       ),
       GoRoute(
+          path: '/plans', builder: (_, __) => const UnifiedWatchPlansPage()),
+      GoRoute(
+          path: '/plans/:planId',
+          builder: (_, state) =>
+              UnifiedWatchPlansPage(id: state.pathParameters['planId'])),
+      GoRoute(
           path: '/profile/diary',
           builder: (_, __) =>
               ProfileDiaryScreen(today: DateTime(2026, 10, 22))),
       GoRoute(
           path: '/watchlist',
-          builder: (_, __) => tabletReview
-              ? const FlixieTabletRouteFrame(
-                  watchlist: true, child: WatchlistScreen())
-              : const WatchlistScreen()),
+          builder: (_, __) => const FlixieTabletRouteFrame(
+              watchlist: true, child: WatchlistScreen())),
       GoRoute(
           path: '/watch-requests/store-movie-night',
           builder: (_, __) =>
@@ -758,19 +876,22 @@ GoRouter storeScreenshotRouter({bool tabletReview = false}) =>
           builder: (_, __) => const CommunitySpaceScreen(communityId: 18)),
       GoRoute(
           path: '/movies/1368337',
-          builder: (_, __) => const MovieDetailScreen(movieId: '1368337')),
+          builder: (_, __) => const FlixieTabletRouteFrame(
+              titleNavigation: true,
+              child: MovieDetailScreen(movieId: '1368337'))),
       GoRoute(
           path: '/movies/157336',
-          builder: (_, __) => tabletReview
-              ? const FlixieTabletRouteFrame(
-                  child: MovieDetailScreen(movieId: '157336'))
-              : const MovieDetailScreen(movieId: '157336')),
+          builder: (_, __) => const FlixieTabletRouteFrame(
+              titleNavigation: true,
+              child: MovieDetailScreen(movieId: '157336'))),
       GoRoute(
           path: '/shows/15621',
-          builder: (_, __) => const ShowDetailScreen(showId: '15621')),
+          builder: (_, __) => const FlixieTabletRouteFrame(
+              titleNavigation: true, child: ShowDetailScreen(showId: '15621'))),
     ]);
 
-Widget storeScreenshotApp(StoreScreenshotAuth auth, GoRouter router) =>
+Widget storeScreenshotApp(StoreScreenshotAuth auth, GoRouter router,
+        {Locale locale = const Locale('en', 'GB')}) =>
     MultiProvider(
       providers: [
         ChangeNotifierProvider<AnalyticsController>(
@@ -780,11 +901,14 @@ Widget storeScreenshotApp(StoreScreenshotAuth auth, GoRouter router) =>
         ChangeNotifierProvider<AuthProvider>.value(value: auth),
         Provider<MovieService>(create: (_) => MovieService()),
         ChangeNotifierProvider<WatchRequestCache>(
-            create: (_) => WatchRequestCache()),
+            create: (_) => WatchRequestCache()..syncUser(auth.dbUser.id)),
         ChangeNotifierProvider<MovieRatingPrivacy>.value(
             value: MovieRatingPrivacy.instance),
       ],
       child: MaterialApp.router(
+          locale: locale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.darkTheme,
           color: FlixieColors.background,
@@ -842,21 +966,23 @@ List<Map<String, dynamic>> screenshotRecommendations(String scope, int id) => [
         },
     ];
 
-// Representative UK purchase offers. The Odyssey has no fixture offer;
+// Representative purchase offers for the fictional capture profile. The Odyssey has no fixture offer;
 // no live service is queried.
-List<Map<String, dynamic>> screenshotProviders(int id) => id == 1368337
-    ? []
-    : [
-        {
-          'id': 2,
-          'providerName': 'Apple TV',
-          'logoPath': '/9ghgSC0MA082EL6HLCW3GalykFD.jpg',
-          'displayPriority': 1,
-          'availabilityTypes': ['buy'],
-          'movies': true,
-          'tvShows': true,
-          'supportsGb': true,
-          'watchUrl':
-              'https://www.themoviedb.org/${id == 15621 ? 'tv' : 'movie'}/$id/watch?locale=GB',
-        },
-      ];
+List<Map<String, dynamic>> screenshotProviders(int id,
+        {String region = 'GB'}) =>
+    id == 1368337
+        ? []
+        : [
+            {
+              'id': 2,
+              'providerName': 'Apple TV',
+              'logoPath': '/9ghgSC0MA082EL6HLCW3GalykFD.jpg',
+              'displayPriority': 1,
+              'availabilityTypes': ['buy'],
+              'movies': true,
+              'tvShows': true,
+              'supportsGb': true,
+              'watchUrl':
+                  'https://www.themoviedb.org/${id == 15621 ? 'tv' : 'movie'}/$id/watch?locale=$region',
+            },
+          ];

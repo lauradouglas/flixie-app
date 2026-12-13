@@ -17,6 +17,8 @@ class TvShow {
   final String? rottenTomatoRatingLabel;
   final String? metascoreRatingLabel;
   final double? flixieScore;
+  final int? flixieRatingCount;
+  final int? tmdbVoteCount;
   final double? friendRating;
   final int? friendRecommendPercent;
   final int? voteCount;
@@ -56,6 +58,8 @@ class TvShow {
     this.rottenTomatoRatingLabel,
     this.metascoreRatingLabel,
     this.flixieScore,
+    this.flixieRatingCount,
+    this.tmdbVoteCount,
     this.friendRating,
     this.friendRecommendPercent,
     this.voteCount,
@@ -98,6 +102,8 @@ class TvShow {
         rottenTomatoRatingLabel: rottenTomatoRatingLabel,
         metascoreRatingLabel: metascoreRatingLabel,
         flixieScore: flixieScore,
+        flixieRatingCount: flixieRatingCount,
+        tmdbVoteCount: tmdbVoteCount,
         friendRating: friendRating,
         friendRecommendPercent: friendRecommendPercent,
         voteCount: voteCount,
@@ -172,6 +178,8 @@ class TvShow {
         json['metascoreRating'] ?? json['ratings']?['metascoreRating'],
       ),
       flixieScore: _doubleValue(json['flixieScore'] ?? json['userScore']),
+      flixieRatingCount: _intValue(json['flixieRatingCount']),
+      tmdbVoteCount: _intValue(json['tmdbVoteCount']),
       friendRating: _doubleValue(json['friendRating'] ?? json['friendsRating']),
       friendRecommendPercent: _intValue(
         json['friendRecommendPercent'] ?? json['friendsRecommendPercent'],
@@ -186,7 +194,9 @@ class TvShow {
       tagline: _stringValue(json['tagline']),
       status: _stringValue(json['status']),
       originalLanguage: _stringValue(
-        json['originalLanguage'] ?? json['original_language'],
+        json['originalLanguage'] ??
+            json['original_language'] ??
+            json['originLanguage'],
       ),
       originCountry: _stringList(json['originCountry'] ?? json['countries']),
       episodeRuntime: _episodeRuntime(json),
@@ -237,6 +247,19 @@ class TvShow {
         .toList();
   }
 
+  bool get usesFlixScore =>
+      (flixieRatingCount ?? 0) >= 20 &&
+      flixieScore != null &&
+      flixieScore! > 0 &&
+      flixieScore! <= 10;
+  double? get displayScore {
+    if (usesFlixScore) return flixieScore;
+    final value = tmdbRating ?? voteAverage;
+    return value != null && value > 0 && value <= 10 ? value : null;
+  }
+
+  String get displayScoreSource => usesFlixScore ? 'FlixScore' : 'TMDB';
+
   int get resolvedEpisodeCount {
     if ((numberOfEpisodes ?? 0) > 0) return numberOfEpisodes!;
     if (episodes.isNotEmpty) return episodes.length;
@@ -258,6 +281,10 @@ class TvShow {
       'popularity': popularity,
       'voteAverage': voteAverage,
       'voteCount': voteCount,
+      'tmdbRating': tmdbRating,
+      'tmdbVoteCount': tmdbVoteCount,
+      'flixieScore': flixieScore,
+      'flixieRatingCount': flixieRatingCount,
       'episodeRuntime': episodeRuntime,
       'genres': genres,
       'numberOfSeasons': numberOfSeasons,
@@ -276,6 +303,7 @@ class TvSeason {
   final String? posterPath;
   final String? airDate;
   final int? episodeCount;
+  final bool episodeCountConfirmed;
   final int watchedEpisodeCount;
   final List<TvEpisode> episodes;
 
@@ -287,6 +315,7 @@ class TvSeason {
     this.posterPath,
     this.airDate,
     this.episodeCount,
+    this.episodeCountConfirmed = true,
     this.watchedEpisodeCount = 0,
     this.episodes = const [],
   });
@@ -299,6 +328,7 @@ class TvSeason {
       posterPath: posterPath,
       airDate: airDate,
       episodeCount: episodeCount,
+      episodeCountConfirmed: episodeCountConfirmed,
       watchedEpisodeCount: updated.where((e) => e.watched).length,
       episodes: updated);
 
@@ -336,6 +366,9 @@ class TvSeason {
       posterPath: _stringValue(json['posterPath'] ?? json['poster_path']),
       airDate: _stringValue(json['airDate'] ?? json['air_date']),
       episodeCount: resolvedEpisodeCount,
+      episodeCountConfirmed: _intValue(
+              json['episodeCount'] ?? json['userProgress']?['episodeCount']) !=
+          null,
       watchedEpisodeCount: _intValue(
             json['watchedEpisodeCount'] ??
                 json['userProgress']?['watchedEpisodeCount'] ??

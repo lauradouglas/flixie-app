@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
 import 'package:flixie_app/core/safety/safety_service.dart';
 import 'package:flutter/material.dart';
@@ -148,13 +149,13 @@ class _CommunityPeopleScreenState extends State<CommunityPeopleScreen> {
                 Text('Similar taste',
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
-                const Text(
-                    'People who share your favourite films. Only their public favourites appear here.'),
+                Text(context.l10n
+                    .peopleWhoShareYourFavouriteFilmsOnlyTheirPublicFavouritesAppearHere),
                 if (!_loading && _error == null && _people.isEmpty)
-                  const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Text(
-                          'No matches yet. Add favourite films to your profile to help find people with similar taste.')),
+                  Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 24),
+                      child: Text(context.l10n
+                          .noMatchesYetAddFavouriteFilmsToYourProfileToHelpFind)),
                 for (final person in _people)
                   Builder(builder: (context) {
                     final user = FriendshipUser.fromJson(

@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 class EpisodeSpoilerPreference extends ChangeNotifier {
   static final instance = EpisodeSpoilerPreference();
   static const storageKey = 'hide_episode_spoilers';
-  bool hide = true;
+  bool hide = false;
   bool saving = false;
   bool loaded = false;
   bool loadFailed = false;
@@ -15,7 +15,7 @@ class EpisodeSpoilerPreference extends ChangeNotifier {
   Future<void> _load() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      hide = prefs.getBool(storageKey) ?? true;
+      hide = prefs.getBool(storageKey) ?? false;
       loaded = true;
       loadFailed = false;
       notifyListeners();

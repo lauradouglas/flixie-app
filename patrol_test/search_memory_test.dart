@@ -396,7 +396,7 @@ void main() {
       await $.tester.scrollUntilVisible(find.text('Load more'), 500,
           scrollable: vertical);
       await tap(find.text('Load more'));
-      for (final name in ['Movies', 'Shows', 'People', 'Collections']) {
+      for (final name in ['Films', 'Shows', 'People', 'Collections']) {
         await mode(name);
       }
       await $.tester

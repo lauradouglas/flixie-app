@@ -30,16 +30,21 @@ void main() {
     await $.pumpWidgetAndSettle(
         MaterialApp.router(theme: AppTheme.darkTheme, routerConfig: router));
     await $('Feel good').tap();
-    await $('Next · Your evening').tap();
-    await $('Find my picks').tap();
+    await $('Continue').tap();
+    await $('Find my film').tap();
     await $('Alien').waitUntilVisible();
     expect(service.mood, 'feel_good');
-    await $.tester.scrollUntilVisible(find.text('Show different films'), 200,
-        scrollable: find.byType(Scrollable).first);
-    await $('Show different films').tap();
+    await $('Not tonight').tap();
+    await $('The Birds').waitUntilVisible();
+    await $('Undo').tap();
+    await $('Alien').waitUntilVisible();
+    await $('Not tonight').tap();
+    await $('Not tonight').tap();
+    await $('Psycho').waitUntilVisible();
+    await $('Not tonight').tap();
     await $('Se7en').waitUntilVisible();
     expect(service.excluded, {348, 571, 539});
-    await $('View movie').tap();
+    await $('View film').tap();
     await $('Film 807').waitUntilVisible();
     await $.platform.mobile.pressHome();
     await $.platform.mobile.openApp();
@@ -49,6 +54,6 @@ void main() {
     await $.tester.scrollUntilVisible(find.text('Change preferences'), 200,
         scrollable: find.byType(Scrollable).first);
     await $('Change preferences').tap();
-    await $('Feel good · Change').waitUntilVisible();
+    await $('Feel good · Any genre').waitUntilVisible();
   });
 }

@@ -20,6 +20,8 @@ class MovieWatchEntry {
   final bool? recommended;
   final String? notes;
   final bool watchedAtCinema;
+  // A save receipt. Older servers and ordinary diary reads omit this field.
+  final bool watchlistCleared;
   final bool removed;
   final String? createdAt;
   final String? updatedAt;
@@ -35,6 +37,7 @@ class MovieWatchEntry {
     this.reviewTitle,
     this.reviewContainsSpoilers = false,
     this.watchedAtCinema = false,
+    this.watchlistCleared = false,
     required this.id,
     required this.userId,
     required this.movieId,
@@ -103,6 +106,7 @@ class MovieWatchEntry {
       groupPeople[user.id] = user;
     }
     return MovieWatchEntry(
+      watchlistCleared: json['watchlistCleared'] == true,
       groupCompanions: groupPeople.values.toList(),
       externalInvite: json['externalInvite'] is Map<String, dynamic>
           ? ExternalWatchInvite.fromJson(
@@ -193,6 +197,7 @@ class MovieWatchEntry {
 }
 
 class LogMovieWatchRequest {
+  final bool fromFilmCheckIn;
   final String? draftId, companionId, reviewBody, externalCompanionName;
   final List<String>? companionIds;
   final bool? watchedAtCinema;
@@ -205,6 +210,7 @@ class LogMovieWatchRequest {
   final String? notes;
 
   const LogMovieWatchRequest({
+    this.fromFilmCheckIn = false,
     this.draftId,
     this.watchedAtCinema,
     this.externalCompanionName,
@@ -222,6 +228,7 @@ class LogMovieWatchRequest {
   Map<String, dynamic> toJson() {
     return {
       if (draftId != null) 'draftId': draftId,
+      if (fromFilmCheckIn) 'fromFilmCheckIn': true,
       if (watchedAtCinema != null) 'watchedAtCinema': watchedAtCinema,
       if (externalCompanionName != null)
         'externalCompanionName': externalCompanionName,

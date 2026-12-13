@@ -205,6 +205,8 @@ class FastlaneTest < Minitest::Test
     ENV['APP_STORE_CONNECT_ISSUER_ID'] = 'fake'
     ENV['APP_STORE_CONNECT_KEY_FILE'] = '/tmp/fake.p8'
     ENV['RELEASE_VERSION'] = '2.0.2'
+    # This test owns release-note mapping; artifact validation has its own test.
+    @runner.define_singleton_method(:build) { |_options| '/tmp/fake.ipa' }
     @runner.run(:ios, :submit, build_number: 107, uploaded: true,
       notes_file: 'fastlane/release-metadata/ios/2.0.2/en-GB/release_notes.txt')
     notes = @runner.calls.last.last[:release_notes]['en-GB']
@@ -277,4 +279,24 @@ class FastlaneTest < Minitest::Test
     [:skip_upload_aab, :skip_upload_apk, :skip_upload_metadata,
      :skip_upload_images, :skip_upload_changelogs].each { |key| assert upload[key] }
   end
+  def test_us_screenshot_uploads_use_isolated_locale_directories
+    ENV['APP_STORE_CONNECT_KEY_ID'] = 'fake'
+    ENV['APP_STORE_CONNECT_ISSUER_ID'] = 'fake'
+    ENV['APP_STORE_CONNECT_KEY_FILE'] = '/tmp/fake.p8'
+    @runner.run(:ios, :upload_screenshots, locale: 'en-US')
+    assert_includes @runner.calls.first.last, '--locale en-US'
+    assert @runner.calls.last.last[:screenshots_path].end_with?('/store-presentation-en-US')
+    assert_equal false, @runner.calls.last.last[:submit_for_review]
+    other = LaneHarness.new
+    other.run(:android, :upload_screenshots, locale: 'en-US')
+    assert_includes other.calls.first.last, '--locale en-US'
+    assert other.calls.last.last[:metadata_path].end_with?('/store-presentation-android-en-US')
+    assert other.calls.last.last[:skip_upload_aab]
+  end
+
+  def test_screenshot_upload_rejects_unknown_locale
+    assert_raises(ArgumentError) { @runner.run(:ios, :upload_screenshots, locale: 'fr-FR') }
+    assert_empty @runner.calls
+  end
+
 end

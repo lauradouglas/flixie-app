@@ -10,7 +10,7 @@ List<Map<String, dynamic>> watchlistWidgetItems(User? user) {
       if (item.removed != true)
         {
           'id': 'movie-${item.movieId}',
-          'title': item.movie?.title ?? 'Movie',
+          'title': item.movie?.title ?? 'Film',
           'poster': item.movie?.posterPath,
           'added': item.createdAt
         },

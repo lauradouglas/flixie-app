@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
 import '../../data/guest_diary_store.dart';
 import '../../models/guest_diary_draft.dart';
@@ -147,7 +148,7 @@ class _GuestDiaryEditorState extends State<GuestDiaryEditor> {
         const SizedBox(height: 8),
         Wrap(spacing: 8, runSpacing: 8, children: [
           for (var n = 1; n <= 10; n++)
-            ChoiceChip(
+            FlixiePill.choice(
                 label: Text('$n'),
                 selected: _rating == n,
                 onSelected: (_busy || _locked)
@@ -161,7 +162,7 @@ class _GuestDiaryEditorState extends State<GuestDiaryEditor> {
         const Text('Would you recommend it? (optional)'),
         Wrap(spacing: 8, children: [
           for (final value in [true, false])
-            ChoiceChip(
+            FlixiePill.choice(
                 label: Text(value ? 'Yes' : 'No'),
                 selected: _recommended == value,
                 onSelected: (_busy || _locked)

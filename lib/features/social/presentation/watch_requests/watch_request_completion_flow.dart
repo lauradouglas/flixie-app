@@ -1,3 +1,6 @@
+import 'package:flixie_app/features/movies/presentation/rewatch_reflection_flow.dart';
+import 'package:flixie_app/features/movies/presentation/watch_log_feedback.dart';
+import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
 import 'package:flixie_app/features/movies/models/watch_log_details.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/watch_entry_review_sheet.dart';
 import 'package:flixie_app/core/auth/pending_watch_invite_store.dart';
@@ -28,6 +31,38 @@ import 'watch_request_action_context.dart';
 class WatchRequestCompletionFlow extends WatchRequestActionContext {
   WatchRequestCompletionFlow(
       {required super.context, required super.controller});
+  bool _editingReview = false;
+
+  Future<void> editReview(WatchRequest request) async {
+    if (!mounted || _editingReview || controller.busy(request.id)) return;
+    final userId = controller.viewer;
+    final movieId = request.movieId;
+    final entry = request.watchConfirmations
+        .where((item) => item.userId == userId && item.watched)
+        .firstOrNull;
+    if (userId == null || movieId == null || entry?.watchEntryId == null) {
+      return;
+    }
+    _editingReview = true;
+    try {
+      await showWatchEntryReviewSheet(context,
+          userId: userId,
+          movieId: movieId,
+          mediaTitle: request.movie?.title,
+          mediaPoster: request.movie?.posterPath,
+          watchedAt: entry!.watchedAt,
+          watchEntryId: entry.watchEntryId,
+          rating: entry.rating?.toDouble(),
+          recommended: entry.recommended,
+          initialTitle: entry.reviewTitle,
+          initialBody: entry.reviewBody,
+          initialContainsSpoilers: entry.reviewContainsSpoilers);
+      if (mounted) await refreshRequestState(request, userId);
+    } finally {
+      _editingReview = false;
+    }
+  }
+
   Future<void> confirmWatched(WatchRequest request) async {
     if (!context.mounted || !controller.owns) return;
     final userId = context.read<AuthProvider>().dbUser?.id;
@@ -149,7 +184,7 @@ class WatchRequestCompletionFlow extends WatchRequestActionContext {
                     }
                   } catch (error, stackTrace) {
                     logger.w(
-                      'Watch plan was saved, but its movie rating could not be reconciled.',
+                      'Watch plan was saved, but its film rating could not be reconciled.',
                       error: error,
                       stackTrace: stackTrace,
                     );
@@ -166,6 +201,7 @@ class WatchRequestCompletionFlow extends WatchRequestActionContext {
                     contentType: state.request.analyticsContentType,
                     contentId: contentId,
                     source: 'watch_plan',
+                    recommended: recommended,
                     watchPlanId: state.request.id,
                     planType: state.request.analyticsPlanType,
                     participantCount: state.request.analyticsParticipantCount,
@@ -199,6 +235,7 @@ class WatchRequestCompletionFlow extends WatchRequestActionContext {
           userId: userId,
           movieId: request.movieId!,
           mediaTitle: request.movie?.title,
+          mediaPoster: request.movie?.posterPath,
           watchedAt: reviewWatchedAt,
           watchEntryId: reviewWatchEntryId,
           rating: savedRating?.toDouble(),
@@ -207,12 +244,52 @@ class WatchRequestCompletionFlow extends WatchRequestActionContext {
           initialBody: existing?.reviewBody,
           initialContainsSpoilers: existing?.reviewContainsSpoilers ?? false);
       if (!context.mounted || !controller.owns) return;
+      await refreshRequestState(request, userId);
+      if (!context.mounted || !controller.owns) return;
+    }
+    var reflectionShown = false;
+    if (existing == null &&
+        request.movieId != null &&
+        reviewWatchEntryId != null &&
+        context.mounted &&
+        controller.owns) {
+      context.read<WatchSoonController?>()?.watchLogged(request.movieId!);
+      reflectionShown = await offerRewatchReflection(context,
+          userId: userId,
+          movieTitle: request.movie?.title,
+          saved: MovieWatchEntry(
+              id: reviewWatchEntryId!,
+              userId: userId,
+              movieId: request.movieId!,
+              watchedAt: reviewWatchedAt,
+              rating: savedRating?.toDouble(),
+              removed: false));
     }
     final pendingInviteLog = await PendingWatchInviteStore.readLog(userId);
     if (!context.mounted || !controller.owns) return;
     if (pendingInviteLog == request.id) {
       context.go('/watch-entry-saved/${request.id}',
           extra: {'movieTitle': request.movie?.title, 'rating': savedRating});
+      return;
+    }
+    if (existing == null &&
+        request.movieId != null &&
+        reviewWatchEntryId != null) {
+      await showWatchLogFeedback(context,
+          entry: MovieWatchEntry(
+              id: reviewWatchEntryId!,
+              userId: userId,
+              movieId: request.movieId!,
+              removed: false,
+              watchedAt: reviewWatchedAt,
+              rating: savedRating?.toDouble(),
+              recommended: savedRecommended,
+              notes: savedNote,
+              watchedAtCinema: details.watchedAtCinema),
+          title: request.movie?.title,
+          posterPath: request.movie?.posterPath,
+          isCurrent: () => controller.owns,
+          allowGuidance: !writeReview && !reflectionShown);
       return;
     }
     ScaffoldMessenger.of(context).showFlixieToast(

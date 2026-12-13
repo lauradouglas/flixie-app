@@ -1,6 +1,5 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'flixie_wordmark.dart';
 import 'pip_griddy.dart';
 
 class PipStartupBrand extends StatelessWidget {
@@ -12,7 +11,14 @@ class PipStartupBrand extends StatelessWidget {
         return Column(mainAxisSize: MainAxisSize.min, children: [
           PipGriddy(size: size),
           const SizedBox(height: 12),
-          const FlixieWordmark(fontSize: 36),
+          Image.asset(
+            Theme.of(context).brightness == Brightness.light
+                ? 'assets/icon/flixie_text_black.png'
+                : 'assets/splash/pip/wordmark.png',
+            height: 36,
+            fit: BoxFit.contain,
+            semanticLabel: 'Flixie',
+          ),
         ]);
       });
 }

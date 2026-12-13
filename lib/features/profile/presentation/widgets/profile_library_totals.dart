@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -18,10 +19,10 @@ extension on ProfileLibrary {
     };
   }
 
-  String get title => switch (this) {
+  String title(BuildContext context) => switch (this) {
         ProfileLibrary.watched => 'Watched',
         ProfileLibrary.watchlist => 'Watchlist',
-        ProfileLibrary.favourites => 'Favourites',
+        ProfileLibrary.favourites => context.l10n.favourites,
       };
 }
 
@@ -84,7 +85,7 @@ class ProfileLibraryTotals extends StatelessWidget {
             return Semantics(
               button: true,
               label:
-                  '${library.title}, ${movies + shows} titles. Open ${library.title.toLowerCase()}',
+                  '${library.title(context)}, ${movies + shows} titles. Open ${library.title(context).toLowerCase()}',
               child: InkWell(
                 key: ValueKey('profile-total-${library.name}'),
                 borderRadius: BorderRadius.circular(10),
@@ -109,7 +110,7 @@ class ProfileLibraryTotals extends StatelessWidget {
                             color: library.color(context),
                             fontWeight: FontWeight.w900,
                             fontSize: 24)),
-                    Text(library.title,
+                    Text(library.title(context),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             color: context.colors.medium,
@@ -117,7 +118,7 @@ class ProfileLibraryTotals extends StatelessWidget {
                             fontWeight: FontWeight.w600)),
                     const SizedBox(height: 5),
                     Text(
-                        '$movies ${movies == 1 ? 'movie' : 'movies'} · $shows ${shows == 1 ? 'show' : 'shows'}',
+                        '$movies ${movies == 1 ? 'film' : 'films'} · $shows ${shows == 1 ? 'show' : 'shows'}',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                             fontSize: 13,
@@ -151,7 +152,7 @@ class ProfileLibraryTotals extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${library.title}, ${movies + shows} titles. Open ${library.title.toLowerCase()}',
+          '${library.title(context)}, ${movies + shows} titles. Open ${library.title(context).toLowerCase()}',
       child: InkWell(
         key: ValueKey('profile-total-${library.name}'),
         borderRadius: BorderRadius.circular(12),
@@ -163,7 +164,7 @@ class ProfileLibraryTotals extends StatelessWidget {
             children: [
               Row(children: [
                 Expanded(
-                    child: Text(library.title,
+                    child: Text(library.title(context),
                         style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
@@ -179,7 +180,7 @@ class ProfileLibraryTotals extends StatelessWidget {
               ]),
               const SizedBox(height: 4),
               Text(
-                  '$movies ${movies == 1 ? 'movie' : 'movies'} · $shows ${shows == 1 ? 'show' : 'shows'}',
+                  '$movies ${movies == 1 ? 'film' : 'films'} · $shows ${shows == 1 ? 'show' : 'shows'}',
                   style: TextStyle(
                       fontSize: 13, height: 1.4, color: context.colors.medium)),
             ],

@@ -40,8 +40,8 @@ Future<void> externalShareJourney(WidgetTester t) async {
       await t.tap(find.text('Open share'));
       await t.pumpAndSettle();
       if (!guest) {
-        expect(find.text('Share externally'), findsOneWidget);
-        await t.tap(find.text('Share externally'));
+        expect(find.text('Share a link'), findsOneWidget);
+        await t.tap(find.text('Share a link'));
         await t.pumpAndSettle();
       }
       final args = calls.last.arguments as Map;
@@ -50,7 +50,7 @@ Future<void> externalShareJourney(WidgetTester t) async {
           contains(
               'https://www.flixie.co.uk/${show ? 'shows' : 'movies'}/123?source=shared_link'));
       expect(args['text'], isNot(contains('flixie://')));
-      expect(find.text('Share to friend'), findsNothing);
+      expect(find.text('Send to a friend'), findsNothing);
       await t.pumpWidget(const SizedBox.shrink());
       auth.dispose();
     }

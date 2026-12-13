@@ -8,7 +8,7 @@ enum PersonMediaFilter { all, movies, tv }
 extension PersonMediaFilterView on PersonMediaFilter {
   String get label => switch (this) {
         PersonMediaFilter.all => 'All',
-        PersonMediaFilter.movies => 'Movies',
+        PersonMediaFilter.movies => 'Films',
         PersonMediaFilter.tv => 'TV',
       };
 }
@@ -136,16 +136,36 @@ class PersonFilmographyFilters {
 class PersonLibraryStatus {
   PersonLibraryStatus(
       {Iterable<int> watched = const [],
+      Iterable<int> watchedShows = const [],
       Iterable<int> watchlist = const [],
       Iterable<int> favourites = const []})
       : watched = Set.unmodifiable(watched),
+        watchedShows = Set.unmodifiable(watchedShows),
         watchlist = Set.unmodifiable(watchlist),
         favourites = Set.unmodifiable(favourites);
   factory PersonLibraryStatus.fromUser(User? user) => PersonLibraryStatus(
-      watched: user?.watchedMovies?.map((m) => m.movieId) ?? const [],
+      watched: user?.watchedMovies
+              ?.where((m) => m.removed != true)
+              .map((m) => m.movieId) ??
+          const [],
+      watchedShows: _watchedShowIds(user?.watchedShows),
       watchlist: user?.movieWatchlist?.map((m) => m.movieId) ?? const [],
       favourites: user?.favoriteMovies?.map((m) => m.movieId) ?? const []);
-  final Set<int> watched, watchlist, favourites;
+  final Set<int> watched, watchedShows, watchlist, favourites;
+  bool hasWatched(PersonFilmCredit credit) =>
+      (credit.isMovie ? watched : watchedShows).contains(credit.id);
+
+  static Iterable<int> _watchedShowIds(List<dynamic>? rows) sync* {
+    for (final row in rows ?? const []) {
+      if (row is! Map || row['removed'] == true || row['watched'] == false) {
+        continue;
+      }
+      final nested = row['show'];
+      final raw = row['showId'] ?? (nested is Map ? nested['id'] : null);
+      final id = raw is int ? raw : int.tryParse(raw?.toString() ?? '');
+      if (id != null && id > 0) yield id;
+    }
+  }
 }
 
 List<PersonFilmCredit> mergePersonCredits(PersonCredits credits) {
@@ -271,4 +291,25 @@ int _compareNewestReleasedFirst(
   // Keep unreleased credits visible, but below titles that are already out.
   if (aIsFuture != bIsFuture) return aIsFuture ? 1 : -1;
   return (b.releaseDate ?? '').compareTo(a.releaseDate ?? '');
+}
+
+/// Cast recognition only: crew work and unlogged titles cannot establish recognition.
+List<PersonFilmCredit> selectPreviouslyWatchedCast(
+    List<PersonFilmCredit> credits, PersonLibraryStatus library) {
+  final matches = <String, PersonFilmCredit>{};
+  for (final credit in credits) {
+    if (credit.isCast && library.hasWatched(credit)) {
+      matches['${credit.type}:${credit.id}'] = credit;
+    }
+  }
+  final result = matches.values.toList();
+  result.sort((a, b) {
+    final popularity = b.popularity.compareTo(a.popularity);
+    if (popularity != 0) return popularity;
+    final title = a.title.compareTo(b.title);
+    return title != 0
+        ? title
+        : '${a.type}:${a.id}'.compareTo('${b.type}:${b.id}');
+  });
+  return List.unmodifiable(result);
 }

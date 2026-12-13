@@ -4,6 +4,7 @@ class SignupJourney {
       {required this.userId,
       required this.action,
       required this.path,
+      this.restoreProgress = false,
       this.title,
       this.diaryDraftId,
       this.episodeId,
@@ -11,28 +12,37 @@ class SignupJourney {
       this.episodeNumber,
       this.episodeTitle});
   final String userId, action, path;
+
+  /// A restored unfinished account needs its saved library to recover ticks.
+  final bool restoreProgress;
   final String? title, diaryDraftId;
   final int? episodeId, seasonNumber, episodeNumber;
   final String? episodeTitle;
   bool get isShow => path.startsWith('/shows/');
   int get mediaId => int.parse(path.split('/').last);
   bool get handoff =>
-      const {
-        'list',
-        'plan',
-        'providers',
-        'season',
-        'post-score',
-        'collection',
-        'collection-plan',
-        'community',
-        'discussion',
-        'curated-list'
-      }.contains(action) ||
-      path.startsWith('/people/');
+      action != 'home' &&
+      (const {
+            'list',
+            'plan',
+            'providers',
+            'watch-options',
+            'read-reviews',
+            'season',
+            'rate-season',
+            'post-score',
+            'collection',
+            'collection-plan',
+            'community',
+            'discussion',
+            'curated-list'
+          }.contains(action) ||
+          path.startsWith('/people/'));
   static bool supports(String? action, String? path) =>
       (action == 'guest-watchlist' && path == '/guest-watchlist') ||
       (action == 'home' && path == '/') ||
+      (action == 'rate-season' &&
+          RegExp(r'^/shows/[0-9]+$').hasMatch(path ?? '')) ||
       (action == 'profile' && path == '/profile') ||
       (action == 'post-score' && path == '/play/popcorn-catch') ||
       (action == 'community' &&
@@ -56,7 +66,9 @@ class SignupJourney {
             'season',
             'list',
             'plan',
-            'providers'
+            'providers',
+            'watch-options',
+            'read-reviews'
           }.contains(action) &&
           RegExp(r'^/(movies|shows)/[0-9]+$').hasMatch(path ?? '') &&
           (action != 'log' || path!.startsWith('/movies/')));

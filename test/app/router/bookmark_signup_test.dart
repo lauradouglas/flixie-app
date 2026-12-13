@@ -64,7 +64,9 @@ void main() {
       expect(GuestAccess.bookmarkSetupPath, isNull);
       expect(GuestAccess.pendingBookmarkPath, isNull);
       auth.current = AuthStatus.authenticated;
-      expect((await parse('/$media/348')).path, '/onboarding');
+      expect((await parse('/$media/348')).path, '/signup-journey');
+      expect(GuestAccess.journey!.action, 'home');
+      expect(GuestAccess.journey!.path, '/$media/348');
       router.dispose();
       auth.dispose();
       analytics.dispose();

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/utils/watch_plan_schedule.dart';
 import 'package:flixie_app/features/watch_plans/presentation/utils/watch_plan_formatters.dart';
 import 'package:flixie_app/models/profile_avatar.dart';
@@ -52,7 +53,7 @@ class WatchRequestChatCard extends StatelessWidget {
     final multiple =
         r != null && r.candidates.length > 1 && r.selectedCandidateId == null;
     final title = multiple
-        ? '${r.candidates.length} movie options'
+        ? '${r.candidates.length} film options'
         : selected?.title ??
             r?.movieTitle ??
             payload?['movieTitle'] as String? ??
@@ -125,7 +126,7 @@ class WatchRequestChatCard extends StatelessWidget {
     final label = complete
         ? 'Summary ready'
         : cancelled
-            ? 'Cancelled'
+            ? context.l10n.cancelled
             : expired
                 ? 'Expired'
                 : r == null

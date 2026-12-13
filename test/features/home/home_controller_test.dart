@@ -1,3 +1,5 @@
+import 'package:flixie_app/features/recommendations/models/endorsement_changes.dart';
+import 'package:flixie_app/features/recommendations/models/friend_endorsement.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:flixie_app/features/home/presentation/controllers/home_controlle
 import 'package:flixie_app/features/home/presentation/controllers/home_watch_plans_controller.dart';
 import 'package:flixie_app/features/social/data/watch_request_cache.dart';
 import 'package:flixie_app/models/movie_short.dart';
+import 'package:flixie_app/models/movie_watch_entry.dart';
 import 'package:flixie_app/models/continue_watching_show.dart';
 import 'package:flixie_app/models/friend_media_interaction.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
@@ -77,7 +80,18 @@ class Plans extends HomeWatchPlansController {
 
 class Data extends HomeDataService {
   final calls = <String>[];
+  Future<MovieWatchEntry?> Function(String)? diaryRequest;
+  @override
+  Future<MovieWatchEntry?> latestDiaryEntry(String id) {
+    calls.add('diary:$id');
+    return diaryRequest?.call(id) ?? Future.value();
+  }
+
   Future<List<MovieShort>> Function(bool)? trendingRequest;
+  Future<List<MovieShort>> Function(bool)? detailsRequest;
+  @override
+  Future<List<MovieShort>> trendingDetails({bool refresh = false}) =>
+      detailsRequest?.call(refresh) ?? Future.value([]);
   Future<List<MovieShort>> Function(String, bool)? recommendationRequest;
   Future<List<FriendMediaInteraction>> Function(String, int)? friendRequest;
   @override
@@ -93,15 +107,17 @@ class Data extends HomeDataService {
   }
 
   @override
-  Future<List<ContinueWatchingShow>> continueWatching(String id) async {
-    calls.add('continue:$id');
+  Future<List<ContinueWatchingShow>> continueWatching(String id,
+      {int limit = 10}) async {
+    if (limit == 1) calls.add('continue:$id');
     return [];
   }
 
+  Set<int> savedIds = {};
   @override
-  Future<List<WatchlistMovie>> watchlist(String id) async {
+  Future<Set<int>> watchlist(String id) async {
     calls.add('watchlist:$id');
-    return [];
+    return {...savedIds};
   }
 
   @override
@@ -144,6 +160,110 @@ void main() {
     cache.dispose();
   });
 
+  test('hiding and restoring a show keeps a film with the same ID intact', () {
+    const show = MovieShort(id: 13, name: 'Attack on Titan', mediaType: 'show');
+    home.recommendations.update(data: const [alien, show]);
+    home.removeRecommendation(show.homeKey);
+    expect(home.recommendations.value.data, [alien]);
+    home.restoreRecommendation(show, 1);
+    expect(home.recommendations.value.data, [alien, show]);
+    home.removeRecommendation(alien.homeKey);
+    expect(home.recommendations.value.data, [show]);
+    home.restoreRecommendation(alien, 0);
+    expect(home.recommendations.value.data, [alien, show]);
+  });
+
+  test(
+      'latest diary clears after deletion and ignores another account’s pending response',
+      () async {
+    const entry = MovieWatchEntry(
+        id: 'saved-entry',
+        userId: 'first',
+        movieId: 348,
+        removed: false,
+        watchedAt: '2020-04-03',
+        createdAt: '2026-11-11');
+    data.diaryRequest = (_) async => entry;
+    home.start();
+    await flush();
+    await flush();
+    expect(home.latestDiary.value.data?.id, 'saved-entry');
+    data.diaryRequest = (_) async => null;
+    auth.activity();
+    await flush();
+    await flush();
+    expect(home.latestDiary.value.data, isNull);
+    final pending = Completer<MovieWatchEntry?>();
+    data.diaryRequest =
+        (id) => id == 'first' ? pending.future : Future.value(null);
+    auth.activity();
+    await flush();
+    auth.select(viewer('second'));
+    await flush();
+    await flush();
+    pending.complete(entry);
+    await flush();
+    await flush();
+    expect(home.latestDiary.value.data, isNull);
+    expect(home.userId, 'second');
+  });
+
+  test(
+      'friendship removal clears context immediately and rejects a pending endorsed refresh',
+      () async {
+    const endorsed = MovieShort(
+        id: 348,
+        name: 'Alien',
+        socialBoost: .02,
+        friendEndorsements: [
+          FriendEndorsement(
+              userId: 'casey', username: 'Casey', action: 'recommendation')
+        ]);
+    data.recommendationRequest = (_, __) async => [endorsed];
+    home.start();
+    await flush();
+    await flush();
+    expect(
+        home.recommendations.value.data.single.friendEndorsements, isNotEmpty);
+    final old = Completer<List<MovieShort>>();
+    final replacement = Completer<List<MovieShort>>();
+    var calls = 0;
+    data.recommendationRequest =
+        (_, __) => ++calls == 1 ? old.future : replacement.future;
+    final previous = home.refreshRecommendations();
+    EndorsementChanges.instance.friendshipChanged('first');
+    expect(home.recommendations.value.data.single.friendEndorsements, isEmpty);
+    old.complete([endorsed]);
+    await previous;
+    expect(home.recommendations.value.data.single.friendEndorsements, isEmpty);
+    replacement.complete([alien]);
+    await flush();
+    expect(home.recommendations.value.data, [alien]);
+    expect(calls, 2);
+  });
+
+  test(
+      'Home remount cannot reuse endorsed snapshot while revalidation is pending',
+      () async {
+    const endorsed = MovieShort(id: 348, name: 'Alien', friendEndorsements: [
+      FriendEndorsement(userId: 'casey', username: 'Casey', action: 'favourite')
+    ]);
+    data.recommendationRequest = (_, __) async => [endorsed];
+    home.start();
+    await flush();
+    await flush();
+    home.dispose();
+    final pending = Completer<List<MovieShort>>();
+    data.recommendationRequest = (_, __) => pending.future;
+    home = HomeController(auth: auth, watchPlans: Plans(cache), service: data);
+    expect(home.recommendations.value.data.single.friendEndorsements, isEmpty);
+    home.start();
+    await flush();
+    pending.complete([alien]);
+    await flush();
+    expect(home.recommendations.value.data, [alien]);
+  });
+
   test(
       'bootstrap cached titles remain visible while refreshing and clear on account change',
       () async {
@@ -167,6 +287,7 @@ void main() {
     test('fresh $size-title bootstrap avoids the duplicate watchlist request',
         () async {
       auth.user = viewer('first').copyWith(
+          showWatchlist: const [],
           movieWatchlist: List.generate(
               size,
               (i) =>
@@ -187,7 +308,8 @@ void main() {
 
   test('bootstrap completion preserves an in-flight watchlist edit', () async {
     auth.activityIncludesRefreshedProfile = true;
-    auth.user = viewer('first').copyWith(movieWatchlist: const []);
+    auth.user = viewer('first')
+        .copyWith(movieWatchlist: const [], showWatchlist: const []);
     final loading = home.load();
     home.setWatchlistMembership(13, true, pending: true);
     await loading;
@@ -214,7 +336,8 @@ void main() {
   test('bootstrap is consumed once and account changes replace membership',
       () async {
     auth.activityIncludesRefreshedProfile = true;
-    auth.user = viewer('first').copyWith(movieWatchlist: const [
+    auth.user = viewer('first')
+        .copyWith(showWatchlist: const [], movieWatchlist: const [
       WatchlistMovie(id: '1', userId: 'first', movieId: 13),
       WatchlistMovie(id: '2', userId: 'first', movieId: 14, removed: true),
     ]);
@@ -225,7 +348,8 @@ void main() {
     await flush();
     expect(data.calls.where((c) => c.startsWith('watchlist:')),
         ['watchlist:first']);
-    auth.select(viewer('second').copyWith(movieWatchlist: const []));
+    auth.select(viewer('second')
+        .copyWith(movieWatchlist: const [], showWatchlist: const []));
     await home.load();
     await flush();
     expect(home.watchlist.value.data.ids, isEmpty);
@@ -237,6 +361,7 @@ void main() {
     auth.user = viewer('first').copyWith(showWatchlist: [
       {'showId': 348, 'removed': false}
     ]);
+    data.savedIds = {-348};
     data.trendingRequest = (_) async =>
         [alien, const MovieShort(id: 13, name: 'A show', mediaType: 'SHOW')];
     await home.load();
@@ -250,6 +375,17 @@ void main() {
         ['fixture-border']);
     expect(home.friendActivity(13).value.data, isEmpty);
     expect(home.friendActivityLoaded(-13), isTrue);
+  });
+
+  test('a film-only profile cannot stand in for complete saved membership',
+      () async {
+    auth.activityIncludesRefreshedProfile = true;
+    auth.user = viewer('first').copyWith(movieWatchlist: const []);
+    data.savedIds = {13, -13};
+    await home.load();
+    await flush();
+    expect(data.calls, contains('watchlist:first'));
+    expect(home.watchlist.value.data.ids, {13, -13});
   });
 
   test('explicit friend activity requests fetch ahead and reuse empty results',
@@ -333,27 +469,27 @@ void main() {
     expect(home.friendActivityLoaded(alien.id), false);
   });
 
-  test(
-      'failed library hydration stays a retryable error, not empty recommendations',
+  test('failed full-library hydration does not fail independent Home sections',
       () async {
     auth.libraryRequest = () async => false;
     await home.load();
     await flush();
-    expect(data.calls, ['trending:false']);
-    expect(home.secondaryError.value, contains('library'));
-    expect(home.recommendations.value.error, isNotNull);
-    auth.libraryRequest = () async => true;
-    await home.load();
-    await flush();
     expect(home.recommendations.value.data, [odyssey]);
+    expect(home.recommendations.value.error, isNull);
+    expect(home.latestDiary.value.loading, false);
+    expect(home.latestDiary.value.error, isNull);
+    expect(home.watchlist.value.loading, false);
+    expect(home.watchlist.value.error, isNull);
     expect(home.secondaryError.value, isNull);
+    expect(data.calls, containsAll(['diary:first', 'watchlist:first']));
   });
 
-  test('Home is usable before library hydration starts and before it finishes',
+  test('Home sections load after reveal while full-library hydration is held',
       () async {
     final reveal = Completer<void>();
     final library = Completer<bool>();
     auth.libraryRequest = () => library.future;
+    data.savedIds = {13, -13};
     home.dispose();
     home = HomeController(
         auth: auth,
@@ -363,17 +499,100 @@ void main() {
     await home.load();
     expect(home.trending.value.data, [alien]);
     expect(auth.libraryReads, 0);
-    expect(data.calls, ['trending:false']);
+    expect(data.calls, ['continue:first', 'trending:false']);
     reveal.complete();
     await flush();
     expect(auth.libraryReads, 1);
-    expect(data.calls, ['trending:false']);
-    library.complete(true);
+    expect(library.isCompleted, false);
+    expect(home.recommendations.value.data, [odyssey]);
+    expect(home.recommendations.value.loading, false);
+    expect(home.latestDiary.value.loading, false);
+    expect(home.watchlist.value.loading, false);
+    expect(home.watchlist.value.data.ids, {13, -13},
+        reason: 'film and TV membership arrive without the full library');
+    expect(
+        data.calls,
+        containsAll([
+          'diary:first',
+          'recommendations:first:false',
+          'watchlist:first',
+        ]));
+    library.complete(false);
     await flush();
     expect(home.recommendations.value.data, [odyssey]);
+    expect(home.secondaryError.value, isNull);
+    expect(auth.libraryReads, 1);
   });
 
-  test('secondary requests wait for both opening sources, then load normally',
+  test('a slow recommendation read does not hold the latest diary section',
+      () async {
+    final library = Completer<bool>();
+    final picks = Completer<List<MovieShort>>();
+    auth.libraryRequest = () => library.future;
+    data.recommendationRequest = (_, __) => picks.future;
+    const entry = MovieWatchEntry(
+        id: 'alien-viewing', userId: 'first', movieId: 13, removed: false);
+    data.diaryRequest = (_) async => entry;
+    await home.load();
+    await flush();
+    expect(home.latestDiary.value.data, entry);
+    expect(home.latestDiary.value.loading, false);
+    expect(home.watchlist.value.loading, false);
+    expect(home.recommendations.value.loading, true);
+    expect(library.isCompleted, false);
+    picks.complete([odyssey]);
+    await flush();
+    expect(home.recommendations.value.data, [odyssey]);
+    expect(library.isCompleted, false);
+    library.complete(true);
+  });
+
+  test('an account change before reveal starts only the current viewer’s reads',
+      () async {
+    final reveal = Completer<void>();
+    home.dispose();
+    home = HomeController(
+        auth: auth,
+        watchPlans: Plans(cache),
+        service: data,
+        firstHomeReveal: reveal.future);
+    home.start();
+    await flush();
+    auth.select(viewer('second'));
+    await flush();
+    reveal.complete();
+    await flush();
+    expect(data.calls, isNot(contains('recommendations:first:false')));
+    expect(data.calls, isNot(contains('diary:first')));
+    expect(data.calls, isNot(contains('watchlist:first')));
+    expect(
+        data.calls,
+        containsAll([
+          'recommendations:second:false',
+          'diary:second',
+          'watchlist:second'
+        ]));
+    expect(auth.libraryReads, 1);
+  });
+
+  test('disposing before reveal does not start deferred Home or library reads',
+      () async {
+    final reveal = Completer<void>();
+    home.dispose();
+    home = HomeController(
+        auth: auth,
+        watchPlans: Plans(cache),
+        service: data,
+        firstHomeReveal: reveal.future);
+    await home.load();
+    home.dispose();
+    reveal.complete();
+    await flush();
+    expect(auth.libraryReads, 0);
+    expect(data.calls, ['continue:first', 'trending:false']);
+  });
+
+  test('a held plan and trending response do not block personal Home data',
       () async {
     final planGate = Completer<void>();
     final trendingGate = Completer<List<MovieShort>>();
@@ -381,17 +600,21 @@ void main() {
     data.trendingRequest = (_) => trendingGate.future;
     final opening = home.load();
     await flush();
-    expect(data.calls, ['trending:false']);
-    trendingGate.complete([alien]);
     await flush();
-    expect(home.trending.value.data, [alien]);
-    expect(data.calls, ['trending:false']);
-    planGate.complete();
-    await opening;
-    await flush();
+    expect(planGate.isCompleted, false);
+    expect(trendingGate.isCompleted, false);
+    expect(home.trending.value.loading, true);
+    expect(auth.libraryReads, 1);
     expect(data.calls, contains('recommendations:first:false'));
     expect(data.calls, contains('continue:first'));
     expect(home.recommendations.value.data, [odyssey]);
+    trendingGate.complete([alien]);
+    await opening;
+    expect(home.trending.value.data, [alien]);
+    expect(planGate.isCompleted, false);
+    planGate.complete();
+    await flush();
+    expect(auth.libraryReads, 1);
   });
 
   test('trending becomes usable while independent recommendations are pending',
@@ -539,8 +762,29 @@ void main() {
     expect(auth.profiles, 2, reason: 'manual refresh remains explicit');
   });
 
+  test('failed optional Trending details retry on the next Home visit',
+      () async {
+    var reads = 0;
+    data.detailsRequest = (_) {
+      reads++;
+      return reads == 1
+          ? Future.error(StateError('fictional offline'))
+          : Future.value([alien]);
+    };
+    await home.load();
+    await flush();
+    expect(home.trending.value.data, [alien]);
+    expect(home.trending.value.error, isNull);
+    home.dispose();
+    home = HomeController(auth: auth, watchPlans: Plans(cache), service: data);
+    home.start();
+    await flush();
+    expect(reads, 2);
+    expect(home.trending.value.data, [alien]);
+  });
+
   test(
-      'same-account remount restores useful data without reloading; another account does not',
+      'same-account remount restores data and only revalidates Continue Watching',
       () async {
     await home.load();
     await flush();
@@ -551,7 +795,7 @@ void main() {
     await flush();
     expect(home.trending.value.data, [alien]);
     expect(home.recommendations.value.data, [odyssey]);
-    expect(data.calls, isEmpty);
+    expect(data.calls, ['continue:first']);
     expect((home.watchPlans as Plans).loads, [false]);
     home.dispose();
     auth.select(viewer('second'));

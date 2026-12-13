@@ -4,7 +4,6 @@ import 'package:flixie_app/features/movies/presentation/controllers/search_contr
 import 'package:flixie_app/features/movies/presentation/widgets/search/search_mode.dart';
 import 'package:flixie_app/features/movies/data/search_history_store.dart';
 import 'package:flixie_app/models/search_result.dart';
-import 'package:flixie_app/models/movie_short.dart';
 
 class History extends SearchHistoryStore {
   Future<List<String>> initial = Future.value([]);
@@ -23,16 +22,12 @@ SearchResults results(String title, {int page = 1}) => SearchResults.fromJson({
         {'id': page, 'title': title, 'media_type': 'movie'}
       ],
     });
-SearchScreenController create(
-        {SearchMedia? search,
-        History? history,
-        LoadSearchTrending? trending}) =>
+SearchScreenController create({SearchMedia? search, History? history}) =>
     SearchScreenController(
         search: search ??
             (query, {type = 'all', page = 1}) async =>
                 results(query, page: page),
-        history: history ?? History(),
-        trending: trending ?? ({refresh = false}) async => []);
+        history: history ?? History());
 void main() {
   test('search usage records current first-page success, never stale or paging',
       () async {
@@ -40,7 +35,6 @@ void main() {
     final stale = Completer<SearchResults>();
     final c = SearchScreenController(
       history: History(),
-      trending: ({refresh = false}) async => [],
       search: (q, {type = 'all', page = 1}) =>
           q == 'Old' ? stale.future : Future.value(results(q, page: page)),
       onSearchCompleted: (mode, count) => recorded.add((mode.name, count)),
@@ -187,20 +181,25 @@ void main() {
     pending.complete(results('Alien'));
     await first;
   });
-  testWidgets('new trending refresh rejects older load failure',
+  testWidgets('opening, mode changes and empty refresh only read local history',
       (tester) async {
-    final old = Completer<List<MovieShort>>();
-    var calls = 0;
+    final history = History()..initial = Future.value(['Alien']);
+    final calls = <String>[];
     final c = create(
-        trending: ({refresh = false}) => calls++ == 0
-            ? old.future
-            : Future.value([const MovieShort(id: 1, name: 'Alien')]));
+        history: history,
+        search: (q, {type = 'all', page = 1}) async {
+          calls.add(q);
+          return results(q);
+        });
     addTearDown(c.dispose);
-    await c.loadDefault(refresh: true);
-    old.completeError(StateError('old'));
     await tester.pump();
-    expect(c.trendingMovies.single.name, 'Alien');
-    expect(c.defaultFailed, isFalse);
+    await c.setMode(SearchMode.people);
+    await c.refresh();
+    expect(calls, isEmpty);
+    expect(c.recentSearches, ['Alien']);
+    await c.submit('Alien');
+    expect(calls, ['Alien']);
+    expect(c.results!.results.single.movie!.name, 'Alien');
   });
   testWidgets('dispose cancels debounce and rejects late search and history',
       (tester) async {

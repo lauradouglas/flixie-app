@@ -1,19 +1,18 @@
+import 'regional_title_info.dart';
 import '../../domain/release_status.dart';
 import 'unreleased_status_label.dart';
 import 'package:flixie_app/features/movies/presentation/trailers/trailer_player_sheet.dart';
 import 'media_backdrop_inset.dart';
 import 'movie_header_backdrop.dart';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:palette_generator/palette_generator.dart';
+import 'media_hero_icon_button.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/models/movie.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'full_screen_movie_poster.dart';
-import 'genre_chip.dart';
 import 'movie_detail_hero_tokens.dart';
 
 class MovieDetailHero extends StatefulWidget {
@@ -21,44 +20,19 @@ class MovieDetailHero extends StatefulWidget {
       {super.key,
       required this.movie,
       required this.onShowScoreInfo,
+      this.onShare,
+      this.region,
       this.animateBackdropInset = false});
   final bool animateBackdropInset;
   final Movie movie;
+  final String? region;
   final VoidCallback onShowScoreInfo;
+  final VoidCallback? onShare;
   @override
   State<MovieDetailHero> createState() => _MovieDetailHeroState();
 }
 
 class _MovieDetailHeroState extends State<MovieDetailHero> {
-  String? _heroControlPosterPath;
-  Color _heroControlBackgroundColor = Colors.black
-      .withValues(alpha: MovieDetailHeroTokens.navButtonDarkBgAlpha);
-  Color _heroControlIconColor = FlixieColors.white;
-  Color _heroControlBorderColor = Colors.white
-      .withValues(alpha: MovieDetailHeroTokens.navButtonBorderAlpha);
-  Color _heroControlShadowColor = Colors.black
-      .withValues(alpha: MovieDetailHeroTokens.navButtonShadowAlpha);
-  bool _heroControlMinimal = false;
-  static const List<Color> _kGenreChipColors = [
-    Color(0xFF9B6CFF),
-    FlixieColors.secondary,
-    FlixieColors.tertiary,
-    FlixieColors.warning,
-  ];
-  @override
-  void initState() {
-    super.initState();
-    _syncHeroControlContrast(widget.movie);
-  }
-
-  @override
-  void didUpdateWidget(covariant MovieDetailHero oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.movie.posterPath != widget.movie.posterPath) {
-      _syncHeroControlContrast(widget.movie);
-    }
-  }
-
   /// Formats the hero release date as year-only, or full date when released this year.
   String _formatHeroReleaseDate(String? iso) {
     final dt = DateTime.tryParse(iso ?? '');
@@ -95,142 +69,17 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
     return '${h}h ${m}m';
   }
 
-  void _setHeroControlScheme({
-    required bool darkPoster,
-  }) {
-    if (darkPoster) {
-      _heroControlMinimal = true;
-      _heroControlBackgroundColor = Colors.black
-          .withValues(alpha: MovieDetailHeroTokens.navButtonDarkMinimalBgAlpha);
-      _heroControlIconColor = Colors.white;
-      _heroControlBorderColor = Colors.white
-          .withValues(alpha: MovieDetailHeroTokens.navButtonMinimalBorderAlpha);
-      _heroControlShadowColor = Colors.black
-          .withValues(alpha: MovieDetailHeroTokens.navButtonMinimalShadowAlpha);
-      return;
-    }
-
-    _heroControlMinimal = false;
-    _heroControlBackgroundColor = Colors.white
-        .withValues(alpha: MovieDetailHeroTokens.navButtonLightBgAlpha);
-    _heroControlIconColor = Colors.black.withValues(alpha: 0.88);
-    _heroControlBorderColor = Colors.black.withValues(alpha: 0.18);
-    _heroControlShadowColor = Colors.black.withValues(alpha: 0.18);
-  }
-
-  Future<void> _syncHeroControlContrast(Movie movie) async {
-    final posterPath = movie.posterPath;
-    if (_heroControlPosterPath == posterPath) return;
-    _heroControlPosterPath = posterPath;
-
-    if (posterPath == null || posterPath.isEmpty) {
-      if (mounted) {
-        setState(() => _setHeroControlScheme(darkPoster: false));
-      }
-      return;
-    }
-
-    final posterUrl = 'https://image.tmdb.org/t/p/w342$posterPath';
-    try {
-      final palette = await PaletteGenerator.fromImageProvider(
-        CachedNetworkImageProvider(posterUrl),
-        size: const Size(120, 180),
-        maximumColorCount: 12,
-      );
-
-      if (!mounted || _heroControlPosterPath != posterPath) return;
-
-      final swatch = palette.dominantColor?.color ??
-          palette.vibrantColor?.color ??
-          palette.darkVibrantColor?.color ??
-          palette.mutedColor?.color;
-
-      if (swatch == null) {
-        setState(() => _setHeroControlScheme(darkPoster: false));
-        return;
-      }
-
-      final isLightPoster =
-          ThemeData.estimateBrightnessForColor(swatch) == Brightness.light;
-      setState(() => _setHeroControlScheme(darkPoster: !isLightPoster));
-    } catch (_) {
-      if (!mounted || _heroControlPosterPath != posterPath) return;
-      setState(() => _setHeroControlScheme(darkPoster: false));
-    }
-  }
-
   Widget _heroIconButton({
     required IconData icon,
     required VoidCallback onTap,
+    String? label,
+    Color? color,
   }) {
-    return Semantics(
-        button: true,
-        label: icon == Icons.home_outlined ? 'Home' : 'Back',
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            customBorder: const CircleBorder(),
-            child: SizedBox(
-              width: MovieDetailHeroTokens.navButtonSize,
-              height: MovieDetailHeroTokens.navButtonSize,
-              child: _heroControlChrome(
-                child: Icon(
-                  icon,
-                  color: _heroControlIconColor,
-                  size: _heroControlMinimal
-                      ? MovieDetailHeroTokens.navIconSizeMinimal
-                      : MovieDetailHeroTokens.navIconSize,
-                ),
-              ),
-            ),
-          ),
-        ));
-  }
-
-  Widget _heroControlChrome({required Widget child}) {
-    final blurSigma = _heroControlMinimal
-        ? MovieDetailHeroTokens.navButtonMinimalBlurSigma
-        : MovieDetailHeroTokens.navButtonBlurSigma;
-    final borderWidth = _heroControlMinimal
-        ? MovieDetailHeroTokens.navButtonMinimalBorderWidth
-        : MovieDetailHeroTokens.navButtonBorderWidth;
-
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: blurSigma,
-          sigmaY: blurSigma,
-        ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                _heroControlMinimal
-                    ? _heroControlBackgroundColor
-                    : _heroControlBackgroundColor.withValues(alpha: 0.78),
-                _heroControlBackgroundColor,
-              ],
-            ),
-            border: Border.all(
-              color: _heroControlBorderColor,
-              width: borderWidth,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: _heroControlShadowColor,
-                blurRadius: _heroControlMinimal ? 4 : 10,
-                offset: Offset(0, _heroControlMinimal ? 2 : 4),
-              ),
-            ],
-          ),
-          child: Center(child: child),
-        ),
-      ),
-    );
+    return MediaHeroIconButton(
+        icon: icon,
+        label: label ?? (icon == Icons.home_outlined ? 'Home' : 'Back'),
+        color: color ?? Colors.white,
+        onPressed: onTap);
   }
 
   @override
@@ -270,7 +119,9 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
                 bottom: MovieDetailHeroTokens.heroSurfaceBottomPadding,
                 child: Flex(
                   direction: stacked ? Axis.vertical : Axis.horizontal,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: stacked
+                      ? CrossAxisAlignment.start
+                      : CrossAxisAlignment.end,
                   children: [
                     SizedBox(
                       width: posterWidth.toDouble(),
@@ -370,22 +221,18 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
                                 ),
                               ),
                             ],
-                            SizedBox(
-                              height: compact
-                                  ? MovieDetailHeroTokens.genreTopGapCompact
-                                  : MovieDetailHeroTokens.genreTopGapRegular,
-                            ),
-                            _buildGenrePills(
-                              movie,
-                              compact: compact,
-                              maxItems: compact ? 2 : 3,
-                            ),
-                            SizedBox(
-                              height: compact
-                                  ? MovieDetailHeroTokens.textBlockGapCompact
-                                  : MovieDetailHeroTokens.textBlockGapRegular,
-                            ),
-                            _buildHeroLinks(movie, compact: true),
+                            if (movie.videos?.any((video) =>
+                                    video.videoTypeName.trim().toLowerCase() ==
+                                        'trailer' &&
+                                    video.key.trim().isNotEmpty) ==
+                                true) ...[
+                              SizedBox(
+                                height: compact
+                                    ? MovieDetailHeroTokens.textBlockGapCompact
+                                    : MovieDetailHeroTokens.textBlockGapRegular,
+                              ),
+                              _buildHeroLinks(movie, compact: true),
+                            ],
                           ],
                         ),
                       ),
@@ -423,6 +270,17 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
                 onTap: () => flixieBackOrHome(context),
               ),
             ),
+            if (widget.onShare != null)
+              Positioned(
+                top: safeTop + MovieDetailHeroTokens.heroControlsTopInset,
+                right: MovieDetailHeroTokens.pageHorizontalPadding,
+                child: _heroIconButton(
+                  icon: Icons.ios_share_rounded,
+                  label: 'Share',
+                  color: const Color(0xFF5599FF),
+                  onTap: widget.onShare!,
+                ),
+              ),
           ],
         );
       },
@@ -476,7 +334,7 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
     final runtime = _formatRuntime(movie.runtime);
     final metadata = [year, runtime].where((item) => item.isNotEmpty).toList();
 
-    if (metadata.isEmpty) {
+    if (metadata.isEmpty && widget.region == null) {
       return const SizedBox.shrink();
     }
 
@@ -489,6 +347,14 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
       fontWeight: FontWeight.w700,
       height: MovieDetailHeroTokens.metadataLineHeight,
     );
+    if (widget.region != null) {
+      return RegionalTitleInfo(
+          id: movie.id,
+          region: widget.region!,
+          compact: true,
+          metadata: metadata,
+          metadataStyle: style);
+    }
     return Wrap(
       spacing: 8,
       runSpacing: 4,
@@ -503,8 +369,9 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
 
   Widget _buildHeroTmdbScoreBadge(BuildContext context, Movie movie) {
     final scoresHidden = hideMovieRatings(context, movie.id);
-    final score = scoresHidden ? null : movie.tmdbVoteAverage;
-    final voteCount = movie.tmdbVoteCount;
+    final score = scoresHidden ? null : movie.displayScore;
+    final voteCount =
+        movie.usesFlixScore ? movie.voteCount : movie.tmdbVoteCount;
     final hasScore = score != null &&
         score.isFinite &&
         score > 0 &&
@@ -534,7 +401,7 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
     }
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 4,
+      spacing: 0,
       children: [
         FlixiePill.label(
           compact: false,
@@ -542,9 +409,11 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
           label: Text('${score.toStringAsFixed(1)}/10'),
         ),
         IconButton(
-          tooltip: 'About movie ratings',
+          tooltip: 'About film ratings',
+          padding: const EdgeInsets.only(left: 4),
+          alignment: Alignment.centerLeft,
           onPressed: widget.onShowScoreInfo,
-          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+          constraints: const BoxConstraints.tightFor(width: 44, height: 48),
           icon: Icon(Icons.info_outline_rounded,
               size: 20, color: context.colors.light),
         ),
@@ -624,27 +493,4 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
   Future<void> _openTrailer(String trailerUrl) =>
       showTrailerPlayerSheet(context,
           source: trailerUrl, title: '${widget.movie.title} trailer');
-
-  // ---- Genre pills ---------------------------------------------------------
-
-  Widget _buildGenrePills(Movie movie, {bool compact = false, int? maxItems}) {
-    final genres = movie.genres;
-    if (genres == null || genres.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    final visibleCount = maxItems ?? (compact ? 2 : genres.length);
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: genres.take(visibleCount).toList().asMap().entries.map((entry) {
-        return GenreChip(
-          label: entry.value.name.toUpperCase(),
-          color: _kGenreChipColors[entry.key % _kGenreChipColors.length],
-          compact: true,
-        );
-      }).toList(),
-    );
-  }
 }

@@ -128,7 +128,7 @@ Widget groupPlanMovieLink(
       selected?.showId != null || request.analyticsContentType == 'show';
   return Semantics(
     button: true,
-    label: 'View movie details',
+    label: 'View film details',
     child: InkWell(
       onTap: () => context.push(show ? '/shows/$id' : '/movies/$id'),
       child: child,

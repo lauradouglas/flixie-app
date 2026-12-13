@@ -180,6 +180,7 @@ class _FriendActivityScreenState extends State<FriendActivityScreen> {
 
   @override
   Widget build(BuildContext context) => FlixiePageScaffold(
+      backgroundColor: context.colors.background,
       appBar: const FlixieTitleAppBar(
           leading: FlixieBackButton(), title: Text('Post'), centerTitle: true),
       body: LayoutBuilder(

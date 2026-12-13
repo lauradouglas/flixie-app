@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flixie_app/features/authentication/data/setup_service.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/core/utils/app_logger.dart';
 import 'package:flixie_app/core/api/api_client.dart';
+import 'package:flixie_app/core/auth/startup_trace.dart';
 
 class RecommendationSourceMovie {
   final int? id;
@@ -51,12 +53,8 @@ class RecommendationFromHighlyRatedResponse {
 }
 
 class RecommendationService {
-  /// TTL for user recommendation caches. Recommendations change infrequently
-  /// so a 30-minute window avoids hitting the DB on every home-screen visit.
+  /// TTL for non-social seed and highly-rated recommendation caches.
   static const Duration _cacheTtl = Duration(minutes: 30);
-
-  /// Per-user cache for /users/:id/recommendations.
-  static final Map<String, _CachedUserRecs> _userRecsCache = {};
 
   /// Per-user cache for /recommendations/from-highly-rated.
   static final Map<String, _CachedHighlyRated> _highlyRatedCache = {};
@@ -68,13 +66,10 @@ class RecommendationService {
   static int _generation = 0;
   static final Set<String> _refreshRequired = {};
 
-  static Future<Set<int>> _loadSeedOrdering(String userId) async {
+  static Future<Set<String>> _loadSeedOrdering(String userId) async {
     final generation = _generation;
     final revision = ApiClient.tokenRevision;
-    final seeds = (await SetupTasteStore.load(userId))
-        .where((seed) => !seed.isShow)
-        .take(5)
-        .toList();
+    final seeds = (await SetupTasteStore.load(userId)).take(5).toList();
     if (generation != _generation || revision != ApiClient.tokenRevision) {
       throw StateError('Recommendation viewer changed');
     }
@@ -88,7 +83,7 @@ class RecommendationService {
     if (seeds.isEmpty) return {};
     final ids = const SetupService()
         .recommendations(seeds)
-        .then((items) => items.map((item) => item.id).toSet());
+        .then((items) => items.map((item) => item.key).toSet());
     final entry = _SeedOrdering(signature, ids, DateTime.now());
     _seedOrdering[userId] = entry;
     try {
@@ -111,8 +106,7 @@ class RecommendationService {
       _session = ApiClient.tokenRevision;
     }
     refresh = refresh || _refreshRequired.contains(userId);
-    final cached = _userRecsCache[userId];
-    if (!refresh && cached != null && !cached.isExpired) return cached.movies;
+    // Re-authorise friend context on every load; never serve saved endorsements.
     final requests = _pending.putIfAbsent(userId, () => {});
     final existing = requests[refresh];
     if (existing != null) return existing;
@@ -128,8 +122,6 @@ class RecommendationService {
       }
       if (identical(_latest[userId], request)) {
         _refreshRequired.remove(userId);
-        _userRecsCache[userId] =
-            _CachedUserRecs(movies: movies, fetchedAt: DateTime.now());
       }
       return movies;
     } finally {
@@ -145,21 +137,31 @@ class RecommendationService {
       String userId, bool refresh) async {
     // Start optional taste ordering alongside the feed, and handle its error
     // immediately so a failing feed cannot leave an unobserved future behind.
-    final relatedFuture =
-        _loadSeedOrdering(userId).catchError((Object _) => <int>{});
-    final data = await ApiClient.get('/users/$userId/recommendations',
-        requestScope: 'recommendations:$_generation',
-        queryParams: refresh
-            ? const {'refresh': 'true', 'refreshProfile': 'false'}
-            : null);
+    var related = <String>{};
+    // Use ordering if it is ready with the feed. Slower seed lookups warm the
+    // existing cache for the next request without delaying or reshuffling this one.
+    unawaited(_loadSeedOrdering(userId).then<void>((ids) {
+      related = ids;
+    }, onError: (Object _, StackTrace __) {}));
+    final data = await StartupTrace.run(
+        'home-recommendations-read',
+        () => ApiClient.get('/users/$userId/recommendations',
+                requestScope: 'recommendations:$_generation',
+                queryParams: {
+                  'includeShows': 'true',
+                  if (refresh) 'refresh': 'true',
+                  if (refresh) 'refreshProfile': 'false',
+                }));
     final movies = (data as List<dynamic>)
         .map((e) => MovieShort.fromJson(e as Map<String, dynamic>))
         .toList();
-    final related = await relatedFuture;
+    StartupTrace.mark('home-recommendations-data-ready');
     // Only reorder eligible server results; never resurrect an excluded title.
     return [
-      ...movies.where((movie) => related.contains(movie.id)),
-      ...movies.where((movie) => !related.contains(movie.id)),
+      ...movies.where((movie) =>
+          related.contains('${movie.isShow ? 'show' : 'movie'}:${movie.id}')),
+      ...movies.where((movie) =>
+          !related.contains('${movie.isShow ? 'show' : 'movie'}:${movie.id}')),
     ];
   }
 
@@ -209,44 +211,36 @@ class RecommendationService {
       _pending.remove(userId);
       _latest.remove(userId);
       _seedOrdering.remove(userId);
-      _userRecsCache.remove(userId);
       _highlyRatedCache.remove(userId);
     } else {
       _refreshRequired.clear();
       _pending.clear();
       _latest.clear();
       _seedOrdering.clear();
-      _userRecsCache.clear();
       _highlyRatedCache.clear();
     }
   }
 
   static Future<void> markMovieNotInterested(
     String userId,
-    int movieId,
-  ) async {
-    await ApiClient.post('/users/$userId/movies/$movieId/not-interested',
+    int movieId, {
+    bool isShow = false,
+  }) async {
+    await ApiClient.post(
+        '/users/$userId/${isShow ? 'shows' : 'movies'}/$movieId/not-interested',
         body: const {});
     invalidateCache(userId: userId);
   }
 
   static Future<void> removeMovieNotInterested(
     String userId,
-    int movieId,
-  ) async {
-    await ApiClient.delete('/users/$userId/movies/$movieId/not-interested');
+    int movieId, {
+    bool isShow = false,
+  }) async {
+    await ApiClient.delete(
+        '/users/$userId/${isShow ? 'shows' : 'movies'}/$movieId/not-interested');
     invalidateCache(userId: userId);
   }
-}
-
-class _CachedUserRecs {
-  final List<MovieShort> movies;
-  final DateTime fetchedAt;
-
-  _CachedUserRecs({required this.movies, required this.fetchedAt});
-
-  bool get isExpired =>
-      DateTime.now().difference(fetchedAt) > RecommendationService._cacheTtl;
 }
 
 class _CachedHighlyRated {
@@ -261,7 +255,7 @@ class _CachedHighlyRated {
 
 class _SeedOrdering {
   final String signature;
-  final Future<Set<int>> ids;
+  final Future<Set<String>> ids;
   final DateTime fetchedAt;
   _SeedOrdering(this.signature, this.ids, this.fetchedAt);
 }

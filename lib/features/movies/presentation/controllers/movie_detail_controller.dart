@@ -15,6 +15,7 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/watchlist/presentation/controllers/watchlist_actions_controller.dart';
 import 'package:flixie_app/models/friend_summary.dart';
+import '../../models/title_video.dart';
 
 enum ListUpdateType { watchlist, watched, favorite }
 
@@ -42,6 +43,7 @@ class MovieDetailController extends ChangeNotifier {
   Set<String> get loadedSections => _sections.loaded;
 
   Movie? movie;
+  List<TitleVideo> extras = const [];
   List<Review> reviews = [];
   List<SimilarMovie> similar = [];
   List<MovieCastMember> cast = [];
@@ -102,7 +104,7 @@ class MovieDetailController extends ChangeNotifier {
     final id = movieId;
     if (id == null || id <= 0) {
       change(() {
-        error = 'Invalid movie ID.';
+        error = 'Invalid film ID.';
         isLoading = false;
       });
       return;
@@ -110,6 +112,7 @@ class MovieDetailController extends ChangeNotifier {
     final userId = auth.dbUser?.id;
     change(() {
       error = null;
+      extras = const [];
       _sections.begin(clearLoaded: movie == null);
       if (movie == null) {
         similar = [];
@@ -221,6 +224,11 @@ class MovieDetailController extends ChangeNotifier {
         userId == auth.dbUser?.id &&
         movie != null) {
       optional.addAll([
+        _optional(
+            'extras',
+            () =>
+                service.getExtras(id, auth.dbUser?.watchProviderRegion ?? 'GB'),
+            (value) => extras = value),
         if (userId != null)
           _optional(
               'reviews',

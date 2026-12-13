@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
@@ -86,7 +87,7 @@ class MediaFriendActivityRow extends StatelessWidget {
                 activity.recommended! ? 'Recommends' : "Doesn't recommend"),
       if (activity.favorited)
         _compactFriendChip(null, Icons.favorite_rounded, context.colors.danger,
-            description: 'Favourite'),
+            description: context.l10n.favourite),
       if (activity.onWatchlist)
         _compactFriendChip(null, Icons.bookmark_rounded, context.colors.warning,
             description: 'In watchlist'),

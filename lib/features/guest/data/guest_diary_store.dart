@@ -30,8 +30,19 @@ class GuestDiaryStore {
 
   Future<void> _write(
       SharedPreferences prefs, Map<String, dynamic> data) async {
-    if (!await prefs.setString(key, jsonEncode(data))) {
-      throw StateError('Draft storage unavailable');
+    try {
+      final empty = (data['drafts'] as Map).isEmpty && data['pending'] == null;
+      final written = empty
+          ? await prefs.remove(key)
+          : await prefs.setString(key, jsonEncode(data));
+      if (!written) throw StateError('Draft storage unavailable');
+    } catch (_) {
+      // Preferences update their cache before the platform confirms a write.
+      // Restore durable data so failed cleanup remains retryable.
+      try {
+        await prefs.reload();
+      } catch (_) {/* Preserve the original storage failure. */}
+      rethrow;
     }
   }
 
@@ -98,6 +109,10 @@ class GuestDiaryStore {
         }
         (data['drafts'] as Map).remove(id);
         if (data['pending'] == id) data.remove('pending');
+        await _write(prefs, data);
+      });
+  Future<void> pausePending() => _transaction((prefs, data) async {
+        data.remove('pending');
         await _write(prefs, data);
       });
   Future<void> pause(String id) => _transaction((prefs, data) async {

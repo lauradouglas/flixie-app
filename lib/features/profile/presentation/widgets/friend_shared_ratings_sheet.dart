@@ -104,7 +104,7 @@ void showFriendSharedRatings(BuildContext context,
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
-                                  Text(rating.movie?.title ?? 'Movie',
+                                  Text(rating.movie?.title ?? 'Film',
                                       style: TextStyle(
                                           color: context.colors.white,
                                           fontWeight: FontWeight.w600,

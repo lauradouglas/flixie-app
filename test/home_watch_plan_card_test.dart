@@ -30,7 +30,7 @@ void main() {
       eyebrow: 'READY TO FINALISE',
       title: request.watchPlanTitle,
       supportingText: 'Everyone has chosen their movies',
-      actionLabel: 'Choose final movie',
+      actionLabel: 'Choose final film',
       requiresAttention: true,
     );
 
@@ -43,7 +43,7 @@ void main() {
       ),
     ));
 
-    expect(find.text('Choose final movie'), findsOneWidget);
+    expect(find.text('Choose final film'), findsOneWidget);
     expect(find.byType(FilledButton), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

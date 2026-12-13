@@ -1,3 +1,5 @@
+import 'package:flixie_app/features/movies/models/title_video.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/core/api/api_client.dart';
@@ -61,6 +63,8 @@ class ShowAuth extends ChangeNotifier implements AuthProvider {
 }
 
 class ShowData extends ShowDetailService {
+  @override
+  Future<List<TitleVideo>> extras(int id, String region) async => [];
   final summaries = <int, Completer<TvShow>>{};
   final full = <String, Completer<TvShow>>{};
   final calls = <String, int>{};
@@ -128,6 +132,8 @@ class ShowData extends ShowDetailService {
 
 Future<void> flush() => Future<void>.delayed(Duration.zero);
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   late ShowAuth auth;
   late ShowData service;
   late ShowDetailController data;

@@ -97,7 +97,7 @@ class WatchRequestMovieDetails {
   factory WatchRequestMovieDetails.fromJson(Map<String, dynamic> json) {
     return WatchRequestMovieDetails(
       id: _intValue(json['id']) ?? 0,
-      title: json['title'] as String? ?? 'Unknown Movie',
+      title: json['title'] as String? ?? 'Unknown Film',
       posterPath: json['posterPath'] as String?,
       backdropPath: (json['backdropPath'] ?? json['backdropUrl']) as String?,
       runtimeMinutes: _intValue(json['runtime']),
@@ -136,6 +136,7 @@ class WatchRequestParticipant {
             'lastName': json['lastName'],
             'iconColor': json['iconColor'],
             'avatar': json['avatar'],
+            'profileBadges': json['profileBadges'],
           };
     final userId = userJson['id']?.toString() ?? '';
     final status = json['status']?.toString();
@@ -253,7 +254,7 @@ class WatchConfirmation {
     this.reviewText,
     String? watchComment,
     this.createdAt,
-  }) : watchComment = watchComment ?? reviewText;
+  }) : watchComment = watchComment ?? (reviewBody == null ? reviewText : null);
 
   factory WatchConfirmation.fromJson(Map<String, dynamic> json) {
     return WatchConfirmation(
@@ -279,9 +280,10 @@ class WatchConfirmation {
       rating: _intValue(json['rating']),
       recommended: _boolValue(json['recommended']),
       reviewText: json['reviewText'] as String?,
-      watchComment: (json['watchEntry'] as Map?)?['notes'] as String? ??
-          json['reviewText'] as String?,
-      createdAt: json['createdAt'] as String?,
+      // Modern linked reviews also mirror their body into legacy reviewText.
+      // Let the constructor use that fallback only when no review exists.
+      watchComment: (json['watchEntry'] as Map?)?['notes'] as String?,
+      createdAt: (json['createdAt'] ?? json['confirmedAt']) as String?,
     );
   }
 }

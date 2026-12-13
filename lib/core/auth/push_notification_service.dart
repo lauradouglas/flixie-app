@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/auth/firebase_environment.dart';
 import 'package:flixie_app/core/navigation/current_route.dart';
 import 'foreground_inbox_tracker.dart';
@@ -80,6 +82,8 @@ class PushNotificationService {
   static String? _initializedUserId;
   static Timer? _pendingNavigationTimer;
   static GoRouter? _router;
+  static AnalyticsController? _analytics;
+  static Map<String, dynamic>? _pendingAlertPayload;
   static GlobalKey<NavigatorState>? _navigatorKey;
   static final _watchPlanNotices = WatchPlanNoticePresenter();
   static String? _pendingNavigationPath;
@@ -112,8 +116,9 @@ class PushNotificationService {
 
   /// Connects push navigation directly to the app router. Any notification
   /// tapped during startup is retained and applied once routing is available.
-  static void attachRouter(GoRouter router) {
+  static void attachRouter(GoRouter router, {AnalyticsController? analytics}) {
     _router = router;
+    _analytics = analytics;
   }
 
   /// Releases the router owned by an app root that is being disposed.
@@ -123,6 +128,8 @@ class PushNotificationService {
       return;
     }
     _router = null;
+    _analytics = null;
+    _pendingAlertPayload = null;
     _navigatorKey = null;
     _navigationReady = false;
     _pendingNavigationTimer?.cancel();
@@ -354,6 +361,10 @@ class PushNotificationService {
     try {
       final message = await _messaging.getInitialMessage();
       if (message == null) return;
+      _pendingAlertPayload = {
+        ...message.data,
+        '_transportMessageId': message.messageId
+      };
       _pendingNavigationPath = notificationDeepLinkPath(message.data);
       logger.i(
         '[FCM] Captured cold-start notification → $_pendingNavigationPath',
@@ -387,6 +398,7 @@ class PushNotificationService {
       for (final entry in arguments.entries)
         entry.key.toString(): entry.value?.toString(),
     };
+    _pendingAlertPayload = Map.of(data);
     final path = notificationDeepLinkPath(data);
     logger.i('[FCM] Native iOS notification tap → $path data=$data');
     if (!_navigationReady || _router == null) {
@@ -400,6 +412,7 @@ class PushNotificationService {
   /// A launch replaces startup navigation; a resumed app retains its page.
   static void handleNotificationTap(Map<String, dynamic> data,
       {bool coldStart = false}) {
+    _pendingAlertPayload = Map.of(data);
     final path = notificationDeepLinkPath(data);
     if (!_navigationReady || _router == null) {
       _pendingNavigationPath = path;
@@ -422,8 +435,13 @@ class PushNotificationService {
     required String databaseUserId,
     required GlobalKey<NavigatorState> navigatorKey,
   }) {
-    if (FirebaseEnvironment.useEmulators) return Future<void>.value();
+    // Local inbox delivery uses the same account/navigation state as FCM.
+    // Emulator mode skips only remote transport setup.
+    _navigatorKey = navigatorKey;
     _currentUserId = databaseUserId;
+    _navigationReady = true;
+    _flushPendingNavigation();
+    if (FirebaseEnvironment.useEmulators) return Future<void>.value();
     if (_initializedUserId == userId && _initializationFuture != null) {
       logger.d('[FCM] Push service already initialized for userId=$userId');
       return _initializationFuture!;
@@ -577,9 +595,9 @@ class PushNotificationService {
   /// from FCM so no further messages are delivered after sign-out.
   static Future<void> removeToken(String userId,
       {bool removeFromBackend = true}) async {
-    if (FirebaseEnvironment.useEmulators) return;
     _watchPlanNotices.reset();
     _currentUserId = null;
+    _pendingAlertPayload = null;
     _inboxTracker.reset();
     _navigationReady = false;
     _openingNotificationPath = null;
@@ -591,6 +609,7 @@ class PushNotificationService {
     _tokenRefreshSubscription = null;
     _onMessageSubscription = null;
     _onMessageOpenedSubscription = null;
+    if (FirebaseEnvironment.useEmulators) return;
     try {
       final token = removeFromBackend
           ? await _messaging.getToken().timeout(const Duration(seconds: 3))
@@ -640,6 +659,18 @@ class PushNotificationService {
   // Private helpers
   // ---------------------------------------------------------------------------
 
+  static String? _localTapPath(String? payload) {
+    if (payload == null || payload.startsWith('/')) return payload;
+    try {
+      final value = jsonDecode(payload);
+      if (value is Map && value['path'] is String && value['data'] is Map) {
+        _pendingAlertPayload = Map<String, dynamic>.from(value['data'] as Map);
+        return value['path'] as String;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   static Future<void> _initLocalNotifications(
       GlobalKey<NavigatorState> navigatorKey) async {
     const androidSettings = AndroidInitializationSettings('ic_stat_flixie');
@@ -654,7 +685,7 @@ class PushNotificationService {
         iOS: iosSettings,
       ),
       onDidReceiveNotificationResponse: (response) {
-        final path = response.payload;
+        final path = _localTapPath(response.payload);
         if (path != null && path.isNotEmpty) {
           _navigateToPath(path, navigatorKey);
         } else {
@@ -669,7 +700,8 @@ class PushNotificationService {
     // so recover that plugin's payload when its tap launched the app.
     final launchDetails =
         await _localNotifications.getNotificationAppLaunchDetails();
-    final launchPayload = launchDetails?.notificationResponse?.payload;
+    final launchPayload =
+        _localTapPath(launchDetails?.notificationResponse?.payload);
     if (launchDetails?.didNotificationLaunchApp == true &&
         launchPayload != null &&
         launchPayload.isNotEmpty) {
@@ -796,7 +828,10 @@ class PushNotificationService {
             presentAlert: true, presentBanner: true, presentSound: true),
       ),
       // Attach the raw data so the local notification tap can also deep-link.
-      payload: notificationDeepLinkPath(message.data),
+      payload: jsonEncode({
+        'path': notificationDeepLinkPath(message.data),
+        'data': {...message.data, '_transportMessageId': message.messageId}
+      }),
     );
   }
 
@@ -804,6 +839,10 @@ class PushNotificationService {
     if (_onMessageOpenedSubscription != null) return;
     _onMessageOpenedSubscription =
         FirebaseMessaging.onMessageOpenedApp.listen((message) {
+      _pendingAlertPayload = {
+        ...message.data,
+        '_transportMessageId': message.messageId
+      };
       final path = notificationDeepLinkPath(message.data);
       logger.i('[FCM] Notification tapped → $path data=${message.data}');
       if (!_navigationReady || _router == null) {
@@ -847,6 +886,7 @@ class PushNotificationService {
       return;
     }
 
+    if (_wrongFilmCheckInRecipient(path)) return;
     if (_router != null) {
       _navigateWithRouter(path, coldStart: coldStart);
       return;
@@ -880,8 +920,28 @@ class PushNotificationService {
     }
   }
 
+  static bool _isFilmCheckIn(String path) {
+    final uri = Uri.tryParse(path);
+    return uri != null && (uri.path == '/profile/diary' || uri.path == '/watchlist') &&
+        uri.queryParameters['checkIn'] == 'log';
+  }
+
+  static bool _wrongFilmCheckInRecipient(String path) => _isFilmCheckIn(path) &&
+      (_currentUserId == null ||
+          _pendingAlertPayload?['type'] != 'RETURN_PROMPT' ||
+          _pendingAlertPayload?['recipientId'] != _currentUserId);
+
   static void _navigateWithRouter(String path, {bool coldStart = false}) {
     try {
+      if (_wrongFilmCheckInRecipient(path)) return;
+      final payload = _pendingAlertPayload;
+      _pendingAlertPayload = null;
+      final filmCheckIn = _isFilmCheckIn(path);
+      if (filmCheckIn && (_openingNotificationPath == path || currentRouterUri(_router!).toString() == path)) return;
+      if (payload != null && payload['recipientId'] == _currentUserId) {
+        unawaited(_analytics?.availabilityAlertOpened(payload) ??
+            Future<void>.value());
+      }
       // A platform tap opens content rather than leaving an unfinished modal
       // above it, including when the underlying destination is already open.
       _navigatorKey?.currentState?.popUntil((route) => route is! PopupRoute);
@@ -904,6 +964,10 @@ class PushNotificationService {
       } else {
         unawaited(_router!.push<void>(path));
       }
+      if (filmCheckIn) {
+        unawaited(_analytics?.logEvent('film_check_in_opened',
+            {'variant': path.startsWith('/watchlist') ? 'watchlist' : 'diary'}) ?? Future<void>.value());
+      }
     } catch (error) {
       logger.w('[FCM] Router not ready for $path: $error');
       _pendingNavigationPath = path;
@@ -913,8 +977,10 @@ class PushNotificationService {
   static void _flushPendingNavigation() {
     final path = _pendingNavigationPath;
     if (!_navigationReady || _router == null || path == null) return;
+    final payload = _pendingAlertPayload;
     _pendingNavigationPath = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_isFilmCheckIn(path) && (!_navigationReady || !identical(payload, _pendingAlertPayload))) return;
       _navigateWithRouter(path, coldStart: true);
     });
   }

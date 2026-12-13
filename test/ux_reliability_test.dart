@@ -189,7 +189,7 @@ void main() {
     }
     expect(details.length, 9);
     expect(peak, lessThanOrEqualTo(4));
-    expect(find.text('9 movies watched'), findsOneWidget);
+    expect(find.text('9 films watched'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -447,12 +447,12 @@ void main() {
                 .isSelected ==
             ui.Tristate.isTrue,
         isTrue);
-    await tester.tap(find.text('Discover'));
+    await tester.tap(find.bySemanticsLabel('Search'));
     await tester.pumpAndSettle();
     expect(find.text('Destination /search'), findsOneWidget);
     expect(
         tester
-                .getSemantics(find.bySemanticsLabel('Discover'))
+                .getSemantics(find.bySemanticsLabel('Search'))
                 .flagsCollection
                 .isSelected ==
             ui.Tristate.isTrue,

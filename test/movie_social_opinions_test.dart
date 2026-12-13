@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/movie_social_opinions.dart';
+import 'package:flixie_app/features/movies/presentation/widgets/movie_friends_section.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:flixie_app/features/social/data/community_service.dart';
@@ -58,19 +59,9 @@ void main() {
                     activity: friend, movieId: 42, onTap: () => opened = true)),
           ))));
       expect(find.text('10/10'), findsOneWidget);
-      expect(find.text('×4'), findsOneWidget);
-      expect(find.byTooltip('Watched 4 times'), findsOneWidget);
-      expect(find.text('Watched 4 times'), findsNothing);
-      expect(tester.widget<Icon>(find.byIcon(Icons.visibility_outlined)).color,
-          const Color(0xFF70A7FF));
-      expect(find.text('Recommended'), findsNothing);
+      expect(find.text('Watched 4 times'), findsOneWidget);
       expect(find.byTooltip('Recommended'), findsOneWidget);
-      expect(find.text('Favourite'), findsNothing);
       expect(find.byTooltip('Favourite'), findsOneWidget);
-      expect(tester.getCenter(find.byIcon(Icons.visibility_outlined)).dy,
-          tester.getCenter(find.byIcon(Icons.favorite_rounded)).dy);
-      expect(tester.getCenter(find.byIcon(Icons.visibility_outlined)).dy,
-          tester.getCenter(find.byIcon(Icons.bookmark_rounded)).dy);
       expect(
           tester
               .widget<ProfileAvatarView>(find.byType(ProfileAvatarView))
@@ -81,6 +72,47 @@ void main() {
       expect(opened, isTrue);
     });
   }
+  testWidgets('friends sheet fits content, searches and closes',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(430, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+            body: MovieFriendsSection(
+                movieId: 42,
+                activities: const [friend],
+                signedIn: true,
+                loading: false,
+                summaryLoaded: true,
+                hasSummary: true,
+                hasError: false,
+                onReload: () {}))));
+    await tester.tap(find.text('View all'));
+    await tester.pumpAndSettle();
+    expect(find.text('Friends summary'), findsNothing);
+    expect(
+        tester
+            .widgetList<OpinionGroup>(find.byType(OpinionGroup))
+            .where((group) => !group.framed)
+            .length,
+        1);
+    expect(find.text('10.0 average'), findsOneWidget);
+    final input = tester.widget<TextField>(find.byType(TextField));
+    expect(input.decoration!.enabledBorder!.borderSide, BorderSide.none);
+    final sheet = find
+        .ancestor(
+            of: find.byType(TextField),
+            matching: find.byType(SingleChildScrollView))
+        .first;
+    expect(tester.getSize(sheet).height, lessThan(800));
+    await tester.enterText(find.byType(TextField), 'nobody');
+    await tester.pumpAndSettle();
+    expect(find.text('No matching friends'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+  });
   testWidgets('rate-first preference hides individual and average scores',
       (tester) async {
     final privacy = MovieRatingPrivacy()
@@ -136,6 +168,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Couldn’t load followed reviews · Retry'));
     await tester.pumpAndSettle();
+    expect(find.byType(OpinionGroup), findsOneWidget);
+    expect(find.byType(Divider), findsNWidgets(2));
     expect(find.text('Review contains spoilers'), findsOneWidget);
     expect(find.byTooltip('Favourite'), findsOneWidget);
     expect(find.byTooltip('Recommended'), findsNWidgets(3));

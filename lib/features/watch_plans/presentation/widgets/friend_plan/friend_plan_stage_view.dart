@@ -96,7 +96,7 @@ class FriendPlanStageView extends StatelessWidget {
         Text(
             r.message?.trim().isNotEmpty == true
                 ? r.message!
-                : 'Fancy a movie night?',
+                : 'Fancy a film night?',
             style: friendPlanTitle.copyWith(color: context.colors.textPrimary)),
         if (r.requesterId != myUserId) ...[
           _button('I’m in', Icons.check, onAccept),
@@ -122,13 +122,13 @@ class FriendPlanStageView extends StatelessWidget {
         Text(
             r.lightweight
                 ? 'Your plan is saved. Add a date when you know, or log your watch afterwards.'
-                : 'Movie confirmed. Choose a date that works for you both. A time is optional.',
+                : 'Film confirmed. Choose a date that works for you both. A time is optional.',
             style: friendPlanBody.copyWith(color: context.colors.light)),
         _button(r.lightweight ? 'Add a date' : 'Suggest a date',
             Icons.calendar_month, onSuggestSchedule),
         if (r.lightweight)
           _button('We watched it', Icons.check_rounded, onConfirmWatched),
-        _button('Change movie', Icons.movie_outlined, onChangeMovie,
+        _button('Change film', Icons.movie_outlined, onChangeMovie,
             primary: false),
       ] else ...[
         Text(

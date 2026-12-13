@@ -21,7 +21,7 @@ void main() {
               : SnackBarAction(label: label, onPressed: () => actions++)));
       await tester.pumpAndSettle();
       expect(tester.widget<SnackBar>(find.byType(SnackBar)).margin,
-          const EdgeInsets.all(8));
+          const EdgeInsets.fromLTRB(16, 0, 16, 4));
       await tester.pump(const Duration(seconds: 3));
       expect(find.text('Saved'), findsOneWidget);
       await tester.pump(const Duration(seconds: 3));
@@ -61,10 +61,10 @@ void main() {
           .firstWhere((widget) =>
               widget.decoration is BoxDecoration &&
               (widget.decoration! as BoxDecoration).color ==
-                  const Color(0xFF261B40));
+                  FlixieColors.surfaceElevated);
       expect(
           ((surface.decoration! as BoxDecoration).border! as Border).top.color,
-          type.colour.withValues(alpha: .65));
+          FlixieColors.tabBarBorder);
       expect(find.byIcon(type.icon), findsOneWidget);
     }
   });

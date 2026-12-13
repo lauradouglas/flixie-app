@@ -4,10 +4,16 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 
 /// The same poster and surface treatment for group and direct Watch Plans.
 class WatchPlanPoster extends StatelessWidget {
-  const WatchPlanPoster({super.key, this.path, this.title, this.width = 80});
+  const WatchPlanPoster(
+      {super.key,
+      this.path,
+      this.title,
+      this.width = 80,
+      this.fit = BoxFit.cover});
   final String? path;
   final String? title;
   final double width;
+  final BoxFit fit;
   @override
   Widget build(BuildContext context) {
     final url = path == null || path!.isEmpty
@@ -35,7 +41,7 @@ class WatchPlanPoster extends StatelessWidget {
               )
             : CachedNetworkImage(
                 imageUrl: url,
-                fit: BoxFit.cover,
+                fit: fit,
                 placeholder: (_, __) => ColoredBox(
                     color: context.colors.surfaceElevated,
                     child: Icon(Icons.movie_outlined,

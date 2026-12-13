@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/genre_icon.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
@@ -74,7 +75,7 @@ class _FavoriteGenresSheetState extends State<FavoriteGenresSheet> {
       messenger.showFlixieToast(
         FlixieToast(
           type: FlixieToastType.success,
-          content: const Text('Favourite genres updated.'),
+          content: Text(context.l10n.favouriteGenresUpdated),
           backgroundColor: context.colors.surfaceElevated,
         ),
       );
@@ -120,7 +121,7 @@ class _FavoriteGenresSheetState extends State<FavoriteGenresSheet> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Favourite Genres',
+              context.l10n.favouriteGenres,
               style: TextStyle(
                 color: context.colors.white,
                 fontSize: 18,

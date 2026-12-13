@@ -1,3 +1,5 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'dart:typed_data';
 import 'dart:math' as math;
@@ -218,7 +220,8 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
   }
 
   Future<void> _quickShare(BuildContext actionContext) async {
-    final share = await showQuickShareSheet(context,
+    final share = await showQuickShareSheet(
+      context,
       saveCard: () async {
         await _run(_ExportAction.save, actionContext);
         if (_error != null) throw StateError(_error!);
@@ -338,7 +341,8 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
                     const SizedBox(height: 8),
                     const Text('Send to friends, or save for your Story.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: Color(0xFFC7BBD5))),
+                        style:
+                            TextStyle(fontSize: 12, color: Color(0xFFC7BBD5))),
                   ])),
             ]))));
   }
@@ -347,7 +351,9 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
   double get _previewZoom {
     if (widget.data.variant != ShareCardVariant.rating ||
         widget.data.title.length > 35 ||
-        (_showNote && _quoteController.text.length > 70)) { return 1; }
+        (_showNote && _quoteController.text.length > 70)) {
+      return 1;
+    }
     return switch (_style) {
       RatingCardStyle.circleStamp => 1.45,
       RatingCardStyle.posterSticker => 1.25,
@@ -403,8 +409,9 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
                         color: context.colors.mediumShade
                             .withValues(alpha: .25)))),
             child: Row(children: [
-              for (final entry
-                  in ['Style', 'Colour', 'Pip', 'Note'].asMap().entries)
+              for (final entry in ['Style', context.l10n.colour, 'Pip', 'Note']
+                  .asMap()
+                  .entries)
                 Expanded(
                     child: Semantics(
                         selected: _editorTab == entry.key,
@@ -434,29 +441,42 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
             ])),
         const SizedBox(height: 12),
         if (_editorTab == 0) ...[
-          Padding(padding: const EdgeInsets.only(bottom: 10),
-              child: Text('${_isTicket ? 'Ticket' : _style.label} · Swipe for more',
-                  style: const TextStyle(fontSize: 12, color: Color(0xFFD9CFE5)))),
+          Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                  '${_isTicket ? 'Ticket' : _style.label} · Swipe for more',
+                  style:
+                      const TextStyle(fontSize: 12, color: Color(0xFFD9CFE5)))),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (final style in RatingCardStyle.values.where(
-                  (style) => style != RatingCardStyle.pocketTicket))
-                Padding(padding: const EdgeInsets.only(right: 10),
-                  child: SizedBox(width: 114, child: _styleTile(style, busy))),
+              for (final style in RatingCardStyle.values
+                  .where((style) => style != RatingCardStyle.pocketTicket))
+                Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child:
+                        SizedBox(width: 114, child: _styleTile(style, busy))),
             ]),
           ),
           if (_isTicket) ...[
             const SizedBox(height: 16),
-            Text('Ticket type', key: _ticketTypesKey,
-                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+            Text('Ticket type',
+                key: _ticketTypesKey,
+                style:
+                    const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             LayoutBuilder(builder: (context, constraints) {
               final width = MediaQuery.textScalerOf(context).scale(14) > 20
-                  ? constraints.maxWidth : (constraints.maxWidth - 10) / 2;
+                  ? constraints.maxWidth
+                  : (constraints.maxWidth - 10) / 2;
               return Wrap(spacing: 10, runSpacing: 10, children: [
-                for (final type in [RatingCardStyle.cinemaTicket, RatingCardStyle.pocketTicket])
-                  SizedBox(width: width, child: _styleTile(type, busy, subtype: true)),
+                for (final type in [
+                  RatingCardStyle.cinemaTicket,
+                  RatingCardStyle.pocketTicket
+                ])
+                  SizedBox(
+                      width: width,
+                      child: _styleTile(type, busy, subtype: true)),
               ]);
             }),
           ],
@@ -464,7 +484,9 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
         if (_editorTab == 1) ...[
           LayoutBuilder(builder: (context, constraints) {
             final columns = constraints.maxWidth < 340 ||
-                MediaQuery.textScalerOf(context).scale(12) > 18 ? 2 : 4;
+                    MediaQuery.textScalerOf(context).scale(12) > 18
+                ? 2
+                : 4;
             final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
             return Wrap(spacing: 10, runSpacing: 12, children: [
               for (final background in RatingCardBackground.values)
@@ -475,9 +497,15 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
         if (_editorTab == 2)
           Wrap(spacing: 12, runSpacing: 12, children: [
             _pipTile('None', null, null, effectivePip, busy),
-            _pipTile('Classic', 'classic', 'assets/icon/pip_cosmetics/classic.png', effectivePip, busy),
+            _pipTile('Classic', 'classic',
+                'assets/icon/pip_cosmetics/classic.png', effectivePip, busy),
             if (cinemaOwned)
-              _pipTile('Cinema Club', 'cinemaClub', 'assets/icon/pip_cosmetics/cinema_club.png', effectivePip, busy),
+              _pipTile(
+                  'Cinema Club',
+                  'cinemaClub',
+                  'assets/icon/pip_cosmetics/cinema_club.png',
+                  effectivePip,
+                  busy),
           ]),
         if (_editorTab == 3 && widget.data.note == null)
           const Text('No diary note for this rating.'),
@@ -527,121 +555,196 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
     };
     final light = background == RatingCardBackground.lilac ||
         background == RatingCardBackground.bone;
-    return ChoiceChip(
-      showCheckmark: false,
+    return FlixiePill.artworkChoice(
       selected: selected,
-      backgroundColor: Colors.transparent,
-      selectedColor: Colors.transparent,
-      side: BorderSide.none,
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      labelPadding: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      theme: ChipThemeData(
+          backgroundColor: Colors.transparent,
+          selectedColor: Colors.transparent,
+          side: BorderSide.none,
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          labelPadding: EdgeInsets.zero,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
       onSelected: busy ? null : (_) => _change(() => _background = background),
-      label: SizedBox(width: double.infinity, child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 62, height: 62,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(shape: BoxShape.circle,
-                border: Border.all(width: 2,
-                    color: selected ? const Color(0xFFBA8AFF) : Colors.transparent)),
-            child: Container(
-              decoration: BoxDecoration(shape: BoxShape.circle, color: colour,
-                  border: Border.all(color: const Color(0xFF80718E))),
-              child: Center(child: selected
-                  ? Icon(Icons.check_rounded, size: 25,
-                      color: light ? const Color(0xFF241A2E) : Colors.white)
-                  : background == RatingCardBackground.transparent
-                      ? const Icon(Icons.texture_rounded, size: 28, color: Color(0xFFC7BBD5))
-                      : null),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(background.label, textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  color: selected ? const Color(0xFFE0C9FF) : const Color(0xFFDDD4E6))),
-        ],
-      )),
+      label: SizedBox(
+          width: double.infinity,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 62,
+                height: 62,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        width: 2,
+                        color: selected
+                            ? const Color(0xFFBA8AFF)
+                            : Colors.transparent)),
+                child: Container(
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colour,
+                      border: Border.all(color: const Color(0xFF80718E))),
+                  child: Center(
+                      child: selected
+                          ? Icon(Icons.check_rounded,
+                              size: 25,
+                              color: light
+                                  ? const Color(0xFF241A2E)
+                                  : Colors.white)
+                          : background == RatingCardBackground.transparent
+                              ? const Icon(Icons.texture_rounded,
+                                  size: 28, color: Color(0xFFC7BBD5))
+                              : null),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(background.label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected
+                          ? const Color(0xFFE0C9FF)
+                          : const Color(0xFFDDD4E6))),
+            ],
+          )),
     );
   }
 
   Widget _styleTile(RatingCardStyle style, bool busy, {bool subtype = false}) {
     final selected = !subtype && style == RatingCardStyle.cinemaTicket
-        ? _isTicket : _style == style;
-    final label = !subtype && style == RatingCardStyle.cinemaTicket ? 'Ticket' : style.label;
-    return ChoiceChip(
-      showCheckmark: false,
-      selectedColor: const Color(0xFF292137),
-      backgroundColor: const Color(0xFF211A2C),
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      side: BorderSide(color: selected ? const Color(0xFFBA8AFF) : const Color(0xFF41364E)),
-      label: SizedBox(width: double.infinity, child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(height: subtype ? 72 : 52, child: Stack(alignment: Alignment.center, children: [
-            Center(child: CustomPaint(size: Size(subtype ? 60 : 44, subtype ? 70 : 50),
-                painter: _StyleThumbnail(style))),
-            if (selected) const Positioned(top: 0, right: 0,
-              child: Icon(Icons.check_circle, size: 16, color: Color(0xFFBA8AFF))),
-          ])),
-          const SizedBox(height: 8),
-          Text(label, textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, color: Color(0xFFF4EFFA))),
-          if (subtype) ...[
-            const SizedBox(height: 4),
-            Text(style == RatingCardStyle.pocketTicket ? 'Small & social' : 'Poster in focus',
+        ? _isTicket
+        : _style == style;
+    final label = !subtype && style == RatingCardStyle.cinemaTicket
+        ? 'Ticket'
+        : style.label;
+    return FlixiePill.artworkChoice(
+      theme: ChipThemeData(
+          selectedColor: const Color(0xFF292137),
+          backgroundColor: const Color(0xFF211A2C),
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          side: BorderSide(
+              color: selected
+                  ? const Color(0xFFBA8AFF)
+                  : const Color(0xFF41364E))),
+      label: SizedBox(
+          width: double.infinity,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            SizedBox(
+                height: subtype ? 72 : 52,
+                child: Stack(alignment: Alignment.center, children: [
+                  Center(
+                      child: CustomPaint(
+                          size: Size(subtype ? 60 : 44, subtype ? 70 : 50),
+                          painter: _StyleThumbnail(style))),
+                  if (selected)
+                    const Positioned(
+                        top: 0,
+                        right: 0,
+                        child: Icon(Icons.check_circle,
+                            size: 16, color: Color(0xFFBA8AFF))),
+                ])),
+            const SizedBox(height: 8),
+            Text(label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 11, color: Color(0xFFD9CFE5))),
-          ] else
-            Text(style == RatingCardStyle.cinemaTicket ? '2 layouts ↓' :
-                style == RatingCardStyle.fullStory ? 'Story size' : 'Cut-out',
-                style: const TextStyle(fontSize: 11, color: Color(0xFFD9CFE5))),
-        ])),
+                style: const TextStyle(fontSize: 13, color: Color(0xFFF4EFFA))),
+            if (subtype) ...[
+              const SizedBox(height: 4),
+              Text(
+                  style == RatingCardStyle.pocketTicket
+                      ? 'Small & social'
+                      : 'Poster in focus',
+                  textAlign: TextAlign.center,
+                  style:
+                      const TextStyle(fontSize: 11, color: Color(0xFFD9CFE5))),
+            ] else
+              Text(
+                  style == RatingCardStyle.cinemaTicket
+                      ? '2 layouts ↓'
+                      : style == RatingCardStyle.fullStory
+                          ? 'Story size'
+                          : 'Cut-out',
+                  style:
+                      const TextStyle(fontSize: 11, color: Color(0xFFD9CFE5))),
+          ])),
       selected: selected,
-      onSelected: busy ? null : (_) => _change(() {
-        if (_isTicket) _lastTicketStyle = _style;
-        _style = !subtype && style == RatingCardStyle.cinemaTicket ? _lastTicketStyle : style;
-        if (_isTicket) {
-          _lastTicketStyle = _style;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            final target = _ticketTypesKey.currentContext;
-            if (mounted && target != null) { Scrollable.ensureVisible(target,
-              duration: const Duration(milliseconds: 200), alignment: .5); }
-          });
-        }
-      }),
+      onSelected: busy
+          ? null
+          : (_) => _change(() {
+                if (_isTicket) _lastTicketStyle = _style;
+                _style = !subtype && style == RatingCardStyle.cinemaTicket
+                    ? _lastTicketStyle
+                    : style;
+                if (_isTicket) {
+                  _lastTicketStyle = _style;
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    final target = _ticketTypesKey.currentContext;
+                    if (mounted && target != null) {
+                      Scrollable.ensureVisible(target,
+                          duration: const Duration(milliseconds: 200),
+                          alignment: .5);
+                    }
+                  });
+                }
+              }),
     );
   }
 
   Widget _pipTile(String label, String? value, String? asset,
       String? selectedPip, bool busy) {
     final selected = selectedPip == value;
-    return SizedBox(width: 104, child: Column(mainAxisSize: MainAxisSize.min,
-      children: [
-        Semantics(label: label, selected: selected, button: true,
-          child: InkWell(
-            key: ValueKey('pip-option-$label'),
-            borderRadius: BorderRadius.circular(12),
-            onTap: busy ? null : () => _change(() => _pip = value),
-            child: Ink(width: 104, height: 104,
-              decoration: BoxDecoration(
-                color: selected ? const Color(0xFFDCC3FF) : context.colors.primary.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: selected ? const Color(0xFFBA8AFF) : Colors.transparent, width: 2)),
-              child: Stack(alignment: Alignment.center, children: [
-                if (asset != null) Image.asset(asset, width: 80, height: 80,
-                  fit: BoxFit.contain, excludeFromSemantics: true)
-                else Icon(Icons.block_rounded, size: 32,
-                  color: selected ? const Color(0xFF241A2E) : context.colors.textPrimary),
-                if (selected) const Positioned(top: 5, right: 5,
-                  child: Icon(Icons.check_circle, size: 18, color: Color(0xFF241A2E))),
-              ])))),
-        const SizedBox(height: 6),
-        Text(label, textAlign: TextAlign.center),
-      ]));
+    return SizedBox(
+        width: 104,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Semantics(
+              label: label,
+              selected: selected,
+              button: true,
+              child: InkWell(
+                  key: ValueKey('pip-option-$label'),
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: busy ? null : () => _change(() => _pip = value),
+                  child: Ink(
+                      width: 104,
+                      height: 104,
+                      decoration: BoxDecoration(
+                          color: selected
+                              ? const Color(0xFFDCC3FF)
+                              : context.colors.primary.withValues(alpha: .12),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                              color: selected
+                                  ? const Color(0xFFBA8AFF)
+                                  : Colors.transparent,
+                              width: 2)),
+                      child: Stack(alignment: Alignment.center, children: [
+                        if (asset != null)
+                          Image.asset(asset,
+                              width: 80,
+                              height: 80,
+                              fit: BoxFit.contain,
+                              excludeFromSemantics: true)
+                        else
+                          Icon(Icons.block_rounded,
+                              size: 32,
+                              color: selected
+                                  ? const Color(0xFF241A2E)
+                                  : context.colors.textPrimary),
+                        if (selected)
+                          const Positioned(
+                              top: 5,
+                              right: 5,
+                              child: Icon(Icons.check_circle,
+                                  size: 18, color: Color(0xFF241A2E))),
+                      ])))),
+          const SizedBox(height: 6),
+          Text(label, textAlign: TextAlign.center),
+        ]));
   }
 
   Widget _exportButtons(bool enabled) =>
@@ -651,11 +754,11 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
               builder: (buttonContext) => FilledButton.icon(
                   style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(48),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-                  onPressed: enabled
-                      ? () => _quickShare(buttonContext)
-                      : null,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14))),
+                  onPressed: enabled ? () => _quickShare(buttonContext) : null,
                   icon: _actionIcon(_ExportAction.share,
                       fallback: Icons.ios_share_rounded),
                   label: const Text('Share…'))),
@@ -665,8 +768,10 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
                       foregroundColor: const Color(0xFFE9DFF2),
                       side: const BorderSide(color: Color(0xFF514260)),
                       minimumSize: const Size.fromHeight(48),
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 12),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14))),
                   onPressed: enabled
                       ? () => _run(_ExportAction.save, buttonContext)
                       : null,
@@ -734,25 +839,38 @@ class _StyleThumbnail extends CustomPainter {
     final ink = Paint()..color = const Color(0xFF544263);
     final art = Paint()..color = const Color(0xFFB9A2CE);
     final circle = style == RatingCardStyle.circleStamp;
-    final pocket = style == RatingCardStyle.pocketTicket || style == RatingCardStyle.posterSticker;
-    final ticket = style == RatingCardStyle.cinemaTicket || style == RatingCardStyle.pocketTicket;
+    final pocket = style == RatingCardStyle.pocketTicket ||
+        style == RatingCardStyle.posterSticker;
+    final ticket = style == RatingCardStyle.cinemaTicket ||
+        style == RatingCardStyle.pocketTicket;
     final rect = Rect.fromLTWH(8, pocket ? 12 : 2, 44, pocket ? 48 : 68);
     if (circle) {
       canvas.drawCircle(const Offset(30, 36), 27, paper);
     } else {
-      canvas.drawRRect(RRect.fromRectAndRadius(rect,
-          Radius.circular(style == RatingCardStyle.polaroid ? 1 : 5)), paper);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              rect, Radius.circular(style == RatingCardStyle.polaroid ? 1 : 5)),
+          paper);
     }
     final poster = circle || pocket
         ? const Rect.fromLTWH(14, 22, 15, 23)
         : const Rect.fromLTWH(14, 10, 32, 36);
-    canvas.drawRRect(RRect.fromRectAndRadius(poster, const Radius.circular(1)), art);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(poster, const Radius.circular(1)), art);
     canvas.drawCircle(poster.center.translate(0, -3), 4, ink);
-    canvas.drawRect(Rect.fromLTWH(poster.left + 3, poster.bottom - 7, poster.width - 6, 4), ink);
+    canvas.drawRect(
+        Rect.fromLTWH(poster.left + 3, poster.bottom - 7, poster.width - 6, 4),
+        ink);
     for (var i = 0; i < 2; i++) {
-      canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(
-          circle || pocket ? 33 : 14, circle || pocket ? 26 + i * 7.0 : 51 + i * 6.0,
-          circle || pocket ? 13 : 25 - i * 7.0, 3), const Radius.circular(1)), ink);
+      canvas.drawRRect(
+          RRect.fromRectAndRadius(
+              Rect.fromLTWH(
+                  circle || pocket ? 33 : 14,
+                  circle || pocket ? 26 + i * 7.0 : 51 + i * 6.0,
+                  circle || pocket ? 13 : 25 - i * 7.0,
+                  3),
+              const Radius.circular(1)),
+          ink);
     }
     if (ticket) {
       final y = rect.bottom - 10;
@@ -766,6 +884,7 @@ class _StyleThumbnail extends CustomPainter {
     }
     canvas.restore();
   }
+
   @override
   bool shouldRepaint(_StyleThumbnail oldDelegate) => oldDelegate.style != style;
 }

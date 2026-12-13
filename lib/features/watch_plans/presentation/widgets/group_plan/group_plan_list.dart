@@ -52,9 +52,7 @@ class GroupPlanList extends StatelessWidget {
         if (plans.isEmpty)
           groupPlanEmpty(
             context,
-            controller.past
-                ? 'No past plans yet'
-                : 'Plan your next movie night',
+            controller.past ? 'No past plans yet' : 'Plan your next film night',
             controller.past
                 ? 'Completed and closed Watch Plans will appear here.'
                 : 'Choose some films, invite the group, and agree a time.',

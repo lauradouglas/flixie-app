@@ -74,7 +74,7 @@ void main() {
     ('tablet', const Size(1024, 768), 1.0)
   ]) {
     testWidgets(
-        '$name guest Home has public activity and exactly Home Discover You tabs',
+        '$name guest Home has public activity and exactly Home Search You tabs',
         (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -138,9 +138,18 @@ void main() {
           .onRefresh();
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Discover'), findsOneWidget);
-      expect(find.text('You'), findsOneWidget);
+      expect(
+          find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.label == 'Home'),
+          findsOneWidget);
+      expect(
+          find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.label == 'Search'),
+          findsOneWidget);
+      expect(
+          find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.label == 'You'),
+          findsOneWidget);
       expect(find.text('Plans'), findsNothing);
       expect(find.text('Social'), findsNothing);
       expect(
@@ -207,13 +216,15 @@ void main() {
       }
       router.go('/');
       await tester.pumpAndSettle();
-      await tester.tap(find.text('You'));
+      await tester.tap(find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == 'You'));
       await tester.pumpAndSettle();
       expect(find.text('Create your account'), findsOneWidget);
       expect(find.text('Create account'), findsOneWidget);
       expect(find.text('Your streaming services'), findsNothing);
       expect(find.text('Already a member? Sign in'), findsOneWidget);
-      await tester.tap(find.text('Home'));
+      await tester.tap(find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == 'Home'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Join free'));
       await tester.pumpAndSettle();

@@ -44,6 +44,14 @@ viewport-relative bounded height and make the body scrollable. This prevents
 the sheet from rendering under iOS status chrome or the app's bottom
 navigation.
 
+## Website dialogs
+
+The website centres every desktop/tablet dialog; never use a bottom-screen modal
+on desktop. Mobile bottom sheets are allowed, while rating/review, ranking and
+Watch Plan dialogs retain their explicit all-device centred presentations.
+User preference clarified 14 November 2026. This web rule does not change the
+native app bottom-sheet conventions above.
+
 ## Responsive layouts
 
 Before shipping a UI change, consider small phones, large phones, tablets,
@@ -65,6 +73,12 @@ activity items. If a border is missing, check the data pipeline before changing
 the widget. Compact rows must reserve space for the complete border and keep
 avatar images and ring widths consistent, using `SpecialAvatarFrame` where
 needed without applying the frame twice.
+
+## List separators
+
+When a list uses dividers, render them only between items. Never add a divider
+after the final item, including bottom-sheet choices and people/reply lists.
+User preference confirmed 7 November 2026.
 
 ## Regression checks
 

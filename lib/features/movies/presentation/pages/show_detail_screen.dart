@@ -1,3 +1,8 @@
+import '../widgets/regional_title_info.dart';
+import '../widgets/title_videos_section.dart';
+import 'package:flixie_app/l10n/localization.dart';
+import '../widgets/genre_chip.dart';
+import 'package:flixie_app/core/utils/genre_catalogue.dart';
 import '../../../settings/presentation/widgets/watch_providers_sheet.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/review_count_label.dart';
 import '../widgets/show_viewing_timeline.dart';
@@ -7,6 +12,8 @@ import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import '../widgets/show_detail_metadata.dart';
 import '../show_detail_action_flow.dart';
 import '../controllers/show_detail_controller.dart';
+import '../controllers/season_ratings_controller.dart';
+import '../widgets/season_ratings_section.dart';
 import '../widgets/show_friends_section.dart';
 import '../widgets/show_episode_sheet.dart';
 import '../widgets/show_episodes_section.dart';
@@ -32,7 +39,7 @@ import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 
-enum _ShowDetailTab { overview, episodes, reviews, activity }
+enum _ShowDetailTab { overview, episodes, ratings, reviews, activity }
 
 class ShowDetailScreen extends StatefulWidget {
   const ShowDetailScreen({
@@ -54,9 +61,10 @@ class ShowDetailScreen extends StatefulWidget {
 
 class _ShowDetailScreenState extends State<ShowDetailScreen> {
   late final ShowDetailController _data;
+  late final SeasonRatingsController _seasonRatings;
   ShowDetailActionFlow get _flow =>
       ShowDetailActionFlow(context: context, data: _data);
-  bool _hideEpisodeSpoilers = true;
+  bool _hideEpisodeSpoilers = EpisodeSpoilerPreference.instance.hide;
   bool _savingSpoilerPreference = false;
 
   bool _showAllSeasons = false;
@@ -69,6 +77,10 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
   void initState() {
     super.initState();
     _data = ShowDetailController(auth: context.read<AuthProvider>())
+      ..addListener(_dataChanged);
+    _seasonRatings = SeasonRatingsController(
+        auth: context.read<AuthProvider>(),
+        showId: int.tryParse(widget.showId) ?? 0)
       ..addListener(_dataChanged);
     EpisodeSpoilerPreference.instance.addListener(_spoilerPreferenceChanged);
     final id = int.tryParse(widget.showId);
@@ -99,6 +111,8 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
     EpisodeSpoilerPreference.instance.removeListener(_spoilerPreferenceChanged);
     _data.removeListener(_dataChanged);
     _data.dispose();
+    _seasonRatings.removeListener(_dataChanged);
+    _seasonRatings.dispose();
     super.dispose();
   }
 
@@ -109,7 +123,7 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
       }
       _spoilerPreferenceChanged();
     } catch (_) {
-      // Keep spoiler protection on when storage is unavailable.
+      // Keep the current choice when storage is unavailable.
     }
     if (mounted) await _load();
   }
@@ -133,11 +147,13 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
     if (oldWidget.showId != widget.showId) {
       _showAllSeasons = false;
       _data.load(widget.showId);
+      _seasonRatings.setShow(int.tryParse(widget.showId) ?? 0);
     }
   }
 
   Future<void> _load() async {
     await _data.load(widget.showId);
+    if (_selectedTab == _ShowDetailTab.ratings) await _seasonRatings.load();
     if (!mounted ||
         _data.show == null ||
         context.read<AuthProvider>().dbUser == null) {
@@ -166,6 +182,18 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
         if (season != null) await _flow.setSeasonWatched(season, true);
       case 'rate':
         _flow.showRatingSheet();
+      case 'rate-season':
+        await _seasonRatings.load();
+        if (!mounted) return;
+        final season = _seasonRatings.data?.seasons
+            .where((s) => s.seasonNumber == seasonNumber)
+            .firstOrNull;
+        if (season != null) {
+          setState(() => _selectedTab = _ShowDetailTab.ratings);
+          await _flow.showSeasonRatingSheet(_seasonRatings, season);
+        }
+      case 'read-reviews':
+        setState(() => _selectedTab = _ShowDetailTab.reviews);
       case 'review':
         await _flow.showWriteReviewSheet();
       case 'providers':
@@ -222,7 +250,11 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildActions(),
-                      const SizedBox(height: 18),
+                      // The provider header centres its text in a 48px country
+                      // touch target. Allow for that inset in the visible gap.
+                      SizedBox(
+                          height:
+                              TvShowEpisodeProgress(show).hasStarted ? 16 : 2),
                       if (TvShowEpisodeProgress(show).hasStarted) ...[
                         _buildEpisodeProgressBanner(show),
                         const SizedBox(height: 18),
@@ -252,6 +284,11 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
                         .read<AnalyticsController?>()
                         ?.detailTabSelected(contentType: 'show', tab: tab.name);
                     setState(() => _selectedTab = tab);
+                    if (tab == _ShowDetailTab.ratings &&
+                        _seasonRatings.data == null &&
+                        !_seasonRatings.loading) {
+                      _seasonRatings.load();
+                    }
                   },
                 ),
               ),
@@ -280,15 +317,29 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
           if (friendSummary != null && friendSummary.friendCount > 0)
             _buildFriendSummary(show),
           _buildSeasonOverview(show),
+          if (_data.extras.isNotEmpty)
+            TitleVideosSection(
+                key: ValueKey('show-extras-${show.id}'), videos: _data.extras),
           _buildCastSection(context, show),
           _buildSimilarSection(context, show),
           _buildShowInfoSection(context, show),
+          RegionalTitleInfo(
+              id: show.id,
+              isShow: true,
+              region:
+                  context.watch<AuthProvider>().dbUser?.watchProviderRegion ??
+                      'GB'),
         ]
             .where((child) => !(child is SizedBox &&
                 child.child == null &&
                 child.height == 0))
             .toList();
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (show.genres.any(isVisibleGenre))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: OverviewGenres(genres: show.genres),
+            ),
           for (var index = 0; index < sections.length; index++) ...[
             if (index > 0 && !(hasSynopsis && index == 1)) _sectionGap(),
             sections[index],
@@ -296,6 +347,17 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
         ]);
       case _ShowDetailTab.episodes:
         return _buildSeasonsAndEpisodesSection(show);
+      case _ShowDetailTab.ratings:
+        return SeasonRatingsSection(
+          key: ValueKey('season-ratings-${show.id}'),
+          data: _seasonRatings.data,
+          loading: _seasonRatings.loading,
+          failed: _seasonRatings.failed,
+          signedIn: _seasonRatings.signedIn,
+          onRetry: _seasonRatings.load,
+          onRate: (season) =>
+              _flow.showSeasonRatingSheet(_seasonRatings, season),
+        );
       case _ShowDetailTab.reviews:
         return _buildReviewsTab();
       case _ShowDetailTab.activity:
@@ -309,8 +371,24 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
 
   Widget _sectionGap() => const SizedBox(height: 24);
 
+  void _joinForReview({bool signIn = false}) {
+    GuestAccess.clear();
+    GuestAccess.destination = '/shows/${widget.showId}';
+    GuestAccess.action = 'read-reviews';
+    GuestAccess.bookmarkTitle = _data.show?.name;
+    GuestAccess.poster = _data.show?.posterPath;
+    GuestAccess.awaitingAccount = true;
+    context.push(signIn ? '/auth/login' : '/auth/signup?entry=show_detail');
+  }
+
   Widget _buildReviewsTab() => MediaReviewsSection(
+        key: ValueKey(widget.showId),
+        onRate: _flow.showRatingSheet,
         reviews: _data.reviews,
+        mediaTitle: _data.show?.name,
+        mediaPoster: _data.show?.posterPath,
+        onJoin: _joinForReview,
+        onSignin: () => _joinForReview(signIn: true),
         currentUserId: context.read<AuthProvider>().dbUser?.id,
         onWriteReview: _flow.showWriteReviewSheet,
         loading: _data.reviewsLoading,
@@ -319,7 +397,16 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
       );
 
   Widget _buildSliverAppBar(BuildContext context, TvShow show) =>
-      ShowDetailHero(show: show, animateBackdropInset: true);
+      ShowDetailHero(
+          region:
+              context.watch<AuthProvider>().dbUser?.watchProviderRegion ?? 'GB',
+          show: show,
+          animateBackdropInset: true,
+          onShare: () => MediaChatShare(context).show(ChatShareMedia(
+              id: show.id,
+              title: show.name,
+              posterPath: show.posterPath,
+              isShow: true)));
 
   Widget _buildSynopsis(BuildContext context, TvShow show) {
     final text = show.overview;
@@ -538,87 +625,72 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
 
   Widget _buildActions() {
     final signedIn = context.watch<AuthProvider>().dbUser != null;
-    return Column(
-      children: [
-        Divider(
-          height: 1,
-          thickness: 1,
-          color: Colors.white.withValues(alpha: 0.12),
+    Widget divider() => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: VerticalDivider(
+            width: 1, thickness: 1, color: context.colors.tabBarBorder));
+    return Container(
+      decoration: BoxDecoration(
+          color: context.colors.surface,
+          borderRadius: BorderRadius.circular(14)),
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: IntrinsicHeight(
+          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Expanded(
+          child: _statusActionItem(
+            icon: _data.userRating != null
+                ? Icons.star_rounded
+                : Icons.star_outline_rounded,
+            label: 'Rate',
+            badge: _data.userRating != null ? '${_data.userRating!}/10' : null,
+            color: context.colors.tertiary,
+            isActive: _data.userRating != null,
+            isLoading: _data.isRatingLoading,
+            onTap: _data.updatingAction != null || _data.isRatingLoading
+                ? null
+                : _flow.showRatingSheet,
+          ),
         ),
-        const SizedBox(height: 12),
-        Row(children: [
+        divider(),
+        Expanded(
+          child: _statusActionItem(
+            icon: _data.inWatchlist ? Icons.bookmark : Icons.bookmark_outline,
+            label: 'Watchlist',
+            color: context.colors.warning,
+            isActive: _data.inWatchlist,
+            isLoading: _data.updatingAction == ShowDetailAction.watchlist,
+            onTap: _data.updatingAction != null ? null : _flow.toggleWatchlist,
+          ),
+        ),
+        if (signedIn) divider(),
+        if (signedIn)
           Expanded(
             child: _statusActionItem(
-              icon: _data.userRating != null
-                  ? Icons.star_rounded
-                  : Icons.star_outline_rounded,
-              label: 'Rate',
-              badge:
-                  _data.userRating != null ? '${_data.userRating!}/10' : null,
-              color: context.colors.tertiary,
-              isActive: _data.userRating != null,
-              isLoading: _data.isRatingLoading,
-              onTap: _data.updatingAction != null || _data.isRatingLoading
-                  ? null
-                  : _flow.showRatingSheet,
+              icon: _data.isFavorite ? Icons.favorite : Icons.favorite_outline,
+              label: context.l10n.favourite,
+              color: context.colors.danger,
+              isActive: _data.isFavorite,
+              isLoading: _data.updatingAction == ShowDetailAction.favorite,
+              onTap: _data.updatingAction != null ? null : _flow.toggleFavorite,
             ),
           ),
+        if (signedIn) divider(),
+        if (signedIn)
           Expanded(
             child: _statusActionItem(
-              icon: _data.inWatchlist ? Icons.bookmark : Icons.bookmark_outline,
-              label: 'Watchlist',
-              color: context.colors.warning,
-              isActive: _data.inWatchlist,
-              isLoading: _data.updatingAction == ShowDetailAction.watchlist,
-              onTap:
-                  _data.updatingAction != null ? null : _flow.toggleWatchlist,
-            ),
-          ),
-          if (signedIn)
-            Expanded(
-              child: _statusActionItem(
-                icon:
-                    _data.isFavorite ? Icons.favorite : Icons.favorite_outline,
-                label: 'Favourite',
-                color: context.colors.danger,
-                isActive: _data.isFavorite,
-                isLoading: _data.updatingAction == ShowDetailAction.favorite,
-                onTap:
-                    _data.updatingAction != null ? null : _flow.toggleFavorite,
-              ),
-            ),
-          if (signedIn)
-            Expanded(
-              child: _statusActionItem(
-                icon: _data.myListsContainingShow.isNotEmpty
-                    ? Icons.playlist_add_check_rounded
-                    : Icons.playlist_add_rounded,
-                label: 'List',
-                color: context.colors.secondary,
-                isActive: _data.myListsContainingShow.isNotEmpty,
-                isLoading: _data.listsContainingShowLoading,
-                onTap: _data.updatingAction != null
-                    ? null
-                    : _flow.showAddToListSheet,
-              ),
-            ),
-          Expanded(
-            child: _statusActionItem(
-              icon: Icons.ios_share_rounded,
-              label: 'Share',
+              icon: _data.myListsContainingShow.isNotEmpty
+                  ? Icons.playlist_add_check_rounded
+                  : Icons.playlist_add_rounded,
+              label: 'List',
               color: context.colors.secondary,
-              isActive: true,
-              isLoading: false,
-              onTap: () => MediaChatShare(context).show(ChatShareMedia(
-                id: _data.show!.id,
-                title: _data.show!.name,
-                posterPath: _data.show!.posterPath,
-                isShow: true,
-              )),
+              isActive: _data.myListsContainingShow.isNotEmpty,
+              isLoading: _data.listsContainingShowLoading,
+              onTap: _data.updatingAction != null
+                  ? null
+                  : _flow.showAddToListSheet,
             ),
           ),
-        ]),
-      ],
+      ])),
     );
   }
 
@@ -660,6 +732,7 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
     required VoidCallback? onTap,
   }) {
     return MediaDetailAction(
+        compact: true,
         icon: icon,
         label: label,
         badge: badge,
@@ -753,8 +826,8 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
     );
   }
 
-  Widget _buildFriendSummary(TvShow show) =>
-      ShowFriendsSection(summary: _data.friendSummary ?? show.friendSummary);
+  Widget _buildFriendSummary(TvShow show) => ShowFriendsSection(
+      showId: show.id, summary: _data.friendSummary ?? show.friendSummary);
 
   int _watchedEpisodeCount(TvShow show) {
     if ((show.watchedEpisodeCount ?? 0) > 0) return show.watchedEpisodeCount!;
@@ -787,6 +860,7 @@ class _ShowTabsHeaderDelegate extends SliverPersistentHeaderDelegate {
     const labels = {
       _ShowDetailTab.overview: 'Overview',
       _ShowDetailTab.episodes: 'Episodes',
+      _ShowDetailTab.ratings: 'Ratings',
       _ShowDetailTab.reviews: 'Reviews',
       _ShowDetailTab.activity: 'My Activity',
     };

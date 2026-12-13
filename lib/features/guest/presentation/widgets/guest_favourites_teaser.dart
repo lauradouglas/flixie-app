@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
@@ -31,12 +32,13 @@ class _GuestFavouritesTeaserState extends State<GuestFavouritesTeaser> {
   @override
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Your favourites, your order.',
+        Text(context.l10n.yourFavouritesYourOrder,
             style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 8),
-        const Text(
-            'Rank your favourite films and shows. Put your favourite people on your profile, too.',
-            style: TextStyle(fontSize: 14, height: 1.5)),
+        Text(
+            context.l10n
+                .rankYourFavouriteFilmsAndShowsPutYourFavouritePeopleOnYour,
+            style: const TextStyle(fontSize: 14, height: 1.5)),
         const SizedBox(height: 16),
         Container(
             padding: const EdgeInsets.all(16),
@@ -100,9 +102,9 @@ class _GuestFavouritesTeaserState extends State<GuestFavouritesTeaser> {
               const SizedBox(height: 12),
               Text(
                   [
-                    'Favourite films',
-                    'Favourite shows',
-                    'Favourite people'
+                    context.l10n.favouriteFilms,
+                    context.l10n.favouriteShows,
+                    context.l10n.favouritePeople
                   ][_selected],
                   style: TextStyle(
                       fontSize: 16,
@@ -174,7 +176,7 @@ class _GuestFavouritesTeaserState extends State<GuestFavouritesTeaser> {
               }),
             ])),
         const SizedBox(height: 8),
-        Text('A profile full of your kind of favourites.',
+        Text(context.l10n.aProfileFullOfYourKindOfFavourites,
             style: TextStyle(fontSize: 12, color: context.colors.light)),
       ]);
 }

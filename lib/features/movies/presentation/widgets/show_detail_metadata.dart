@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/utils/original_language.dart';
 import 'show_status_badge.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -6,6 +7,7 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
 import 'package:flixie_app/core/widgets/flixie_section_header.dart';
 import 'package:flixie_app/models/show.dart';
+import '../../models/title_cast.dart';
 import '../utils/show_image_url.dart';
 
 class ShowInfoSection extends StatelessWidget {
@@ -31,7 +33,7 @@ class ShowInfoSection extends StatelessWidget {
       ('Status', show.status),
       ('First aired', _dateLabel(show.firstAirDate)),
       ('Last aired', _dateLabel(show.lastAirDate)),
-      ('Language', show.originalLanguage?.toUpperCase()),
+      ('Original language', originalLanguageLabel(show.originalLanguage)),
       ('Country', show.originCountry.join(', ')),
       ('Network', show.networks.join(', ')),
       ('Created by', show.createdBy.join(', ')),
@@ -83,43 +85,9 @@ class ShowCastSection extends StatelessWidget {
         Row(children: [
           const Expanded(child: FlixieSectionHeader(title: 'Cast')),
           TextButton(
-              onPressed: () => showModalBottomSheet<void>(
-                    context: context,
-                    useRootNavigator: true,
-                    useSafeArea: true,
-                    isScrollControlled: true,
-                    backgroundColor: context.colors.surface,
-                    showDragHandle: true,
-                    builder: (sheetContext) => SizedBox(
-                      width: double.infinity,
-                      height: MediaQuery.sizeOf(sheetContext).height * .8,
-                      child: ListView(
-                          padding: const EdgeInsets.all(16),
-                          children: [
-                            const FlixieSectionHeader(title: 'Cast'),
-                            const SizedBox(height: 16),
-                            Wrap(spacing: 16, runSpacing: 16, children: [
-                              for (final credit in cast)
-                                SizedBox(
-                                    width: castWidth,
-                                    height: castHeight,
-                                    child: _CastTile(
-                                        credit: credit,
-                                        width: castWidth,
-                                        onTap: credit.id <= 0
-                                            ? null
-                                            : () {
-                                                Navigator.pop(sheetContext);
-                                                context.push(personDetailPath(
-                                                    credit.id,
-                                                    source: DetailSource
-                                                        .personCredits,
-                                                    parentContentId: show.id,
-                                                    parentContentType: 'show'));
-                                              })),
-                            ]),
-                          ]),
-                    ),
+              onPressed: () => context.push(
+                    '/shows/${show.id}/cast',
+                    extra: TitleCast.show(cast, title: show.name),
                   ),
               child: const Text('View all')),
         ]),

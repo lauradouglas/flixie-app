@@ -135,7 +135,7 @@ class _MilestonesContentState extends State<MilestonesContent> {
           Text(
               data.owner
                   ? 'Your story so far'
-                  : '${widget.displayName ?? 'Your friend'}’s movie moments',
+                  : '${widget.displayName ?? 'Your friend'}’s film moments',
               style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                   color: context.colors.white, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
@@ -193,7 +193,7 @@ class _MilestonesContentState extends State<MilestonesContent> {
                     subtitle: Text(switch (group) {
                       'Watching' => 'Films, series & comfort rewatches',
                       'Exploring' => 'Genres, countries, decades & collections',
-                      'Together' => 'Movie mates & group nights',
+                      'Together' => 'Film mates & group nights',
                       _ => 'Reviews & recommendations',
                     }),
                     trailing: const Icon(Icons.chevron_right),

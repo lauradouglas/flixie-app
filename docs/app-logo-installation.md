@@ -1,6 +1,58 @@
-# Flixie mobile logo installation — 18 September 2026
+# Flixie mobile logo installation
 
-The softened After Hours F is installed in both mobile projects. Lilac #B9A0FF on midnight #120A24; the existing Flixie text wordmark is preserved.
+The softened After Hours F was installed in both mobile projects on 18 September
+2026. Its geometry and the existing text wordmark are preserved.
+
+## Current icon: Vivid Purple — selected 14 November 2026
+
+User selected **A · Vivid purple** from the three gradient icon mockups. The
+default icon now has the approved #BA94FF → #9552FF → #7534E8 gradient (stops
+0%, 52%, 100%; vector from (4,0) to (98,100) in a 100-unit canvas) and the
+app-background **#151522 F**. This supersedes the earlier same-day dark-background
+proposal below. The official two F paths and translation remain exact.
+
+`assets/brand/app-icon.svg` is the editable master. Run
+`swift scripts/refresh-app-icons.swift` from the repository root. It checks that
+the F colour matches `FlixieColors.background` and refreshes the shared icon,
+iOS default/dark and legacy icons, Android legacy/round and adaptive resources,
+and store exports. Android's background is a vector gradient with the exact
+same stops; its foreground becomes #151522. iOS tinted and alternate Pip icons,
+Android monochrome/themed silhouette and splash artwork retain their roles.
+
+Current exports and verification:
+`output/flixie-vivid-purple-app-icons-2026-11-14/`. The 1024px Apple export is
+byte-for-byte identical to selected mockup A. All 38 PNG dimensions/colour modes,
+SVG paths and Android gradient/layer references pass focused verification.
+Apple's default/dark/tinted catalog compiles for iPhone/iPad; Android's legacy,
+adaptive, round and themed resources compile/link against API 36. No native
+launcher reinstall, app archive or store upload was performed for this selection.
+
+**Next build:** include the selected Vivid Purple assets when freezing or
+overlaying the next release candidate. Previously uploaded build 179 still
+contains its earlier icon; Apple receives this icon with the next binary.
+
+## Earlier background correction — 14 November 2026 (superseded)
+
+User explicitly requested matching the icon to the current app background after
+the app moved away from its older purple surface. The default and dark F icons
+were changed to **#151522**, matching `FlixieColors.background`, instead of #120A24 and
+the former dark-appearance #0A0616. The editable source is
+`assets/brand/app-icon.svg`; its two F paths and foreground colour are unchanged.
+
+The focused renderer originally refreshed this dark-background option. Its
+earlier output is retained for history; the renderer now generates the selected
+Vivid Purple option above. The historical September output pack/generator below
+is not the current launcher source.
+
+Earlier standalone exports and verification are under
+`output/flixie-current-app-icons-2026-11-14/`. All 38 PNG dimensions, colour modes
+and opaque square-icon corner colours were checked; SVG geometry equality was
+verified against the previous source. Apple's `actool` compiled the updated
+default/dark/tinted catalog successfully. Its sandbox CoreSimulator/log warnings
+were nonfatal; no simulator install or new app archive was needed for this check.
+
+The Vivid Purple selection above supersedes this option for the next build.
+Uploading the separate search creative does not change a binary's icon.
 
 ## Installed surfaces
 
@@ -44,3 +96,21 @@ Reference: https://support.google.com/googleplay/android-developer/answer/986615
 Installed Apple asset catalog compiled successfully with actool for iPhone/iPad; installed Android resources compiled and linked against API 36 with aapt2. Focused Dart analysis passed. Startup and notification tests passed, plus splash layout checks on small/large phones, landscape and tablet at 200% text scaling.
 
 No signed release build was uploaded or published. Real-device launcher caching, system tinting and notification delivery should be checked on the next install. A custom layered Liquid Glass/Icon Composer document is not included; the supplied Apple catalog contains conventional default/dark/tinted artwork.
+
+
+## Asset and dependency cleanup — 31 October 2026
+
+The unused legacy `assets/splash/splash.jpg` remains as original artwork but is
+excluded from the runtime bundle. Startup artwork in `assets/splash/pip/` remains
+bundled. Lossless IDAT recompression of 43 runtime PNGs preserves the exact
+filtered pixel stream, dimensions and every non-IDAT chunk; saved 1,737,532
+bytes. Excluding the JPEG saves another 118,814 bytes (1,856,346 bytes total
+before store packaging). Per-file evidence: `app-size-cleanup-evidence.json`.
+
+Removed unused `flutter_secure_storage` and `home_widget` dependencies. Widget
+sync continues through Flixie's own `flixie/watchlist_widget` native channel,
+App Group and native widget implementations. Removed the retired development
+icon generator dependency. Calendar, audio, Firebase, sharing, import and
+unreleased-feature dependencies remain. CocoaPods integration refreshed;
+Flutter bundle builds and 18 focused widget/calendar/startup/Christmas asset
+checks pass. Native plugin savings need a fresh release build to measure.

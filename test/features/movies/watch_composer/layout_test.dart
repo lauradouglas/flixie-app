@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 import '../../../../patrol_test/support/watch_composer_journeys.dart';
-import 'fixture.dart';
 
 void main() {
   for (final size in [
@@ -19,16 +18,19 @@ void main() {
         $.tester.view.devicePixelRatio = 1;
         addTearDown($.tester.view.resetPhysicalSize);
         addTearDown($.tester.view.resetDevicePixelRatio);
-        await openComposer($, ComposerFixture(), group: group, scale: 2);
+        final api = NativePlanFixture();
+        await openComposer($, api, group: group, scale: 2);
         expect($.tester.takeException(), isNull);
-        if (!group) await composerTap($, 'Robin');
-        final message = find.byType(TextField).last;
-        await $.tester.ensureVisible(message);
-        await $.pumpAndSettle();
-        await $.tester.enterText(message, 'Alien tonight?');
-        await $.pumpAndSettle();
+        if (!group) await chooseFriend($, 'Robin');
+        await composerTap($, 'Date to decide');
+        await composerTap($, 'A date');
+        await composerTap($, 'Done');
+        final send = group ? 'Send 3 invitations' : 'Send 1 invitation';
+        await composerTap($, send);
+        expect(api.creates.single['movies'], [348]);
+        expect((api.creates.single['schedule'] as Map)['dateOnly'], true);
+        expect(find.byType(BottomSheet), findsNothing);
         expect($.tester.takeException(), isNull);
-        expect(find.text('Alien tonight?'), findsOneWidget);
       });
     }
   }

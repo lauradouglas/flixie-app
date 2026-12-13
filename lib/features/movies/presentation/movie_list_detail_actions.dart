@@ -253,6 +253,13 @@ class MovieListDetailActions {
           viewer: viewer,
           child: MovieListMembersSheet(
               membership: membership,
+              onOpenProfile: (member) {
+                if (!isCurrent || member.id.isEmpty) return;
+                Navigator.pop(sheetContext);
+                context.push(member.id == viewer
+                    ? '/profile'
+                    : '/friends/${Uri.encodeComponent(member.id)}');
+              },
               onAdd: () => _once('member', () => _addMember(sheetContext)),
               onRemove: (member) =>
                   _once('member', () => _removeMember(member, sheetContext)),

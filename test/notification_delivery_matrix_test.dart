@@ -101,6 +101,38 @@ void main() {
       });
     }
   }
+  for (final event in [
+    'PLAN_INVITED',
+    'SCHEDULE_PROPOSED',
+    'SCHEDULE_ACCEPTED',
+    'SCHEDULE_KEPT',
+    'PLAN_SCHEDULED',
+    'PLAN_RESCHEDULED',
+    'PLAN_CANCELLED',
+  ]) {
+    test('unified $event refreshes and opens the exact plan from its push', () {
+      deliver({
+        'category': 'WATCH_PLAN',
+        'type': 'MOVIE_WATCH_REQUEST',
+        'simplePlanId': 'unified-plan',
+        'watchPlanId': 'unified-plan',
+        'route': '/plans/unified-plan',
+        'event': event,
+        'actorId': 'robin',
+        'senderId': 'robin',
+        'recipientId': 'casey',
+        'notificationId': 'update-$event',
+        'occurredAt': '2026-11-08T14:00:00Z',
+      });
+      expect(planRefreshes, 1);
+      expect(socialRefreshes, 0);
+      expect(banners.single.path, '/plans/unified-plan');
+      expect(banners.single.planKey, 'DIRECT:unified-plan');
+      expect(banners.single.key, 'update-$event');
+      expect(banners.single.title, 'Robin');
+      expect(banners.single.body, 'Updated');
+    });
+  }
   for (final data in [
     {'recipientId': 'ellis'},
     {'actorId': 'casey'},

@@ -1,3 +1,4 @@
+import '../../models/avatar_border.dart';
 import 'package:flixie_app/core/auth/firebase_environment.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -18,12 +19,19 @@ class ProfileAvatarView extends StatefulWidget {
     this.useFullSize = false,
     this.profileBadges = const [],
     this.imageProvider,
+    this.contentSize,
+    this.backgroundColor,
   });
 
   final ProfileAvatar? avatar;
   final String fallbackText;
   final Color fallbackColor;
   final double size;
+
+  /// Opt in to a fixed image size with the person's own frame outside it.
+  /// Existing callers retain [size] as their total outer dimension.
+  final double? contentSize;
+  final Color? backgroundColor;
 
   /// Selection flows always show the original, even in a compact grid.
   final bool useFullSize;
@@ -41,27 +49,42 @@ class _ProfileAvatarViewState extends State<ProfileAvatarView> {
   Future<String>? _url;
   bool _iconFailed = false;
 
-  double get _frameWidth =>
-      widget.profileBadges.contains('BORDER_CHRISTMAS_LIGHTS')
-          ? widget.size * .09
-          : widget.profileBadges.contains('FOUNDER')
-              ? 4
-              : widget.profileBadges.any(const {
-                  'OG_USER',
-                  'VERIFIED',
-                  'EARLY_ADOPTER',
-                  'FOUNDING_FILM_FRIEND'
-                }.contains)
-                  ? 3
-                  : 0;
+  double get _outerSize {
+    final content = widget.contentSize;
+    if (content == null) return widget.size;
+    return switch (selectedAvatarBorder(widget.profileBadges)) {
+      'BORDER_CHRISTMAS_LIGHTS' => content / .82,
+      'FOUNDER' => content + 8,
+      'OG_USER' ||
+      'VERIFIED' ||
+      'EARLY_ADOPTER' ||
+      'FOUNDING_FILM_FRIEND' =>
+        content + 6,
+      _ => content,
+    };
+  }
+
+  double get _frameWidth => effectiveAvatarBorder(widget.profileBadges)
+          .contains('BORDER_CHRISTMAS_LIGHTS')
+      ? _outerSize * .09
+      : effectiveAvatarBorder(widget.profileBadges).contains('FOUNDER')
+          ? 4
+          : effectiveAvatarBorder(widget.profileBadges).any(const {
+              'OG_USER',
+              'VERIFIED',
+              'EARLY_ADOPTER',
+              'FOUNDING_FILM_FRIEND'
+            }.contains)
+              ? 3
+              : 0;
 
   // The requested size includes the badge ring, rather than growing around it.
   double get _imageSize =>
-      (widget.size - _frameWidth * 2).clamp(0, widget.size);
+      widget.contentSize ?? (_outerSize - _frameWidth * 2).clamp(0, _outerSize);
 
   bool get _usesIcon =>
       !widget.useFullSize &&
-      widget.size <= 48 &&
+      (widget.contentSize ?? widget.size) <= 48 &&
       !_iconFailed &&
       (widget.avatar?.iconImageUrl != null ||
           widget.avatar?.iconStoragePath != null);
@@ -80,6 +103,7 @@ class _ProfileAvatarViewState extends State<ProfileAvatarView> {
         oldWidget.avatar?.iconStoragePath != widget.avatar?.iconStoragePath ||
         oldWidget.avatar?.iconImageUrl != widget.avatar?.iconImageUrl ||
         oldWidget.size != widget.size ||
+        oldWidget.contentSize != widget.contentSize ||
         oldWidget.useFullSize != widget.useFullSize ||
         oldWidget.imageProvider != widget.imageProvider) {
       _iconFailed = false;
@@ -128,7 +152,8 @@ class _ProfileAvatarViewState extends State<ProfileAvatarView> {
 
   Widget _fallback() => CircleAvatar(
         radius: _imageSize / 2,
-        backgroundColor: context.colors.surfaceElevated,
+        backgroundColor:
+            widget.backgroundColor ?? context.colors.surfaceElevated,
         child: Padding(
           padding: EdgeInsets.all(widget.size * .18),
           child: FittedBox(
@@ -145,9 +170,13 @@ class _ProfileAvatarViewState extends State<ProfileAvatarView> {
 
   @override
   Widget build(BuildContext context) {
-    final avatar = _buildAvatar();
+    final content = _buildAvatar();
+    final avatar = widget.backgroundColor == null
+        ? content
+        : ClipOval(
+            child: ColoredBox(color: widget.backgroundColor!, child: content));
     return SizedBox.square(
-      dimension: widget.size,
+      dimension: _outerSize,
       child: SpecialAvatarFrame(
         badges: widget.profileBadges,
         child: avatar,

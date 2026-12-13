@@ -13,7 +13,7 @@ String? homeHeroImageUrl(String? poster) => homeImageUrl(poster, 'w780');
 String? homeRecommendationImageUrl(String? poster) =>
     homeImageUrl(poster, 'w500');
 String? homeContinueWatchingImageUrl(ContinueWatchingShow show) =>
-    homeImageUrl(show.backdropPath ?? show.posterPath, 'w780');
+    homeImageUrl(show.posterPath, 'w185');
 
 List<String> homeImageWarmupUrls({
   required Iterable<MovieShort> trending,

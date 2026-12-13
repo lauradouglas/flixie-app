@@ -1,12 +1,15 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import '../../../guest/data/guest_diary_store.dart';
 import '../../../guest/models/guest_diary_draft.dart';
 import '../../../guest/presentation/widgets/guest_diary_editor.dart';
 import '../../../taste/data/taste_setup_store.dart';
 import '../../../watchlist/data/guest_watchlist_store.dart';
 import '../widgets/signup_title_context.dart';
+import '../widgets/signup_purpose_choices.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/change_avatar_sheet.dart';
-import '../controllers/onboarding_controller.dart';
-import '../widgets/onboarding/onboarding_services_step.dart';
+import '../controllers/signup_services_controller.dart';
+import '../widgets/signup_services_step.dart';
 import '../widgets/signup_title_grid.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -58,26 +61,39 @@ class SignupJourneyPage extends StatefulWidget {
 }
 
 class _SignupJourneyPageState extends State<SignupJourneyPage> {
-  late SignupJourney? _journey = widget.journey ?? GuestAccess.journey;
+  late final SignupJourney? _entryJourney =
+      widget.journey ?? GuestAccess.journey;
+  late SignupJourney? _journey = _entryJourney;
   SignupJourney get journey => _journey!;
   SignupJourneyStep _step = SignupJourneyStep.action;
   String? _homeChoice;
-  bool get _favourites =>
-      const {'rate', 'favorite', 'profile'}.contains(journey.action) ||
-      _homeChoice == 'favourites';
+  bool get _favourites => _homeChoice != null
+      ? _homeChoice == 'favourites'
+      : const {'rate', 'favorite', 'profile'}.contains(journey.action);
   SetupTitle? _title;
   List<SetupTitle> _suggestions = [];
-  final _added = <String>{};
+  final _watchlistAdded = <String>{}, _favouriteAdded = <String>{};
+  Set<String> get _added => _favourites ? _favouriteAdded : _watchlistAdded;
+  final _history = <({
+    SignupJourneyStep step,
+    SignupJourney journey,
+    String? homeChoice,
+    SetupTitle? title,
+    List<SetupTitle> suggestions,
+    String query,
+    bool shows
+  })>[];
   final _savingTitles = <String>{};
   String? _error, _suggestionError;
   bool _editorBusy = false;
   bool _busy = false, _loading = true, _suggestionsLoading = false;
   MovieWatchEntry? _watch;
+  bool _hasLoggedWatch = false;
   Review? _review;
   WatchLogDetails _details = const WatchLogDetails();
   GuestDiaryDraft? _guestDraft;
-  final _draftId = const Uuid().v4();
-  OnboardingController? _watching;
+  String _draftId = const Uuid().v4();
+  SignupServicesController? _watching;
   void _providerChanged() {
     if (mounted) setState(() {});
   }
@@ -85,6 +101,72 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
   final _providerSearch = TextEditingController();
   final _titleSearch = TextEditingController();
   Timer? _searchDebounce;
+  bool get _navigationBusy =>
+      _busy || _editorBusy || _loading || _savingTitles.isNotEmpty;
+
+  void _rememberStep() {
+    _history.add((
+      step: _step,
+      journey: journey,
+      homeChoice: _homeChoice,
+      title: _title,
+      suggestions: List.of(_suggestions),
+      query: _titleSearch.text,
+      shows: _searchShows
+    ));
+  }
+
+  void _goBack() {
+    if (_navigationBusy || _history.isEmpty || !_active) return;
+    final previous = _history.removeLast();
+    _searchDebounce?.cancel();
+    ++_searchRevision;
+    setState(() {
+      _step = previous.step;
+      _journey = previous.journey;
+      _homeChoice = previous.homeChoice;
+      _title = previous.title;
+      _suggestions = previous.suggestions;
+      _titleSearch.text = previous.query;
+      _searchShows = previous.shows;
+      _suggestionsLoading = false;
+      _error = _suggestionError = null;
+    });
+    FocusScope.of(context).unfocus();
+    if ((_step == SignupJourneyStep.suggestions ||
+            _step == SignupJourneyStep.chooseLog) &&
+        _suggestions.isEmpty) {
+      unawaited(_findTitles());
+    }
+  }
+
+  void _returnToPurpose() {
+    if (_navigationBusy || !_active) return;
+    _searchDebounce?.cancel();
+    ++_searchRevision;
+    final entry = _entryJourney!;
+    final next = SignupJourney(
+        userId: journey.userId,
+        action: 'home',
+        path: entry.action == 'guest-watchlist' || entry.action == 'watchlist'
+            ? '/watchlist'
+            : entry.path);
+    setState(() {
+      _journey = next;
+      _history.clear();
+      _step = SignupJourneyStep.purpose;
+      _homeChoice = null;
+      _title = null;
+      _suggestions = [];
+      _titleSearch.clear();
+      _suggestionsLoading = false;
+      _error = _suggestionError = null;
+      _guestDraft = null;
+    });
+    GuestAccess.journey = next;
+    FocusScope.of(context).unfocus();
+  }
+
   int _searchRevision = 0;
   bool _searchShows = false;
   Future<void> _findTitles() async {
@@ -122,6 +204,12 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
   @override
   void initState() {
     super.initState();
+    // This choice needs no remote data. Render it on the first frame instead
+    // of flashing a spinner while the post-frame startup callback runs.
+    if (_journey?.action == 'home') {
+      _step = SignupJourneyStep.purpose;
+      _loading = false;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _start());
   }
 
@@ -160,6 +248,7 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
       }
       return;
     }
+    if (journey.restoreProgress) unawaited(_restoreProgress());
     _analytics((a) => a.onboardingStarted());
     setState(() {
       _loading = true;
@@ -225,6 +314,10 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
               contentType: title.isShow ? 'show' : 'movie',
               contentId: title.id,
               source: 'onboarding'));
+        } else {
+          _analytics((a) => title.isShow
+              ? a.showFavourited(source: 'onboarding')
+              : a.movieFavourited(source: 'onboarding'));
         }
         setState(() => _step = SignupJourneyStep.suggestions);
         unawaited(_loadSuggestions());
@@ -236,7 +329,10 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
             contentType: 'show',
             contentId: journey.mediaId,
             source: 'onboarding'));
-        setState(() => _step = SignupJourneyStep.saved);
+        setState(() {
+          _hasLoggedWatch = true;
+          _step = SignupJourneyStep.saved;
+        });
       } else if (!journey.isShow && journey.action == 'log') {
         final movie = await widget.service.movieRelease(journey.mediaId);
         if (!mounted || !_active) return;
@@ -258,6 +354,26 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
       }
     } finally {
       if (_active) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _restoreProgress() async {
+    final auth = context.read<AuthProvider>();
+    // Keep the chooser interactive. The shared loader coalesces requests and
+    // rejects old account/activity results. Retry once if a concurrent save
+    // made the first response stale, without polling after network failures.
+    for (var attempt = 0;
+        attempt < 2 && _active && auth.dbUser?.hasLibrarySnapshot != true;
+        attempt++) {
+      try {
+        if (await auth.ensureLibraryLoaded() ||
+            !_active ||
+            auth.libraryError != null) {
+          return;
+        }
+      } catch (_) {
+        return;
+      }
     }
   }
 
@@ -308,6 +424,10 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
             contentType: title.isShow ? 'show' : 'movie',
             contentId: title.id,
             source: 'onboarding'));
+      } else {
+        _analytics((a) => title.isShow
+            ? a.showFavourited(source: 'onboarding')
+            : a.movieFavourited(source: 'onboarding'));
       }
     } catch (_) {
       if (_active) {
@@ -327,7 +447,8 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
     _analytics((a) => a.ratingAdded(
         contentType: journey.isShow ? 'show' : 'movie',
         contentId: journey.mediaId,
-        source: 'onboarding'));
+        source: 'onboarding',
+        recommendationChoice: recommendation));
     setState(() {
       _editorBusy = false;
       _step = SignupJourneyStep.suggestions;
@@ -359,10 +480,12 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
     _analytics((a) => a.watchLogged(
         contentType: 'movie',
         contentId: journey.mediaId,
-        source: 'onboarding'));
+        source: 'onboarding',
+        recommended: recommended));
     setState(() {
       _editorBusy = false;
       _watch = saved;
+      _hasLoggedWatch = true;
       _step = SignupJourneyStep.saved;
     });
   }
@@ -406,17 +529,19 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
   }
 
   Future<void> _loadProviders() async {
+    _rememberStep();
     setState(() {
       _step = SignupJourneyStep.providers;
       _error = null;
     });
-    _watching ??= OnboardingController(
+    if (_watching != null) return;
+    _watching = SignupServicesController(
         service: widget.setup,
         userId: journey.userId,
         countryId: context.read<AuthProvider>().dbUser?.countryId,
         isCurrentUser: () => _active)
       ..addListener(_providerChanged);
-    await _watching!.load(includeTaste: false);
+    await _watching!.load();
   }
 
   Future<void> _chooseCountry() async {
@@ -433,10 +558,41 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
     owner.chooseCountry(country);
   }
 
-  Future<void> _finish(
-      {bool saveProviders = false,
-      String? destination,
-      bool resumeAction = false}) async {
+  Future<void> _saveAndBack() async {
+    if (_navigationBusy || !_active) return;
+    if (_step == SignupJourneyStep.providers) {
+      setState(() {
+        _busy = true;
+        _error = null;
+      });
+      _watching!.setBusy(true);
+      var saved = false;
+      try {
+        await _watching!.persistWatching();
+        saved = true;
+      } catch (_) {
+        if (_active) {
+          setState(
+              () => _error = 'Couldn’t save your services. Please try again.');
+        }
+      } finally {
+        if (_active) {
+          setState(() => _busy = false);
+          _watching!.setBusy(false);
+        }
+      }
+      if (!saved || !_active) return;
+    }
+    if (_history.isNotEmpty) {
+      _goBack();
+    } else {
+      // Contextual signup can arrive directly at suggestions. Keep optional
+      // setup open so that completing this activity still allows another one.
+      _returnToPurpose();
+    }
+  }
+
+  Future<void> _finish({bool resumeAction = false}) async {
     if (!_active || _busy || _editorBusy || _savingTitles.isNotEmpty) return;
     setState(() {
       _busy = true;
@@ -444,9 +600,6 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
     });
     _watching?.setBusy(true);
     try {
-      if (saveProviders) {
-        await _watching!.persistWatching();
-      }
       if (!mounted || !_active) return;
       final auth = context.read<AuthProvider>();
       final qualified = await auth.completeOnboarding();
@@ -455,10 +608,9 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
       // Reload the library after mutations; profile refresh alone omits collections.
       await auth.refreshLibrary();
       if (!mounted || !_active) return;
-      final target = destination ??
-          (journey.action == 'watchlist' || _homeChoice == 'watchlist'
-              ? '/watchlist'
-              : journey.path);
+      final target = journey.action == 'watchlist' || _homeChoice == 'watchlist'
+          ? '/watchlist'
+          : journey.path;
       if (journey.diaryDraftId != null) {
         await GuestDiaryStore.instance.pause(journey.diaryDraftId!);
       }
@@ -503,16 +655,23 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
           journey.action == 'profile'
               ? 'Make yourself at home'
               : favourites
-                  ? 'Any all-time favourites?'
+                  ? context.l10n.anyAllTimeFavourites
                   : 'Anything else for later?',
           journey.action == 'guest-watchlist'
               ? 'Your picks are now in your account. Add a few more if something catches your eye.'
               : _title == null
                   ? (favourites
-                      ? 'Your profile is ready. Tap a heart to add a favourite, or search for one you love.'
+                      ? context
+                          .l10n.yourProfileIsReadyTapAHeartToAddAFavouriteOr
                       : 'Start your watchlist with a title that catches your eye.')
                   : favourites
-                      ? '${journey.action == 'favorite' ? 'Your favourite' : 'Your rating'} for ${_title!.name} is saved. Tap a heart to add more favourites to your profile.'
+                      ? context.l10n
+                          .forIsSavedTapAHeartToAddMoreFavouritesToYour(
+                              (journey.action == 'favorite'
+                                      ? context.l10n.yourFavourite
+                                      : 'Your rating')
+                                  .toString(),
+                              (_title!.name).toString())
                       : '${_title!.name} is on your watchlist. Here’s a mix of related titles and what’s trending.'),
       TextField(
           controller: _titleSearch,
@@ -524,13 +683,15 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
                 Timer(const Duration(milliseconds: 350), _findTitles);
           },
           decoration: InputDecoration(
-              labelText: favourites ? 'Find a favourite' : 'Find another title',
+              labelText: favourites
+                  ? context.l10n.findAFavourite
+                  : 'Find another title',
               prefixIcon: const Icon(Icons.search))),
       if (_titleSearch.text.trim().isNotEmpty) ...[
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
           for (final shows in [false, true])
-            ChoiceChip(
+            FlixiePill.choice(
                 label: Text(shows ? 'TV shows' : 'Films'),
                 selected: _searchShows == shows,
                 onSelected: (_) {
@@ -561,11 +722,11 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
           onPressed: _savingTitles.isNotEmpty || _busy
               ? null
               : favourites
-                  ? _finish
+                  ? _saveAndBack
                   : _loadProviders,
-          child: Text(favourites ? 'Done for now' : 'Continue')),
+          child: Text(favourites ? 'Save and go back' : 'Continue')),
       TextButton(
-          onPressed: _savingTitles.isNotEmpty || _busy ? null : _finish,
+          onPressed: _navigationBusy ? null : _returnToPurpose,
           child: const Text('Skip for now')),
       _optionalAvatar(),
     ]);
@@ -577,7 +738,7 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
       _heading('Where do you watch?',
           'Add your streaming services to help find watch options for your watchlist. You can change these later.'),
       if (owner.error != null) Text(owner.error!, semanticsLabel: owner.error),
-      OnboardingServicesStep(
+      SignupServicesStep(
           controller: owner,
           search: _providerSearch,
           onCountry: _chooseCountry),
@@ -590,25 +751,21 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
                       owner.selectedProviders.isEmpty) ||
                   owner.error != null
               ? null
-              : () => _finish(saveProviders: true),
-          child: const Text('Save services & open watchlist')),
+              : _saveAndBack,
+          child: const Text('Save and go back')),
       TextButton(
-          onPressed: _busy ? null : _finish, child: const Text('Skip for now')),
+          onPressed: _navigationBusy ? null : _returnToPurpose,
+          child: const Text('Skip for now')),
     ]);
   }
 
+  Future<void> _chooseAvatar() async {
+    if (_navigationBusy || !_active) return;
+    await showCustomiseAvatarSheet(context);
+  }
+
   Widget _optionalAvatar() => TextButton(
-      onPressed: _busy
-          ? null
-          : () => showModalBottomSheet<void>(
-              context: context,
-              useRootNavigator: true,
-              useSafeArea: true,
-              isScrollControlled: true,
-              enableDrag: false,
-              isDismissible: false,
-              builder: (_) => const FractionallySizedBox(
-                  heightFactor: .9, child: ChangeAvatarSheet())),
+      onPressed: _navigationBusy ? null : _chooseAvatar,
       child: const Text('Choose an avatar (optional)',
           textAlign: TextAlign.center));
 
@@ -638,23 +795,18 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
             invite: invite!,
             movieTitle: _title!.name,
             embedded: true,
-            onDone: _finish),
+            onDone: _returnToPurpose),
       FilledButton(
-          onPressed: _busy ? null : _finish,
-          child: Text(_busy
-              ? 'Finishing…'
-              : journey.action == 'episode'
-                  ? 'Back to the show'
-                  : 'Back to the film')),
+          onPressed: _navigationBusy ? null : _returnToPurpose,
+          child: const Text('Back to setup')),
       _optionalAvatar(),
     ]);
   }
 
   @override
   Widget build(BuildContext context) {
-    final valid = _journey != null &&
-        context.watch<AuthProvider>().dbUser?.id == _journey!.userId;
-    if (!valid) {
+    final user = context.watch<AuthProvider>().dbUser;
+    if (_journey == null || user == null || user.id != _journey!.userId) {
       return Scaffold(
           appBar: AppBar(title: const FlixieWordmark()),
           body: const Center(child: Text('Open your title to continue.')));
@@ -668,48 +820,51 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
         Text(_error!),
         FilledButton(onPressed: _start, child: const Text('Try again')),
         TextButton(
-            onPressed: _finish, child: const Text('I’ll come back to this'))
+            onPressed: _returnToPurpose,
+            child: const Text('I’ll come back to this'))
       ]));
     } else if (_step == SignupJourneyStep.purpose) {
-      body = _scroll(
-          Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        _heading('What brings you to Flixie?',
-            'Your account is ready. Pick somewhere to start - you can explore the rest whenever you like.'),
-        FilledButton.icon(
-            onPressed: () {
-              setState(() {
-                _homeChoice = 'watchlist';
-                _step = SignupJourneyStep.suggestions;
-              });
-              _loadSuggestions();
-            },
-            icon: const Icon(Icons.bookmark_border),
-            label: const Text('Find something for my watchlist')),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-            onPressed: () {
-              setState(() {
-                _homeChoice = 'favourites';
-                _step = SignupJourneyStep.suggestions;
-              });
-              _loadSuggestions();
-            },
-            icon: const Icon(Icons.favorite_border),
-            label: const Text('Add my favourites')),
-        const SizedBox(height: 12),
-        OutlinedButton.icon(
-            onPressed: () {
-              setState(() {
-                _homeChoice = 'log';
-                _step = SignupJourneyStep.chooseLog;
-              });
-              _loadSuggestions();
-            },
-            icon: const Icon(Icons.edit_note),
-            label: const Text('Log something I’ve watched')),
-        TextButton(
-            onPressed: _finish, child: const Text('I’ll explore for now'))
-      ]));
+      body = _scroll(SignupPurposeChoices(
+        busy: _busy,
+        watchlistComplete: _watchlistAdded.isNotEmpty ||
+            user.movieWatchlist?.any((entry) => entry.removed != true) ==
+                true ||
+            _hasActiveShows(user.showWatchlist),
+        favouritesComplete: _favouriteAdded.isNotEmpty ||
+            user.favoriteMovies?.any((entry) => entry.removed != true) ==
+                true ||
+            _hasActiveShows(user.favoriteShows),
+        logComplete: _hasLoggedWatch ||
+            user.watchedMovies?.any((entry) => entry.removed != true) == true ||
+            _hasActiveShows(user.watchedShows),
+        avatarComplete: user.avatar != null,
+        onAvatar: _chooseAvatar,
+        onWatchlist: () {
+          _rememberStep();
+          setState(() {
+            _homeChoice = 'watchlist';
+            _step = SignupJourneyStep.suggestions;
+          });
+          _loadSuggestions();
+        },
+        onFavourites: () {
+          _rememberStep();
+          setState(() {
+            _homeChoice = 'favourites';
+            _step = SignupJourneyStep.suggestions;
+          });
+          _loadSuggestions();
+        },
+        onLog: () {
+          _rememberStep();
+          setState(() {
+            _homeChoice = 'log';
+            _step = SignupJourneyStep.chooseLog;
+          });
+          _loadSuggestions();
+        },
+        onExplore: _finish,
+      ));
     } else if (_step == SignupJourneyStep.chooseLog) {
       body = _scroll(
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -736,7 +891,11 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
             favourites: false,
             selectForLog: true,
             onAdd: (title) {
+              _rememberStep();
               setState(() {
+                _draftId = const Uuid().v4();
+                _details = const WatchLogDetails();
+                _watch = null;
                 _journey = SignupJourney(
                     userId: journey.userId,
                     action: 'log',
@@ -747,7 +906,8 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
               });
               _start();
             }),
-        TextButton(onPressed: _finish, child: const Text('Skip for now')),
+        TextButton(
+            onPressed: _returnToPurpose, child: const Text('Skip for now')),
       ]));
     } else if (_step == SignupJourneyStep.action && _guestDraft != null) {
       body = _scroll(GuestDiaryEditor(
@@ -793,16 +953,23 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
               _analytics((a) => a.watchLogged(
                   contentType: 'movie',
                   contentId: draft.movieId,
-                  source: 'guest_diary'));
+                  source: 'guest_diary',
+                  recommended: draft.recommended));
             } else {
               _analytics((a) => a.ratingAdded(
                   contentType: 'movie',
                   contentId: draft.movieId,
-                  source: 'guest_diary'));
+                  source: 'guest_diary',
+                  recommendationChoice: draft.recommended == null
+                      ? null
+                      : draft.recommended!
+                          ? 'recommend'
+                          : 'avoid'));
             }
             setState(() {
               _editorBusy = false;
               _watch = saved;
+              if (draft.logWatch) _hasLoggedWatch = true;
               _step = draft.logWatch
                   ? SignupJourneyStep.saved
                   : SignupJourneyStep.suggestions;
@@ -816,11 +983,12 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
           onBusyChanged: (busy) {
             if (mounted) setState(() => _editorBusy = busy);
           },
-          onClose: _finish,
+          onClose: _returnToPurpose,
           movieId: journey.isShow ? null : journey.mediaId,
           showId: journey.isShow ? journey.mediaId : null,
           userId: journey.userId,
           mediaTitle: _title!.name,
+          mediaPoster: _title!.poster,
           onSubmitted: _reviewSaved);
     } else if ((_step == SignupJourneyStep.action && journey.action == 'log') ||
         _step == SignupJourneyStep.watch) {
@@ -829,7 +997,7 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
           onBusyChanged: (busy) {
             if (mounted) setState(() => _editorBusy = busy);
           },
-          onClose: _finish,
+          onClose: _returnToPurpose,
           movieTitle: _title!.name,
           initialRating: _review?.rating.toDouble(),
           initialRecommended: _review?.recommended,
@@ -865,65 +1033,97 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
               child: const Text('Add date & watched with'))
         ],
         TextButton(
-            onPressed: _busy ? null : _finish,
-            child: const Text('Done for now')),
+            onPressed: _navigationBusy ? null : _returnToPurpose,
+            child: const Text('Back to setup')),
         _optionalAvatar(),
       ]));
     } else {
       body = _scroll(_saved());
     }
-    return PopScope(
-        canPop: false,
-        child: Scaffold(
-            resizeToAvoidBottomInset: false,
-            appBar: AppBar(
-                automaticallyImplyLeading: false,
-                title: const FlixieWordmark(),
-                actions: [
-                  IconButton(
-                    tooltip: _step == SignupJourneyStep.action ||
-                            _step == SignupJourneyStep.watch
-                        ? 'Skip for now'
-                        : 'Close',
-                    onPressed: _busy ||
-                            _editorBusy ||
-                            _loading ||
-                            _savingTitles.isNotEmpty
+    return BackButtonListener(
+        onBackButtonPressed: () async {
+          if (_history.isEmpty) return false;
+          _goBack();
+          return true;
+        },
+        child: PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, result) {
+              if (!didPop) _goBack();
+            },
+            child: Scaffold(
+                resizeToAvoidBottomInset: false,
+                appBar: AppBar(
+                    automaticallyImplyLeading: false,
+                    leading: _history.isEmpty
                         ? null
-                        : _finish,
-                    icon: const Icon(Icons.close),
-                  )
-                ]),
-            body: SafeArea(
-                child: Column(children: [
-              if (_error != null && _step != SignupJourneyStep.action)
-                Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(_error!, semanticsLabel: _error)),
-              if (_title != null &&
-                  (_step == SignupJourneyStep.action ||
-                      _step == SignupJourneyStep.watch))
-                Align(
-                    alignment: Alignment.topCenter,
-                    heightFactor: 1,
-                    child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                            maxWidth: _step == SignupJourneyStep.action &&
-                                    journey.action == 'review'
-                                ? 560
-                                : _step == SignupJourneyStep.action &&
-                                        journey.action == 'rate'
-                                    ? 640
-                                    : double.infinity),
-                        child: Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-                            child: SignupTitleContext(
-                                title: _title!.name,
-                                isShow: _title!.isShow,
-                                poster: _title!.poster)))),
-              Expanded(child: body)
-            ]))));
+                        : IconButton(
+                            tooltip: 'Back',
+                            onPressed: _navigationBusy ? null : _goBack,
+                            icon: const Icon(Icons.arrow_back_ios_new_rounded)),
+                    title: const FlixieWordmark(),
+                    actions: [
+                      if (_step != SignupJourneyStep.purpose)
+                        IconButton(
+                          tooltip: _step == SignupJourneyStep.action ||
+                                  _step == SignupJourneyStep.watch
+                              ? 'Skip for now'
+                              : 'Save and go back',
+                          onPressed: _navigationBusy ||
+                                  (_step == SignupJourneyStep.providers &&
+                                      (_watching!.loading ||
+                                          _watching!.country == null ||
+                                          _watching!.error != null ||
+                                          (_watching!.availabilityAlertsChoice ==
+                                                  true &&
+                                              _watching!
+                                                  .selectedProviders.isEmpty)))
+                              ? null
+                              : (_step == SignupJourneyStep.action ||
+                                      _step == SignupJourneyStep.watch)
+                                  ? _returnToPurpose
+                                  : _saveAndBack,
+                          icon: Icon(_step == SignupJourneyStep.action ||
+                                  _step == SignupJourneyStep.watch
+                              ? Icons.skip_next_rounded
+                              : Icons.check_rounded),
+                        )
+                    ]),
+                body: SafeArea(
+                    child: Column(children: [
+                  if (_error != null && _step != SignupJourneyStep.action)
+                    Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(_error!, semanticsLabel: _error)),
+                  if (_title != null &&
+                      (_step == SignupJourneyStep.action ||
+                          _step == SignupJourneyStep.watch))
+                    Align(
+                        alignment: Alignment.topCenter,
+                        heightFactor: 1,
+                        child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                                maxWidth: _step == SignupJourneyStep.action &&
+                                        journey.action == 'review'
+                                    ? 560
+                                    : _step == SignupJourneyStep.action &&
+                                            journey.action == 'rate'
+                                        ? 640
+                                        : double.infinity),
+                            child: Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                                child: SignupTitleContext(
+                                    title: _title!.name,
+                                    isShow: _title!.isShow,
+                                    poster: _title!.poster)))),
+                  Expanded(child: body)
+                ])))));
   }
+
+  bool _hasActiveShows(List<dynamic>? entries) =>
+      entries?.any((entry) => entry is Map && entry['removed'] != true) ??
+      false;
 
   Widget _scroll(Widget child) => Align(
       alignment: Alignment.topCenter,

@@ -10,10 +10,12 @@ class FlixiePill extends StatelessWidget {
       required this.selected,
       required this.onSelected,
       this.avatar,
+      this.theme,
       this.tooltip,
       this.showCheckmark = true})
       : onPressed = null,
         compact = false,
+        _artwork = false,
         _interactive = true,
         colorKey = null;
   const FlixiePill.filter(
@@ -22,10 +24,12 @@ class FlixiePill extends StatelessWidget {
       required this.selected,
       required this.onSelected,
       this.avatar,
+      this.theme,
       this.tooltip,
       this.showCheckmark = true})
       : onPressed = null,
         compact = false,
+        _artwork = false,
         _interactive = true,
         colorKey = null;
   const FlixiePill.action(
@@ -33,17 +37,37 @@ class FlixiePill extends StatelessWidget {
       required this.label,
       required this.onPressed,
       this.avatar,
+      this.theme,
       this.tooltip,
       this.colorKey,
       this.selected = false,
       this.showCheckmark = false})
       : onSelected = null,
         compact = false,
+        _artwork = false,
         _interactive = true;
+
+  /// An artwork option whose contents must grow with system text scaling.
+  const FlixiePill.artworkChoice(
+      {super.key,
+      required this.label,
+      required this.selected,
+      required this.onSelected,
+      this.theme,
+      this.tooltip})
+      : avatar = null,
+        onPressed = null,
+        compact = false,
+        colorKey = null,
+        showCheckmark = false,
+        _artwork = true,
+        _interactive = true;
+
   const FlixiePill.label(
       {super.key,
       required this.label,
       this.avatar,
+      this.theme,
       this.tooltip,
       this.compact = true,
       this.colorKey,
@@ -51,13 +75,17 @@ class FlixiePill extends StatelessWidget {
       : onSelected = null,
         onPressed = null,
         showCheckmark = false,
+        _artwork = false,
         _interactive = false;
 
   final Widget label;
 
+  /// Local presentation overrides for artwork choices and specialised filters.
+  final ChipThemeData? theme;
+
   /// Keep the caller's complete avatar (including its own badge border).
   final Widget? avatar;
-  final bool selected, compact, showCheckmark, _interactive;
+  final bool selected, compact, showCheckmark, _interactive, _artwork;
   final ValueChanged<bool>? onSelected;
   final VoidCallback? onPressed;
   final String? tooltip;
@@ -75,10 +103,38 @@ class FlixiePill extends StatelessWidget {
     final color = selected
         ? FlixiePillStyle.selectedText
         : tint?.$2 ?? FlixiePillStyle.foreground(brightness);
-    final style = FlixiePillStyle.label(brightness).copyWith(
-        color: color,
-        fontSize: compact ? 12 : 14,
-        fontWeight: selected ? FontWeight.w700 : FontWeight.w500);
+    final style = FlixiePillStyle.label(brightness)
+        .copyWith(
+            color: color,
+            fontSize: compact ? 12 : 14,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500)
+        .merge(theme?.labelStyle);
+    if (_artwork) {
+      final shape = (theme?.shape ?? FlixiePillStyle.shape)
+          .copyWith(side: theme?.side ?? BorderSide.none);
+      final choice = Semantics(
+          selected: selected,
+          button: true,
+          enabled: enabled,
+          child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Material(
+                  color: selected
+                      ? theme?.selectedColor ?? FlixiePillStyle.selectedFill
+                      : theme?.backgroundColor ??
+                          FlixiePillStyle.fill(brightness),
+                  shape: shape,
+                  child: InkWell(
+                      customBorder: shape,
+                      onTap: enabled ? () => onSelected!(!selected) : null,
+                      child: Padding(
+                          padding: theme?.padding ?? const EdgeInsets.all(8),
+                          child:
+                              DefaultTextStyle(style: style, child: label))))));
+      return tooltip == null
+          ? choice
+          : Tooltip(message: tooltip!, child: choice);
+    }
     return IconTheme.merge(
         data: IconThemeData(
             color: tint?.$2 ?? FlixiePillStyle.iconColor, size: 16),
@@ -100,16 +156,20 @@ class FlixiePill extends StatelessWidget {
           showCheckmark: showCheckmark && avatar == null,
           labelStyle: style,
           checkmarkColor: color,
-          backgroundColor: tint?.$1 ?? FlixiePillStyle.fill(brightness),
+          backgroundColor: theme?.backgroundColor ??
+              tint?.$1 ??
+              FlixiePillStyle.fill(brightness),
           disabledColor: FlixiePillStyle.fill(brightness),
-          selectedColor: FlixiePillStyle.selectedFill,
-          side: BorderSide.none,
-          shape: FlixiePillStyle.shape,
+          selectedColor: theme?.selectedColor ?? FlixiePillStyle.selectedFill,
+          side: theme?.side ?? BorderSide.none,
+          shape: theme?.shape ?? FlixiePillStyle.shape,
           elevation: 0,
           pressElevation: 0,
-          padding: EdgeInsets.symmetric(
-              horizontal: compact ? 5 : 8, vertical: compact ? 1 : 5),
-          labelPadding: const EdgeInsets.symmetric(horizontal: 5),
+          padding: theme?.padding ??
+              EdgeInsets.symmetric(
+                  horizontal: compact ? 5 : 8, vertical: compact ? 1 : 5),
+          labelPadding:
+              theme?.labelPadding ?? const EdgeInsets.symmetric(horizontal: 5),
           materialTapTargetSize: _interactive
               ? MaterialTapTargetSize.padded
               : MaterialTapTargetSize.shrinkWrap,

@@ -210,7 +210,7 @@ void main() {
                                   const SizedBox(height: 24),
                                   Wrap(spacing: 8, children: [
                                     const FlixiePill.label(
-                                        label: Text('Movie')),
+                                        label: Text('Film')),
                                     const FlixiePill.label(
                                         label: Text('Recommended'),
                                         avatar: Icon(Icons.thumb_up_outlined)),

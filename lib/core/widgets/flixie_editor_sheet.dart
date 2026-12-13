@@ -13,7 +13,9 @@ class FlixieEditorSheet extends StatefulWidget {
       required this.onSave,
       required this.child,
       this.saveLabel = 'Save changes',
-      this.error});
+      this.error,
+      this.compact = false});
+  final bool compact;
   final String title, saveLabel;
   final bool dirty, busy;
   final VoidCallback? onSave;
@@ -39,6 +41,7 @@ class _FlixieEditorSheetState extends State<FlixieEditorSheet> {
       });
     }
   }
+
   Future<void> _close() async {
     if (widget.busy || _confirming) return;
     if (!widget.dirty) {
@@ -76,6 +79,9 @@ class _FlixieEditorSheetState extends State<FlixieEditorSheet> {
               EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
           child: ConstrainedBox(
               constraints: BoxConstraints(
+                  minHeight: widget.compact
+                      ? MediaQuery.sizeOf(context).height * .85
+                      : 0,
                   maxHeight: MediaQuery.sizeOf(context).height * .85),
               child: SafeArea(
                   top: false,
@@ -86,8 +92,12 @@ class _FlixieEditorSheetState extends State<FlixieEditorSheet> {
                         Padding(
                             padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
                             child: Row(children: [
+                              if (widget.compact) const SizedBox(width: 40),
                               Expanded(
                                   child: Text(widget.title,
+                                      textAlign: widget.compact
+                                          ? TextAlign.center
+                                          : TextAlign.start,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleLarge)),
@@ -97,6 +107,7 @@ class _FlixieEditorSheetState extends State<FlixieEditorSheet> {
                                   icon: const Icon(Icons.close)),
                             ])),
                         Flexible(
+                            fit: widget.compact ? FlexFit.tight : FlexFit.loose,
                             child: SingleChildScrollView(
                                 padding:
                                     const EdgeInsets.symmetric(horizontal: 20),
@@ -115,7 +126,9 @@ class _FlixieEditorSheetState extends State<FlixieEditorSheet> {
                                             retrying: widget.busy),
                                     ]))),
                         Padding(
-                            padding: const EdgeInsets.all(16),
+                            padding: widget.compact
+                                ? const EdgeInsets.fromLTRB(20, 10, 20, 8)
+                                : const EdgeInsets.all(16),
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
@@ -125,9 +138,10 @@ class _FlixieEditorSheetState extends State<FlixieEditorSheet> {
                                       child: Text(widget.busy
                                           ? 'Saving…'
                                           : widget.saveLabel)),
-                                  TextButton(
-                                      onPressed: widget.busy ? null : _close,
-                                      child: const Text('Cancel')),
+                                  if (!widget.compact)
+                                    TextButton(
+                                        onPressed: widget.busy ? null : _close,
+                                        child: const Text('Cancel')),
                                 ])),
                       ])))));
 }

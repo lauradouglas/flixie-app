@@ -1,3 +1,5 @@
+import 'package:flixie_app/l10n/localization.dart';
+import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'profile_milestone_badges.dart';
 import '../widgets/expandable_profile_bio.dart';
 import 'package:flixie_app/features/social/data/community_service.dart';
@@ -9,7 +11,6 @@ import 'package:go_router/go_router.dart';
 import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
-import 'package:flixie_app/features/profile/presentation/widgets/profile_badges.dart';
 
 import '../controllers/friend_profile_controller.dart';
 import '../friend_profile_action_flow.dart';
@@ -54,36 +55,39 @@ class FriendProfileHeader extends StatelessWidget {
     final showFirstName = user.firstName?.trim().isNotEmpty == true;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        ProfileAvatarView(
-            avatar: user.avatar,
-            fallbackText: user.initials ??
-                (user.username.isEmpty ? '?' : user.username[0]),
-            fallbackColor: _avatarColor,
-            size: 64,
-            profileBadges: user.profileBadges),
+        Padding(
+            padding: const EdgeInsets.all(6),
+            child: ProfileAvatarView(
+                avatar: user.avatar,
+                fallbackText: user.initials ??
+                    (user.username.isEmpty ? '?' : user.username[0]),
+                fallbackColor: _avatarColor,
+                size: 96,
+                profileBadges: user.profileBadges)),
         const SizedBox(width: 16),
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(showFirstName ? user.firstName! : user.username,
               style: TextStyle(
-                  fontSize: 24,
+                  fontSize: 26,
                   fontWeight: FontWeight.w700,
                   color: context.colors.white)),
           if (user.creatorProfile != null)
             Text('✓ Verified ${user.creatorProfile!.role}',
                 style:
                     TextStyle(color: context.colors.primaryText, fontSize: 13)),
+          const SizedBox(height: 4),
           Text('@${user.username}',
-              style: TextStyle(color: context.colors.medium)),
-          if (user.profileBadges.isNotEmpty)
-            Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: ProfileBadgePills(
-                    badges: user.profileBadges, compact: true)),
+              style: TextStyle(fontSize: 14, color: context.colors.medium)),
         ])),
       ]),
-      ProfileMilestoneBadges(key: ValueKey(user.id), userId: user.id),
+      const SizedBox(height: 12),
+      ProfileMilestoneBadges(
+        key: ValueKey(user.id),
+        userId: user.id,
+        identityBadges: user.profileBadges,
+      ),
       if (controller.friendshipStatus == FriendshipStatus.friends) ...[
         const SizedBox(height: 2),
         Wrap(
@@ -196,6 +200,33 @@ class FriendProfileActions extends StatelessWidget {
     }
   }
 
+  Future<void> _showFriendActions(BuildContext context) async {
+    final action = await showFlixiePromptSheet<String>(
+      context: context,
+      builder: (sheet) =>
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Friends',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 12),
+        ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading:
+                Icon(Icons.movie_outlined, color: context.colors.primaryText),
+            title: const Text('Plan a watch'),
+            onTap: () => Navigator.pop(sheet, 'plan')),
+        ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.person_remove_outlined,
+                color: context.colors.danger),
+            title: const Text('Remove friend'),
+            onTap: () => Navigator.pop(sheet, 'remove')),
+      ]),
+    );
+    if (!context.mounted) return;
+    if (action == 'plan') await flow.inviteToWatch();
+    if (action == 'remove') await flow.removeFriend();
+  }
+
   Widget _profileActions(BuildContext context) {
     if (controller.actionLoading) {
       return Container(
@@ -242,31 +273,34 @@ class FriendProfileActions extends StatelessWidget {
         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       );
-      final message = FilledButton.tonalIcon(
+      final message = FilledButton.icon(
         onPressed: () => context.push('/chat/${controller.subjectId}'),
         icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
         label: const Text('Message'),
         style: style.copyWith(
+            backgroundColor: WidgetStatePropertyAll(context.colors.primary),
+            foregroundColor: const WidgetStatePropertyAll(Colors.white)),
+      );
+      final friends = FilledButton.tonalIcon(
+        onPressed: () => _showFriendActions(context),
+        icon:
+            Icon(Icons.check_rounded, size: 18, color: context.colors.success),
+        label: const Text('Friends'),
+        style: style.copyWith(
             backgroundColor: WidgetStatePropertyAll(context.colors.surface),
             foregroundColor:
-                WidgetStatePropertyAll(context.colors.primaryText)),
-      );
-      final plan = FilledButton.icon(
-        onPressed: flow.inviteToWatch,
-        icon: const Icon(Icons.movie_outlined, size: 18),
-        label: const Text('Plan a watch'),
-        style: style,
+                WidgetStatePropertyAll(context.colors.textPrimary)),
       );
       if (constraints.maxWidth < 330 ||
           MediaQuery.textScalerOf(context).scale(14) > 19) {
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [message, const SizedBox(height: 8), plan]);
+            children: [friends, const SizedBox(height: 8), message]);
       }
       return Row(children: [
-        Expanded(child: message),
+        Expanded(child: friends),
         const SizedBox(width: 10),
-        Expanded(child: plan)
+        Expanded(child: message)
       ]);
     });
   }
@@ -287,14 +321,14 @@ class FriendProfileTotals extends StatelessWidget {
       BuildContext context, int watched, int watchlist, int favourites) {
     final user = this.user;
     final breakdowns = [
-      '${user.watchedMovies?.length ?? 0} movies · ${user.watchedShows?.length ?? 0} shows',
-      '${user.movieWatchlist?.length ?? 0} movies · ${user.showWatchlist?.length ?? 0} shows',
-      '${user.favoriteMovies?.length ?? 0} movies · ${user.favoriteShows?.length ?? 0} shows',
+      '${user.watchedMovies?.length ?? 0} films · ${user.watchedShows?.length ?? 0} shows',
+      '${user.movieWatchlist?.length ?? 0} films · ${user.showWatchlist?.length ?? 0} shows',
+      '${user.favoriteMovies?.length ?? 0} films · ${user.favoriteShows?.length ?? 0} shows',
     ];
     final values = [
       (watched, 'Watched', Icons.visibility_outlined),
       (watchlist, 'Watchlist', Icons.bookmark_border_rounded),
-      (favourites, 'Favourites', Icons.favorite_border_rounded),
+      (favourites, context.l10n.favourites, Icons.favorite_border_rounded),
     ];
     if (tablet) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -374,7 +408,7 @@ class FriendProfileTabs extends StatelessWidget {
                 child: Text(labels[i],
                     style: TextStyle(
                       color: controller.selectedTab == i
-                          ? FlixieColors.primary
+                          ? context.colors.primaryText
                           : context.colors.light,
                       fontWeight: FontWeight.w700,
                     )),
@@ -385,7 +419,7 @@ class FriendProfileTabs extends StatelessWidget {
                 margin: const EdgeInsets.symmetric(horizontal: 18),
                 decoration: BoxDecoration(
                   color: controller.selectedTab == i
-                      ? FlixieColors.primary
+                      ? context.colors.primaryText
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(3),
                 ),

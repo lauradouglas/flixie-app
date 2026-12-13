@@ -19,7 +19,7 @@ import 'package:flixie_app/core/auth/firebase_environment.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/storage/movie_cache_service.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/signup_screen.dart';
-import 'package:flixie_app/features/authentication/presentation/pages/signup_avatar_step.dart';
+import 'package:flixie_app/features/profile/presentation/widgets/change_avatar_sheet.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import 'package:flixie_app/features/guest/presentation/guest_home_screen.dart';
 import 'package:flixie_app/features/library_import/data/library_import_session.dart';
@@ -236,7 +236,7 @@ class LocalSignupJourney {
       await $.pump();
       expect(
           find.text('Password must be at least 8 characters.'), findsOneWidget);
-      expect(find.byType(SignupAvatarStep), findsNothing);
+      expect(find.byType(ChangeAvatarSheet), findsNothing);
       expect(auth.dbUser, isNull);
     }
     for (final entry in [
@@ -289,13 +289,28 @@ class LocalSignupJourney {
   Future<void> completeAvatar() async {
     await until(() => auth.isAuthenticated && !auth.needsSocialProfile,
         'account completes without mandatory avatar selection');
-    expect(find.byType(SignupAvatarStep), findsNothing);
+    expect(find.byType(ChangeAvatarSheet), findsNothing);
     expect(auth.dbUser!.username, username);
   }
 
   Future<void> finishWith(String label) async {
+    final completedBefore = auth.dbUser?.completedSetup;
     await tap(find.text(label).first);
+    await until(
+        () =>
+            find.text('What brings you to Flixie?').evaluate().isNotEmpty ||
+            (find.text('Where do you watch?').evaluate().isEmpty &&
+                find.byTooltip('Save and go back').evaluate().isNotEmpty),
+        'task returns without finishing setup');
+    if (find.text('What brings you to Flixie?').evaluate().isEmpty) {
+      await tap(find.byTooltip('Save and go back'));
+    }
+    await until(
+        () => find.text('What brings you to Flixie?').evaluate().isNotEmpty,
+        'all optional tasks remain reachable');
+    expect(auth.dbUser?.completedSetup, completedBefore);
+    await tap(find.text('I’ll explore now'));
     await until(() => auth.dbUser?.completedSetup == true,
-        'setup completion persisted');
+        'explicit setup completion persisted');
   }
 }

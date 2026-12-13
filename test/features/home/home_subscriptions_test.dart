@@ -10,10 +10,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/storage/movie_cache_service.dart';
+import 'package:flixie_app/core/widgets/startup_wordmark.dart';
 import 'package:flixie_app/features/home/data/recommendation_service.dart';
 import 'package:flixie_app/features/home/presentation/pages/home_screen.dart';
 import 'package:flixie_app/features/home/presentation/widgets/greeting_header.dart';
 import 'package:flixie_app/features/home/presentation/widgets/trending_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_for_you_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/compact_trending_carousel.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/social/data/watch_request_cache.dart';
 import '../../home_startup_recovery_test.dart' show Session;
@@ -70,9 +73,9 @@ void main() {
   });
 
   testWidgets(
-      'signed-in trending survives profile and recommendation updates without friend calls',
+      'signed-in trending retains bounded friend reads across profile updates and paging',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(800, 1000));
+    await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     SharedPreferences.setMockInitialValues({});
     HomeScreen.clearSessionSnapshotForTesting();
@@ -123,9 +126,14 @@ void main() {
     ], child: const MaterialApp(home: HomeScreen())));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.byType(TrendingCarousel), findsOneWidget);
+    expect(
+        find.byType(HomeForYouCarousel, skipOffstage: false), findsOneWidget);
+    expect(find.byType(CompactTrendingCarousel), findsOneWidget);
+    expect(find.byType(TrendingCarousel), findsNothing);
     expect(find.text('Alien'), findsWidgets);
-    expect(friendReads, isEmpty);
+    expect(friendReads, isEmpty,
+        reason: 'compact preview does not read hidden social evidence');
+    final initialReads = List<int>.of(friendReads);
 
     auth.setUnreadNotificationCount(3);
     await tester.pump();
@@ -146,13 +154,32 @@ void main() {
     ]));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Just for you'), findsOneWidget);
+    expect(find.text('For you'), findsOneWidget);
     expect(find.text('Alien'), findsWidgets);
-    await tester.drag(find.byType(PageView).first, const Offset(-500, 0));
-    await tester.pumpAndSettle();
+    expect(friendReads, initialReads,
+        reason: 'unrelated profile updates must reuse friend data');
+    // The launch handoff owns input until it reaches the real Home header.
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(find.byType(StartupWordmark), findsOneWidget);
+    await tester.ensureVisible(find.text('See all').first);
+    await tester.tap(find.text('See all').first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(TrendingCarousel), findsOneWidget);
+    expect(friendReads, [13, 14]);
+    final pages = find.descendant(
+        of: find.byType(TrendingCarousel), matching: find.byType(PageView));
+    await tester.ensureVisible(pages);
+    await tester.pump();
+    final rect =
+        tester.getRect(pages).intersect(const Rect.fromLTWH(0, 0, 390, 844));
+    await tester.dragFrom(rect.center, const Offset(-300, 0));
+    // Background loading placeholders can keep animating independently.
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
     expect(find.text('The Odyssey'), findsWidgets);
-    expect(friendReads, isEmpty,
-        reason: 'catalogue paging must not fetch friend activity');
+    expect(friendReads, [13, 14, 15],
+        reason: 'paging may warm the next title exactly once');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     auth.dispose();

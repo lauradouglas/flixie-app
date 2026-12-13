@@ -106,7 +106,7 @@ void main() {
               'Orientation locks can be ignored with iPad multitasking.');
     }
     for (final (name, route, label) in [
-      ('home', '/', 'Trending now'),
+      ('home', '/', 'A little inspiration'),
       ('profile', '/profile', 'alexriver'),
       ('watchlist', '/watchlist', 'Watchlist'),
       ('social', '/social', 'Communities'),

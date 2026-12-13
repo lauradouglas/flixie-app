@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/utils/genre_catalogue.dart';
 import 'package:flixie_app/core/widgets/genre_icon.dart';
 import 'package:flixie_app/core/widgets/flixie_section_header.dart';
@@ -166,7 +167,9 @@ class MovieTasteBadge extends StatelessWidget {
           Text(personality.label,
               style: TextStyle(
                   color: context.colors.white, fontWeight: FontWeight.w700)),
-          Text('Based on your favourite genres: ${genreNames.join(' · ')}',
+          Text(
+              context.l10n.basedOnYourFavouriteGenres(
+                  (genreNames.join(' · ')).toString()),
               style: TextStyle(color: context.colors.medium, fontSize: 13)),
         ])),
       ]);
@@ -175,7 +178,7 @@ class MovieTasteBadge extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const FlixieSectionHeader(
-            title: 'Movie taste', padding: EdgeInsets.symmetric(vertical: 8)),
+            title: 'Film taste', padding: EdgeInsets.symmetric(vertical: 8)),
 
         // Badge card
         Container(

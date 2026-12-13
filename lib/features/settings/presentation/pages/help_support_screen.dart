@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -23,134 +24,131 @@ class HelpSupportScreen extends StatelessWidget {
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
-        children: const [
-          _SectionHeader('Getting Started'),
-          _FaqTile(
+        children: [
+          const _SectionHeader('Getting Started'),
+          const _FaqTile(
             question: 'What is Flixie?',
             answer:
-                'Flixie is a social movie app where you can track what you\'ve watched, '
-                'build a watchlist, rate movies, and invite friends to watch together.',
+                'Flixie is a social film app where you can track what you\'ve watched, '
+                'build a watchlist, rate films, and invite friends to watch together.',
           ),
-          _FaqTile(
+          const _FaqTile(
             question: 'Is registration required to use Flixie?',
             answer:
-                'Yes. A free Flixie account is required because your movie activity, '
+                'Yes. A free Flixie account is required because your film activity, '
                 'preferences, lists, reviews, friendships, groups, and Watch Plans '
                 'are connected to your profile.',
           ),
-          _FaqTile(
+          const _FaqTile(
             question: 'Where does Flixie\'s data come from?',
             answer:
-                'All movie details, cast and crew information, release dates, and more '
+                'All film details, cast and crew information, release dates, and more '
                 'are sourced from The Movie Database (TMDB) - a reliable and comprehensive '
                 'database dedicated to film and television. Any updates made on TMDB are '
                 'reflected in Flixie to ensure you always have the most current information. '
                 'Streaming availability data is powered by JustWatch, an international '
                 'streaming guide used by over 20 million people per month.',
           ),
-          _FaqTile(
+          const _FaqTile(
             question: 'How frequently is content updated?',
             answer:
                 'Our platform updates its data nightly, so you can count on finding the '
-                'latest movies, shows, and information about casts and crews whenever you '
+                'latest films, shows, and information about casts and crews whenever you '
                 'visit. It\'s like having a constantly evolving menu of entertainment at '
                 'your fingertips.',
           ),
-          SizedBox(height: 12),
-          _SectionHeader('Watchlist, Watched & Favourites'),
-          _FaqTile(
-            question: 'How do I add a movie to my watchlist?',
-            answer: 'Open any movie\'s detail page and tap the bookmark icon. '
+          const SizedBox(height: 12),
+          _SectionHeader(context.l10n.watchlistWatchedFavourites),
+          const _FaqTile(
+            question: 'How do I add a film to my watchlist?',
+            answer: 'Open any film\'s detail page and tap the bookmark icon. '
                 'It will be saved to your Watchlist tab so you never lose track of '
                 'what to watch next.',
           ),
-          _FaqTile(
-            question: 'How do I mark a movie as watched?',
-            answer: 'On a movie\'s detail page, tap "Mark as Watched". '
+          const _FaqTile(
+            question: 'How do I mark a film as watched?',
+            answer: 'On a film\'s detail page, tap "Mark as Watched". '
                 'It will appear in your Watch History on your profile, '
                 'keeping a record of your cinematic journey.',
           ),
           _FaqTile(
-            question: 'How do I add a movie to my favourites?',
-            answer:
-                'On a movie\'s detail page, tap the heart icon. It will turn purple '
-                'to confirm it\'s been added. Your favourites are displayed on your '
-                'profile for easy access.',
+            question: context.l10n.howDoIAddAMovieToMyFavourites,
+            answer: context.l10n.onAMovieSDetailPageTapTheHeartIconItWill,
           ),
-          SizedBox(height: 12),
-          _SectionHeader('Friends & Requests'),
-          _FaqTile(
+          const SizedBox(height: 12),
+          const _SectionHeader('Friends & Requests'),
+          const _FaqTile(
             question: 'How do I add a friend?',
             answer:
                 'Use the Search tab to find users by username, then visit their profile '
                 'and tap the "Add Friend" button.',
           ),
-          _FaqTile(
-            question: 'How do I invite someone to watch a movie?',
-            answer: 'Open a movie\'s detail page and tap "Invite to Watch". '
+          const _FaqTile(
+            question: 'How do I invite someone to watch a film?',
+            answer: 'Open a film\'s detail page and tap "Invite to Watch". '
                 'Select a friend, add an optional message, then tap Send Invite. '
                 'They\'ll see the Watch Plan in their Notifications.',
           ),
-          _FaqTile(
+          const _FaqTile(
             question: 'Where do I see my Watch Plans?',
             answer: 'Tap "Plans" on Home to see your Watch Plans. '
                 'Plans needing a reply and upcoming plans are grouped separately. '
                 'Open a plan to reply, check the time or see its recap.',
           ),
-          SizedBox(height: 12),
-          _SectionHeader('Account & Settings'),
-          _FaqTile(
+          const SizedBox(height: 12),
+          const _SectionHeader('Account & Settings'),
+          const _FaqTile(
             question: 'How do I change my password?',
             answer: 'Go to Profile → Settings → Change Password. '
                 'You\'ll need to enter your current password before setting a new one.',
           ),
-          _FaqTile(
+          const _FaqTile(
             question: 'I forgot my password - what do I do?',
             answer:
                 'On the login screen, tap "Forgot Password" and enter your email. '
                 'We\'ll send you a reset link.',
           ),
-          _FaqTile(
+          const _FaqTile(
             question: 'How do I sign out?',
             answer:
                 'Scroll to the bottom of your Profile page and tap the "Sign Out" button.',
           ),
-          SizedBox(height: 12),
-          _SectionHeader('Ratings & Reviews'),
-          _FaqTile(
-            question: 'How do I rate a movie?',
-            answer: 'Open a movie\'s detail page. After marking it as watched, '
+          const SizedBox(height: 12),
+          const _SectionHeader('Ratings & Reviews'),
+          const _FaqTile(
+            question: 'How do I rate a film?',
+            answer: 'Open a film\'s detail page. After marking it as watched, '
                 'you can tap the star icon to leave a rating and review.',
           ),
-          _FaqTile(
+          const _FaqTile(
             question: 'Where can I see all my reviews?',
             answer:
-                'Go to Profile → My Reviews to see every movie you\'ve rated.',
+                'Go to Profile → My Reviews to see every film you\'ve rated.',
           ),
-          SizedBox(height: 12),
-          _SectionHeader('Safety & Moderation'),
-          _FaqTile(
+          const SizedBox(height: 12),
+          const _SectionHeader('Safety & Moderation'),
+          const _FaqTile(
             question: 'How do I report a user or content?',
             answer:
                 'Open the menu on a user profile, review, message, or other social '
                 'content and choose Report. Select the reason and the Flixie team '
                 'will review it. Reports are confidential.',
           ),
-          _FaqTile(
+          const _FaqTile(
             question: 'How do I block someone?',
             answer:
                 'Open their profile menu and choose Block user. Blocking removes '
                 'the friendship, hides their content, and prevents further direct '
                 'interaction. Manage blocked users in Settings → Blocked Users.',
           ),
-          _FaqTile(
+          const _FaqTile(
             question: 'How do I contact Flixie about a safety issue?',
             answer:
                 'Email flixieadmin@gmail.com. Include the username and a short '
                 'description of the issue. If anyone is in immediate danger, '
                 'contact your local emergency services.',
           ),
-          SizedBox(height: 24),
+          const SizedBox(height: 24),
         ],
       ),
     );

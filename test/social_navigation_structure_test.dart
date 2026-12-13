@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -16,12 +17,22 @@ void main() {
     testWidgets(
         'Social destinations stay usable on small phones at scale $scale',
         (t) async {
-      t.view.physicalSize = const Size(320, 740);
+      t.view.physicalSize = const Size(320, 568);
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.resetPhysicalSize);
       addTearDown(t.view.resetDevicePixelRatio);
       final auth = TestAuth();
-      final client = MockClient((_) async => http.Response('{}', 503));
+      final client = MockClient((request) async =>
+          request.url.path.startsWith('/friends/')
+              ? http.Response(
+                  jsonEncode({
+                    'friendships': [],
+                    'pendingFriends': [],
+                    'requestedFriends': []
+                  }),
+                  200,
+                  headers: {'content-type': 'application/json'})
+              : http.Response('{}', 503));
       ApiClient.useClientForTesting(client);
       addTearDown(() {
         ApiClient.useClientForTesting(null);
@@ -30,7 +41,7 @@ void main() {
       });
       final router = GoRouter(initialLocation: '/social', routes: [
         GoRoute(path: '/social', builder: (_, __) => const SocialScreen()),
-        for (final path in ['/messages', '/plans'])
+        for (final path in ['/messages', '/plans', '/pick-for-us'])
           GoRoute(
               path: path,
               builder: (context, _) =>
@@ -44,7 +55,7 @@ void main() {
               routerConfig: router,
               builder: (_, child) => MediaQuery(
                   data: MediaQueryData(
-                      size: const Size(320, 740),
+                      size: const Size(320, 568),
                       textScaler: TextScaler.linear(scale)),
                   child: child!))));
       await t.pumpAndSettle();
@@ -60,11 +71,30 @@ void main() {
       expect(find.text('Destination /messages'), findsOneWidget);
       router.pop();
       await t.pumpAndSettle();
-      await t.tap(find.text('Plans'));
+      await t.tap(find.text('See all'));
       await t.pumpAndSettle();
       expect(find.text('Destination /plans'), findsOneWidget);
       router.pop();
       await t.pumpAndSettle();
+      await t.ensureVisible(find.text('Pick together'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Pick together'));
+      await t.pumpAndSettle();
+      expect(find.text('Destination /pick-for-us'), findsOneWidget);
+      expect(
+          GoRouterState.of(t.element(find.text('Destination /pick-for-us')))
+              .uri
+              .queryParameters['company'],
+          'friend');
+      router.pop();
+      await t.pumpAndSettle();
+      for (final scope in ['Groups', 'Communities', 'Activity']) {
+        await t.ensureVisible(find.text(scope));
+        await t.tap(find.text(scope));
+        await t.pumpAndSettle();
+        expect(find.text('Watch plans'), findsOneWidget);
+        expect(find.text('See all').hitTestable(), findsOneWidget);
+      }
       await t.ensureVisible(find.text('People'));
       await t.tap(find.text('People'));
       await t.pumpAndSettle();

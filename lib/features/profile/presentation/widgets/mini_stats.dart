@@ -74,7 +74,7 @@ class FriendMiniStats extends StatelessWidget {
               child: FriendProfileChip(
                 icon: Icons.movie_outlined,
                 label: movies.isNotEmpty ? '${movies.length}' : '-',
-                sublabel: 'movies watched',
+                sublabel: 'films watched',
               ),
             ),
           ],

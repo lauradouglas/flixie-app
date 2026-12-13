@@ -1,4 +1,5 @@
 import 'package:flixie_app/models/show.dart';
+import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/features/home/data/trending_service.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/movies/data/show_service.dart';
@@ -44,12 +45,58 @@ class SignupJourneyService {
     return SetupTitle(movie.id, movie.title, movie.posterPath);
   }
 
-  Future<List<SetupTitle>> initialSuggestions() async =>
-      (await TrendingService.getTrendingMedia())
-          .take(12)
+  Future<List<SetupTitle>> initialSuggestions() async {
+    Object? failure;
+    Future<List<SetupTitle>> available(Future<List<SetupTitle>> request) async {
+      try {
+        return await request;
+      } catch (error) {
+        failure = error;
+        return [];
+      }
+    }
+
+    final sources = await Future.wait([
+      available(TrendingService.getTrendingMedia().then((rows) => rows
           .map((m) => SetupTitle(m.id, m.name, m.poster,
               isShow: m.isShow, reason: 'Trending now'))
-          .toList();
+          .toList())),
+      available(_establishedSuggestions()),
+    ]);
+    final seen = <String>{};
+    final result = <SetupTitle>[];
+    for (final source in [
+      sources[0],
+      sources[1].where((t) => t.reason == 'Classic').toList(),
+      sources[1].where((t) => t.reason == 'Highly rated').toList(),
+    ]) {
+      var added = 0;
+      for (final title in source) {
+        if (!seen.add(title.key)) continue;
+        result.add(title);
+        if (++added == 6) break;
+      }
+    }
+    if (result.isEmpty && failure != null) throw failure!;
+    return result;
+  }
+
+  Future<List<SetupTitle>> _establishedSuggestions() async {
+    final data = await ApiClient.get('/movies/signup-suggestions');
+    final result = <SetupTitle>[];
+    for (final (key, reason) in [
+      ('classics', 'Classic'),
+      ('highlyRated', 'Highly rated'),
+    ]) {
+      for (final row in (data[key] as List)) {
+        result.add(SetupTitle(
+            row['id'] as int, row['name'] as String, row['poster'] as String?,
+            reason: reason));
+      }
+    }
+    return result;
+  }
+
   Future<List<SetupTitle>> suggestions(SetupTitle title) async {
     Object? failure;
     Future<List<SetupTitle>> available(Future<List<SetupTitle>> request) async {

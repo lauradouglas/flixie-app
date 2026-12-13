@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/auth/firebase_environment.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -58,13 +59,17 @@ void main() {
       addTearDown(router.dispose);
       await tester.pumpWidget(MaterialApp.router(routerConfig: router));
       await tester.enterText(find.byType(TextField), 'My unfinished review');
+      // Fail before transport if a fixture accidentally initializes Firebase.
+      expect(Firebase.apps, isEmpty);
       await expectLater(
           PushNotificationService.initialize(
             userId: 'fixture-firebase-$kind',
             databaseUserId: 'fixture-viewer-$kind',
             navigatorKey: key,
           ),
-          throwsA(isA<FirebaseException>()));
+          FirebaseEnvironment.useEmulators
+              ? completes
+              : throwsA(isA<FirebaseException>()));
       PushNotificationService.handleForegroundMessage(RemoteMessage(
         messageId: 'fixture-banner-$kind',
         data: {

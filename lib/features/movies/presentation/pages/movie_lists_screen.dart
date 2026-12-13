@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/discovery/presentation/widgets/context_guide.dart';
 import '../widgets/movie_lists/movie_list_grid_card.dart';
 import '../widgets/movie_lists/movie_list_editor.dart';
 import 'package:flixie_app/core/widgets/load_failure_notice.dart';
@@ -88,7 +89,11 @@ class _MovieListsViewState extends State<_MovieListsView> {
     }
 
     return FlixiePageScaffold(
-      appBar: const FlixieTitleAppBar(title: Text('Your lists')),
+      appBar: FlixieTitleAppBar(title: const Text('Your lists'), actions: [
+        ContextGuideButton(guide: ContextGuide.lists,
+          onStart: () => showMovieListEditor(context),
+          onOpenWatchlist: () => context.go('/watchlist')),
+      ]),
       body: provider.isLoading
           ? const MovieListsScreenSkeleton()
           : provider.error != null && provider.lists.isEmpty

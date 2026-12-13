@@ -1,3 +1,11 @@
+import 'package:flixie_app/core/widgets/account_prompt_guard.dart';
+import '../../models/watchlist_filters.dart';
+import '../../models/watchlist_opportunity.dart';
+import '../controllers/watchlist_opportunity_controller.dart';
+import '../widgets/watchlist_opportunity_shortcuts.dart';
+import '../widgets/watch_soon_section.dart';
+import '../controllers/watch_soon_controller.dart';
+import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import '../widgets/guest_picks_recovery_button.dart';
 import '../widgets/watchlist_tablet_gallery.dart';
 import 'dart:async';
@@ -30,10 +38,14 @@ import '../../models/watchlist_show_entry.dart';
 import '../controllers/watchlist_controller.dart';
 import '../watchlist_action_flow.dart';
 import '../widgets/watchlist_movie_row.dart';
+import '../widgets/watchlist_help_sheet.dart';
+import 'package:flixie_app/features/settings/presentation/widgets/watch_providers_sheet.dart';
+import 'package:flixie_app/features/offline_library/presentation/offline_library_screen.dart';
 
 class WatchlistScreen extends StatefulWidget {
-  const WatchlistScreen({super.key, this.availableOn});
+  const WatchlistScreen({super.key, this.availableOn, this.embedded = false});
   final String? availableOn;
+  final bool embedded;
 
   @override
   State<WatchlistScreen> createState() => _WatchlistScreenState();
@@ -43,6 +55,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
     with WidgetsBindingObserver {
   final _tonightPanelKey = GlobalKey();
   void _clearFilters() {
+    _activeOpportunity = null;
     _searchController.clear();
     _watchlist.clearFilters();
   }
@@ -53,7 +66,60 @@ class _WatchlistScreenState extends State<WatchlistScreen>
       WatchlistActionFlow(context: context, watchlist: _watchlist);
 
   late final WatchlistController _watchlist;
+  final _opportunities = WatchlistOpportunityController();
+  WatchlistOpportunityKind? _activeOpportunity;
+  String? _opportunityOwner;
   AuthProvider? _authProvider;
+  bool _helpShowing = false;
+
+  Future<void> _showHelp() async {
+    if (_helpShowing) return;
+    final auth = context.read<AuthProvider>();
+    final owner = auth.dbUser?.id;
+    if (owner == null) return;
+    _helpShowing = true;
+    try {
+      final action = await showWatchlistHelpSheet(context,
+          hasSavedTitles: _watchlist.allWatchlist.isNotEmpty ||
+              _watchlist.allShowWatchlist.isNotEmpty,
+          hasServices: (auth.cachedUserWatchProviderIds ??
+                  _watchlist.userWatchProviderIds)
+              .isNotEmpty);
+      if (!mounted ||
+          !identical(context.read<AuthProvider>(), auth) ||
+          auth.dbUser?.id != owner) {
+        return;
+      }
+      switch (action) {
+        case WatchlistHelpAction.services:
+          if ((auth.cachedUserWatchProviderIds ??
+                  _watchlist.userWatchProviderIds)
+              .isEmpty) {
+            await showWatchProvidersSetup(context);
+            if (!mounted ||
+                !identical(context.read<AuthProvider>(), auth) ||
+                auth.dbUser?.id != owner) {
+              return;
+            }
+          }
+          final services = auth.cachedUserWatchProviderIds ??
+              _watchlist.userWatchProviderIds;
+          if (services.isNotEmpty) {
+            _clearFilters();
+            _watchlist.setProviders(
+                _watchlist.savedProviders, services, true, false);
+          }
+        case WatchlistHelpAction.filters:
+          _openFilterSheet();
+        case WatchlistHelpAction.addFilm:
+          await _actions.addMovie();
+        case null:
+          break;
+      }
+    } finally {
+      _helpShowing = false;
+    }
+  }
 
   @override
   void initState() {
@@ -64,6 +130,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
       scheduleAfterFrame: (callback) =>
           WidgetsBinding.instance.addPostFrameCallback((_) => callback()),
     );
+    _opportunities.addListener(_onOpportunitiesChanged);
     _watchlist.addListener(_onWatchlistChanged);
     _authProvider!.addListener(_watchlist.onUserChanged);
     WidgetsBinding.instance.addObserver(this);
@@ -76,7 +143,41 @@ class _WatchlistScreenState extends State<WatchlistScreen>
   }
 
   void _onWatchlistChanged() {
+    final auth = context.read<AuthProvider>();
+    if (_opportunityOwner != auth.dbUser?.id) {
+      _opportunityOwner = auth.dbUser?.id;
+      _activeOpportunity = null;
+    }
+    _opportunities.sync(
+        auth.dbUser?.id,
+        _watchlist.allWatchlist.map((m) => m.movieId),
+        auth.dbUser?.watchProviderRegion ?? 'GB',
+        auth.cachedUserWatchProviderIds);
     if (mounted) setState(() {});
+  }
+
+  void _onOpportunitiesChanged() {
+    if (!mounted) return;
+    final kind = _activeOpportunity;
+    if (kind != null) {
+      _watchlist.updateFilters((filters) {
+        filters.opportunityMovieIds = _opportunities.matching(kind);
+      });
+    }
+    setState(() {});
+  }
+
+  void _selectOpportunity(WatchlistOpportunityKind? kind) {
+    _clearFilters();
+    _activeOpportunity = kind;
+    if (kind != null) {
+      _watchlist.updateFilters((filters) {
+        filters.media = 1;
+        filters.opportunityMovieIds = _opportunities.matching(kind);
+      });
+      unawaited(_opportunities.ensureLoaded());
+    }
+    setState(() {});
   }
 
   @override
@@ -114,7 +215,12 @@ class _WatchlistScreenState extends State<WatchlistScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _watchlist.refreshWatchlist();
+    if (state == AppLifecycleState.resumed &&
+        TickerMode.valuesOf(context).enabled) {
+      _watchlist.refreshWatchlist();
+      _opportunities.refreshIfRequested();
+      context.read<WatchSoonController?>()?.refresh();
+    }
   }
 
   @override
@@ -124,38 +230,47 @@ class _WatchlistScreenState extends State<WatchlistScreen>
     _authProvider?.removeListener(_watchlist.onUserChanged);
     _watchlist.removeListener(_onWatchlistChanged);
     _watchlist.dispose();
+    _opportunities.removeListener(_onOpportunitiesChanged);
+    _opportunities.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  void _openFilterSheet() {
-    showModalBottomSheet(
+  Future<void> _openFilterSheet() async {
+    final auth = context.read<AuthProvider>();
+    final owner = auth.dbUser?.id;
+    if (owner == null) return;
+    final result = await showModalBottomSheet<WatchlistFilters>(
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
-      constraints:
-          BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
+      showDragHandle: true,
+      constraints: BoxConstraints(
+        maxWidth: 560,
+        maxHeight: MediaQuery.sizeOf(context).height * .92,
+      ),
       isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => WatchlistFilterSheet(
-        genres: _watchlist.allGenres(),
-        years: _watchlist.allYears(),
-        currentGenre: _watchlist.filters.genre,
-        currentMinRating: _watchlist.filters.minRating,
-        currentYear: _watchlist.filters.year,
-        currentMaxRuntime: _watchlist.filters.maxRuntime,
-        currentSort: _watchlist.filters.sort,
-        onApply: (genre, minRating, year, maxRuntime, sort) {
-          _watchlist.updateFilters((filters) {
-            filters.genre = genre;
-            filters.minRating = minRating;
-            filters.year = year;
-            filters.maxRuntime = maxRuntime;
-            filters.sort = sort;
-          });
-        },
+      backgroundColor: context.colors.surface,
+      builder: (_) => AccountPromptGuard(
+        owner: owner,
+        child: ListenableBuilder(
+          listenable: _watchlist,
+          builder: (_, __) => WatchlistFilterSheet(
+            genres: _watchlist.allGenres(),
+            years: _watchlist.allYears(),
+            initial: _watchlist.filters,
+            countMatches: _watchlist.previewFilterCount,
+          ),
+        ),
       ),
     );
+    if (!mounted ||
+        result == null ||
+        !identical(context.read<AuthProvider>(), auth) ||
+        auth.dbUser?.id != owner) {
+      return;
+    }
+    _watchlist.updateFilters((filters) => filters.applySortAndFilter(result));
   }
 
   Widget _buildStatsRow() => Padding(
@@ -225,7 +340,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
               if (_watchlist.filters.tab == 3)
                 TextButton(
                     onPressed: _actions.clearWatchedMovies,
-                    child: const Text('Clear watched movies')),
+                    child: const Text('Clear watched films')),
               if (_watchlist.hasActiveFilters ||
                   _watchlist.filters.friendsOnly ||
                   _watchlist.filters.tab != 0)
@@ -301,9 +416,11 @@ class _WatchlistScreenState extends State<WatchlistScreen>
   @override
   Widget build(BuildContext context) {
     return FlixiePageScaffold(
+      backgroundColor: context.colors.background,
       adaptiveContent: true,
       appBar: AppBar(
-        leading: const WatchlistNavigationButton(),
+        automaticallyImplyLeading: false,
+        leading: widget.embedded ? null : const WatchlistNavigationButton(),
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         toolbarHeight: (MediaQuery.textScalerOf(context).scale(24) + 12)
@@ -316,26 +433,50 @@ class _WatchlistScreenState extends State<WatchlistScreen>
                 fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
+            key: const ValueKey('watchlist-help'),
+            tooltip: 'Watchlist guide',
+            icon: Icon(Icons.help_outline_rounded, color: context.colors.white),
+            onPressed: _showHelp,
+          ),
+          IconButton(
             icon: Icon(Icons.add_rounded, color: context.colors.white),
-            tooltip: 'Add movie',
-            onPressed: _actions.addMovie,
+            tooltip: 'Add film',
+            onPressed: _watchlist.hasSavedTitles ? _actions.addMovie : null,
           ),
         ],
       ),
       body: _watchlist.loading
           ? const ContentListSkeleton(label: 'Loading watchlist')
-          : _buildContent(),
+          : !_watchlist.hasSavedTitles && _watchlist.loadError != null
+              ? Center(
+                  child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        Text(_watchlist.loadError!,
+                            textAlign: TextAlign.center),
+                        TextButton(
+                            onPressed: _watchlist.refreshWatchlist,
+                            child: const Text('Try again')),
+                        const OfflineLibraryButton(),
+                      ])))
+              : _buildContent(),
     );
   }
 
   Widget _buildContent() {
     final items = _watchlist.visibleItems;
     _watchlist.prepareEnrichment(items);
-    final user = context.read<AuthProvider>().dbUser;
+    final user = _watchlist.user;
     final hasItems = _watchlist.allWatchlist.isNotEmpty ||
         _watchlist.allShowWatchlist.isNotEmpty;
 
     final header = <Widget>[
+      if (_watchlist.allWatchlist.isNotEmpty && !_watchlist.newlyAvailableOnly)
+        WatchlistOpportunityShortcuts(
+            controller: _opportunities,
+            active: _activeOpportunity,
+            onSelected: _selectOpportunity,
+            onSetup: _editPreferences),
       if (_watchlist.availabilityDate != null)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -366,6 +507,13 @@ class _WatchlistScreenState extends State<WatchlistScreen>
         TextButton(
             onPressed: _watchlist.retryExperience,
             child: Text('${_watchlist.experienceError} Retry')),
+      if (_activeOpportunity == null)
+        WatchSoonSection(onLog: (movie) {
+          final item = _watchlist.allWatchlist
+              .where((entry) => entry.movieId == movie.id)
+              .firstOrNull;
+          if (item != null) _actions.markAsWatched(item);
+        }),
       _buildHeaderPair(_buildStatsRow(), _buildSearchBar(), firstWidth: 320),
       if (hasItems)
         _buildHeaderPair(_buildMediaFilter(), _buildReleaseFilters(),
@@ -488,7 +636,8 @@ class _WatchlistScreenState extends State<WatchlistScreen>
     ];
 
     if (items.isEmpty) {
-      if (_watchlist.experienceLoading ||
+      if ((_activeOpportunity != null && _opportunities.loading) ||
+          _watchlist.experienceLoading ||
           (_watchlist.filters.tab == 1 &&
               (_watchlist.loadingWatchProviderAvailability ||
                   _watchlist.loadingShowWatchProviderAvailability))) {
@@ -500,30 +649,35 @@ class _WatchlistScreenState extends State<WatchlistScreen>
                   label: 'Loading watchlist picks', rows: 3)),
         ]);
       }
-      final emptyLabel = _watchlist.newlyAvailableOnly
-          ? _watchlist.loadingAvailability
-              ? 'Loading newly available films…'
-              : _watchlist.availabilityError != null
-                  ? 'Newly available films couldn’t load'
-                  : 'No newly available films match this view'
-          : _watchlist.experienceLoading
-              ? 'Finding your picks…'
-              : _watchlist.experienceError != null
-                  ? 'Your picks couldn’t load'
-                  : _watchlist.usesExperience
-                      ? 'Nothing fits all of this yet. Try a different description or adjust your filters.'
-                      : switch (_watchlist.filters.tab) {
-                          1 => _watchlist.loadingWatchProviderAvailability ||
-                                  _watchlist
-                                      .loadingShowWatchProviderAvailability
-                              ? 'Checking your providers...'
-                              : 'Nothing you can watch right now',
-                          2 => 'No upcoming titles in your watchlist',
-                          3 => 'No watched movies in your watchlist',
-                          _ => hasItems || _searchController.text.isNotEmpty
-                              ? 'No watchlist matches'
-                              : 'Your watchlist is empty',
-                        };
+      final emptyLabel = _activeOpportunity != null
+          ? !_opportunities.complete(_activeOpportunity!)
+              ? 'Some updates couldn’t load. Retry above or view all saved titles.'
+              : 'No saved films match ${_activeOpportunity!.label.toLowerCase()}.'
+          : _watchlist.newlyAvailableOnly
+              ? _watchlist.loadingAvailability
+                  ? 'Loading newly available films…'
+                  : _watchlist.availabilityError != null
+                      ? 'Newly available films couldn’t load'
+                      : 'No newly available films match this view'
+              : _watchlist.experienceLoading
+                  ? 'Finding your picks…'
+                  : _watchlist.experienceError != null
+                      ? 'Your picks couldn’t load'
+                      : _watchlist.usesExperience
+                          ? 'Nothing fits all of this yet. Try a different description or adjust your filters.'
+                          : switch (_watchlist.filters.tab) {
+                              1 => _watchlist
+                                          .loadingWatchProviderAvailability ||
+                                      _watchlist
+                                          .loadingShowWatchProviderAvailability
+                                  ? 'Checking your providers...'
+                                  : 'Nothing you can watch right now',
+                              2 => 'No upcoming titles in your watchlist',
+                              3 => 'No watched films in your watchlist',
+                              _ => hasItems || _searchController.text.isNotEmpty
+                                  ? 'No watchlist matches'
+                                  : 'Your watchlist is empty',
+                            };
       return ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
@@ -558,7 +712,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
                       !hasItems) ...[
                     const SizedBox(height: 8),
                     const Text(
-                      'Add movies or shows to start building your watchlist',
+                      'Add films or shows to start building your watchlist',
                       style: TextStyle(color: Colors.grey, fontSize: 14),
                     ),
                   ],
@@ -575,7 +729,25 @@ class _WatchlistScreenState extends State<WatchlistScreen>
       _watchlist.scheduleEnrichment(
           items.skip(pageStart).take(itemIndex % 20 >= 15 ? 40 : 20));
       final item = items[itemIndex];
+      final opportunity =
+          item is WatchlistMovie ? _opportunities.items[item.movieId] : null;
+      final reason = opportunity == null || _activeOpportunity == null
+          ? null
+          : switch (_activeOpportunity!) {
+              WatchlistOpportunityKind.newOnServices =>
+                'New on ${opportunity.recentProviders.join(', ')}',
+              WatchlistOpportunityKind.onServices =>
+                'Included on ${opportunity.providers.join(', ')}',
+              WatchlistOpportunityKind.cinema => opportunity.cinemaDate == null
+                  ? null
+                  : 'Cinema release · ${DateFormat.yMMMd().format(DateTime.parse(opportunity.cinemaDate!))}',
+            };
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (reason != null)
+          Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(reason,
+                  style: TextStyle(color: context.colors.primaryText))),
         if (_watchlist.usesExperience &&
             _watchlist.experienceFits[_watchlist.experienceKey(item)] != null)
           Padding(
@@ -741,7 +913,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
           child: SizedBox(
             width: double.infinity,
             child: Wrap(spacing: 16, children: [
-              for (final (index, label) in ['All', 'Movies', 'Shows'].indexed)
+              for (final (index, label) in ['All', 'Films', 'Shows'].indexed)
                 Semantics(
                   selected: _watchlist.filters.media == index,
                   child: DecoratedBox(
@@ -822,15 +994,25 @@ class _WatchlistScreenState extends State<WatchlistScreen>
       onRetryFriends: () => _watchlist.retryEnrichment(item),
       recommendations:
           _watchlist.recommendationsByMovieId[item.movieId] ?? const [],
-      onTap: () => context.push(
-          movieDetailPath(
-            item.movieId,
-            source: DetailSource.watchlist,
-          ),
-          extra: {
-            'title': item.movie?.title,
-            'poster': item.movie?.posterPath
-          }),
+      onTap: () {
+        final date =
+            _watchlist.newlyAvailableOnly ? _watchlist.availabilityDate : null;
+        if (date != null) {
+          unawaited(context
+                  .read<AnalyticsController?>()
+                  ?.availabilityDigestMovieOpened(item.movieId, date) ??
+              Future<void>.value());
+        }
+        context.push(
+            movieDetailPath(
+              item.movieId,
+              source: DetailSource.watchlist,
+            ),
+            extra: {
+              'title': item.movie?.title,
+              'poster': item.movie?.posterPath
+            });
+      },
       onMarkAsWatched: () => _actions.markAsWatched(item),
       onAddToFavourites: () => _actions.addToFavourites(item),
       onAddToList: () => _actions.addToList(item),

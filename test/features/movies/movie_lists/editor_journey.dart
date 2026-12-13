@@ -12,7 +12,7 @@ import '../../../support/watchlist_auth.dart';
 import '../../../support/api_fixture.dart';
 
 /// Fictional 40-list, 12-friend, 3-group fixture; never uses a real account.
-Future<void> movieListsEditorJourney(WidgetTester tester) async {
+Future<void> movieListsEditorJourney(WidgetTester tester, {bool viaGuide = false}) async {
   final auth = TestAuth();
   addTearDown(auth.dispose);
   var friendReads = 0, groupReads = 0, saves = 0;
@@ -101,7 +101,13 @@ Future<void> movieListsEditorJourney(WidgetTester tester) async {
       child:
           MaterialApp.router(theme: AppTheme.darkTheme, routerConfig: router)));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('New list').first);
+  if (viaGuide) {
+    await tester.tap(find.byTooltip('Lists guide'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Create a list'));
+  } else {
+    await tester.tap(find.text('New list').first);
+  }
   await tester.pumpAndSettle();
   expect(friendReads + groupReads, 0);
   await tester.enterText(

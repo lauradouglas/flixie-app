@@ -183,3 +183,168 @@ Focused backend regression tests and TypeScript checks verify the change. The
 fictional local picker seed/preview instructions above remain applicable. No
 production data was seeded and the change has not yet been deployed or tested
 against the live account.
+
+## Broader candidate retrieval — 3 November 2026
+
+User authorised implementation using existing catalogue/taste data, with expanded
+testing. Streaming now retrieves candidates through feature-owned backend
+`src/services/pickCandidateRetrieval.ts` before the existing mood/taste ranking.
+Cinema continues to use the regional now-playing batch.
+
+- Saved titles retain a maximum 500-row allocation. When the combined saved pool
+  exceeds 500, reserve up to 100 rows for films saved by multiple viewers and split
+  the remaining capacity equally between viewers. Each query applies exclusions,
+  runtime, language and requested genres before its limit. Overlapping or empty
+  allocations are not refilled with another viewer's large list.
+- Up to 300 additional taste rows are split equally between viewers, then between
+  their available director, cast, keyword, genre and collection sources. Each
+  source uses at most four positive affinity IDs (three for genres/collections),
+  ordered by confidence-weighted profile score with stable ID tie breaks. Profiles
+  already blend recent and long-term signals. A positive score/confidence and a
+  long-term signal stronger than the calculator's unrated-watch-only signal are
+  required; merely watching a film does not automatically trigger sequel retrieval.
+- Taste candidates require TMDB average at least 6 and at least 20 votes. Within
+  each source, audience score precedes popularity, giving less popular titles a
+  route into the pool. The existing broad discovery allocation remains 300 rows,
+  with its 6/50 quality floor, to preserve cold-start coverage. This is a maximum
+  1,100 retrieved rows before deduplication, not an unbounded catalogue read.
+- Existing GIN indexes cover person/keyword/genre arrays; collections have an
+  index. At most three retrieval jobs run concurrently (up to 74 bounded jobs for
+  a twelve-person group with all sources and an oversized saved pool). Failed
+  reads drain in-flight work and stop issuing new jobs before propagating failure.
+- Deduplication preserves internal source provenance. Missing person/keyword
+  metadata is not invented. Known CSV genres and base collection IDs remain usable
+  when the recommendation metadata record is absent; saved/general discovery
+  sources continue to admit titles with incomplete metadata.
+- Availability scheduling rotates through shared saves, individual saves, each
+  viewer's taste source and general discovery, preserving score order within each
+  lane. Each nonempty exact lane gets an initial scheduling opportunity, subject to the lookup budget,
+  before an early successful search stops. Duplicate titles are checked once. The 36-candidate
+  live lookup budget, three-candidate concurrency, regional provider rules, rental
+  consent and reserved nearby Switch off budget remain. Fresh cached candidates
+  can still be considered beyond the live budget. Returned films are sorted by
+  the existing ranking among the candidates checked; exact fits precede nearby
+  suggestions. A bounded search does not establish a global best film.
+
+No new API request fields, explanation codes, schema migration, external discovery,
+UI changes or ranking weights were introduced. Retrieval provenance is internal;
+it is not a claim that the group likes an actor/director or a new user-visible
+recommendation reason. Outcome-quality uplift remains unmeasured.
+
+Validation: 67 focused backend tests pass across candidate retrieval, picker
+controller/foundation/ranking, shared experience matching, Watchlist experience and
+profile calculation; TypeScript checking passes. Seven retrieval tests include
+actual Prisma-generated SQL executed through the existing PostgreSQL adapter in
+isolated PGlite: niche films beyond the popular pool, before-limit exclusions,
+CSV/collection fallback, strict genre intersection and oversized-list fairness.
+Four additional endpoint regressions cover group source opportunities, source-to-result/provider-budget
+behaviour, hard constraints/content uncertainty and cross-country service rules.
+No assertion baselines were weakened; full regression/native app tests were not run.
+
+### Local taste fixtures
+
+The existing guarded seed now supports `--with-taste`:
+
+```sh
+NODE_ENV=development node --env-file=.env.local -r ts-node/register scripts/seed-dev-pick-journey.ts --with-taste --dry-run
+NODE_ENV=development node --env-file=.env.local -r ts-node/register scripts/seed-dev-pick-journey.ts --with-taste
+```
+
+Requires the existing local-only environment guard and at least two fixture titles
+with genuine director/cast metadata. Adds 8/9 ratings only to fictional Casey and
+Robin, preserves existing ratings/settings, marks their cached taste stale, and
+keeps Ellis as the pending/sparse viewer. Refuses taste activity if an existing
+fixture has public sharing enabled. No real accounts, provider offers or catalogue
+metadata are written.
+
+Executed successfully against local PostgreSQL: Casey has Spirited Away and
+Spider-Man: No Way Home; Robin has Obsession and The Odyssey. Shared watchlist and
+accepted/pending relationships remain. Alien is also saved but currently lacks
+person/keyword metadata locally; it remains eligible through saved/general sources.
+A read-only smoke check built their profiles from local evidence and ran the actual
+retrieval queries: 12 retrieval jobs, 283 unique candidates, 57 with taste provenance,
+zero excluded-history titles, 34 ms for ID-only retrieval in one local run. This is not a
+production latency benchmark or an end-to-end provider/recommendation quality test.
+No production deployment or live provider request was made.
+
+## Curated old/new quality comparison — 3 November 2026
+
+User authorised a curated set of realistic group scenarios to compare old and new
+shortlists. Backend fixtures and the real-controller comparison harness are in
+`src/services/recommendation/evaluation/`. Run from FlixieBE:
+
+```sh
+node scripts/evaluate-pick-quality.cjs
+node scripts/evaluate-pick-quality.cjs --strict
+```
+
+Generated Markdown and JSON: `output/pick-quality-v1/comparison.md` and
+`comparison.json`. Twelve fictional groups each run against compact and crowded
+catalogues. They cover contrasting tastes, minority preferences, sparse/new users,
+shared/unequal saved lists, rewatch/dislike, service/country constraints, missing
+metadata and shared directors without genre overlap. Both arms execute the current
+controller, taste calculator and ranker with Prisma-generated SQL in isolated
+PostgreSQL/PGlite. Only old retrieval/check order is frozen; this is not a historical
+whole-backend replay. No actual account, provider request or database seed is used.
+
+The report shows both shortlists, independently authored 0–3 per-person grades and
+rationales, mutually acceptable choices, worst-viewer utility, NDCG@3, explicit
+judgement coverage, provider lookup costs and retrieval/check/shortlist stages for
+preferred films. Film names are real review aids, while fixture metadata/votes/offers
+are synthetic. Unlisted films mean uncertain fit (grade 1), not dislike. The grades
+and thresholds are assistant hypotheses, not user-approved taste or measured
+customer enjoyment. They should be reviewed without changing labels just to make
+the new engine win.
+
+Initial result: all 12 compact cases tie; three crowded cases improve and nine tie
+in group utility, with no measured utility regressions or safety violations.
+Seventeen of 24 new shortlists meet the provisional goals; seven need review.
+Strict mode correctly exits with failure on those unmet goals. Ordinary scenario
+checks validate safety and harness correctness; green tests do not imply all
+quality goals passed. Good candidates can enter the new pool and still miss the
+shortlist: the shared-director case exposes the unchanged ranker's lack of director
+scoring. Other flagged cases also need human review of sparse editorial labels.
+No ranking weights or product behavior were changed in response to these results.
+
+## Person ranking and broader comparison — approved 3 November 2026
+
+User authorised ranking and stopping improvements, with the original scenario
+grades unchanged. Both cinema and streaming now pass existing director/cast
+metadata and confidence-weighted profile affinities into ranking. A positive
+person preference needs repeated evidence or an explicit favourite (the profile
+calculator already supplies two contributions for explicit favourite people).
+Single-film associations still aid retrieval but do not receive a positive ranking
+bonus; this prevents a weak association displacing better sparse-group options.
+Negative person evidence is retained as a bounded soft signal. No new metadata
+fetch, schema migration or request field is needed.
+
+Director matches have weight 1 and lead-cast matches weight 0.5. Each category
+retains the strongest positive and negative match rather than stacking cast
+bonuses; only the first five cast credits contribute, matching taste calculation.
+Combined story/person affinity is capped per viewer. The existing weakest-viewer
+plus group-average formula, shared saves, previously liked rewatches and mandatory
+runtime/content/rejection/mood/provider rules remain.
+
+The availability plan protects the top three scored candidates and compares at
+least nine when the pool permits. It also retains an initial source scheduling
+opportunity for larger groups, subject to existing budgets. It continues further
+when fewer than three offers were found, preserves three-candidate concurrency,
+the 36-candidate budget and nearby reservation, and reuses fresh caches. The cost
+is more checks: uncached editorial fixtures average 8.75 candidates versus the
+previous 4.75 compact / 4.5 crowded. This is not a measured production latency.
+
+Evaluation now has three arms: original retrieval/ranking/stopping, the previous
+retrieval-only engine, and the updated engine. Hashes verify unchanged histories,
+grades/goals and exact reproduction of both prior arms. Same-grades goals met:
+**22/24, previously 17/24**. Against retrieval-only, group utility improves in five
+contexts and ties in nineteen; no group-utility regression or safety violation.
+The shared-director case now shortlists Arrival and Prisoners in both contexts.
+
+Strict quality mode still fails on three contexts: service restrictions leave no
+authored mutually acceptable pick in two contexts, and crowded romance/action has
+a 0.041 NDCG ordering regression versus retrieval-only despite unchanged utility
+and acceptable-pick count. Grades were not revised to hide these findings.
+All 107 focused technical checks and TypeScript checking pass. The full suite,
+real-provider latency, native app refresh and production deployment were not run;
+no Flutter source was changed. Existing fictional local picker fixtures remain
+available. Updated three-arm reports use the existing evaluation command and path.

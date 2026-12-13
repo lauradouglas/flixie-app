@@ -239,7 +239,7 @@ class _WrappedPage extends StatelessWidget {
         const Text('watches', style: TextStyle(fontSize: 34, letterSpacing: 4)),
         const SizedBox(height: 3),
         Text(
-          '${wrapped.totalMoviesWatched} movies · ${wrapped.totalHoursWatched.toStringAsFixed(1)}h',
+          '${wrapped.totalMoviesWatched} films · ${wrapped.totalHoursWatched.toStringAsFixed(1)}h',
           style: TextStyle(color: context.colors.light, fontSize: 17),
         ),
       ]);

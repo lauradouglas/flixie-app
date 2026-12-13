@@ -112,7 +112,7 @@ class _WhyFlixieExampleState extends State<WhyFlixieExample> {
               child: Image.asset('assets/images/why-flixie-alien.jpg',
                   width: 52,
                   height: 78,
-                  fit: BoxFit.cover,
+                  fit: BoxFit.contain,
                   semanticLabel: 'Alien poster')),
           const SizedBox(width: 12),
           Expanded(

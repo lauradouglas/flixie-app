@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/pip_reaction.dart';
 import 'dart:async';
 import 'package:flixie_app/features/social/data/activity_state_batch.dart';
@@ -15,6 +16,7 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/review_card.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/activity_feed_card.dart';
+import 'activity_reaction_controls.dart';
 import 'package:flixie_app/features/social/presentation/utils/activity_reply_payload.dart';
 
 /// The shared activity presentation used by Home, friends and profile feeds.
@@ -37,8 +39,10 @@ class ActivityTile extends StatefulWidget {
       this.embedded = false,
       this.dismissSheetOnNavigate = false,
       this.showMoviePreview = true,
+      this.contentBuilder,
       this.detailSource = DetailSource.unknown});
   final ActivityListItem item;
+  final Widget Function(BuildContext, Widget?, int?)? contentBuilder;
   final bool compact, showMoviePreview;
   final bool feedStyle, postDetail;
   final bool openPostOnContent;
@@ -156,11 +160,17 @@ class _ActivityTileState extends State<ActivityTile>
   }
 
   Future<void> _save(String? emoji) async {
-    if (_saving) return;
+    if (_saving || !mounted) return;
     final previous = _reactions;
     final key = _key;
     final owner = item.userId;
     final actor = context.read<AuthProvider?>()?.dbUser?.id ?? '';
+    if (actor.isEmpty || actor == owner) return;
+    bool current() =>
+        mounted &&
+        _key == key &&
+        item.userId == owner &&
+        context.read<AuthProvider?>()?.dbUser?.id == actor;
     ++_generation;
     setState(() {
       _saving = true;
@@ -172,8 +182,9 @@ class _ActivityTileState extends State<ActivityTile>
         'activityType': item.type.value,
         'reaction': emoji
       });
+      if (!current()) return;
       ActivityStateBatch.clear();
-      if (mounted) {
+      if (current()) {
         _reactionChanges.value = (
           actor: actor,
           owner: owner,
@@ -182,12 +193,12 @@ class _ActivityTileState extends State<ActivityTile>
               ActivityReactionSummary.fromJson(Map<String, dynamic>.from(data))
         );
       }
-      if (mounted && _key == key && item.userId == owner) {
+      if (current()) {
         setState(() => _reactions =
             ActivityReactionSummary.fromJson(Map<String, dynamic>.from(data)));
       }
     } catch (_) {
-      if (mounted && _key == key) {
+      if (mounted && current()) {
         setState(() => _reactions = previous);
         ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
             type: FlixieToastType.error,
@@ -195,7 +206,7 @@ class _ActivityTileState extends State<ActivityTile>
             action: SnackBarAction(
                 label: 'Retry',
                 onPressed: () {
-                  if (mounted && _key == key) _save(emoji);
+                  if (current()) _save(emoji);
                 })));
       }
     } finally {
@@ -204,11 +215,17 @@ class _ActivityTileState extends State<ActivityTile>
   }
 
   Future<void> _react(BuildContext anchor) async {
+    final actor = context.read<AuthProvider?>()?.dbUser?.id;
+    final key = _key;
     final chosen = await showActivityReactionBubble(context, anchor,
         current: _reactions.mine,
         canReply: !widget.community &&
             item.userId != context.read<AuthProvider?>()?.dbUser?.id);
-    if (!mounted) return;
+    if (!mounted ||
+        actor != context.read<AuthProvider?>()?.dbUser?.id ||
+        key != _key) {
+      return;
+    }
     if (chosen == 'reply') {
       final payload = ActivityReplyPayload.fromActivity(item);
       context.push('/chat/${item.userId}',
@@ -254,6 +271,21 @@ class _ActivityTileState extends State<ActivityTile>
   @override
   Widget build(BuildContext context) {
     final currentUserId = context.read<AuthProvider?>()?.dbUser?.id;
+    if (widget.contentBuilder case final builder?) {
+      final supported = !item.type.value.startsWith('watch-request') &&
+          item.type != ActivityListType.unknown;
+      final canReact =
+          supported && currentUserId != null && currentUserId != item.userId;
+      final controls =
+          supported && (canReact || _reactions.counts.values.any((n) => n > 0))
+              ? ActivityReactionControls(
+                  reactions: _reactions,
+                  busy: _saving,
+                  onReact: canReact ? _react : null,
+                  onSelected: canReact ? _save : null)
+              : null;
+      return builder(context, controls, _commentCount);
+    }
     final route = _mediaRoute();
     final payload = ActivityReplyPayload.fromActivity(item);
     final VoidCallback? openDiscussion = widget.onDiscussion == null
@@ -284,7 +316,7 @@ class _ActivityTileState extends State<ActivityTile>
               ActivityListType.favoriteMovie ||
               ActivityListType.favoriteShow ||
               ActivityListType.favoritePerson =>
-                'Added to favourites',
+                context.l10n.addedToFavourites,
               _ => item.type.value.replaceAll('-', ' '),
             };
       return InkWell(

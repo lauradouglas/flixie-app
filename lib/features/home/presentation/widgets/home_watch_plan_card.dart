@@ -1,3 +1,7 @@
+import 'package:flixie_app/l10n/localization.dart';
+import 'package:provider/provider.dart';
+import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import 'home_tablet_layout.dart';
 import 'package:flixie_app/features/watch_plans/presentation/widgets/shared/watch_plan_components.dart';
 import 'package:flutter/material.dart';
@@ -6,18 +10,6 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/app/theme/flixie_typography.dart';
 import 'package:flixie_app/features/home/presentation/models/home_watch_plan_state.dart';
 import 'package:flixie_app/features/watch_plans/presentation/utils/watch_plan_display_state.dart';
-
-// Keep the chosen teal surface for waiting/logged cards; other statuses retain their original tint.
-Color _watchTogetherSurface(BuildContext context, WatchPlanColorRole role) {
-  if (role == WatchPlanColorRole.waiting) {
-    return Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFF153034)
-        : const Color(0xFFEDF5F4);
-  }
-  return Color.alphaBlend(
-      context.colors.adapt(role.color).withValues(alpha: .08),
-      context.colors.surface);
-}
 
 class HomeWatchPlanCard extends StatelessWidget {
   const HomeWatchPlanCard({
@@ -34,6 +26,8 @@ class HomeWatchPlanCard extends StatelessWidget {
     final compact = HomeTabletLayout.active(context);
     final posterWidth = compact ? 50.0 : 68.0;
     final plan = state.plan;
+    final userId = context.watch<AuthProvider?>()?.dbUser?.id;
+    final companion = userId == null ? null : plan.otherUser(userId);
     final selected = plan.candidates
         .where((candidate) => candidate.id == plan.selectedCandidateId)
         .firstOrNull;
@@ -47,7 +41,7 @@ class HomeWatchPlanCard extends StatelessWidget {
     return Semantics(
       button: true,
       label:
-          '${state.eyebrow}. ${state.title}. ${state.supportingText}. ${state.actionLabel}',
+          '${state.localizedEyebrow(context.l10n)}. ${state.title}. ${state.supportingText}. ${state.actionLabel}',
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 720),
@@ -59,69 +53,74 @@ class HomeWatchPlanCard extends StatelessWidget {
               child: Ink(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: _watchTogetherSurface(context, state.colorRole),
+                  color: context.colors.surfaceElevated,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: tone.withValues(alpha: .25)),
+                  border: Border.all(
+                      color: context.colors.light.withValues(alpha: .10)),
                 ),
                 child: LayoutBuilder(builder: (context, constraints) {
                   final narrow = (!compact && constraints.maxWidth < 300) ||
                       MediaQuery.textScalerOf(context).scale(1) > 1.15;
-                  final status = state.eyebrow.isEmpty
+                  final status = state.localizedEyebrow(context.l10n).isEmpty
                       ? ''
-                      : '${state.eyebrow[0].toUpperCase()}${state.eyebrow.substring(1).toLowerCase()}';
+                      : '${state.localizedEyebrow(context.l10n)[0].toUpperCase()}${state.localizedEyebrow(context.l10n).substring(1).toLowerCase()}';
                   final details = Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      Text(state.title,
+                          style: TextStyle(
+                              color: context.colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              height: 1.2)),
+                      const SizedBox(height: 6),
                       Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                                width: 28,
-                                height: 28,
-                                decoration: BoxDecoration(
-                                    color: statusTextColor,
-                                    shape: BoxShape.circle),
-                                child: Icon(state.statusIcon,
-                                    color: context.colors.background,
-                                    size: 17)),
-                            const SizedBox(width: 8),
+                            Icon(state.statusIcon,
+                                color: statusTextColor, size: 16),
+                            const SizedBox(width: 6),
                             Expanded(
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                  Text(status,
-                                      style: TextStyle(
-                                          color: context.colors.white,
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w700,
-                                          height: 1.2)),
-                                  const SizedBox(height: 4),
-                                  Text(state.title,
-                                      style: TextStyle(
-                                          color: context.colors.light,
-                                          fontSize: 12,
-                                          height: 1.25)),
-                                ])),
+                                child: Text(status,
+                                    style: TextStyle(
+                                        color: statusTextColor,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600))),
                           ]),
                       const SizedBox(height: 8),
-                      Text(state.supportingText,
-                          style: TextStyle(
-                              color: context.colors.light,
-                              fontSize: 12,
-                              height: 1.35)),
+                      Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            if (companion != null && plan.groupId == null) ...[
+                              ProfileAvatarView(
+                                  avatar: companion.avatar,
+                                  fallbackText:
+                                      companion.displayName.trim().isEmpty
+                                          ? '?'
+                                          : companion.displayName
+                                              .trim()
+                                              .characters
+                                              .first,
+                                  fallbackColor: context.colors.primaryText,
+                                  profileBadges: companion.profileBadges,
+                                  size: 24),
+                              const SizedBox(width: 6),
+                            ],
+                            Expanded(
+                                child: Text(state.supportingText,
+                                    style: TextStyle(
+                                        color: context.colors.light,
+                                        fontSize: 12,
+                                        height: 1.35))),
+                          ]),
                     ],
                   );
                   final button = FilledButton(
                     onPressed: onOpen,
                     style: FilledButton.styleFrom(
-                      backgroundColor: state.requiresAttention
-                          ? statusTextColor
-                          : tone.withValues(alpha: .24),
-                      foregroundColor: state.requiresAttention
-                          ? context.colors.background
-                          : context.colors.white,
+                      backgroundColor: context.colors.primaryText,
+                      foregroundColor: context.colors.background,
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8)),
                       textStyle: compact
@@ -176,7 +175,14 @@ class HomeWatchPlanCard extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                               details,
-                              const SizedBox(height: 12),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 8),
+                                child: Divider(
+                                    height: 1,
+                                    color: context.colors.light
+                                        .withValues(alpha: .15)),
+                              ),
                               SizedBox(width: double.infinity, child: button),
                             ])),
                       ]);
@@ -200,7 +206,7 @@ class HomeWatchPlanEmptyCard extends StatelessWidget {
         child: Semantics(
           container: true,
           label:
-              'Watch together. Plan your next watch. Pick movies and decide with friends.',
+              'Watch together. Plan your next watch. Pick films and decide with friends.',
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -243,7 +249,7 @@ class HomeWatchPlanEmptyCard extends StatelessWidget {
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800)),
                         const SizedBox(height: 4),
-                        Text('Pick movies and decide with friends.',
+                        Text('Pick films and decide with friends.',
                             style: TextStyle(
                                 color: context.colors.light,
                                 fontSize: 13,
@@ -307,7 +313,7 @@ class PortraitHomeWatchPlanCard extends StatelessWidget {
                       style: const TextStyle(
                           fontSize: 14, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
-                  Text(state.eyebrow,
+                  Text(state.localizedEyebrow(context.l10n),
                       style: TextStyle(
                           fontSize: 12, color: context.colors.primaryText)),
                   const SizedBox(height: 4),

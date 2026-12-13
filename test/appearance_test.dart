@@ -56,8 +56,13 @@ void main() {
     final appearance =
         AppearanceController(await SharedPreferences.getInstance());
     addTearDown(appearance.dispose);
-    await tester.pumpWidget(ChangeNotifierProvider.value(
-        value: appearance,
+    final auth = ScreenAuth();
+    addTearDown(auth.dispose);
+    await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: appearance),
+          ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ],
         child: ListenableBuilder(
             listenable: appearance,
             builder: (_, __) => MaterialApp(

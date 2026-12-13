@@ -1,9 +1,12 @@
+import 'package:flixie_app/features/discovery/presentation/pages/discovery_welcome_screen.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import 'widgets/guest_watch_together_teaser.dart';
 import 'widgets/guest_provider_example.dart';
 import 'widgets/guest_favourites_teaser.dart';
 import 'widgets/guest_communities_section.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/badges_explainer.dart';
 import 'package:flixie_app/features/curated_lists/presentation/widgets/curated_lists_home_section.dart';
+import 'package:flixie_app/features/flixie_picks/presentation/widgets/flixie_picks_home_section.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'widgets/guest_diary_teaser.dart';
 import '../../watchlist/data/guest_watchlist_store.dart';
@@ -24,7 +27,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/api/api_client.dart';
-import 'package:flixie_app/core/widgets/flixie_wordmark.dart';
 import 'package:flixie_app/features/home/data/trending_service.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'guest_access.dart';
@@ -101,7 +103,7 @@ class _GuestHomeScreenState extends State<GuestHomeScreen> {
                 children: [
                   TextButton(
                       onPressed: () {
-                        GuestAccess.clear();
+                        GuestAccess.beginGeneralSignup('home');
                         context.push('/auth/login');
                       },
                       style: TextButton.styleFrom(
@@ -130,157 +132,180 @@ class _GuestHomeScreenState extends State<GuestHomeScreen> {
               return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const FlixieWordmark(),
+                    const CinemaWordmark(fontSize: 24),
                     const SizedBox(height: 8),
                     actions
                   ]);
             }
-            return Row(
-                children: [const FlixieWordmark(), const Spacer(), actions]);
+            return Row(children: [
+              const CinemaWordmark(fontSize: 24),
+              const Spacer(),
+              actions
+            ]);
           }),
         ),
         body: RefreshIndicator(
             onRefresh: _refresh,
             child: LayoutBuilder(
-                builder: (context, box) => ListView(
-                      padding: EdgeInsets.symmetric(
-                          vertical: 16,
-                          horizontal: box.maxWidth > 920
-                              ? (box.maxWidth - 880) / 2
-                              : 20),
-                      children: [
-                        const GuestHomeWelcome(),
-                        _searchButton(),
-                        if (GuestWatchlistStore.instance.homeKeys.isNotEmpty)
-                          ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.bookmarks_outlined),
-                              title: Text(
-                                  'Your watchlist · ${GuestWatchlistStore.instance.homeKeys.length} ${GuestWatchlistStore.instance.homeKeys.length == 1 ? 'pick' : 'picks'}'),
-                              subtitle: const Text('Saved on this device'),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => context.push('/guest-watchlist')),
-                        const SizedBox(height: 28),
-                        Text('Trending now',
-                            style: Theme.of(context).textTheme.titleLarge),
-                        const SizedBox(height: 14),
-                        FutureBuilder<List<MovieShort>>(
-                            future: _movies,
-                            builder: (context, snapshot) {
-                              if (snapshot.hasError) {
-                                return TextButton(
-                                    onPressed: () => setState(() {
-                                          _movies = _loadMovies();
-                                        }),
-                                    child: const Text(
-                                        'Couldn’t load trending titles. Retry'));
-                              }
-                              if (!snapshot.hasData) {
-                                return const TrendingCarouselSkeleton();
-                              }
-                              return GuestTrendingCarousel(
-                                  movies: snapshot.data!,
-                                  savedIds:
-                                      GuestWatchlistStore.instance.homeKeys,
-                                  onDetails: _openTitle,
-                                  onSave: _saveTitle,
-                                  onTrailer: _openTrailer);
-                            }),
-                        const SizedBox(height: 28),
-                        const GuestProviderExample(),
-                        const CuratedListsHomeSection(
-                            horizontalPadding: 0,
-                            leadingSpacing: 28,
-                            includeOuterSpacing: false),
-                        const SizedBox(height: 28),
-                        InCinemasSection(
-                            key: _cinemasKey,
-                            bottomSpacing: 0,
-                            loadingPlaceholder: const CinemaListSkeleton(),
-                            region: WidgetsBinding.instance.platformDispatcher
-                                    .locale.countryCode ??
-                                'GB',
-                            onDetails: _openTitle,
-                            onSave: _saveTitle,
-                            onTrailer: _openTrailer,
-                            mediaBuilder: (items) => GuestCinemaList(
-                                movies: items,
-                                savedIds: GuestWatchlistStore.instance.homeKeys,
+                builder: (context, box) => SingleChildScrollView(
+                    key: const PageStorageKey('guest-home-scroll'),
+                    padding: EdgeInsets.only(
+                        bottom: MediaQuery.paddingOf(context).bottom),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: Padding(
+                        padding: EdgeInsets.symmetric(
+                            vertical: 16,
+                            horizontal: box.maxWidth > 920
+                                ? (box.maxWidth - 880) / 2
+                                : 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const GuestHomeWelcome(),
+                            _searchButton(),
+                            if (GuestWatchlistStore
+                                .instance.homeKeys.isNotEmpty)
+                              ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const Icon(Icons.bookmarks_outlined),
+                                  title: Text(
+                                      'Your watchlist · ${GuestWatchlistStore.instance.homeKeys.length} ${GuestWatchlistStore.instance.homeKeys.length == 1 ? 'pick' : 'picks'}'),
+                                  subtitle: const Text('Saved on this device'),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () =>
+                                      context.push('/guest-watchlist')),
+                            const SizedBox(height: 28),
+                            Text('Trending now',
+                                style: Theme.of(context).textTheme.titleLarge),
+                            const SizedBox(height: 14),
+                            FutureBuilder<List<MovieShort>>(
+                                future: _movies,
+                                builder: (context, snapshot) {
+                                  if (snapshot.hasError) {
+                                    return TextButton(
+                                        onPressed: () => setState(() {
+                                              _movies = _loadMovies();
+                                            }),
+                                        child: const Text(
+                                            'Couldn’t load trending titles. Retry'));
+                                  }
+                                  if (!snapshot.hasData) {
+                                    return const TrendingCarouselSkeleton();
+                                  }
+                                  return GuestTrendingCarousel(
+                                      movies: snapshot.data!,
+                                      savedIds:
+                                          GuestWatchlistStore.instance.homeKeys,
+                                      onDetails: _openTitle,
+                                      onSave: _saveTitle,
+                                      onTrailer: _openTrailer);
+                                }),
+                            const SizedBox(height: 28),
+                            const GuestProviderExample(),
+                            const FlixiePicksHomeSection(horizontalPadding: 0),
+                            const CuratedListsHomeSection(
+                                horizontalPadding: 0,
+                                leadingSpacing: 28,
+                                includeOuterSpacing: false),
+                            const SizedBox(height: 28),
+                            InCinemasSection(
+                                key: _cinemasKey,
+                                bottomSpacing: 0,
+                                loadingPlaceholder: const CinemaListSkeleton(),
+                                region: WidgetsBinding
+                                        .instance
+                                        .platformDispatcher
+                                        .locale
+                                        .countryCode ??
+                                    'GB',
                                 onDetails: _openTitle,
                                 onSave: _saveTitle,
-                                onTrailer: _openTrailer)),
-                        const SizedBox(height: 28),
-                        const GuestDiaryTeaser(),
-                        const SizedBox(height: 28),
-                        const GuestFavouritesTeaser(),
-                        const SizedBox(height: 28),
-                        const GuestWatchTogetherTeaser(),
-                        const SizedBox(height: 28),
-                        FutureBuilder<Map<String, dynamic>>(
-                            future: _community,
-                            builder: (context, snapshot) =>
-                                GuestCommunitiesSection(
-                                    loading: snapshot.connectionState ==
-                                        ConnectionState.waiting,
-                                    failed: snapshot.hasError,
-                                    onRetry: () => setState(() {
-                                          _community = _loadCommunity();
-                                        }),
-                                    communities: (snapshot.data?['communities']
-                                                as List? ??
-                                            const [])
-                                        .whereType<Map>()
-                                        .where((group) =>
-                                            group['id'] is int &&
-                                            group['name'] is String)
-                                        .map((group) => (
-                                              id: group['id'] as int,
-                                              name: group['name'] as String
-                                            ))
-                                        .toList(),
-                                    onSelect: (community) => GuestAccess.require(
-                                        context,
-                                        title: 'Join ${community.name}',
-                                        message:
-                                            'Create an account to join the conversation and share your favourites.',
-                                        path:
-                                            '/genre-communities/${community.id}',
-                                        intent: 'community'))),
-                        const SizedBox(height: 28),
-                        GuestHomeLinkCard(
-                            icon: Icons.article_outlined,
-                            title: 'Around Flixie',
-                            subtitle:
-                                'Explore public ratings, reviews and lists',
-                            onTap: () => context.push('/around-flixie')),
-                        const SizedBox(height: 28),
-                        GuestSignupSection(
-                            onSignup: _signup,
-                            onSignin: () {
-                              GuestAccess.clear();
-                              context.push('/auth/login');
-                            }),
-                        const SizedBox(height: 28),
-                        Text('A little more Flixie',
-                            style: Theme.of(context).textTheme.titleLarge),
-                        const SizedBox(height: 12),
-                        GuestHomeLinkCard(
-                            icon: Icons.sports_esports,
-                            title: 'Take a break with Pip’s games',
-                            subtitle: 'Play a quick game with Pip.',
-                            onTap: () => context.push('/play')),
-                        const SizedBox(height: 12),
-                        GuestHomeLinkCard(
-                            icon: Icons.workspace_premium_outlined,
-                            title: 'About badges & milestones',
-                            subtitle:
-                                'See how to earn badges and reach milestones.',
-                            onTap: _showBadges),
-                        const SizedBox(height: 12),
-                        const WhyFlixieButton(),
-                        const SizedBox(height: 24),
-                      ],
-                    ))),
+                                onTrailer: _openTrailer,
+                                mediaBuilder: (items) => GuestCinemaList(
+                                    movies: items,
+                                    savedIds:
+                                        GuestWatchlistStore.instance.homeKeys,
+                                    onDetails: _openTitle,
+                                    onSave: _saveTitle,
+                                    onTrailer: _openTrailer)),
+                            const SizedBox(height: 28),
+                            const GuestDiaryTeaser(),
+                            const SizedBox(height: 28),
+                            const GuestFavouritesTeaser(),
+                            const SizedBox(height: 28),
+                            const GuestWatchTogetherTeaser(),
+                            const SizedBox(height: 28),
+                            FutureBuilder<Map<String, dynamic>>(
+                                future: _community,
+                                builder: (context, snapshot) =>
+                                    GuestCommunitiesSection(
+                                        loading: snapshot.connectionState ==
+                                            ConnectionState.waiting,
+                                        failed: snapshot.hasError,
+                                        onRetry: () => setState(() {
+                                              _community = _loadCommunity();
+                                            }),
+                                        communities: (snapshot
+                                                        .data?['communities']
+                                                    as List? ??
+                                                const [])
+                                            .whereType<Map>()
+                                            .where((group) =>
+                                                group['id'] is int &&
+                                                group['name'] is String)
+                                            .map((group) => (
+                                                  id: group['id'] as int,
+                                                  name: group['name'] as String
+                                                ))
+                                            .toList(),
+                                        onSelect: (community) => GuestAccess.require(
+                                            context,
+                                            title: 'Join ${community.name}',
+                                            message: context.l10n
+                                                .createAnAccountToJoinTheConversationAndShareYourFavourites,
+                                            path:
+                                                '/genre-communities/${community.id}',
+                                            intent: 'community'))),
+                            const SizedBox(height: 28),
+                            GuestHomeLinkCard(
+                                icon: Icons.article_outlined,
+                                title: 'Around Flixie',
+                                subtitle:
+                                    'Explore public ratings, reviews and lists',
+                                onTap: () => context.push('/around-flixie')),
+                            const SizedBox(height: 28),
+                            GuestSignupSection(
+                                onSignup: _signup,
+                                onSignin: () {
+                                  GuestAccess.beginGeneralSignup('home');
+                                  context.push('/auth/login');
+                                }),
+                            const SizedBox(height: 28),
+                            Text('A little more Flixie',
+                                style: Theme.of(context).textTheme.titleLarge),
+                            const SizedBox(height: 12),
+                            GuestHomeLinkCard(
+                                icon: Icons.sports_esports,
+                                title: 'Take a break with Pip’s games',
+                                subtitle: 'Play a quick game with Pip.',
+                                onTap: () => context.push('/play')),
+                            const SizedBox(height: 12),
+                            GuestHomeLinkCard(
+                                icon: Icons.workspace_premium_outlined,
+                                title: 'About badges & milestones',
+                                subtitle:
+                                    'See how to earn badges and reach milestones.',
+                                onTap: _showBadges),
+                            const SizedBox(height: 12),
+                            GuestHomeLinkCard(
+                                icon: Icons.explore_outlined,
+                                title: 'Take a look around',
+                                subtitle:
+                                    'A quick tour of what you can do on Flixie.',
+                                onTap: () => context.push('/why-flixie')),
+                            const SizedBox(height: 24),
+                          ],
+                        ))))),
       );
   void _showBadges() => showFlixiePromptSheet<void>(
         context: context,
@@ -297,7 +322,7 @@ class _GuestHomeScreenState extends State<GuestHomeScreen> {
     } else {
       GuestAccess.beginGeneralSignup('home');
     }
-    context.push('/auth/signup');
+    context.push('/auth/signup?entry=home');
   }
 
   Widget _searchButton() => Semantics(
@@ -429,7 +454,7 @@ class GuestWelcomeScreen extends StatelessWidget {
                                                               .beginGeneralSignup(
                                                                   'profile');
                                                           context.push(
-                                                              '/auth/signup');
+                                                              '/auth/signup?entry=profile');
                                                         },
                                                         style: FilledButton
                                                             .styleFrom(
@@ -459,98 +484,7 @@ class GuestWelcomeScreen extends StatelessWidget {
                                                   ]),
                                             ]))))))))),
       ]));
-  Widget _welcome(BuildContext context) => Scaffold(
-        backgroundColor: context.colors.background,
-        body: Stack(children: [
-          const Positioned.fill(child: CinemaLightBackground()),
-          SafeArea(
-              child: LayoutBuilder(
-            builder: (context, constraints) => SingleChildScrollView(
-                child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Center(
-                  child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 38, 28, 24),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                        minHeight: (constraints.maxHeight - 62)
-                            .clamp(0, double.infinity)),
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Align(
-                              alignment: Alignment.centerLeft,
-                              child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: CinemaWordmark(fontSize: 64))),
-                          const SizedBox(height: 100),
-                          Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text('Films are better\nwith your people.',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .headlineLarge
-                                        ?.copyWith(
-                                            fontSize: 35,
-                                            height: 1.1,
-                                            fontWeight: FontWeight.w700,
-                                            letterSpacing: -.8)),
-                                const SizedBox(height: 20),
-                                Text(
-                                    'See what friends love, find where it’s streaming, and plan your next watch together.',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyLarge
-                                        ?.copyWith(height: 1.55)),
-                                const SizedBox(height: 32),
-                                FilledButton(
-                                    onPressed: () {
-                                      GuestAccess.clear();
-                                      context.go('/');
-                                    },
-                                    style: FilledButton.styleFrom(
-                                        minimumSize: const Size(0, 55)),
-                                    child: const Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Flexible(
-                                              child: Text('Explore Flixie')),
-                                          SizedBox(width: 12),
-                                          Icon(Icons.arrow_forward_rounded,
-                                              size: 19)
-                                        ])),
-                                const SizedBox(height: 16),
-                                const WhyFlixieButton(),
-                                const SizedBox(height: 12),
-                                TextButton(
-                                    onPressed: () {
-                                      GuestAccess.beginGeneralSignup('home');
-                                      context.push('/auth/signup');
-                                    },
-                                    style: TextButton.styleFrom(
-                                        minimumSize: const Size(0, 53)),
-                                    child: const Text('Create account')),
-                                const SizedBox(height: 12),
-                                TextButton(
-                                    onPressed: () {
-                                      GuestAccess.clear();
-                                      context.push('/auth/login');
-                                    },
-                                    child: const Text(
-                                        'Already a member? Sign in')),
-                              ]),
-                        ]),
-                  ),
-                ),
-              )),
-            )),
-          )),
-        ]),
-      );
+  Widget _welcome(BuildContext context) => const DiscoveryWelcomeScreen();
 }
 
 class GuestHomeLoadingSkeleton extends StatelessWidget {
@@ -566,6 +500,6 @@ class GuestHomeLoadingSkeleton extends StatelessWidget {
         SizedBox(height: 28),
         Text('In cinemas now'),
         SizedBox(height: 14),
-        TrendingCarouselSkeleton(),
+        TrendingCarouselSkeleton(showDescription: true),
       ]);
 }

@@ -24,6 +24,10 @@ String? setupDestination(String value) {
       RegExp(r'^/flixie-lists/[a-zA-Z0-9-]+$').hasMatch(path)) {
     return uri.toString();
   }
+  if ((path == '/watchlist' || path == '/profile/diary') &&
+      uri.queryParameters['checkIn'] == 'log') {
+    return '$path?checkIn=log';
+  }
   if (path == '/watchlist') return '/watchlist';
   if (path == '/social') return '/social';
   if (path == '/search' && uri.queryParameters['focus'] == '1') {

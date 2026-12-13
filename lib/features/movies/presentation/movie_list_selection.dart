@@ -89,7 +89,7 @@ bool isRecentAddition(String? value) {
 String mediaCountLabel(int movieCount, int showCount) {
   final parts = <String>[];
   if (movieCount > 0) {
-    parts.add('$movieCount ${movieCount == 1 ? 'movie' : 'movies'}');
+    parts.add('$movieCount ${movieCount == 1 ? 'film' : 'films'}');
   }
   if (showCount > 0) {
     parts.add('$showCount ${showCount == 1 ? 'show' : 'shows'}');

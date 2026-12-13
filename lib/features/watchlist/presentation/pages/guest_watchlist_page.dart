@@ -55,7 +55,9 @@ class _GuestWatchlistPageState extends State<GuestWatchlistPage> {
     GuestAccess.action = 'guest-watchlist';
     GuestAccess.destination = '/guest-watchlist';
     GuestAccess.awaitingAccount = true;
-    context.go('/auth/$method');
+    context.go(method == 'signup'
+        ? '/auth/signup?entry=guest_watchlist'
+        : '/auth/login');
   }
 
   @override

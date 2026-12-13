@@ -207,6 +207,7 @@ class GroupRequestMemberStatus {
   final String? response;
   final String? watchedAt;
   final String? missedAt;
+  final String? watchEntryId;
   final int? rating;
   final bool? recommended;
   final String? reviewText;
@@ -221,6 +222,7 @@ class GroupRequestMemberStatus {
     this.watchedAt,
     this.missedAt,
     this.rating,
+    this.watchEntryId,
     this.recommended,
     this.reviewText,
     this.username,
@@ -239,6 +241,7 @@ class GroupRequestMemberStatus {
       watchedAt: json['watchedAt']?.toString(),
       missedAt: json['missedAt']?.toString(),
       rating: _intValue(json['rating']),
+      watchEntryId: json['watchEntryId'] as String?,
       recommended: _boolValue(json['recommended']),
       reviewText: json['reviewText']?.toString(),
       username: (responder?['username'] ?? json['username']) as String?,

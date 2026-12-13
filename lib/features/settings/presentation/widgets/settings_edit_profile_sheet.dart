@@ -336,7 +336,7 @@ class SettingsEditProfileSheetState extends State<SettingsEditProfileSheet> {
           ),
           Padding(
             padding: const EdgeInsets.only(top: 8, left: 12, right: 12),
-            child: Text('Used to find where you can watch movies and shows.',
+            child: Text('Used to find where you can watch films and shows.',
                 style: TextStyle(color: context.colors.light, fontSize: 12)),
           ),
         ]));

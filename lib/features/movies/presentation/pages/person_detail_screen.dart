@@ -1,3 +1,4 @@
+import '../widgets/person_detail/person_previously_watched.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -41,12 +42,14 @@ class PersonDetailScreen extends StatefulWidget {
 class _PersonDetailScreenState extends State<PersonDetailScreen> {
   late final AuthProvider _auth;
   late PersonDetailController _controller;
+  String? _historyRequestedFor;
   @override
   void initState() {
     super.initState();
     _auth = context.read<AuthProvider>();
     _auth.addListener(_syncViewer);
     _createController();
+    _syncViewer();
   }
 
   void _createController() {
@@ -64,14 +67,39 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
           parentContentType: widget.parentContentType);
     }
     unawaited(_controller.load().then((_) async {
-      if (!mounted || _auth.dbUser == null || _controller.person == null) return;
-      if (GuestAccess.takeAction('/people/${widget.personId}') == 'favorite' && !_controller.favorite) {
+      if (!mounted || _auth.dbUser == null || _controller.person == null) {
+        return;
+      }
+      if (GuestAccess.takeAction('/people/${widget.personId}') == 'favorite' &&
+          !_controller.favorite) {
         await togglePersonFavorite(context, _controller);
       }
     }));
   }
 
-  void _syncViewer() => _controller.selectViewer(_auth.dbUser);
+  void _syncViewer() {
+    final user = _auth.dbUser;
+    _controller.selectViewer(user);
+    if (user == null) {
+      _historyRequestedFor = null;
+      return;
+    }
+    if (user.watchedMovies != null && user.watchedShows != null) return;
+    if (_historyRequestedFor == user.id) return;
+    _historyRequestedFor = user.id;
+    unawaited(_hydrateHistory(user.id));
+  }
+
+  Future<void> _hydrateHistory(String viewerId) async {
+    try {
+      await _auth.ensureLibraryLoaded();
+      if (!mounted || _auth.dbUser?.id != viewerId) return;
+      _controller.selectViewer(_auth.dbUser);
+    } catch (_) {
+      // Optional personal context must not block the public person page.
+    }
+  }
+
   void _onChanged() {
     if (mounted) setState(() {});
   }
@@ -182,6 +210,16 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
                           PersonCreditStats(
                               credits: credits,
                               allCredits: _controller.allCredits),
+                        if (_controller.previouslyWatched.isNotEmpty) ...[
+                          const SizedBox(height: 24),
+                          PersonPreviouslyWatched(
+                              key: ValueKey(
+                                  'seen:${_controller.viewerId}:${widget.personId}'),
+                              personName: person.name,
+                              portraitPath: person.profileImgUrl,
+                              credits: _controller.previouslyWatched,
+                              onOpen: _openCredit),
+                        ],
                         const SizedBox(height: 24),
                         if (credits != null)
                           PersonKnownForSection(

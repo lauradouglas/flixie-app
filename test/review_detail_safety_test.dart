@@ -38,6 +38,8 @@ void main() {
       Map<String, dynamic>? sent;
       await http.runWithClient(() async {
         await open(tester, show: show);
+        await tester.tap(find.byTooltip('Review actions'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Report review'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Something else'));
@@ -61,12 +63,16 @@ void main() {
     var calls = 0;
     await http.runWithClient(() async {
       await open(tester);
+      await tester.tap(find.byTooltip('Review actions'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Block user'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(calls, 0);
       expect(find.byType(ReviewDetailSheet), findsOneWidget);
+      await tester.tap(find.byTooltip('Review actions'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Block user'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Block'));
@@ -105,6 +111,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await open(tester);
+    await tester.ensureVisible(find.byTooltip('Review actions'));
+    await tester.tap(find.byTooltip('Review actions'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Block user'));
     expect(find.text('Block user').hitTestable(), findsOneWidget);
     expect(tester.takeException(), isNull);

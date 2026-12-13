@@ -118,7 +118,7 @@ class SearchMediaTile extends StatelessWidget {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         FlixiePill.label(
-                          label: Text(isShow ? 'Show' : 'Movie'),
+                          label: Text(isShow ? 'Show' : 'Film'),
                         ),
                         if (year != null)
                           Text(

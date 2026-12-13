@@ -16,9 +16,14 @@ import 'package:flixie_app/core/utils/app_logger.dart';
 import 'package:flixie_app/core/utils/activity_feed_ranking.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/storage/movie_cache_service.dart';
+import '../models/title_video.dart';
+import 'title_video_service.dart';
 
 class MovieService {
   MovieService();
+
+  Future<List<TitleVideo>> getExtras(int id, String region) =>
+      const TitleVideoService().get(id, isShow: false, region: region);
 
   final _cache = MovieCacheService();
 

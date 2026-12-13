@@ -26,7 +26,7 @@ void main() {
           for (final label in [
             'Shared title',
             'Watch this with me',
-            media == 'MOVIE' ? 'View movie' : 'View show'
+            media == 'MOVIE' ? 'View film' : 'View show'
           ]) {
             final text = tester.widget<Text>(find.text(label));
             final foreground = text.style!.color!.computeLuminance();

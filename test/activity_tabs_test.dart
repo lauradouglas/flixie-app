@@ -28,8 +28,7 @@ void main() {
         child: MaterialApp(
             home: FriendsActivityScreen(communityService: service))));
     await tester.pumpAndSettle();
-    expect(
-        find.text('No friend activity in the last two weeks.'), findsOneWidget);
+    expect(find.text('No new friend activity yet.'), findsOneWidget);
     expect(find.text('Around Flixie'), findsOneWidget);
     await tester.tap(find.byTooltip('Around Flixie sharing'));
     await tester.pumpAndSettle();
@@ -41,7 +40,6 @@ void main() {
     expect(find.text('A friend with a longer name'), findsOneWidget);
     await tester.tap(find.text('Friends'));
     await tester.pumpAndSettle();
-    expect(
-        find.text('No friend activity in the last two weeks.'), findsOneWidget);
+    expect(find.text('No new friend activity yet.'), findsOneWidget);
   });
 }

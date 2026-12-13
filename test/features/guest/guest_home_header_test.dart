@@ -63,4 +63,58 @@ void main() {
     expect(films.any((film) => film.isShow), isFalse);
     expect(paths, ['/trending/movie/day']);
   });
+  testWidgets(
+      'guest Home scrolls past tall sections and header signin replaces stale intent',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    GuestAccess.clear();
+    addTearDown(GuestAccess.clear);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    useApiFixture(MockClient((r) async => http.Response(
+        jsonEncode(r.url.path == '/guest/home' ? {'communities': []} : []),
+        200)));
+    final router = GoRouter(routes: [
+      GoRoute(path: '/', builder: (_, __) => const GuestHomeScreen()),
+      GoRoute(
+          path: '/auth/login',
+          builder: (_, __) => const Scaffold(body: Text('Signin destination'))),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    final scroll = find.byKey(const PageStorageKey('guest-home-scroll'));
+    final position = tester
+        .state<ScrollableState>(find
+            .descendant(of: scroll, matching: find.byType(Scrollable))
+            .first)
+        .position;
+    for (var i = 0; i < 12; i++) {
+      final before = position.pixels;
+      await tester.drag(scroll, const Offset(0, -350));
+      await tester.pumpAndSettle();
+      expect(position.pixels, greaterThanOrEqualTo(before));
+    }
+    expect(position.pixels, greaterThan(1500));
+    expect(find.text('A little more Flixie').hitTestable(), findsOneWidget);
+    for (var i = 0; i < 18 && position.pixels > 0; i++) {
+      final before = position.pixels;
+      await tester.drag(scroll, const Offset(0, 450));
+      await tester.pumpAndSettle();
+      expect(position.pixels, lessThanOrEqualTo(before));
+    }
+    expect(position.pixels, 0);
+    GuestAccess.destination = '/flixie-lists/stale-christmas';
+    GuestAccess.action = 'curated-list';
+    GuestAccess.awaitingAccount = true;
+    await tester.tap(find.text('Sign in').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Signin destination'), findsOneWidget);
+    expect(GuestAccess.destination, '/');
+    expect(GuestAccess.action, 'home');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
 }

@@ -79,8 +79,9 @@ void main() {
         if (phase == 'group') {
           expect(find.text('Resolved group plan'), findsOneWidget);
         }
-        expect(find.byType(FlixieBackButton), findsOneWidget);
-        await tester.tap(find.byType(FlixieBackButton));
+        final exit = find.byTooltip(pushed ? 'Back' : 'Home');
+        expect(exit, findsOneWidget);
+        await tester.tap(exit);
         await tester.pumpAndSettle();
         expect(find.text(pushed ? 'Fixture chat' : 'Fixture Home'),
             findsOneWidget);

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/features/pip_games/presentation/widgets/game_audio_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -67,7 +68,7 @@ class PipGamesScreen extends StatelessWidget {
                             key: const ValueKey('arcade-pairs'),
                             title: 'Pip Pairs',
                             description:
-                                'Match the outfits. Find your favourites.',
+                                context.l10n.matchTheOutfitsFindYourFavourites,
                             asset: 'assets/images/pip_arcade/pairs-scene.png',
                             neon: const Color(0xFFB966FF),
                             onPlay: () => context.push('/play/pip-pairs')),

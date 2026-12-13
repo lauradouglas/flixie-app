@@ -68,6 +68,32 @@ class ComposerSubmit extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
+        if (controller.sendError != null)
+          Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Semantics(
+                  liveRegion: true,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                        color: context.colors.danger.withValues(alpha: .08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color:
+                                context.colors.danger.withValues(alpha: .4))),
+                    child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.info_outline,
+                              size: 20, color: context.colors.danger),
+                          const SizedBox(width: 10),
+                          Expanded(
+                              child: Text(controller.sendError!,
+                                  style: const TextStyle(
+                                      fontSize: 14, height: 1.5)))
+                        ]),
+                  ))),
         SizedBox(
           width: double.infinity,
           child: ElevatedButton(

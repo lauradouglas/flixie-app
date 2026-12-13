@@ -8,6 +8,8 @@ class ContinueWatchingShow {
     this.posterPath,
     this.backdropPath,
     this.lastWatchedEpisode,
+    this.quickProgress,
+    this.isCached = false,
   });
 
   final int showId;
@@ -18,6 +20,37 @@ class ContinueWatchingShow {
   final int totalEpisodes;
   final int completionPercent;
   final ContinueWatchingEpisode? lastWatchedEpisode;
+  final ContinueWatchingQuickProgress? quickProgress;
+  final bool isCached;
+
+  ContinueWatchingShow asCached() => ContinueWatchingShow(
+      showId: showId,
+      name: name,
+      watchedEpisodes: watchedEpisodes,
+      totalEpisodes: totalEpisodes,
+      completionPercent: completionPercent,
+      posterPath: posterPath,
+      backdropPath: backdropPath,
+      lastWatchedEpisode: lastWatchedEpisode,
+      quickProgress: quickProgress,
+      isCached: true);
+
+  Map<String, dynamic> toJson() => {
+        'showId': showId,
+        'name': name,
+        'posterPath': posterPath,
+        'backdropPath': backdropPath,
+        'watchedEpisodes': watchedEpisodes,
+        'totalEpisodes': totalEpisodes,
+        'completionPercent': completionPercent,
+        if (lastWatchedEpisode != null)
+          'lastWatchedEpisode': {
+            'seasonNumber': lastWatchedEpisode!.seasonNumber,
+            'episodeNumber': lastWatchedEpisode!.episodeNumber,
+            // Episode titles are unnecessary in a saved Home presentation copy.
+          },
+        if (quickProgress != null) 'quickProgress': quickProgress!.toJson(),
+      };
 
   factory ContinueWatchingShow.fromJson(Map<String, dynamic> json) {
     final episode = json['lastWatchedEpisode'];
@@ -32,7 +65,88 @@ class ContinueWatchingShow {
       lastWatchedEpisode: episode is Map<String, dynamic>
           ? ContinueWatchingEpisode.fromJson(episode)
           : null,
+      quickProgress:
+          ContinueWatchingQuickProgress.tryParse(json['quickProgress']),
     );
+  }
+}
+
+/// Sufficient for a fresh next-episode card; catch-up still needs the catalogue.
+class ContinueWatchingQuickProgress {
+  const ContinueWatchingQuickProgress(
+      {required this.episodeId,
+      required this.seasonNumber,
+      required this.episodeNumber,
+      required this.airDate,
+      required this.seasonWatchedEpisodes,
+      required this.seasonTotalEpisodes,
+      required this.supportsQuickActions});
+  final int episodeId, seasonNumber, episodeNumber;
+  final String airDate;
+  final int seasonWatchedEpisodes, seasonTotalEpisodes;
+  final bool supportsQuickActions;
+
+  bool released({DateTime? now}) {
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(airDate)) return false;
+    final parsed = DateTime.tryParse(airDate);
+    if (parsed == null ||
+        parsed.toIso8601String().substring(0, 10) != airDate) {
+      return false;
+    }
+    final today = now ?? DateTime.now();
+    return !DateTime(parsed.year, parsed.month, parsed.day)
+        .isAfter(DateTime(today.year, today.month, today.day));
+  }
+
+  Map<String, dynamic> toJson() => {
+        'nextEpisode': {
+          'id': episodeId,
+          'seasonNumber': seasonNumber,
+          'episodeNumber': episodeNumber,
+          'airDate': airDate
+        },
+        'seasonWatchedEpisodes': seasonWatchedEpisodes,
+        'seasonTotalEpisodes': seasonTotalEpisodes,
+        'capabilities': {
+          'undated': supportsQuickActions,
+          'conditionalUndo': supportsQuickActions
+        },
+      };
+
+  static ContinueWatchingQuickProgress? tryParse(Object? value) {
+    if (value is! Map) return null;
+    final episode = value['nextEpisode'], caps = value['capabilities'];
+    if (episode is! Map || caps is! Map) return null;
+    final id = episode['id'],
+        season = episode['seasonNumber'],
+        number = episode['episodeNumber'];
+    final watched = value['seasonWatchedEpisodes'],
+        total = value['seasonTotalEpisodes'];
+    final date = episode['airDate'];
+    if (id is! int ||
+        id <= 0 ||
+        season is! int ||
+        season <= 0 ||
+        number is! int ||
+        number <= 0 ||
+        watched is! int ||
+        total is! int ||
+        total <= 0 ||
+        watched < 0 ||
+        watched >= total ||
+        date is! String) {
+      return null;
+    }
+    final result = ContinueWatchingQuickProgress(
+        episodeId: id,
+        seasonNumber: season,
+        episodeNumber: number,
+        airDate: date,
+        seasonWatchedEpisodes: watched,
+        seasonTotalEpisodes: total,
+        supportsQuickActions:
+            caps['undated'] == true && caps['conditionalUndo'] == true);
+    return result.released() ? result : null;
   }
 }
 

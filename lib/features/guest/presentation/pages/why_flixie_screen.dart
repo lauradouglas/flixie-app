@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import '../guest_access.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -89,9 +90,9 @@ class _WhyFlixieScreenState extends State<WhyFlixieScreen> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          story?.description ??
+                          story?.localizedDescription(context) ??
                               (_finished
-                                  ? 'Explore at your own pace. Create an account when you’re ready to connect with friends, join communities and make movie night happen.'
+                                  ? 'Explore at your own pace. Create an account when you’re ready to connect with friends, join communities and make film night happen.'
                                   : 'See what friends love, find where it’s streaming, and plan your next watch together.'),
                           style:
                               theme.textTheme.bodyLarge?.copyWith(height: 1.55),
@@ -125,7 +126,7 @@ class _WhyFlixieScreenState extends State<WhyFlixieScreen> {
                           OutlinedButton(
                               onPressed: () {
                                 GuestAccess.beginGeneralSignup('home');
-                                context.push('/auth/signup');
+                                context.push('/auth/signup?entry=why_flixie');
                               },
                               child: const Text('Create account')),
                           TextButton(
@@ -214,7 +215,8 @@ class _Overview extends StatelessWidget {
             ]),
           ),
         Text(
-            'Plus Pick for Us, TV progress, favourite rankings and a little friendly competition with Pip.',
+            context.l10n
+                .plusPickForUsTVProgressFavouriteRankingsAndALittleFriendly,
             style: Theme.of(context).textTheme.bodyMedium),
       ]);
 }

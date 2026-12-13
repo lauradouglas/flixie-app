@@ -35,21 +35,22 @@ void main() {
         ),
       ))));
       await t.pumpAndSettle();
-      final watching = t.getRect(find.text('Movie watching · 2026'));
+      final watching = t.getRect(find.text('Film watching · 2026'));
       final ratings = t.getRect(find.text('Your ratings · All time'));
       if (width >= 700) {
         expect(ratings.left, greaterThan(watching.right));
       } else {
         expect(ratings.top, greaterThan(watching.bottom));
       }
-      await t.ensureVisible(find.text('– / 10 average · 0 movie ratings'));
-      await t.tap(find.text('– / 10 average · 0 movie ratings'));
+      await t.ensureVisible(find.text('– / 10 average · 0 film ratings'));
+      await t.tap(find.text('– / 10 average · 0 film ratings'));
       expect(opened, isTrue);
       expect(t.takeException(), isNull);
     }
   });
 
-  testWidgets('tablet taste places totals below identity and activity still opens',
+  testWidgets(
+      'tablet taste places totals below identity and activity still opens',
       (t) async {
     t.view.physicalSize = const Size(1194, 834);
     t.view.devicePixelRatio = 1;

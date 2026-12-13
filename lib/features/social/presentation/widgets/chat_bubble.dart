@@ -458,7 +458,7 @@ class ChatBubble extends StatelessWidget {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 4,
             children: [
-              Text(payload.isShow ? 'View show' : 'View movie',
+              Text(payload.isShow ? 'View show' : 'View film',
                   style: TextStyle(
                       color: secondary,
                       fontSize: 14,
@@ -510,7 +510,7 @@ class ChatBubble extends StatelessWidget {
   String _labelForLink(String rawLink) {
     if (rawLink.startsWith('flixie://movies/') ||
         rawLink.startsWith('flixie:///movies/')) {
-      return 'Open movie in Flixie';
+      return 'Open film in Flixie';
     }
     if (rawLink.startsWith('flixie://shows/') ||
         rawLink.startsWith('flixie:///shows/')) {

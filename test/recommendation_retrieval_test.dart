@@ -24,11 +24,120 @@ void main() {
     ApiClient.useClientForTesting(null);
   });
 
+  test('mixed recommendations and feedback preserve film/show identity',
+      () async {
+    final writes = <String>[];
+    ApiClient.useClientForTesting(MockClient((request) async {
+      if (request.method == 'GET') {
+        expect(request.url.queryParameters['includeShows'], 'true');
+        return response([
+          {...movie(1429), 'mediaType': 'movie'},
+          {'id': 1429, 'name': 'Attack on Titan', 'mediaType': 'show'}
+        ]);
+      }
+      writes.add('${request.method} ${request.url.path}');
+      return http.Response('', 204);
+    }));
+    final result = await RecommendationService.getUserRecommendations('viewer');
+    expect(result.map((item) => item.homeKey), [1429, -1429]);
+    await RecommendationService.markMovieNotInterested('viewer', 1429,
+        isShow: true);
+    await RecommendationService.removeMovieNotInterested('viewer', 1429,
+        isShow: true);
+    await RecommendationService.markMovieNotInterested('viewer', 1429);
+    expect(writes, [
+      'POST /users/viewer/shows/1429/not-interested',
+      'DELETE /users/viewer/shows/1429/not-interested',
+      'POST /users/viewer/movies/1429/not-interested'
+    ]);
+  });
+
+  test('film seed ordering cannot promote a show with the same ID', () async {
+    await seedLegacyTaste('viewer', [const SetupTitle(91999, 'Alien', null)]);
+    final seedRead = Completer<void>();
+    ApiClient.useClientForTesting(MockClient((request) async {
+      if (request.url.path == '/movies/91999/recommendations') {
+        if (!seedRead.isCompleted) seedRead.complete();
+        return response([movie(2)]);
+      }
+      await seedRead.future;
+      await Future<void>.delayed(Duration.zero);
+      return response([
+        {'id': 2, 'name': 'One Piece', 'mediaType': 'show'},
+        movie(1),
+        movie(2)
+      ]);
+    }));
+    await RecommendationService.getUserRecommendations('viewer');
+    final result = await RecommendationService.getUserRecommendations('viewer');
+    expect(result.map((item) => item.homeKey), [2, -2, 1]);
+  });
+
+  test(
+      'ready feed does not wait for optional seed ordering or reshuffle afterward',
+      () async {
+    await seedLegacyTaste('viewer', [const SetupTitle(91005, 'Alien', null)]);
+    final seed = Completer<http.Response>();
+    final started = Completer<void>();
+    ApiClient.useClientForTesting(MockClient((request) async {
+      if (request.url.path == '/users/viewer/recommendations') {
+        return response([movie(1), movie(2)]);
+      }
+      if (!started.isCompleted) started.complete();
+      return seed.future;
+    }));
+    final result = await RecommendationService.getUserRecommendations('viewer')
+        .timeout(const Duration(seconds: 1));
+    await started.future;
+    expect(result.map((movie) => movie.id), [1, 2]);
+    seed.complete(response([movie(2), movie(99)]));
+    await Future<void>.delayed(Duration.zero);
+    expect(result.map((movie) => movie.id), [1, 2]);
+    final next = await RecommendationService.getUserRecommendations('viewer');
+    expect(next.map((movie) => movie.id), [2, 1]);
+  });
+
+  test(
+      'a settled feed load reauthorises removed-friend context rather than returning TTL data',
+      () async {
+    var currentFriend = true;
+    var calls = 0;
+    ApiClient.useClientForTesting(MockClient((request) async {
+      calls++;
+      return response([
+        {
+          ...movie(348),
+          'friendEndorsements': currentFriend
+              ? [
+                  {
+                    'userId': 'casey',
+                    'username': 'Casey',
+                    'action': 'recommendation',
+                    'profileBadges': ['FOUNDER']
+                  }
+                ]
+              : []
+        }
+      ]);
+    }));
+    expect(
+        (await RecommendationService.getUserRecommendations('viewer'))
+            .single
+            .friendEndorsements,
+        isNotEmpty);
+    currentFriend = false;
+    expect(
+        (await RecommendationService.getUserRecommendations('viewer'))
+            .single
+            .friendEndorsements,
+        isEmpty);
+    expect(calls, 2);
+  });
+
   test(
       'feed and seed calls overlap, preserve exclusions, and refresh reuses seed ordering',
       () async {
-    await SetupTasteStore.save(
-        'viewer', [const SetupTitle(91001, 'Alien', null)]);
+    await seedLegacyTaste('viewer', [const SetupTitle(91001, 'Alien', null)]);
     final feedGate = Completer<void>();
     final seedStarted = Completer<void>();
     int feeds = 0, seeds = 0;
@@ -36,8 +145,11 @@ void main() {
       if (request.url.path == '/users/viewer/recommendations') {
         feeds++;
         if (feeds > 1) {
-          expect(request.url.queryParameters,
-              {'refresh': 'true', 'refreshProfile': 'false'});
+          expect(request.url.queryParameters, {
+            'includeShows': 'true',
+            'refresh': 'true',
+            'refreshProfile': 'false'
+          });
         }
         await feedGate.future;
         return response([movie(1), movie(2)]);
@@ -63,8 +175,7 @@ void main() {
 
   test('changed onboarding choices invalidate ordering on the next refresh',
       () async {
-    await SetupTasteStore.save(
-        'viewer', [const SetupTitle(91002, 'Alien', null)]);
+    await seedLegacyTaste('viewer', [const SetupTitle(91002, 'Alien', null)]);
     final seedPaths = <String>[];
     ApiClient.useClientForTesting(MockClient((request) async {
       if (request.url.path.startsWith('/users/')) {
@@ -73,11 +184,17 @@ void main() {
       seedPaths.add(request.url.path);
       return response([movie(request.url.path.contains('91002') ? 2 : 1)]);
     }));
+    // A ready feed may precede optional seed lookups. Once warmed, ordering is
+    // reused; changing the setup choices must replace that warmed ordering.
+    await RecommendationService.getUserRecommendations('viewer');
+    await Future<void>.delayed(Duration.zero);
     expect(
         (await RecommendationService.getUserRecommendations('viewer')).first.id,
         2);
-    await SetupTasteStore.save(
+    await seedLegacyTaste(
         'viewer', [const SetupTitle(91003, 'Spider-Man', null)]);
+    await RecommendationService.getUserRecommendations('viewer', refresh: true);
+    await Future<void>.delayed(Duration.zero);
     expect(
         (await RecommendationService.getUserRecommendations('viewer',
                 refresh: true))
@@ -112,15 +229,14 @@ void main() {
         (await RecommendationService.getUserRecommendations('viewer'))
             .single
             .id,
-        2);
-    expect(calls, 2);
+        3);
+    expect(calls, 3); // Each settled load re-authorises social evidence.
   });
 
   test(
       'failed feed calculation is retryable and optional seed failure retains server results',
       () async {
-    await SetupTasteStore.save(
-        'viewer', [const SetupTitle(91004, 'Alien', null)]);
+    await seedLegacyTaste('viewer', [const SetupTitle(91004, 'Alien', null)]);
     var calls = 0;
     ApiClient.useClientForTesting(MockClient((request) async {
       if (request.url.path.startsWith('/movies/')) {
@@ -177,8 +293,8 @@ void main() {
     ApiClient.useClientForTesting(MockClient((request) async {
       final refresh = request.url.queryParameters['refresh'] == 'true';
       refreshes.add(refresh);
-      // Model the server cache: without refresh the watched film remains cached.
-      return response([movie(watched && refresh ? 2 : 1)]);
+      // The server now calculates current eligibility on every feed fetch.
+      return response([movie(watched ? 2 : 1)]);
     }));
     expect(
         (await RecommendationService.getUserRecommendations('viewer'))
@@ -197,6 +313,13 @@ void main() {
             .single
             .id,
         2);
-    expect(refreshes, [false, true]);
+    expect(refreshes, [false, true, false]);
   });
+}
+
+// Existing device taste survives the removal of the old wizard's writer.
+Future<void> seedLegacyTaste(String userId, List<SetupTitle> titles) async {
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString(SetupTasteStore.key(userId),
+      jsonEncode(titles.map((title) => title.toJson()).toList()));
 }

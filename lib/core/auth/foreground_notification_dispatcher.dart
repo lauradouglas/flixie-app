@@ -13,6 +13,8 @@ void dispatchForegroundNotification(
   required void Function(ForegroundWatchPlanNotice) showBanner,
 }) {
   final data = message.data;
+  // A return prompt has no purpose while the member is already here.
+  if (data['type'] == 'RETURN_PROMPT') return;
   if (currentUserId == null ||
       (data['recipientId'] != null && data['recipientId'] != currentUserId) ||
       data['actorId'] == currentUserId ||

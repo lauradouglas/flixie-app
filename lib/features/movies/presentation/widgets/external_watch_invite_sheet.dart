@@ -44,7 +44,7 @@ class _ExternalWatchInviteContentState
       final url = await ExternalWatchInviteService.shareUrl(widget.invite.id);
       if (!mounted) return;
       final text =
-          'We watched ${widget.movieTitle} together. What did you think? Add your take to our movie night on Flixie.\n\n$url\n\nIf you need to install Flixie, open this link again afterwards. This invite is just for you.';
+          'We watched ${widget.movieTitle} together. What did you think? Add your take to our film night on Flixie.\n\n$url\n\nIf you need to install Flixie, open this link again afterwards. This invite is just for you.';
       if (copy) {
         await Clipboard.setData(ClipboardData(text: text));
         if (mounted) {

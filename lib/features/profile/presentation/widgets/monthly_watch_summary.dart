@@ -12,7 +12,7 @@ class MonthlyWatchSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (movies > 0 || episodes > 0) {
-      return Text('$movies movie watches · $episodes episodes');
+      return Text('$movies film watches · $episodes episodes');
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Your next watch starts here.',

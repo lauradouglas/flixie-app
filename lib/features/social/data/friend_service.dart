@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/recommendations/models/endorsement_changes.dart';
 import 'package:flixie_app/models/friend.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
@@ -24,6 +25,7 @@ class FriendService {
     // friendship edge. This removes the friendship; it does not block either
     // person or prevent a future friend request.
     await ApiClient.delete('/friends/$userId/friend/$friendId');
+    EndorsementChanges.instance.friendshipChanged(userId);
   }
 
   static Future<void> sendFriendRequest(Map<String, dynamic> body) async {

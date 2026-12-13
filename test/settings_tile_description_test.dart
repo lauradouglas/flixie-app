@@ -12,7 +12,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     var toggled = false;
     const description =
-        'Hide other people’s movie scores until you’ve rated the movie. TV ratings stay visible.';
+        'Hide other people’s film scores until you’ve rated the film. TV ratings stay visible.';
     await tester.pumpWidget(MaterialApp(
         theme: AppTheme.lightTheme,
         builder: (context, child) => MediaQuery(
@@ -22,7 +22,7 @@ void main() {
         home: Scaffold(
             body: SettingsTile(
                 icon: Icons.visibility_off_outlined,
-                label: 'Rate movies first',
+                label: 'Rate films first',
                 description: description,
                 onTap: () => toggled = true,
                 trailing: Switch.adaptive(

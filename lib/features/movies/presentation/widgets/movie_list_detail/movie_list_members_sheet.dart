@@ -10,10 +10,12 @@ class MovieListMembersSheet extends StatelessWidget {
       required this.membership,
       required this.onAdd,
       required this.onRemove,
+      required this.onOpenProfile,
       required this.onLeave});
   final MovieListMembership membership;
   final VoidCallback onAdd;
   final ValueChanged<MovieListMember> onRemove;
+  final ValueChanged<MovieListMember> onOpenProfile;
   final VoidCallback onLeave;
   @override
   Widget build(BuildContext sheetContext) {
@@ -49,6 +51,7 @@ class MovieListMembersSheet extends StatelessWidget {
             const SizedBox(height: 8),
             ...membership.members.map(
               (member) => ListTile(
+                onTap: member.id.isEmpty ? null : () => onOpenProfile(member),
                 contentPadding: EdgeInsets.zero,
                 leading: ProfileAvatarView(
                   avatar: member.avatar,

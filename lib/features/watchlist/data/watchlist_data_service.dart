@@ -11,10 +11,21 @@ import 'package:flixie_app/models/show.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/models/watched_movie.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
+import '../models/watchlist_snapshot.dart';
 
 /// API access used by Watchlist loading. Inject a fake for controller tests.
 class WatchlistDataService {
   const WatchlistDataService();
+  static int _savedTitlesRead = 0;
+
+  Future<WatchlistSnapshot> getSavedTitles(String owner) async =>
+      WatchlistSnapshot.fromJson(
+          await ApiClient.get(
+              '/users/${Uri.encodeComponent(owner)}/watchlists?includeDetails=true',
+              // The controller joins concurrent opens. A superseding read after
+              // an edit must not join the transport's older in-flight GET.
+              requestScope: 'watchlist:${++_savedTitlesRead}'),
+          owner);
 
   Future<Set<int>> getNewlyAvailableMovies(String date) async {
     final response = await ApiClient.get(

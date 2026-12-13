@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/auth/firebase_environment.dart';
 import 'package:flixie_app/core/navigation/current_route.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
@@ -86,7 +87,9 @@ void main() {
                 userId: 'fixture-${entry.key}-$coldStart',
                 databaseUserId: 'viewer',
                 navigatorKey: key),
-            throwsA(isA<FirebaseException>()));
+            FirebaseEnvironment.useEmulators
+                ? completes
+                : throwsA(isA<FirebaseException>()));
         PushNotificationService.attachRouter(router);
         if (!coldStart) {
           showDialog<void>(

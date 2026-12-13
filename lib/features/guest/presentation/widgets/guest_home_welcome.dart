@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 
 /// Discovery comes before the optional account invitation.
@@ -19,6 +20,9 @@ class GuestHomeWelcome extends StatelessWidget {
                 const SizedBox(height: 8),
                 const Text(
                     'Find films and shows. Save your next watch.\nNo account needed.'),
+                TextButton(
+                    onPressed: () => context.push('/welcome'),
+                    child: const Text('Explore what you can do')),
               ])),
           const SizedBox(width: 8),
           Image.asset('assets/icon/community_pips/pip-flixie-hoodie.png',

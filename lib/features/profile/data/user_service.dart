@@ -709,6 +709,26 @@ class UserService {
     return movies;
   }
 
+  /// Older servers expose readable list contents separately from editor metadata.
+  /// The existing contents endpoint remains authoritative; this grants no actions.
+  static Future<MovieListMembership> getReadableMovieListSummary(
+      String ownerId, String listId) async {
+    final data = await _withMovieListsBasePath(
+        ownerId, (basePath) => ApiClient.get('$basePath/$listId/items'));
+    final summary = data is Map<String, dynamic> ? data['list'] : null;
+    if (summary is! Map<String, dynamic> ||
+        summary['id']?.toString() != listId ||
+        !const ['PUBLIC', 'FRIENDS'].contains(summary['visibility'])) {
+      throw const ApiException(statusCode: 404, message: 'List not available');
+    }
+    return MovieListMembership(
+        id: listId,
+        name: summary['name']?.toString() ?? 'List',
+        ownerId: ownerId,
+        scope: summary['scope']?.toString() ?? 'PERSONAL',
+        visibility: summary['visibility'] as String);
+  }
+
   static Future<MovieListMovie> addMovieToList(
     String userId,
     String listId,
@@ -953,6 +973,23 @@ class UserService {
         .toList()
       ..sort((a, b) => (b.watchedAt ?? '').compareTo(a.watchedAt ?? ''));
     return watches;
+  }
+
+  static Future<MovieWatchEntry?> getLatestDiaryEntry(String userId) async {
+    final data =
+        await ApiClient.get('/users/$userId/movie/watches?preview=latest');
+    // Older compatible APIs can ignore the optional preview. Select safely
+    // from that response too, without inventing a viewing date for an import.
+    final entries = (data as List<dynamic>)
+        .whereType<Map<String, dynamic>>()
+        .map(MovieWatchEntry.fromJson)
+        .where((entry) => entry.userId == userId && !entry.removed)
+        .toList()
+      ..sort((a, b) {
+        final order = (b.createdAt ?? '').compareTo(a.createdAt ?? '');
+        return order == 0 ? b.id.compareTo(a.id) : order;
+      });
+    return entries.firstOrNull;
   }
 
   static Future<List<MovieWatchEntry>> getMovieWatchHistory(

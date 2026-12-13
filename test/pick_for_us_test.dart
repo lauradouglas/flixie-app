@@ -1,3 +1,4 @@
+import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,8 @@ import 'package:flixie_app/models/group.dart';
 import 'package:flixie_app/models/movie_short.dart';
 
 class FakePickService extends PickForUsService {
+  @override
+  Future<List<WatchProvider>> providers(String id) async => [];
   String? venue, friendId, watching;
   bool? openToRent, allowRewatches;
   String? request;
@@ -29,14 +32,17 @@ class FakePickService extends PickForUsService {
   Future<PickForUsResponse> pick(
       {String? friendId,
       String? groupId,
+      String? originalLanguage,
+      List<String> originalLanguages = const [],
       String request = '',
       bool allowRewatches = false,
       Set<String> avoid = const {},
       Set<int> excludeMovieIds = const {},
       List<int> genreIds = const [],
+      String genreMatch = 'all',
       bool includePossible = true,
       bool includeUnknownContent = false,
-      required int maxMinutes,
+      required int? maxMinutes,
       required String mood,
       required String venue,
       required String watching,
@@ -100,16 +106,13 @@ void main() {
             child: child!),
         home: PickForUsScreen(userId: 'me', service: service)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Next · Your evening'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     if (!solo) {
-      await scroll(tester, find.text('With a friend'), 180);
-      await tester.tap(find.text('With a friend'));
+      await scroll(tester, find.text('Friend'), 180);
+      await tester.tap(find.text('Friend'));
       await tester.pumpAndSettle();
     }
-    await scroll(tester, find.text('Refine your picks'), 200);
-    await tester.tap(find.text('Refine your picks'));
-    await tester.pumpAndSettle();
   }
 
   testWidgets(
@@ -117,11 +120,11 @@ void main() {
       (tester) async {
     final service = FakePickService();
     await show(tester, service, const Size(390, 844), 1);
-    await scroll(tester, find.text('Alex'), -200);
+    await scroll(tester, find.text('Alex'), 200);
     await tester.ensureVisible(
         find.ancestor(of: find.text('Alex'), matching: find.byType(ListTile)));
     await tester.pumpAndSettle();
-    await scroll(tester, find.text('Alex'), -200);
+    await scroll(tester, find.text('Alex'), 200);
     await tester.tap(find.text('Alex'));
     await scroll(tester, find.text('Cinema'), 150);
     await tester.tap(find.text('Cinema'));
@@ -130,16 +133,16 @@ void main() {
       await expectLater(find.byType(Scaffold).first,
           matchesGoldenFile('../.impeccable/review/pick-controls.png'));
     }
-    await scroll(tester, find.text('Find our picks'), 250);
+    await scroll(tester, find.text('Find our film'), 250);
     await tester.ensureVisible(find.ancestor(
-        of: find.text('Find our picks'),
+        of: find.text('Find our film'),
         matching: find.byWidgetPredicate((w) => w is FilledButton)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Find our picks'));
+    await tester.tap(find.text('Find our film'));
     await tester.pumpAndSettle();
     expect(service.venue, 'cinema');
     expect(service.friendId, 'friend');
-    expect(service.minutes, 120);
+    expect(service.minutes, isNull);
     expect(find.text('A movie for the whole group'), findsOneWidget);
     if (const bool.fromEnvironment('PICK_VISUAL_REVIEW')) {
       await expectLater(find.byType(Scaffold).first,
@@ -156,13 +159,13 @@ void main() {
       (tester) async {
     final service = FakePickService();
     await show(tester, service, const Size(1024, 1366), 1);
-    await scroll(tester, find.text('Alex'), -200);
+    await scroll(tester, find.text('Alex'), 200);
     await tester.tap(find.text('Alex'));
-    await scroll(tester, find.text('Open to renting'), 200);
-    await tester.tap(find.text('Open to renting'));
+    await scroll(tester, find.text('Include paid rentals'), 200);
+    await tester.tap(find.text('Include paid rentals'));
     await tester.pumpAndSettle();
-    await scroll(tester, find.text('Find our picks'), 200);
-    await tester.tap(find.text('Find our picks'));
+    await scroll(tester, find.text('Find our film'), 200);
+    await tester.tap(find.text('Find our film'));
     await tester.pumpAndSettle();
     expect(service.openToRent, isTrue);
     expect(service.watching, 'together');
@@ -172,9 +175,9 @@ void main() {
     await scroll(tester, find.text('Separately'), -200);
     await tester.tap(find.text('Separately'));
     await tester.pumpAndSettle();
-    expect(find.text('Open to renting'), findsNothing);
-    await scroll(tester, find.text('Find our picks'), 200);
-    await tester.tap(find.text('Find our picks'));
+    expect(find.text('Include paid rentals'), findsNothing);
+    await scroll(tester, find.text('Find our film'), 200);
+    await tester.tap(find.text('Find our film'));
     await tester.pumpAndSettle();
     expect(service.openToRent, isFalse);
     expect(service.watching, 'separately');
@@ -186,19 +189,33 @@ void main() {
     expect(find.text('Just me'), findsOneWidget);
     expect(find.text('Together or separately?'), findsNothing);
     expect(find.byType(TextField), findsNothing);
-    await scroll(tester, find.text('Rom com'), 200);
-    await tester.tap(find.text('Rom com'));
-    await scroll(tester, find.text('Include rewatches'), 200);
-    await tester.tap(find.text('Include rewatches'));
-    await scroll(tester, find.text('Find my picks'), 200);
-    await tester.ensureVisible(find.text('Find my picks'));
-    await tester.tap(find.text('Find my picks'));
+    await scroll(tester, find.textContaining('Any mood ·'), -200);
+    await tester.tap(find.textContaining('Any mood ·'));
+    await tester.pumpAndSettle();
+    await scroll(tester, find.text('Genre'), 200);
+    await tester.tap(find.text('Genre'));
+    await tester.pumpAndSettle();
+    await scroll(tester, find.text('Try a romantic comedy'), 200);
+    await tester.tap(find.text('Try a romantic comedy'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Apply 2 genres'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await scroll(tester, find.text('2 hours'), -200);
+    await tester.tap(find.text('2 hours'));
+    await scroll(tester, find.text('Include films I’ve seen'), 200);
+    await tester.tap(find.text('Include films I’ve seen'));
+    await scroll(tester, find.text('Find my film'), 200);
+    await tester.ensureVisible(find.text('Find my film'));
+    await tester.tap(find.text('Find my film'));
     await tester.pumpAndSettle();
     expect(service.friendId, isNull);
     expect(service.request, '');
     expect(service.allowRewatches, isTrue);
+    expect(service.minutes, 120);
     expect(service.watching, 'together');
-    expect(find.text('View movie'), findsOneWidget);
+    expect(find.text('View film'), findsOneWidget);
     expect(find.text('Make a Watch Plan'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -217,18 +234,18 @@ void main() {
             matchesGoldenFile(
                 '../.impeccable/review/pick-${size.width.toInt()}.png'));
       }
-      await scroll(tester, find.text('Alex'), -200);
+      await scroll(tester, find.text('Alex'), 200);
       await tester.ensureVisible(find.ancestor(
           of: find.text('Alex'), matching: find.byType(ListTile)));
       await tester.pumpAndSettle();
-      await scroll(tester, find.text('Alex'), -200);
+      await scroll(tester, find.text('Alex'), 200);
       await tester.tap(find.text('Alex'));
-      await scroll(tester, find.text('Find our picks'), 200);
+      await scroll(tester, find.text('Find our film'), 200);
       await tester.ensureVisible(find.ancestor(
-          of: find.text('Find our picks'),
+          of: find.text('Find our film'),
           matching: find.byWidgetPredicate((w) => w is FilledButton)));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Find our picks'));
+      await tester.tap(find.text('Find our film'));
       await tester.pumpAndSettle();
       await scroll(tester, find.text('Make a Watch Plan'), 200);
       expect(tester.takeException(), isNull);
@@ -241,14 +258,14 @@ void main() {
     await tester.ensureVisible(
         find.ancestor(of: find.text('Alex'), matching: find.byType(ListTile)));
     await tester.pumpAndSettle();
-    await scroll(tester, find.text('Alex'), -200);
+    await scroll(tester, find.text('Alex'), 200);
     await tester.tap(find.text('Alex'));
-    await scroll(tester, find.text('Find our picks'), 250);
+    await scroll(tester, find.text('Find our film'), 250);
     await tester.ensureVisible(find.ancestor(
-        of: find.text('Find our picks'),
+        of: find.text('Find our film'),
         matching: find.byWidgetPredicate((w) => w is FilledButton)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Find our picks'));
+    await tester.tap(find.text('Find our film'));
     await tester.pumpAndSettle();
     expect(
         find.text(
@@ -256,11 +273,11 @@ void main() {
         findsOneWidget);
     service.fail = false;
     await tester.ensureVisible(find.ancestor(
-        of: find.text('Find our picks'),
+        of: find.text('Find our film'),
         matching: find.byWidgetPredicate((w) => w is FilledButton)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Find our picks'));
+    await tester.tap(find.text('Find our film'));
     await tester.pumpAndSettle();
-    expect(find.text('Your picks'), findsOneWidget);
+    expect(find.text('Your pick together'), findsOneWidget);
   });
 }

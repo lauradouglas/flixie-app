@@ -46,7 +46,7 @@ const destinationScreens = <String, Widget>{
   'show': ShowDetailScreen(showId: '202'),
   'person': PersonDetailScreen(personId: '303'),
   'shared list':
-      MovieListDetailScreen(listId: 'fixture-list', listName: 'Movie night'),
+      MovieListDetailScreen(listId: 'fixture-list', listName: 'Film night'),
 };
 
 void main() {

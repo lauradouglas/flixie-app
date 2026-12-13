@@ -120,7 +120,7 @@ void searchJourneys(
     }));
     final router = await openSearch($, analytics: analytics);
     for (final entry in [
-      ('Movies', 'Alien', 'movie', '/movies/348'),
+      ('Films', 'Alien', 'movie', '/movies/348'),
       ('Shows', 'Alien: Earth', 'show', '/shows/157239'),
       ('People', 'Casey Runtime', 'person', '/people/990000001')
     ]) {
@@ -137,7 +137,7 @@ void searchJourneys(
       final taps =
           backend.events.where((e) => e.$1 == 'search_result_opened').toList();
       expect(taps.last.$2, {
-        'search_mode': entry.$1.toLowerCase(),
+        'search_mode': entry.$3 == 'movie' ? 'movies' : entry.$1.toLowerCase(),
         'result_type': entry.$3,
         'position': 1
       });

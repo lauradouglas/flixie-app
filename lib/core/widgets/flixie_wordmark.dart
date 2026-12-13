@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/core/widgets/startup_wordmark.dart';
 
 class FlixieWordmark extends StatelessWidget {
   const FlixieWordmark({
@@ -20,34 +20,21 @@ class FlixieWordmark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (foregroundColor == null &&
-        Theme.of(context).brightness == Brightness.light) {
-      return Image.asset('assets/icon/flixie_text_black.png',
-          width: fontSize * 2.8,
-          height: fontSize * 1.05,
-          fit: BoxFit.contain,
-          semanticLabel: 'Flixie');
-    }
-    final legacyWordmarkFont = switch (Theme.of(context).platform) {
-      TargetPlatform.iOS || TargetPlatform.macOS => '.SF Pro Display',
-      _ => 'Roboto',
-    };
-    return Text.rich(
-      flixieWordmarkSpan(
-        fontSize: fontSize,
-        fontWeight: fontWeight,
-        letterSpacing: letterSpacing,
-        fontFamily: legacyWordmarkFont,
-        foregroundColor: foregroundColor ??
-            (Theme.of(context).brightness == Brightness.light
-                ? const Color(0xFF29272D)
-                : Colors.white),
-      ),
-      textAlign: textAlign,
+    // All colour variants use the approved lettering and optical ie position.
+    // A foreground override selects the artwork for its surrounding surface.
+    final foreground = foregroundColor;
+    return StartupWordmark(
+      width: fontSize * 2.8,
+      brightness: foreground == null
+          ? null
+          : foreground.computeLuminance() > .5
+              ? Brightness.dark
+              : Brightness.light,
     );
   }
 }
 
+/// Keeps inline branding together with the same lettering as standalone logos.
 TextSpan flixieWordmarkSpan({
   double fontSize = 24,
   FontWeight fontWeight = FontWeight.w800,
@@ -55,25 +42,15 @@ TextSpan flixieWordmarkSpan({
   String? fontFamily,
   Color foregroundColor = Colors.white,
 }) {
-  final base = TextStyle(fontFamily: fontFamily, height: 1);
   return TextSpan(
     children: [
-      TextSpan(
-        text: 'flix',
-        style: base.copyWith(
-          color: foregroundColor,
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: FlixieWordmark(
           fontSize: fontSize,
           fontWeight: fontWeight,
           letterSpacing: letterSpacing,
-        ),
-      ),
-      TextSpan(
-        text: 'ie',
-        style: base.copyWith(
-          color: FlixieColors.primary,
-          fontSize: fontSize,
-          fontWeight: fontWeight,
-          letterSpacing: letterSpacing,
+          foregroundColor: foregroundColor,
         ),
       ),
     ],

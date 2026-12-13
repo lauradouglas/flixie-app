@@ -16,6 +16,7 @@ class WatchHistoryCard extends StatelessWidget {
     this.onLogAgain,
     this.onEditEntry,
     this.onWriteReview,
+    this.onCompare,
   });
 
   final String title;
@@ -28,11 +29,14 @@ class WatchHistoryCard extends StatelessWidget {
   final VoidCallback? onLogAgain;
   final VoidCallback? onEditEntry;
   final VoidCallback? onWriteReview;
+  final VoidCallback? onCompare;
 
   @override
   Widget build(BuildContext context) {
     final posterUrl = posterPath != null
-        ? (posterPath!.startsWith('http') ? posterPath : 'https://image.tmdb.org/t/p/w500$posterPath')
+        ? (posterPath!.startsWith('http')
+            ? posterPath
+            : 'https://image.tmdb.org/t/p/w500$posterPath')
         : null;
 
     return GestureDetector(
@@ -71,13 +75,21 @@ class WatchHistoryCard extends StatelessWidget {
                           if (value == 'log') onLogAgain?.call();
                           if (value == 'edit') onEditEntry?.call();
                           if (value == 'review') onWriteReview?.call();
+                          if (value == 'compare') onCompare?.call();
                         },
                         itemBuilder: (_) => [
-                          if (onLogAgain == null) const PopupMenuItem(value: 'open', child: Text('View show details')),
-                          if (onLogAgain != null) const PopupMenuItem(
-                            value: 'log',
-                            child: Text('Log another watch'),
-                          ),
+                          if (onCompare != null)
+                            const PopupMenuItem(
+                                value: 'compare', child: Text('Then & now')),
+                          if (onLogAgain == null)
+                            const PopupMenuItem(
+                                value: 'open',
+                                child: Text('View show details')),
+                          if (onLogAgain != null)
+                            const PopupMenuItem(
+                              value: 'log',
+                              child: Text('Log another watch'),
+                            ),
                           if (onEditEntry != null)
                             const PopupMenuItem(
                               value: 'edit',

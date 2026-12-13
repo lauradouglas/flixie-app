@@ -16,14 +16,14 @@ void main() {
   testWidgets('portrait plan preserves contextual and creation actions',
       (tester) async {
     var opens = 0, creates = 0;
-    final state = HomeWatchPlanState(
+    const state = HomeWatchPlanState(
         plan: WatchRequest(
             id: 'fixture',
             requesterId: 'friend',
             recipientId: 'me',
             status: 'pending',
             type: 'MOVIE_WATCH_REQUEST',
-            movie: const WatchRequestMovieDetails(id: 1, title: 'Alien')),
+            movie: WatchRequestMovieDetails(id: 1, title: 'Alien')),
         type: HomeWatchPlanStateType.chooseFinalMovie,
         priority: 1,
         eyebrow: 'Needs your reply',

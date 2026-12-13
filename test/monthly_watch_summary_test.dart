@@ -23,7 +23,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: MonthlyWatchSummary(
             movies: 0, episodes: 3, onDiscover: () {}, onLog: () {})));
-    expect(find.text('0 movie watches · 3 episodes'), findsOneWidget);
+    expect(find.text('0 film watches · 3 episodes'), findsOneWidget);
     expect(find.text('Find something to watch'), findsNothing);
   });
 }

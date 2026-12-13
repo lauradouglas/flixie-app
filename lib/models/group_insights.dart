@@ -93,7 +93,7 @@ class GroupInsightMovie {
               json['title'] ??
               movie?['title'] ??
               movie?['name'] ??
-              'Movie')
+              'Film')
           .toString(),
       posterPath: _firstNonEmptyString([
         json['posterPath'],
@@ -249,7 +249,7 @@ class GroupInsightReview {
               json['movie_title'] ??
               movie?['title'] ??
               movie?['name'] ??
-              'Movie')
+              'Film')
           .toString(),
       moviePosterPath: _firstNonEmptyString([
         json['moviePosterPath'],

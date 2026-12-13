@@ -12,6 +12,59 @@ import 'package:flixie_app/features/movies/presentation/widgets/review_card.dart
 import 'package:flixie_app/models/review.dart';
 
 void main() {
+  for (final guest in [true, false]) {
+    testWidgets(
+        '${guest ? 'guest' : 'empty'} invitation reflows and invokes the correct account/write action',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var joined = 0, signedIn = 0, wrote = 0, ratings = 0;
+      await tester.pumpWidget(MaterialApp(
+          builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!),
+          home: Scaffold(
+              body: SingleChildScrollView(
+                  child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: MediaReviewsSection(
+                          reviews: guest
+                              ? [
+                                  Review.fromJson({
+                                    'id': 'private',
+                                    'body': 'Not for guests'
+                                  })
+                                ]
+                              : [],
+                          currentUserId: guest ? null : 'viewer',
+                          onWriteReview: () => wrote++,
+                          onRate: () => ratings++,
+                          onJoin: () => joined++,
+                          onSignin: () => signedIn++))))));
+      await tester.tap(find.byTooltip('Ratings & reviews guide'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Try a rating'));
+      await tester.pumpAndSettle();
+      expect(ratings, 1);
+      expect(wrote, 0);
+      final button = find
+          .text(guest ? 'Join free to read reviews' : 'Write the first review');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      expect([joined, wrote], guest ? [1, 0] : [0, 1]);
+      if (guest) {
+        expect(find.byType(ReviewCard), findsNothing);
+        final signin = find.text('Already a member? Sign in');
+        await tester.ensureVisible(signin);
+        await tester.tap(signin);
+        expect(signedIn, 1);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets('only owners see delete and can cancel without losing review',
       (tester) async {
     final review = Review.fromJson({
@@ -146,15 +199,16 @@ void main() {
         ))));
     await show(loading: true);
     expect(find.byType(ContentPlaceholder), findsOneWidget);
-    expect(find.textContaining('No reviews yet'), findsNothing);
+    expect(find.textContaining('No reviews for this title yet'), findsNothing);
     await show(failed: true);
-    expect(find.textContaining('No reviews yet'), findsNothing);
+    expect(find.textContaining('No reviews for this title yet'), findsNothing);
     await tester.tap(find.text('Couldn’t load reviews · Retry'));
     expect(retries, 1);
     await tester.tap(find.text('Write review'));
     expect(writes, 1);
     await show();
-    expect(find.textContaining('No reviews yet'), findsOneWidget);
+    expect(
+        find.textContaining('No reviews for this title yet'), findsOneWidget);
   });
 
   testWidgets(
@@ -180,12 +234,12 @@ void main() {
             body: SingleChildScrollView(
                 child: MediaReviewsSection(
           reviews: reviews,
-          currentUserId: null,
+          currentUserId: 'viewer',
           onWriteReview: () {},
         )))));
     expect(find.byType(ReviewCard), findsNWidgets(4));
-    await tester.ensureVisible(find.text('See all 6 reviews'));
-    await tester.tap(find.text('See all 6 reviews'));
+    await tester.ensureVisible(find.text('See all 6 reviews →'));
+    await tester.tap(find.text('See all 6 reviews →'));
     await tester.pumpAndSettle();
     expect(find.text('All Reviews (6)'), findsOneWidget);
     await tester.drag(find.byType(ListView).last, const Offset(0, -1800));

@@ -6,6 +6,38 @@ import 'package:flixie_app/features/profile/presentation/widgets/notification_in
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 
 void main() {
+  test('new Watch Plan payload identifies its sender, avatar and own border', () {
+    final notification = FlixieNotification.fromJson({
+      'id': 'plan-invite',
+      'userId': 'viewer',
+      'type': 'MOVIE_WATCH_REQUEST',
+      'action': 'RECEIVED',
+      'event': 'PLAN_INVITED',
+      'data': {
+        'category': 'WATCH_PLAN',
+        'simplePlanId': 'new-plan',
+        'senderId': 'organiser',
+      },
+      'senderUser': {
+        'id': 'organiser',
+        'username': 'dougasaur',
+        'profileBadges': ['EARLY_ADOPTER'],
+        'avatar': {
+          'id': 9,
+          'key': 'cavalier',
+          'displayName': 'Cavalier',
+          'storagePath': 'avatars/cavalier.png',
+        },
+      },
+    });
+    expect(notificationHeadline(notification),
+        'dougasaur invited you to a watch plan');
+    expect(notification.senderId, 'organiser');
+    expect(notification.senderAvatar?.key, 'cavalier');
+    expect(notification.senderProfileBadges, ['EARLY_ADOPTER']);
+    expect(notificationNeedsResponse(notification), isTrue);
+  });
+
   testWidgets(
       'tablet activity keeps avatar border, poster and notification actions',
       (tester) async {

@@ -103,7 +103,7 @@ class _InsightsMessage extends StatelessWidget {
             const SizedBox(height: 10),
             if (error == null)
               Text(
-                'Start watching, rating, reviewing, or discussing movies with this group.',
+                'Start watching, rating, reviewing, or discussing films with this group.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: context.colors.medium, height: 1.4),
               )

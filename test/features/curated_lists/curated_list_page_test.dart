@@ -9,6 +9,7 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/curated_lists/presentation/pages/curated_list_page.dart';
 import 'package:flixie_app/features/pip/presentation/controllers/pip_collection_controller.dart';
 import 'curated_list_fixtures.dart';
+import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 
 Future<void> curatedWatchRewardJourney(WidgetTester tester) async {
   SharedPreferences.setMockInitialValues({});
@@ -70,6 +71,132 @@ Future<void> curatedWatchRewardJourney(WidgetTester tester) async {
 }
 
 void main() {
+  for (final upcoming in [true, false]) {
+    testWidgets(
+        'log and rate is enabled only after challenge starts: upcoming=$upcoming',
+        (tester) async {
+      final auth = CuratedFixtureAuth();
+      final lists = CuratedFixtureService()
+        ..value = fixtureList(
+            startsAt: DateTime.now().add(Duration(days: upcoming ? 1 : -1)))
+        ..joined = true;
+      final diary = CuratedFixtureDiary(lists);
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+          value: auth,
+          child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: CuratedListPage(
+                  id: fixtureId, service: lists, diary: diary))));
+      await tester.pumpAndSettle();
+      final label = find.text('Log & rate').first;
+      await tester.ensureVisible(label);
+      await tester.pumpAndSettle();
+      final action = tester.widget<InkWell>(
+          find.ancestor(of: label, matching: find.byType(InkWell)).first);
+      expect(action.onTap, upcoming ? isNull : isNotNull);
+      await tester.tap(label);
+      await tester.pumpAndSettle();
+      expect(find.text('Save watch'), upcoming ? findsNothing : findsOneWidget);
+      expect(diary.writes, isEmpty);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      auth.dispose();
+    });
+  }
+
+  testWidgets(
+      'signed-in challenge root consumes its return intent and Back opens Home',
+      (tester) async {
+    final auth = CuratedFixtureAuth();
+    addTearDown(auth.dispose);
+    GuestAccess.destination = '/flixie-lists/$fixtureId';
+    GuestAccess.action = 'curated-list';
+    GuestAccess.awaitingAccount = false;
+    addTearDown(GuestAccess.clear);
+    final router =
+        GoRouter(initialLocation: '/flixie-lists/$fixtureId', routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) => const Scaffold(body: Text('Member Home'))),
+      GoRoute(
+          path: '/flixie-lists/:id',
+          builder: (_, __) =>
+              CuratedListPage(id: fixtureId, service: CuratedFixtureService())),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp.router(
+            theme: AppTheme.darkTheme, routerConfig: router)));
+    await tester.pumpAndSettle();
+    expect(GuestAccess.destination, isNull);
+    expect(GuestAccess.action, isNull);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Member Home'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final upcoming in [true, false]) {
+    for (final signup in [true, false]) {
+      testWidgets(
+          'guest invitation routes to signup=$signup before opening=$upcoming',
+          (tester) async {
+        SharedPreferences.setMockInitialValues({});
+        GuestAccess.clear();
+        addTearDown(GuestAccess.clear);
+        tester.view.physicalSize = const Size(320, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final auth = CuratedFixtureAuth()..account = null;
+        addTearDown(auth.dispose);
+        final lists = CuratedFixtureService()
+          ..value = fixtureList(
+              startsAt: upcoming
+                  ? DateTime.now().add(const Duration(hours: 12))
+                  : null);
+        final router =
+            GoRouter(initialLocation: '/flixie-lists/$fixtureId', routes: [
+          GoRoute(
+              path: '/flixie-lists/:id',
+              builder: (_, __) =>
+                  CuratedListPage(id: fixtureId, service: lists)),
+          GoRoute(
+              path: '/auth/:route',
+              builder: (_, state) => Scaffold(
+                  body: Text('Auth ${state.pathParameters['route']}'))),
+        ]);
+        addTearDown(router.dispose);
+        await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+            value: auth,
+            child: MaterialApp.router(
+                theme: AppTheme.darkTheme,
+                routerConfig: router,
+                builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(textScaler: const TextScaler.linear(2)),
+                    child: child!))));
+        await tester.pumpAndSettle();
+        expect(find.text('Join challenge'), findsNothing);
+        final button = find.text(signup ? 'Join free to take part' : 'Sign in');
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(
+            find.text(signup ? 'Auth signup' : 'Auth login'), findsOneWidget);
+        expect(GuestAccess.destination, '/flixie-lists/$fixtureId');
+        expect(GuestAccess.action, 'curated-list');
+        expect(GuestAccess.awaitingAccount, isTrue);
+        expect(lists.joins, 0);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+
   testWidgets(
       'join, log a diary watch, unlock both rewards and explicitly choose Christmas Pip',
       curatedWatchRewardJourney);

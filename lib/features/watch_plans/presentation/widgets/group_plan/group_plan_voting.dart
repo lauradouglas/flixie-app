@@ -79,7 +79,7 @@ class GroupPlanVoting extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Choose the final movie',
+            'Choose the final film',
             style: groupPlanSectionTitle.copyWith(
               color: context.colors.textPrimary,
             ),
@@ -158,7 +158,7 @@ class GroupPlanVoting extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      candidate.title ?? 'Movie option',
+                      candidate.title ?? 'Film option',
                       style: TextStyle(
                         color: context.colors.textPrimary,
                         fontWeight: FontWeight.w800,

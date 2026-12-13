@@ -1,7 +1,7 @@
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flixie_app/core/widgets/pip_startup_brand.dart';
+import 'package:flixie_app/core/widgets/startup_projection.dart';
 
 import 'package:flixie_app/app/theme/app_theme.dart';
 
@@ -138,89 +138,11 @@ class HomeScreenSkeleton extends StatelessWidget {
   }
 }
 
-class HomeBootLoadingScreen extends StatefulWidget {
+class HomeBootLoadingScreen extends StatelessWidget {
   const HomeBootLoadingScreen({super.key});
-
   @override
-  State<HomeBootLoadingScreen> createState() => _HomeBootLoadingScreenState();
-}
-
-class _HomeBootLoadingScreenState extends State<HomeBootLoadingScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 4200),
-  );
-
-  static const _messages = [
-    'Finding tonight’s good stuff…',
-    'Checking what your friends loved…',
-    'Picking films that feel like you…',
-    'Putting your watch plans together…',
-  ];
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _controller.stop();
-      _controller.value = 0;
-    } else if (!_controller.isAnimating) {
-      _controller.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const PipStartupBrand(),
-            const SizedBox(height: 8),
-            Text(
-              'Getting the good stuff',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: context.colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 9),
-            AnimatedBuilder(
-              animation: _controller,
-              builder: (_, __) {
-                final index = (_controller.value * _messages.length).floor() %
-                    _messages.length;
-                return AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 300),
-                  child: Text(
-                    _messages[index],
-                    key: ValueKey(index),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: context.colors.medium,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const ColoredBox(
+      color: FlixieColors.background, child: StartupProjectionFrame());
 }
 
 class _SkeletonSectionHeader extends StatelessWidget {

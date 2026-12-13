@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -10,6 +11,58 @@ import 'package:flixie_app/features/profile/presentation/widgets/lists_preview_s
 import 'support/watchlist_auth.dart';
 
 void main() {
+  testWidgets(
+      'returning from a list refreshes the preview without a setState Future error',
+      (tester) async {
+    final auth = _ListAuth();
+    addTearDown(auth.dispose);
+    var reads = 0;
+    final router = GoRouter(routes: [
+      GoRoute(
+          path: '/',
+          builder: (_, __) => Scaffold(
+              body: ListsPreviewSection(
+                  userId: auth.dbUser.id,
+                  title: 'Your lists',
+                  emptyMessage: 'Empty'))),
+      GoRoute(
+          path: '/movie-lists/:id',
+          builder: (context, _) => Scaffold(
+              body: TextButton(
+                  onPressed: () => context.pop(),
+                  child: const Text('Back to profile')))),
+    ]);
+    addTearDown(router.dispose);
+    await http.runWithClient(() async {
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+          value: auth, child: MaterialApp.router(routerConfig: router)));
+      await tester.pumpAndSettle();
+      expect(reads, 1);
+      await tester.tap(find.text('Friday films'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Back to profile'));
+      await tester.pumpAndSettle();
+      expect(reads, 2);
+      expect(
+          find.textContaining('2 items', findRichText: true), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+        () => MockClient((_) async {
+              reads++;
+              return http.Response(
+                  jsonEncode([
+                    {
+                      'id': 'fixture-list',
+                      'userId': auth.dbUser.id,
+                      'name': 'Friday films',
+                      'visibility': 'PUBLIC',
+                      'itemCount': reads,
+                    }
+                  ]),
+                  200);
+            }));
+  });
+
   testWidgets('profile preview uses updated list cache after adding films',
       (tester) async {
     final auth = _ListAuth();

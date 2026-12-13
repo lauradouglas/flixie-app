@@ -23,6 +23,9 @@ class TestAuth extends ChangeNotifier implements AuthProvider {
       iconColorId: 0,
       completedSetup: true,
       darkMode: true,
+      showWatchlist: const [],
+      watchedMovies: const [],
+      watchedShows: const [],
       movieWatchlist: ids
           .map((id) => WatchlistMovie(
               id: '$id',

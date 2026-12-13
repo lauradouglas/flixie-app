@@ -77,7 +77,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Future<void> next(WidgetTester tester) => tap(tester, 'Next · Your evening');
+  Future<void> next(WidgetTester tester) => tap(tester, 'Continue');
   Future<void> capture(WidgetTester tester, String name) async {
     if (!const bool.fromEnvironment('PICK_CAPTURE')) return;
     final boundary = tester.renderObject<RenderRepaintBoundary>(
@@ -100,28 +100,29 @@ void main() {
     await next(tester);
     expect(find.text('Robin'), findsNothing);
     await capture(tester, 'evening');
-    await tap(tester, 'Find my picks');
+    await tap(tester, 'Find my film');
     expect(service.mood, 'hooked');
     expect(service.friendId, isNull);
     expect(service.allowRewatches, false);
     expect(service.openToRent, false);
     expect(find.text('Alien'), findsOneWidget);
     await capture(tester, 'results');
-    await tap(tester, 'View movie');
+    await tap(tester, 'View film');
     expect(find.text('Movie 348'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Alien'), findsOneWidget);
   });
-  testWidgets('shared alternative details open above picker and Back retains choice',
+  testWidgets(
+      'shared alternative details open above picker and Back retains choice',
       (tester) async {
     await show(tester, FixturePickService());
     await next(tester);
-    await tap(tester, 'With a friend');
+    await tap(tester, 'Friend');
     await tap(tester, 'Robin');
-    await tap(tester, 'Find our picks');
-    await tap(tester, 'Alternative 1');
-    await tap(tester, 'View movie details');
+    await tap(tester, 'Find our film');
+    await tap(tester, 'Not tonight');
+    await tap(tester, 'View film details');
     expect(find.text('Movie 571'), findsOneWidget);
     expect(find.text('Your picks'), findsNothing);
     await tester.pageBack();
@@ -134,9 +135,9 @@ void main() {
       await show(tester, FixturePickService());
       if (stage != 'mood') await next(tester);
       if (stage == 'results') {
-        await tap(tester, 'Find my picks');
+        await tap(tester, 'Find my film');
         await tap(tester, 'Change preferences');
-        await tap(tester, 'Find my picks');
+        await tap(tester, 'Find my film');
       }
       await tester.tap(find.byTooltip('Close picker'));
       await tester.pumpAndSettle();
@@ -151,15 +152,20 @@ void main() {
     await show(tester, service);
     await tap(tester, 'Feel good');
     await next(tester);
-    await tap(tester, 'Refine your picks');
-    await tap(tester, '150 min');
-    await tap(tester, 'Rom com');
+    await tap(tester, 'Edit');
+    await tap(tester, 'Genre');
+    await tap(tester, 'Try a romantic comedy');
+    await tap(tester, 'Apply 2 genres');
+    await next(tester);
+    await tap(tester, '3 hours');
+    await tap(tester, 'Anything to avoid?');
     await tap(tester, 'Graphic violence');
     await tap(tester, 'Include rewatches');
-    await tap(tester, 'Find my picks');
+    await tap(tester, 'Apply');
+    await tap(tester, 'Find my film');
     expect(service.mood, 'feel_good');
     expect(service.genres, [35, 10749]);
-    expect(service.minutes, 150);
+    expect(service.minutes, 180);
     expect(service.avoided, {'violence'});
     expect(service.allowRewatches, true);
   });
@@ -169,15 +175,18 @@ void main() {
     final service = FixturePickService();
     await show(tester, service);
     await next(tester);
-    await tap(tester, 'Find my picks');
-    await tap(tester, 'Alternative 1');
+    await tap(tester, 'Find my film');
+    await tap(tester, 'Not tonight');
     expect(find.text('The Birds'), findsOneWidget);
-    await tap(tester, 'Show different films');
+    await tap(tester, 'Not tonight');
+    await tap(tester, 'Not tonight');
     expect(service.excluded, {348, 571, 539});
     expect(find.text('Se7en'), findsOneWidget);
-    await tap(tester, 'Show different films');
+    await tap(tester, 'Not tonight');
+    await tap(tester, 'Not tonight');
+    await tap(tester, 'Not tonight');
     expect(service.excluded.length, 6);
-    expect(find.text('Se7en'), findsOneWidget);
+    expect(find.text('Monty Python and the Holy Grail'), findsOneWidget);
     expect(find.textContaining('No different films matched'), findsOneWidget);
   });
   testWidgets('older server repeating films cannot masquerade as new picks',
@@ -185,9 +194,11 @@ void main() {
     final service = FixturePickService()..ignoreExclusions = true;
     await show(tester, service);
     await next(tester);
-    await tap(tester, 'Find my picks');
-    await tap(tester, 'Show different films');
-    expect(find.text('Alien'), findsOneWidget);
+    await tap(tester, 'Find my film');
+    await tap(tester, 'Not tonight');
+    await tap(tester, 'Not tonight');
+    await tap(tester, 'Not tonight');
+    expect(find.text('Psycho'), findsOneWidget);
     expect(find.textContaining('No different films matched'), findsOneWidget);
   });
   testWidgets('failed replacement retains previous picks and retries',
@@ -196,13 +207,15 @@ void main() {
     await show(tester, service);
     await tap(tester, 'Get scared');
     await next(tester);
-    await tap(tester, 'Find my picks');
+    await tap(tester, 'Find my film');
     service.fail = true;
-    await tap(tester, 'Show different films');
-    expect(find.text('Alien'), findsOneWidget);
+    await tap(tester, 'Not tonight');
+    await tap(tester, 'Not tonight');
+    await tap(tester, 'Not tonight');
+    expect(find.text('Psycho'), findsOneWidget);
     expect(find.textContaining('Couldn’t find your picks'), findsOneWidget);
     service.fail = false;
-    await tap(tester, 'Show different films');
+    await tap(tester, 'Not tonight');
     expect(find.text('Se7en'), findsOneWidget);
     expect(service.mood, 'scared');
   });
@@ -212,10 +225,10 @@ void main() {
     await show(tester, service);
     await tap(tester, 'Get scared');
     await next(tester);
-    await tap(tester, 'Find my picks');
-    expect(find.text('No films fit just yet.'), findsOneWidget);
+    await tap(tester, 'Find my film');
+    expect(find.text('No matches for these preferences'), findsOneWidget);
     await tap(tester, 'Change preferences');
-    expect(find.text('Get scared · Change'), findsOneWidget);
+    expect(find.text('Get scared · Any genre'), findsOneWidget);
   });
   testWidgets(
       'solo works while friends are pending and viewer retry preserves avatar border',
@@ -224,11 +237,11 @@ void main() {
     final service = FixturePickService()..pendingFriends = pending;
     await show(tester, service);
     await next(tester);
-    await tap(tester, 'Find my picks');
+    await tap(tester, 'Find my film');
     expect(find.text('Alien'), findsOneWidget);
     await tap(tester, 'Change preferences');
-    await tester.ensureVisible(find.text('With a friend'));
-    await tester.tap(find.text('With a friend'));
+    await tester.ensureVisible(find.text('Friend'));
+    await tester.tap(find.text('Friend'));
     await tester.pump();
     pending.completeError(Exception('offline'));
     await tester.pumpAndSettle();
@@ -241,7 +254,7 @@ void main() {
             .profileBadges,
         ['FOUNDER']);
     await tap(tester, 'Robin');
-    await tap(tester, 'Find our picks');
+    await tap(tester, 'Find our film');
     expect(service.friendId, 'fixture-robin');
   });
   testWidgets('group selection is explicit and back retains the mood',
@@ -250,7 +263,7 @@ void main() {
     await show(tester, service);
     await tap(tester, 'Get hooked');
     await next(tester);
-    await tap(tester, 'With a group');
+    await tap(tester, 'Group');
     expect(
         tester
             .widget<FilledButton>(
@@ -258,15 +271,15 @@ void main() {
             .onPressed,
         isNull);
     await tap(tester, 'Friday Film Club');
-    await tap(tester, 'Find our picks');
+    await tap(tester, 'Find our film');
     expect(service.groupId, 'fixture-group');
     expect(service.friendId, isNull);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Get hooked · Change'), findsOneWidget);
+    expect(find.text('Get hooked · Any genre'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('What would feel good tonight?'), findsOneWidget);
+    expect(find.text('What do you fancy?'), findsOneWidget);
   });
   testWidgets(
       'in-flight pick disables duplicate submission and tolerates disposal',
@@ -275,7 +288,7 @@ void main() {
     final service = FixturePickService()..pendingPick = pending;
     await show(tester, service);
     await next(tester);
-    await tester.tap(find.text('Find my picks'));
+    await tester.tap(find.text('Find my film'));
     await tester.pump();
     expect(service.calls, 1);
     expect(
@@ -305,9 +318,11 @@ void main() {
       await tap(tester, 'Have a laugh');
       await next(tester);
       await capture(tester, 'evening-${size.width.toInt()}');
-      await tap(tester, 'Find my picks');
+      await tap(tester, 'Find my film');
       await capture(tester, 'results-${size.width.toInt()}');
-      await tap(tester, 'Alternative 1');
+      await tap(tester, 'Not tonight');
+      await tester.scrollUntilVisible(find.text('The Birds'), 120,
+          scrollable: find.byType(Scrollable).first);
       expect(find.text('The Birds'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
@@ -315,7 +330,7 @@ void main() {
   testWidgets('journey inherits the light theme', (tester) async {
     await show(tester, FixturePickService(), light: true);
     await next(tester);
-    await tap(tester, 'Find my picks');
+    await tap(tester, 'Find my film');
     await capture(tester, 'light-results');
     expect(tester.takeException(), isNull);
   });

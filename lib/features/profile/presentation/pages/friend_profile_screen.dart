@@ -109,7 +109,11 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
       scrolledUnderElevation: 0,
       title: hasCover && !controller.isSelf
           ? null
-          : Text(controller.isSelf ? 'Public profile preview' : 'Profile'),
+          : Text(controller.isSelf
+              ? 'Public profile preview'
+              : (user.firstName?.trim().isNotEmpty == true
+                  ? user.firstName!
+                  : user.username)),
       centerTitle: true,
       actions: [
         if (!widget.previewMode && !controller.isSelf)
@@ -270,17 +274,28 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                     controller.friendshipStatus ==
                         FriendshipStatus.friends) ...[
                   const SizedBox(height: 20),
-                  TextButton.icon(
-                    icon:
-                        const Icon(Icons.workspace_premium_outlined, size: 20),
-                    label: const Text('View earned milestones'),
-                    onPressed: () =>
-                        Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => MilestonesScreen(
-                                  userId: controller.subjectId,
-                                  displayName: controller.user?.username,
-                                  earnedOnly: true,
-                                ))),
+                  Material(
+                    color: context.colors.surface,
+                    borderRadius: BorderRadius.circular(14),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 4),
+                      leading: Icon(Icons.workspace_premium_outlined,
+                          size: 24, color: context.colors.primaryText),
+                      title: const Text('Badges & milestones',
+                          style: TextStyle(
+                              fontSize: 15, fontWeight: FontWeight.w600)),
+                      subtitle: Text('View earned milestones',
+                          style: TextStyle(
+                              fontSize: 13, color: context.colors.light)),
+                      trailing: Icon(Icons.chevron_right,
+                          color: context.colors.primaryText),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                          builder: (_) => MilestonesScreen(
+                              userId: controller.subjectId,
+                              displayName: controller.user?.username,
+                              earnedOnly: true))),
+                    ),
                   ),
                 ],
               ]

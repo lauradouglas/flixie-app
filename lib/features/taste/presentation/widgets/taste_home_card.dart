@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -79,8 +80,8 @@ class _TasteHomeCardState extends State<TasteHomeCard> {
                           Text('More your kind of thing',
                               style: Theme.of(context).textTheme.headlineSmall),
                           const SizedBox(height: 10),
-                          const Text(
-                              'Your film ratings and favourites help shape your recommendations. Give Flixie a few clues.'),
+                          Text(context.l10n
+                              .yourFilmRatingsAndFavouritesHelpShapeYourRecommendationsGiveFlixieA),
                           const SizedBox(height: 16),
                           FilledButton(
                               onPressed: () async {

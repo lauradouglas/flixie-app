@@ -52,13 +52,15 @@ void main() {
       ChangeNotifierProvider<WatchRequestCache>.value(value: cache),
     ], child: const MaterialApp(home: HomeScreen())));
     await tester.pumpAndSettle();
-    expect(requests, [<String, String>{}]);
+    expect(requests, [
+      <String, String>{'includeShows': 'true'}
+    ]);
     // The saved-watch flow emits this activity change after persistence succeeds.
     auth.markActivityChanged();
     await tester.pumpAndSettle();
     expect(requests, [
-      <String, String>{},
-      {'refresh': 'true', 'refreshProfile': 'false'}
+      <String, String>{'includeShows': 'true'},
+      {'includeShows': 'true', 'refresh': 'true', 'refreshProfile': 'false'}
     ]);
     await tester.pumpWidget(const SizedBox());
     auth.dispose();

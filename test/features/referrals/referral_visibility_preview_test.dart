@@ -6,9 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/referrals/presentation/social_invite_empty_state.dart';
-import 'package:flixie_app/features/authentication/presentation/controllers/onboarding_controller.dart';
-import 'package:flixie_app/features/authentication/presentation/widgets/onboarding/onboarding_account_choices.dart';
-import '../authentication/onboarding_alert_choices_test.dart' show ChoicesSetup;
+import 'package:flixie_app/features/authentication/presentation/controllers/signup_services_controller.dart';
+import 'package:flixie_app/features/authentication/presentation/widgets/signup_account_choices.dart';
+import '../authentication/signup_alert_choices_test.dart' show ChoicesSetup;
 
 void main() {
   setUpAll(() async {
@@ -30,12 +30,12 @@ void main() {
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.resetPhysicalSize);
       addTearDown(t.view.resetDevicePixelRatio);
-      final c = OnboardingController(
+      final c = SignupServicesController(
           service: ChoicesSetup(),
           userId: 'casey',
           countryId: 1,
           isCurrentUser: () => true);
-      await c.load(includeTaste: false);
+      await c.load();
       c.selectProvider(1, true);
       for (final scene in ['social', 'choices']) {
         final key = GlobalKey();
@@ -53,7 +53,7 @@ void main() {
                                 padding: const EdgeInsets.all(24),
                                 child: scene == 'social'
                                     ? const SocialInviteEmptyState()
-                                    : OnboardingAccountChoices(
+                                    : SignupAccountChoices(
                                         controller: c))))))));
         await t.runAsync(() => precacheImage(
             const AssetImage('assets/icon/pip_cosmetics/cinema_club.png'),

@@ -1,3 +1,7 @@
+import 'package:provider/provider.dart';
+import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:flixie_app/models/user.dart';
+import 'support/watchlist_auth.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -9,8 +13,12 @@ import 'package:flixie_app/features/movies/presentation/widgets/watch_request_sh
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import 'support/api_fixture.dart';
 
+class FixtureAuth extends TestAuth {
+  @override User get dbUser => const User(id: 'fixture-viewer', username: 'Fixture', email: '', iconColorId: 0, darkMode: true, completedSetup: true);
+}
+
 Future<void> mountSheet(WidgetTester tester, {String? initialFriendId}) async {
-  await tester.pumpWidget(MaterialApp(
+  await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>(create: (_) => FixtureAuth(), child: MaterialApp(
     theme: AppTheme.darkTheme,
     home: Scaffold(
         body: MovieWatchRequestSheet(
@@ -22,7 +30,7 @@ Future<void> mountSheet(WidgetTester tester, {String? initialFriendId}) async {
       onSuccess: () {},
       onError: () {},
     )),
-  ));
+  )));
   await tester.pump();
 }
 
@@ -59,16 +67,20 @@ void main() {
     await mountSheet(tester);
     expect(
         find.text('Add some friends to plan a watch together'), findsNothing);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
     response.complete(friendsResponse());
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Just me')); await tester.pumpAndSettle();
+    await tester.tap(find.text('Friends')); await tester.pumpAndSettle();
     expect(find.text('robin'), findsOneWidget);
     final avatar =
-        tester.widget<ProfileAvatarView>(find.byType(ProfileAvatarView));
+        tester.widgetList<ProfileAvatarView>(find.byType(ProfileAvatarView)).singleWhere((a) => a.profileBadges.contains('FOUNDER'));
     expect(avatar.profileBadges, ['FOUNDER']);
     await tester.tap(find.text('robin'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    await tester.tap(find.text('Done')); await tester.pumpAndSettle();
+    expect(find.text('robin'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Search friends'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -94,10 +106,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         find.text('Add some friends to plan a watch together'), findsNothing);
-    await tester.tap(find.text('Retry'));
+    await tester.ensureVisible(find.text('Retry people'));
+    await tester.tap(find.text('Retry people'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Just me')); await tester.pumpAndSettle();
+    await tester.tap(find.text('Friends')); await tester.pumpAndSettle();
     expect(find.text('robin'), findsOneWidget);
-    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Retry people'), findsNothing);
     expect(attempts, 2);
   });
 
@@ -114,6 +129,7 @@ void main() {
     await mountSheet(tester, initialFriendId: 'fixture-robin');
     await tester.pumpAndSettle();
     expect(find.text('robin'), findsOneWidget);
-    expect(find.byIcon(Icons.check_circle_rounded), findsOneWidget);
+    expect(find.text('One shared plan'), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'Search friends'), findsNothing);
   });
 }

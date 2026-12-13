@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -67,11 +68,21 @@ class FixtureAuth extends ChangeNotifier implements AuthProvider {
       'Unconfigured auth call: ${invocation.memberName}');
 }
 
-Widget fixtureApp(FixtureAuth auth, Widget home, {bool dark = false}) =>
+Widget fixtureApp(FixtureAuth auth, Widget home,
+        {bool dark = false,
+        Locale locale = const Locale('en', 'GB'),
+        double textScale = 1}) =>
     ChangeNotifierProvider<AuthProvider>.value(
       value: auth,
       child: MaterialApp(
+        locale: locale,
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
         theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(textScale)),
+            child: child!),
         home: home,
       ),
     );

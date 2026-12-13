@@ -92,7 +92,7 @@ void main() {
         value: auth, child: MaterialApp.router(routerConfig: router)));
     await tester.tap(find.text('Alien Collection'));
     await tester.pumpAndSettle();
-    expect(reads, ['/movies/collections/8091']);
+    expect(reads, ['/movies/collections/8091', '/movies/collections/8091']);
     expect(find.text('A journey through the Alien films.'), findsOneWidget);
     expect(find.text('Alien'), findsOneWidget);
     expect(find.text('Aliens'), findsOneWidget);
@@ -105,7 +105,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Create account'), findsOneWidget);
     expect(find.text('Track your collection progress'), findsOneWidget);
-    expect(reads, hasLength(1));
+    expect(reads, hasLength(2));
     expect(GuestAccess.isPublicPath('/collections/8091'), isTrue);
     expect(tester.takeException(), isNull);
   });

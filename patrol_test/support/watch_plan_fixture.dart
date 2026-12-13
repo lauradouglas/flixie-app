@@ -68,6 +68,24 @@ class WatchPlanFixture {
       return json({'message': 'Fixture temporarily unavailable'}, 503);
     }
     if (request.method == 'GET') {
+      if (path == '/movies/id/348') {
+        return json(screenshotMovies.firstWhere((movie) => movie['id'] == 348));
+      }
+      if (path == '/users/store-viewer/movie/348/watches') {
+        return json([
+          for (final entry in diary.entries)
+            {
+              ...entry.value,
+              'id': 'fixture-watch',
+              'movieId': 348,
+              'userId': entry.key,
+              'notes': entry.value['watchComment'] ?? entry.value['reviewText'],
+              'reviews': reviews
+                  .where((review) => review['userId'] == entry.key)
+                  .toList(),
+            }
+        ]);
+      }
       if (path == '/friends/store-viewer') {
         return json({
           'friendships': [
@@ -98,6 +116,7 @@ class WatchPlanFixture {
       }
       if (path == '/watch-requests/patrol-plan/state') return json(state);
       if (path == '/requests/store-viewer/all') return json([plan]);
+      if (path == '/groups/home/watch-plans') return json({'groups': []});
       if (path == '/groups/user/store-viewer') return json([]);
       if (path == '/movies/348/GB/watch/providers') return json([]);
       if (path == '/users/store-viewer/watch-providers' ||
@@ -256,6 +275,11 @@ class WatchPlanFixture {
           'id': 'fixture-entry',
           'watchEntryId': 'fixture-watch',
           'reviewText': body['reviewText'],
+          'watchEntry': {
+            'watchedAt': body['watchedAt'],
+            'notes': body['watchComment'] ?? body['reviewText'],
+            'reviews': [],
+          },
         }
       ];
       plan['status'] = 'COMPLETED';
@@ -265,6 +289,18 @@ class WatchPlanFixture {
       final review = Map<String, dynamic>.from(
           (jsonDecode(request.body) as Map<String, dynamic>)['review'] as Map);
       reviews.add(review);
+      for (final confirmation in plan['watchConfirmations'] as List) {
+        if (confirmation['userId'] == review['userId']) {
+          confirmation['reviewText'] = review['body'];
+          final entry = confirmation['watchEntry'] as Map;
+          entry['reviews'] = [
+            {
+              'body': review['body'],
+              'containsSpoilers': review['containsSpoilers']
+            }
+          ];
+        }
+      }
       return json({...review, 'id': 'fixture-review', 'movieId': 348});
     }
     if (request.method == 'POST' &&

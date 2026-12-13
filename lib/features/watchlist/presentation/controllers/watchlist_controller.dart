@@ -13,10 +13,12 @@ import 'package:flixie_app/models/friend_recommendation.dart';
 import 'package:flixie_app/models/show.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
+import 'package:flixie_app/models/user.dart';
 
 import '../../data/watchlist_data_service.dart';
 import '../../models/watchlist_filters.dart';
 import '../../models/watchlist_show_entry.dart';
+import '../../models/watchlist_snapshot.dart';
 import '../watchlist_selection.dart';
 
 /// Owns Watchlist data, filtering and bounded visible-card enrichment.
@@ -33,6 +35,69 @@ class WatchlistController extends ChangeNotifier {
   AuthProvider _auth;
   final WatchlistDataService _service;
   final void Function(VoidCallback) _scheduleAfterFrame;
+  WatchlistSnapshot? _savedTitles;
+  String? _savedTitlesOwner;
+  int _savedTitlesGeneration = 0;
+  Future<void>? _savedTitlesInFlight;
+  int? _savedTitlesActivity;
+
+  /// Feature-local watched flags never stand in for AuthProvider's full diary.
+  User? get user {
+    final account = _auth.dbUser;
+    return account == null || _savedTitlesOwner != account.id
+        ? account
+        : _savedTitles?.forSelection(account) ?? account;
+  }
+
+  bool _hasSavedTitles(User? account) =>
+      account?.movieWatchlist != null &&
+      account?.showWatchlist != null &&
+      account?.watchedMovies != null &&
+      account?.watchedShows != null;
+
+  Future<void> _readSavedTitles({bool force = false}) {
+    if (!force && _savedTitlesInFlight != null) return _savedTitlesInFlight!;
+    final owner = _auth.dbUser?.id;
+    if (owner == null || _disposed) return Future.value();
+    final generation = ++_savedTitlesGeneration;
+    final activity = _auth.activityVersion;
+    _savedTitlesActivity = activity;
+    final authSnapshot = _listSnapshot(_auth);
+    _savedTitlesOwner = owner;
+    final future = () async {
+      try {
+        final snapshot = await _service
+            .getSavedTitles(owner)
+            .timeout(const Duration(seconds: 20));
+        if (_disposed ||
+            generation != _savedTitlesGeneration ||
+            _auth.dbUser?.id != owner ||
+            activity != _auth.activityVersion ||
+            authSnapshot != _listSnapshot(_auth)) {
+          return;
+        }
+        _savedTitles = snapshot;
+        _savedTitlesActivity = activity;
+        loadWatchlist();
+      } catch (_) {
+        if (_disposed ||
+            generation != _savedTitlesGeneration ||
+            _auth.dbUser?.id != owner) {
+          return;
+        }
+        _change(() {
+          _loading = false;
+          _loadError = 'Couldn’t load your watchlist';
+        });
+      }
+    }();
+    _savedTitlesInFlight = future;
+    future.whenComplete(() {
+      if (identical(_savedTitlesInFlight, future)) _savedTitlesInFlight = null;
+    });
+    return future;
+  }
+
   WatchlistFilters _filters = WatchlistFilters();
   WatchlistFilters get filters => WatchlistFilters.copy(_filters);
   String _searchQuery = '';
@@ -122,6 +187,7 @@ class WatchlistController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _savedTitlesGeneration++;
     _experienceGeneration++;
     _showDetailsRequest++;
     resetEnrichment();
@@ -129,6 +195,11 @@ class WatchlistController extends ChangeNotifier {
   }
 
   void bindAuth(AuthProvider auth) {
+    _savedTitlesGeneration++;
+    _savedTitlesInFlight = null;
+    _savedTitles = null;
+    _allWatchlist = [];
+    _allShowWatchlist = [];
     _auth = auth;
     loadWatchlist();
   }
@@ -183,6 +254,8 @@ class WatchlistController extends ChangeNotifier {
   bool get hasUncheckedExclusions => _hasUncheckedExclusions;
   String? get loadError => _loadError;
   bool get loading => _loading;
+  bool get hasSavedTitles =>
+      _hasSavedTitles(_auth.dbUser) || _savedTitles != null;
   bool get loadingFriends => _loadingFriends;
   bool get loadingShowWatchProviderAvailability =>
       _loadingShowWatchProviderAvailability;
@@ -400,8 +473,20 @@ class WatchlistController extends ChangeNotifier {
   }
 
   void onUserChanged() {
-    if (_disposed || _refreshing) return;
+    if (_disposed) return;
     final auth = _auth;
+    if (_savedTitlesOwner != auth.dbUser?.id) {
+      _savedTitlesGeneration++;
+      _savedTitlesInFlight = null;
+      _savedTitles = null;
+      _savedTitlesActivity = null;
+      _savedTitlesOwner = auth.dbUser?.id;
+      _allWatchlist = [];
+      _allShowWatchlist = [];
+      loadWatchlist();
+      return;
+    }
+    if (_refreshing) return;
     final ids = auth.cachedUserWatchProviderIds;
     final subscriptionSnapshot =
         jsonEncode(ids == null ? null : (ids.toList()..sort()));
@@ -431,6 +516,13 @@ class WatchlistController extends ChangeNotifier {
     }
     if (providersChanged) filterWatchlist();
     if (_listSnapshot(auth) != _watchlistSnapshot) {
+      if (_hasSavedTitles(auth.dbUser)) {
+        _savedTitlesGeneration++;
+        _savedTitlesInFlight = null;
+        _savedTitles = null;
+      } else {
+        unawaited(_readSavedTitles(force: true));
+      }
       loadWatchlist();
     } else if (_friendSnapshot(auth) != _recommendationSnapshot) {
       _recommendationSnapshot = _friendSnapshot(auth);
@@ -438,6 +530,11 @@ class WatchlistController extends ChangeNotifier {
       _friendsByShowId.clear();
       resetEnrichment();
       filterWatchlist();
+    }
+    if ((_savedTitles != null || _savedTitlesInFlight != null) &&
+        _savedTitlesActivity != auth.activityVersion) {
+      _savedTitlesActivity = auth.activityVersion;
+      unawaited(_readSavedTitles(force: true));
     }
   }
 
@@ -456,22 +553,37 @@ class WatchlistController extends ChangeNotifier {
   Future<void> refreshWatchlist() async {
     if (_refreshing) return;
     _refreshing = true;
+    if (!hasSavedTitles) {
+      _change(() {
+        _loading = true;
+        _loadError = null;
+      });
+    }
     try {
-      await _auth.refreshUserData();
-      if (!_disposed) {
-        _experienceRequestKey = null;
-        loadWatchlist();
-      }
+      _experienceRequestKey = null;
+      await _readSavedTitles(force: true);
     } catch (_) {
       if (!_disposed) {
         _change(() => _loadError = 'Couldn’t refresh your watchlist');
       }
     } finally {
       _refreshing = false;
+      onUserChanged();
     }
   }
 
   void loadWatchlist() {
+    final account = _auth.dbUser;
+    _savedTitlesOwner = account?.id;
+    if (account != null && !_hasSavedTitles(account) && _savedTitles == null) {
+      _watchlistSnapshot = _listSnapshot(_auth);
+      _change(() {
+        _loading = true;
+        _loadError = null;
+      });
+      unawaited(_readSavedTitles());
+      return;
+    }
     if (_availabilityDate != null && _availabilityOwner != _auth.dbUser?.id) {
       unawaited(setAvailabilityDate(_availabilityDate));
     }
@@ -496,8 +608,8 @@ class WatchlistController extends ChangeNotifier {
       _friendsByShowId.clear();
     }
     _watchlistSnapshot = _listSnapshot(authProvider);
-    final userWatchlist = authProvider.dbUser?.movieWatchlist;
-    final userShowWatchlist = authProvider.dbUser?.showWatchlist;
+    final userWatchlist = user?.movieWatchlist;
+    final userShowWatchlist = user?.showWatchlist;
 
     if (userWatchlist == null && userShowWatchlist == null) {
       ++_recommendationsRequest;
@@ -854,6 +966,7 @@ class WatchlistController extends ChangeNotifier {
   List<int> allYears() => _selection.allYears();
 
   bool get hasActiveFilters =>
+      _filters.opportunityMovieIds != null ||
       newlyAvailableOnly ||
       usesExperience ||
       _filters.servicesOnly ||
@@ -871,6 +984,7 @@ class WatchlistController extends ChangeNotifier {
     _change(() {
       _filters.friendsOnly = false;
       _filters.availableMovieIds = null;
+      _filters.opportunityMovieIds = null;
       _filters.tab = 0;
       _filters.media = 0;
       _filters.release = null;
@@ -922,12 +1036,19 @@ class WatchlistController extends ChangeNotifier {
     }
   }
 
-  WatchlistSelection get _selection => _selectionCache ??= WatchlistSelection(
-        filters: _filters,
+  WatchlistSelection get _selection => _selectionCache ??= _select(_filters);
+
+  int previewFilterCount(WatchlistFilters draft) {
+    final preview = WatchlistFilters.copy(_filters)..applySortAndFilter(draft);
+    return _select(preview).visibleCount;
+  }
+
+  WatchlistSelection _select(WatchlistFilters filters) => WatchlistSelection(
+        filters: filters,
         searchQuery: searchQuery,
         movies: _allWatchlist,
         shows: _allShowWatchlist,
-        user: _auth.dbUser,
+        user: user,
         movieFriends: _recommendationsByMovieId,
         showFriends: _friendsByShowId,
         movieProviders: _movieWatchProviders,

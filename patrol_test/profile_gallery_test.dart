@@ -32,7 +32,7 @@ void main() {
             child: FavoriteMoviesSection(favoriteMovies: movies)),
       ))),
     ));
-    await $(find.byTooltip('See all favourite movies')).tap();
+    await $(find.byTooltip('See all favourite films')).tap();
     await $.tester.scrollUntilVisible(
         find.text('Spider-Man: Brand New Day'), 200,
         scrollable: find.descendant(

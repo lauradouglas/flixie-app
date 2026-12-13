@@ -49,7 +49,7 @@ Future<void> featuredPeopleJourney(WidgetTester tester) async {
   await tester.tap(find.text('Save highlight'));
   await tester.pumpAndSettle();
   expect(highlights, {'director': 525});
-  expect(find.text('Favourite director'), findsOneWidget);
+  expect(find.text('Director'), findsOneWidget);
   await tester.tap(find.text('All (4)'));
   await tester.pumpAndSettle();
   expect(find.text('Uma Thurman'), findsOneWidget);
@@ -75,7 +75,7 @@ Future<void> featuredPeopleJourney(WidgetTester tester) async {
 void main() {
   testWidgets(
       'choose clear and view every favourite person', featuredPeopleJourney);
-  testWidgets('header keeps badge icons and visibly exposes avatar editing',
+  testWidgets('header keeps badge icons, avatar borders and profile editing',
       (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(const MaterialApp(
@@ -86,9 +86,8 @@ void main() {
                 profileBadges: ['FOUNDER', 'EARLY_ADOPTER']))));
     expect(find.byIcon(Icons.bolt_rounded), findsOneWidget);
     expect(find.byIcon(Icons.rocket_launch_rounded), findsOneWidget);
-    expect(
-        find.bySemanticsLabel(RegExp('Change profile avatar')), findsOneWidget);
-    expect(find.byIcon(Icons.edit_outlined), findsNWidgets(2));
+    expect(find.text('Edit profile'), findsOneWidget);
+    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
     semantics.dispose();
   });
   test('saved choices survive JSON round trip without losing badges or library',

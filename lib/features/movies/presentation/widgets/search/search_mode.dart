@@ -1,11 +1,25 @@
 import 'package:flutter/material.dart';
 
-enum SearchMode { all, movies, shows, people, companies, collections }
+enum SearchMode {
+  all,
+  movies,
+  shows,
+  people,
+  companies,
+  collections;
+
+  static SearchMode? fromName(String? name) {
+    for (final mode in values) {
+      if (mode.name == name) return mode;
+    }
+    return null;
+  }
+}
 
 extension SearchModeView on SearchMode {
   String get label => switch (this) {
         SearchMode.all => 'All',
-        SearchMode.movies => 'Movies',
+        SearchMode.movies => 'Films',
         SearchMode.shows => 'Shows',
         SearchMode.people => 'People',
         SearchMode.companies => 'Studios',
@@ -13,8 +27,8 @@ extension SearchModeView on SearchMode {
       };
 
   String get hintText => switch (this) {
-        SearchMode.all => 'Search movies, shows or people...',
-        SearchMode.movies => 'Search movies...',
+        SearchMode.all => 'Search films, shows or people...',
+        SearchMode.movies => 'Search films...',
         SearchMode.shows => 'Search shows...',
         SearchMode.people => 'Search people...',
         SearchMode.companies => 'Search production companies...',

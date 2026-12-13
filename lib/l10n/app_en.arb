@@ -1,0 +1,754 @@
+{
+  "@@locale": "en",
+  "personalisation": "Personalisation",
+  "@personalisation": {
+    "description": "Regional English copy in settings_screen.dart."
+  },
+  "watchlistWatchedFavourites": "Watchlist, Watched & Favourites",
+  "@watchlistWatchedFavourites": {
+    "description": "Regional English copy in help_support_screen.dart."
+  },
+  "howDoIAddAMovieToMyFavourites": "How do I add a film to my favourites?",
+  "@howDoIAddAMovieToMyFavourites": {
+    "description": "Regional English copy in help_support_screen.dart."
+  },
+  "onAMovieSDetailPageTapTheHeartIconItWill": "On a film's detail page, tap the heart icon. It will turn purple to confirm it's been added. Your favourites are displayed on your profile for easy access.",
+  "@onAMovieSDetailPageTapTheHeartIconItWill": {
+    "description": "Regional English copy in help_support_screen.dart."
+  },
+  "favouriteGenresUpdated": "Favourite genres updated.",
+  "@favouriteGenresUpdated": {
+    "description": "Regional English copy in favorite_genres_sheet.dart."
+  },
+  "favouriteGenres": "Favourite Genres",
+  "@favouriteGenres": {
+    "description": "Regional English copy in favorite_genres_sheet.dart."
+  },
+  "failedToUpdateColourPleaseTryAgain": "Failed to update colour. Please try again.",
+  "@failedToUpdateColourPleaseTryAgain": {
+    "description": "Regional English copy in icon_color_sheet.dart."
+  },
+  "avatarColour": "Avatar Colour",
+  "@avatarColour": {
+    "description": "Regional English copy in icon_color_sheet.dart."
+  },
+  "tapAColourToApplyItToYourAvatar": "Tap a colour to apply it to your avatar.",
+  "@tapAColourToApplyItToYourAvatar": {
+    "description": "Regional English copy in icon_color_sheet.dart."
+  },
+  "noFriendsHaveSavedOrFavouritedThisYet": "No friends have saved or favourited this yet",
+  "@noFriendsHaveSavedOrFavouritedThisYet": {
+    "description": "Regional English copy in home_hero_card.dart."
+  },
+  "getAPersonalisedRecommendationBasedOnYourMoodAndFavouriteGenres": "Get a personalised recommendation based on your mood and favourite genres.",
+  "@getAPersonalisedRecommendationBasedOnYourMoodAndFavouriteGenres": {
+    "description": "Regional English copy in find_tonights_film_section.dart."
+  },
+  "tasteFavouritesAndALittleSparkle": "Taste, favourites and a little sparkle",
+  "@tasteFavouritesAndALittleSparkle": {
+    "description": "Regional English copy in recommendation_generating_card.dart."
+  },
+  "colour": "Colour",
+  "@colour": {
+    "description": "Regional English copy in share_card_sheet.dart."
+  },
+  "matchTheOutfitsFindYourFavourites": "Match the outfits. Find your favourites.",
+  "@matchTheOutfitsFindYourFavourites": {
+    "description": "Regional English copy in pip_games_screen.dart."
+  },
+  "findMyPipInSettingsUnderPersonalisation": "Find My Pip in Settings under Personalisation.",
+  "@findMyPipInSettingsUnderPersonalisation": {
+    "description": "Regional English copy in my_pip_sheet.dart."
+  },
+  "watchPlanCancelledForEveryone": "Watch plan cancelled for everyone",
+  "@watchPlanCancelledForEveryone": {
+    "description": "Regional English copy in watch_request_actions.dart."
+  },
+  "peopleWhoShareYourFavouriteFilmsOnlyTheirPublicFavouritesAppearHere": "People who share your favourite films. Only their public favourites appear here.",
+  "@peopleWhoShareYourFavouriteFilmsOnlyTheirPublicFavouritesAppearHere": {
+    "description": "Regional English copy in community_people_screen.dart."
+  },
+  "noMatchesYetAddFavouriteFilmsToYourProfileToHelpFind": "No matches yet. Add favourite films to your profile to help find people with similar taste.",
+  "@noMatchesYetAddFavouriteFilmsToYourProfileToHelpFind": {
+    "description": "Regional English copy in community_people_screen.dart."
+  },
+  "pickYourFavouriteOrAddAnotherTitleToThePoll": "Pick your favourite, or add another title to the poll.",
+  "@pickYourFavouriteOrAddAnotherTitleToThePoll": {
+    "description": "Regional English copy in community_poll_composer.dart."
+  },
+  "favouriteFilms": "Favourite films",
+  "@favouriteFilms": {
+    "description": "Regional English copy in guest_favourites_teaser.dart."
+  },
+  "findYourNextFavourite": "Find your next favourite",
+  "@findYourNextFavourite": {
+    "description": "Regional English copy in community_space_screen.dart."
+  },
+  "showBioAndFavourites": "Show bio and favourites",
+  "@showBioAndFavourites": {
+    "description": "Regional English copy in community_preferences.dart."
+  },
+  "includeMyBioAndFavouriteFilmsPublicFavouritesCanHelpPeopleFind": "Include my bio and favourite films. Public favourites can help people find me through similar taste.",
+  "@includeMyBioAndFavouriteFilmsPublicFavouritesCanHelpPeopleFind": {
+    "description": "Regional English copy in community_preferences.dart."
+  },
+  "showFavouriteGenres": "Show favourite genres",
+  "@showFavouriteGenres": {
+    "description": "Regional English copy in community_preferences.dart."
+  },
+  "includeMyFavouriteGenresInMyPublicProfile": "Include my favourite genres in my public profile.",
+  "@includeMyFavouriteGenresInMyPublicProfile": {
+    "description": "Regional English copy in community_preferences.dart."
+  },
+  "cancelled": "Cancelled",
+  "@cancelled": {
+    "description": "Regional English app copy."
+  },
+  "favouriteShows": "Favourite shows",
+  "@favouriteShows": {
+    "description": "Regional English copy in guest_favourites_teaser.dart."
+  },
+  "favouritePeople": "Favourite people",
+  "@favouritePeople": {
+    "description": "Regional English copy in guest_favourites_teaser.dart."
+  },
+  "favouriteRole": "Favourite {value1}",
+  "@favouriteRole": {
+    "description": "Regional English copy in featured_person_sheet.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "directingFavouritesAppearFirstUseAllPeopleForOtherCredits": "Directing favourites appear first. Use All people for other credits.",
+  "@directingFavouritesAppearFirstUseAllPeopleForOtherCredits": {
+    "description": "Regional English copy in featured_person_sheet.dart."
+  },
+  "actingFavouritesAppearFirstYouChooseWhoToFeatureAsYour": "Acting favourites appear first. You choose who to feature as your {value1}.",
+  "@actingFavouritesAppearFirstYouChooseWhoToFeatureAsYour": {
+    "description": "Regional English copy in featured_person_sheet.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "searchFavouritePeople": "Search favourite people",
+  "@searchFavouritePeople": {
+    "description": "Regional English copy in featured_person_sheet.dart."
+  },
+  "noMatchingFavouritesTryAnotherNameOrAllPeople": "No matching favourites. Try another name or All people.",
+  "@noMatchingFavouritesTryAnotherNameOrAllPeople": {
+    "description": "Regional English copy in featured_person_sheet.dart."
+  },
+  "yourFavouritePeopleStaySaved": "Your favourite people stay saved.",
+  "@yourFavouritePeopleStaySaved": {
+    "description": "Regional English copy in featured_person_sheet.dart."
+  },
+  "addedToFavourites": "Added to favourites",
+  "@addedToFavourites": {
+    "description": "Regional English copy in signup_title_grid.dart."
+  },
+  "addFavouritePeople": "Add favourite people",
+  "@addFavouritePeople": {
+    "description": "Regional English copy in profile_favourite_people.dart."
+  },
+  "editFavourite": "Edit favourite {value1}",
+  "@editFavourite": {
+    "description": "Regional English copy in profile_favourite_people.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "favourites": "Favourites",
+  "@favourites": {
+    "description": "Regional English copy in profile_stats_row.dart."
+  },
+  "addFavouriteFilms": "Add favourite films",
+  "@addFavouriteFilms": {
+    "description": "Regional English copy in profile_favourites_library.dart."
+  },
+  "addFavouriteShows": "Add favourite shows",
+  "@addFavouriteShows": {
+    "description": "Regional English copy in profile_favourites_library.dart."
+  },
+  "favouriteMovies": "Favourite films",
+  "@favouriteMovies": {
+    "description": "Regional English copy in favourite_poster_rail.dart."
+  },
+  "seeAllFavouriteMovies": "See all favourite films",
+  "@seeAllFavouriteMovies": {
+    "description": "Regional English copy in favorite_movies_section.dart."
+  },
+  "noFavouriteMoviesYet": "No favourite films yet.",
+  "@noFavouriteMoviesYet": {
+    "description": "Regional English copy in favorite_movies_section.dart."
+  },
+  "favouriteMovies2": "Favourite Movies",
+  "@favouriteMovies2": {
+    "description": "Regional English copy in favorite_movies_section.dart."
+  },
+  "favouriteRankingSaved": "Favourite {value1} ranking saved",
+  "@favouriteRankingSaved": {
+    "description": "Regional English copy in favourite_ranking_sheet.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "rankFavourite": "Rank favourite {value1}",
+  "@rankFavourite": {
+    "description": "Regional English copy in favourite_ranking_sheet.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "yourFavouritesInYourOrder": "Your favourites, in your order.",
+  "@yourFavouritesInYourOrder": {
+    "description": "Regional English copy in favourite_ranking_sheet.dart."
+  },
+  "avatarCustomisationSaved": "Avatar customisation saved",
+  "@avatarCustomisationSaved": {
+    "description": "Regional English copy in change_avatar_sheet.dart."
+  },
+  "customiseAvatar": "Customise avatar",
+  "@customiseAvatar": {
+    "description": "Regional English copy in profile_milestone_badges.dart."
+  },
+  "customiseBadges": "Customise badges",
+  "@customiseBadges": {
+    "description": "Regional English copy in profile_milestone_badges.dart."
+  },
+  "thisPlanHasBeenCancelled": "This plan has been cancelled.",
+  "@thisPlanHasBeenCancelled": {
+    "description": "Regional English copy in notification_inbox_card.dart."
+  },
+  "step1FavouriteRemoved": "1 favourite removed",
+  "@step1FavouriteRemoved": {
+    "description": "Regional English copy in favourite_limit_sheet.dart."
+  },
+  "favouritesRemoved": "{value1} favourites removed",
+  "@favouritesRemoved": {
+    "description": "Regional English copy in favourite_limit_sheet.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "couldNotRemoveThoseFavouritesPleaseTryAgain": "Could not remove those favourites. Please try again.",
+  "@couldNotRemoveThoseFavouritesPleaseTryAgain": {
+    "description": "Regional English copy in favourite_limit_sheet.dart."
+  },
+  "whichFavouriteShouldMakeRoom": "Which favourite should make room?",
+  "@whichFavouriteShouldMakeRoom": {
+    "description": "Regional English copy in favourite_limit_sheet.dart."
+  },
+  "manageFavourite": "Manage favourite {value1}",
+  "@manageFavourite": {
+    "description": "Regional English copy in favourite_limit_sheet.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "selectFavouritesToRemove": "Select favourites to remove",
+  "@selectFavouritesToRemove": {
+    "description": "Regional English copy in favourite_limit_sheet.dart."
+  },
+  "favouriteFilmsShows": "Favourite films & shows",
+  "@favouriteFilmsShows": {
+    "description": "Regional English copy in favourite_poster_rail.dart."
+  },
+  "closeFavourites": "Close favourites",
+  "@closeFavourites": {
+    "description": "Regional English copy in favourite_poster_rail.dart."
+  },
+  "noFavouriteYet": "No favourite {value1} yet.",
+  "@noFavouriteYet": {
+    "description": "Regional English copy in favourite_poster_rail.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "favouriteCount": "{value1} favourites",
+  "@favouriteCount": {
+    "description": "Regional English copy in favourite_poster_rail.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "ofFavourites": "{value1} of {value2} favourites",
+  "@ofFavourites": {
+    "description": "Regional English copy in favourite_poster_rail.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      },
+      "value2": {
+        "type": "String"
+      }
+    }
+  },
+  "basedOnYourFavouriteGenres": "Based on your favourite genres: {value1}",
+  "@basedOnYourFavouriteGenres": {
+    "description": "Regional English copy in movie_taste_badge.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "sharedFavourites": "{value1} shared favourites",
+  "@sharedFavourites": {
+    "description": "Regional English copy in friend_profile_content.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "createAnAccountToJoinTheConversationAndShareYourFavourites": "Create an account to join the conversation and share your favourites.",
+  "@createAnAccountToJoinTheConversationAndShareYourFavourites": {
+    "description": "Regional English copy in guest_home_screen.dart."
+  },
+  "createAnAccountAndWeLlAddItToYourFavouritesAdd": "Create an account and we’ll add it to your favourites. Add a few more afterwards if you like.",
+  "@createAnAccountAndWeLlAddItToYourFavouritesAdd": {
+    "description": "Regional English copy in guest_access.dart."
+  },
+  "plusPickForUsTVProgressFavouriteRankingsAndALittleFriendly": "Plus Pick for Us, TV progress, favourite rankings and a little friendly competition with Pip.",
+  "@plusPickForUsTVProgressFavouriteRankingsAndALittleFriendly": {
+    "description": "Regional English copy in why_flixie_screen.dart."
+  },
+  "yourFavouritesYourOrder": "Your favourites, your order.",
+  "@yourFavouritesYourOrder": {
+    "description": "Regional English copy in guest_favourites_teaser.dart."
+  },
+  "rankYourFavouriteFilmsAndShowsPutYourFavouritePeopleOnYour": "Rank your favourite films and shows. Put your favourite people on your profile, too.",
+  "@rankYourFavouriteFilmsAndShowsPutYourFavouritePeopleOnYour": {
+    "description": "Regional English copy in guest_favourites_teaser.dart."
+  },
+  "aProfileFullOfYourKindOfFavourites": "A profile full of your kind of favourites.",
+  "@aProfileFullOfYourKindOfFavourites": {
+    "description": "Regional English copy in guest_favourites_teaser.dart."
+  },
+  "yourFavouritesDiaryAndOpinionsAllInOneProfile": "Your favourites, diary and opinions - all in one profile.",
+  "@yourFavouritesDiaryAndOpinionsAllInOneProfile": {
+    "description": "Regional English copy in bookmark_signup_context.dart."
+  },
+  "afterSignupChooseYourFirstWatchlistPickFavouriteOrDiaryEntry": "After signup, choose your first watchlist pick, favourite or diary entry.",
+  "@afterSignupChooseYourFirstWatchlistPickFavouriteOrDiaryEntry": {
+    "description": "Regional English copy in bookmark_signup_context.dart."
+  },
+  "yourFavourite": "Your favourite",
+  "@yourFavourite": {
+    "description": "Regional English app copy."
+  },
+  "weLlSaveItAfterYouCreateYourAccountYouCanPersonalise": "We’ll save it after you create your account. You can personalise Flixie afterwards.",
+  "@weLlSaveItAfterYouCreateYourAccountYouCanPersonalise": {
+    "description": "Regional English copy in bookmark_signup_context.dart."
+  },
+  "createYourAccountThenPickUpRightHerePersonaliseFlixieAfterwards": "Create your account, then pick up right here. Personalise Flixie afterwards.",
+  "@createYourAccountThenPickUpRightHerePersonaliseFlixieAfterwards": {
+    "description": "Regional English copy in bookmark_signup_context.dart."
+  },
+  "saveYourFavourites": "Save your favourites",
+  "@saveYourFavourites": {
+    "description": "Regional English copy in movie_detail_action_flow.dart."
+  },
+  "removedFromFavourites": "Removed from favourites",
+  "@removedFromFavourites": {
+    "description": "Regional English copy in movie_detail_action_flow.dart."
+  },
+  "couldnTUpdateYourFavourites": "Couldn’t update your favourites",
+  "@couldnTUpdateYourFavourites": {
+    "description": "Regional English copy in movie_detail_action_flow.dart."
+  },
+  "favourite": "Favourite",
+  "@favourite": {
+    "description": "Regional English copy in media_friend_activity_row.dart."
+  },
+  "saveYourFavouritePeople": "Save your favourite people",
+  "@saveYourFavouritePeople": {
+    "description": "Regional English copy in person_detail_action_flow.dart."
+  },
+  "addedToFavouritePeople": "Added to favourite people",
+  "@addedToFavouritePeople": {
+    "description": "Regional English copy in person_detail_action_flow.dart."
+  },
+  "removedFromFavouritePeople": "Removed from favourite people",
+  "@removedFromFavouritePeople": {
+    "description": "Regional English copy in person_detail_action_flow.dart."
+  },
+  "couldNotUpdateFavouritePerson": "Could not update favourite person.",
+  "@couldNotUpdateFavouritePerson": {
+    "description": "Regional English copy in person_detail_action_flow.dart."
+  },
+  "favouritedByFriends": "Favourited by {value1} friends",
+  "@favouritedByFriends": {
+    "description": "Regional English copy in movie_friends_summary_badges.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFavourite": "Remove favourite",
+  "@removeFavourite": {
+    "description": "Regional English copy in person_detail_hero.dart."
+  },
+  "addFavourite": "Add favourite",
+  "@addFavourite": {
+    "description": "Regional English copy in person_detail_hero.dart."
+  },
+  "favouriteLowercase": "favourite",
+  "@favouriteLowercase": {
+    "description": "Regional English copy in movie_friends_section.dart."
+  },
+  "favouritesLowercase": "favourites",
+  "@favouritesLowercase": {
+    "description": "Regional English copy in movie_friends_section.dart."
+  },
+  "step1Of2FavouritesOptional": "1 of 2 · Favourites · Optional",
+  "@step1Of2FavouritesOptional": {
+    "description": "Regional English copy in build_taste_page.dart."
+  },
+  "whichFilmsAreYourFavourites": "Which films are your favourites?",
+  "@whichFilmsAreYourFavourites": {
+    "description": "Regional English copy in build_taste_page.dart."
+  },
+  "tapAHeartForAnAllTimeFavouriteOneIsAGood": "Tap a heart for an all-time favourite. One is a good start; add more whenever you like.",
+  "@tapAHeartForAnAllTimeFavouriteOneIsAGood": {
+    "description": "Regional English copy in build_taste_page.dart."
+  },
+  "findAFavouriteFilm": "Find a favourite film",
+  "@findAFavouriteFilm": {
+    "description": "Regional English copy in build_taste_page.dart."
+  },
+  "favouriteFilmsSavedAsYouChoose": "{value1} favourite films · Saved as you choose",
+  "@favouriteFilmsSavedAsYouChoose": {
+    "description": "Regional English copy in build_taste_page.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "favouritesAppearOnYourProfile": "Favourites appear on your profile.",
+  "@favouritesAppearOnYourProfile": {
+    "description": "Regional English copy in build_taste_page.dart."
+  },
+  "yourFilmRatingsAndFavouritesGiveFlixieMoreToGoOnKeep": "Your film ratings and favourites give Flixie more to go on. Keep rating as you watch - your taste can change with you.",
+  "@yourFilmRatingsAndFavouritesGiveFlixieMoreToGoOnKeep": {
+    "description": "Regional English copy in build_taste_page.dart."
+  },
+  "favouriteFilmsRatingsSavedThisVisit": "{value1} favourite films · {value2} ratings saved this visit",
+  "@favouriteFilmsRatingsSavedThisVisit": {
+    "description": "Regional English copy in build_taste_page.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      },
+      "value2": {
+        "type": "String"
+      }
+    }
+  },
+  "addMoreFavourites": "Add more favourites",
+  "@addMoreFavourites": {
+    "description": "Regional English copy in build_taste_page.dart."
+  },
+  "yourFilmRatingsAndFavouritesHelpShapeYourRecommendationsGiveFlixieA": "Your film ratings and favourites help shape your recommendations. Give Flixie a few clues.",
+  "@yourFilmRatingsAndFavouritesHelpShapeYourRecommendationsGiveFlixieA": {
+    "description": "Regional English copy in taste_home_card.dart."
+  },
+  "yourNextFavouriteYourKindOfPeople": "Your next favourite. Your kind of people.",
+  "@yourNextFavouriteYourKindOfPeople": {
+    "description": "Regional English copy in signup_screen.dart."
+  },
+  "makeYourProfileMoreYouChooseFavourites": "Make your profile more you · choose favourites",
+  "@makeYourProfileMoreYouChooseFavourites": {
+    "description": "Regional English copy in onboarding_screen.dart."
+  },
+  "anyAllTimeFavourites": "Any all-time favourites?",
+  "@anyAllTimeFavourites": {
+    "description": "Regional English copy in signup_journey_page.dart."
+  },
+  "yourProfileIsReadyTapAHeartToAddAFavouriteOr": "Your profile is ready. Tap a heart to add a favourite, or search for one you love.",
+  "@yourProfileIsReadyTapAHeartToAddAFavouriteOr": {
+    "description": "Regional English copy in signup_journey_page.dart."
+  },
+  "forIsSavedTapAHeartToAddMoreFavouritesToYour": "{value1} for {value2} is saved. Tap a heart to add more favourites to your profile.",
+  "@forIsSavedTapAHeartToAddMoreFavouritesToYour": {
+    "description": "Regional English copy in signup_journey_page.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      },
+      "value2": {
+        "type": "String"
+      }
+    }
+  },
+  "findAFavourite": "Find a favourite",
+  "@findAFavourite": {
+    "description": "Regional English copy in signup_journey_page.dart."
+  },
+  "addMyFavourites": "Add my favourites",
+  "@addMyFavourites": {
+    "description": "Regional English copy in signup_journey_page.dart."
+  },
+  "someFavouritesCouldnTBeAddedYourSuccessfulChoicesAreSavedRetry": "Some favourites couldn’t be added. Your successful choices are saved. Retry, or manage your favourites in Profile.",
+  "@someFavouritesCouldnTBeAddedYourSuccessfulChoicesAreSavedRetry": {
+    "description": "Regional English copy in setup_profile_favourites.dart."
+  },
+  "addYourFavourites": "Add your favourites",
+  "@addYourFavourites": {
+    "description": "Regional English copy in setup_profile_favourites.dart."
+  },
+  "addFavouritesPeopleCanSeeOptional": "Add favourites people can see · optional",
+  "@addFavouritesPeopleCanSeeOptional": {
+    "description": "Regional English copy in setup_profile_favourites.dart."
+  },
+  "useYourTastePicksBelowNoNeedToSearchAgainAddingFavourites": "Use your taste picks below-no need to search again. Adding favourites puts them on your profile and helps personalise your recommendations. You can skip this.",
+  "@useYourTastePicksBelowNoNeedToSearchAgainAddingFavourites": {
+    "description": "Regional English copy in setup_profile_favourites.dart."
+  },
+  "addMyMoviePicksToFavourites": "Add my film picks to favourites",
+  "@addMyMoviePicksToFavourites": {
+    "description": "Regional English copy in setup_profile_favourites.dart."
+  },
+  "yourFavouritesAreOnYourProfileYouCanEditThemThereAnytime": "Your favourites are on your profile. You can edit them there anytime.",
+  "@yourFavouritesAreOnYourProfileYouCanEditThemThereAnytime": {
+    "description": "Regional English copy in setup_profile_favourites.dart."
+  },
+  "addingFavourites": "Adding favourites…",
+  "@addingFavourites": {
+    "description": "Regional English copy in setup_profile_favourites.dart."
+  },
+  "removeFromFavourites": "Remove {value1} from favourites",
+  "@removeFromFavourites": {
+    "description": "Regional English copy in signup_title_grid.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "addToFavourites": "Add {value1} to favourites",
+  "@addToFavourites": {
+    "description": "Regional English copy in signup_title_grid.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "theseShapeYourPicksOnThisDeviceTheyWonTBecomePublic": "These shape your picks on this device. They won’t become public favourites, ratings or watched titles.",
+  "@theseShapeYourPicksOnThisDeviceTheyWonTBecomePublic": {
+    "description": "Regional English copy in onboarding_taste_step.dart."
+  },
+  "continueToFavourites": "Continue to favourites",
+  "@continueToFavourites": {
+    "description": "Regional English copy in onboarding_footer.dart."
+  },
+  "skipFavourites": "Skip favourites",
+  "@skipFavourites": {
+    "description": "Regional English copy in onboarding_footer.dart."
+  },
+  "yourFavourites": "Your favourites.",
+  "@yourFavourites": {
+    "description": "Regional English copy in onboarding_frame.dart."
+  },
+  "isAlreadyInFavourites": "{value1} is already in favourites",
+  "@isAlreadyInFavourites": {
+    "description": "Regional English copy in watchlist_action_flow.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "addedToFavourites2": "{value1} added to favourites",
+  "@addedToFavourites2": {
+    "description": "Regional English copy in watchlist_action_flow.dart.",
+    "placeholders": {
+      "value1": {
+        "type": "String"
+      }
+    }
+  },
+  "failedToAddToFavourites": "Failed to add to favourites",
+  "@failedToAddToFavourites": {
+    "description": "Regional English copy in watchlist_action_flow.dart."
+  },
+  "addToFavourites2": "Add to favourites",
+  "@addToFavourites2": {
+    "description": "Regional English copy in watchlist_movie_row.dart."
+  },
+  "yourFavouriteLower": "your favourite",
+  "@yourFavouriteLower": {
+    "description": "Regional English app copy."
+  },
+  "createAccountSaveFavourites": "Create an account to save your favourites and connect with others.",
+  "@createAccountSaveFavourites": {
+    "description": "Regional English app copy."
+  },
+  "friendFavouriteStory": "A friend’s favourite. A film you both want to see. Your next great watch can start with your people.",
+  "@friendFavouriteStory": {
+    "description": "Regional English app copy."
+  },
+  "televisionStory": "Keep track of watched episodes and see what’s next. Your film diary, TV progress, reviews, favourite rankings and taste-based recommendations all have a home.",
+  "@televisionStory": {
+    "description": "Regional English app copy."
+  },
+  "extrasStory": "Rank your all-time favourites, earn badges and avatar borders, and take a break with Pip’s arcade games. A little friendly competition between films.",
+  "@extrasStory": {
+    "description": "Regional English app copy."
+  },
+  "sharedFavouriteCount": "{count} shared {label}",
+  "@sharedFavouriteCount": {
+    "description": "Regional English app copy.",
+    "placeholders": {
+      "count": {
+        "type": "String"
+      },
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "noSharedFavourites": "No films rated or favourited in common yet",
+  "@noSharedFavourites": {
+    "description": "Regional English app copy."
+  },
+  "guideFavouriteAction": "Tap Favourite on a film or show to shape your taste",
+  "@guideFavouriteAction": {
+    "description": "Regional English app copy."
+  },
+  "communityHeroes": "Marvel, DC and beyond. Favourite heroes. Big theories.",
+  "@communityHeroes": {
+    "description": "Regional English app copy."
+  },
+  "communityKorean": "Korean dramas. Favourite characters. One more episode.",
+  "@communityKorean": {
+    "description": "Regional English app copy."
+  },
+  "communityCult": "Cult favourites. Unusual discoveries. Worth another watch.",
+  "@communityCult": {
+    "description": "Regional English app copy."
+  },
+  "communityComedy": "Big laughs. Dry wit. Find your sense of humour here.",
+  "@communityComedy": {
+    "description": "Regional English app copy."
+  },
+  "communityTv": "Small-screen stories. Sofa favourites. Find a hidden gem.",
+  "@communityTv": {
+    "description": "Regional English app copy."
+  },
+  "communityCustom": "Your people. Shared favourites. A place of your own.",
+  "@communityCustom": {
+    "description": "Regional English app copy."
+  },
+  "watchPlanCancelled": "Watch plan cancelled",
+  "@watchPlanCancelled": {
+    "description": "Regional English app copy."
+  },
+  "choseTheirFavourites": "{name} chose their favourites",
+  "@choseTheirFavourites": {
+    "description": "Regional English app copy.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "favouriteLimitError": "Your ten favourite film spots are full. Remove a heart to make room, or carry on to ratings.",
+  "@favouriteLimitError": {
+    "description": "Regional English app copy."
+  },
+  "favouriteSaveError": "Couldn’t save that favourite. Your other picks are safe. Try again.",
+  "@favouriteSaveError": {
+    "description": "Regional English app copy."
+  },
+  "regionTheatres": "{region} theatres",
+  "@regionTheatres": {
+    "description": "Cinema region label; the availability region stays independent of interface language.",
+    "placeholders": {
+      "region": {
+        "type": "String"
+      }
+    }
+  },
+  "finaliseFilm": "Finalise film",
+  "@finaliseFilm": {
+    "description": "Regional English app copy."
+  },
+  "filmFinalised": "{title} finalised",
+  "@filmFinalised": {
+    "description": "Regional English app copy.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "friendWillFinaliseFilm": "Your picks are saved. {friend} will finalise the film.",
+  "@friendWillFinaliseFilm": {
+    "description": "Regional English app copy.",
+    "placeholders": {
+      "friend": {
+        "type": "String"
+      }
+    }
+  },
+  "recognisableTitles": "Recognisable titles will appear here once they are available.",
+  "@recognisableTitles": {
+    "description": "Regional English app copy."
+  },
+  "readyToFinalise": "READY TO FINALISE",
+  "@readyToFinalise": {
+    "description": "Regional English app copy."
+  },
+  "firstOpenTasteDescription": "Rate films, recommend the ones you love and save your favourites. It all helps Flixie learn your taste.",
+  "@firstOpenTasteDescription": {
+    "description": "Regional English copy in the first-opening smarter-picks example."
+  },
+  "firstOpenTastePeopleDescription": "Favourite actors and directors help shape your next pick too.",
+  "@firstOpenTastePeopleDescription": {
+    "description": "Regional English copy in the first-opening smarter-picks example."
+  },
+  "firstOpenTasteTryActions": "Try rating, recommending or favouriting.",
+  "@firstOpenTasteTryActions": {
+    "description": "Regional English copy in the first-opening smarter-picks example."
+  },
+  "firstOpenTasteFavouritesHelp": "Your favourites help shape your taste.",
+  "@firstOpenTasteFavouritesHelp": {
+    "description": "Regional English copy in the first-opening smarter-picks example."
+  },
+  "firstOpenTasteFavouritePreview": "Preview favouriting {title}",
+  "@firstOpenTasteFavouritePreview": {
+    "description": "Regional English copy in the first-opening smarter-picks example.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Aftersun"
+      }
+    }
+  },
+  "firstOpenWelcome": "Welcome to Flixie",
+  "@firstOpenWelcome": {
+    "description": "Greeting at the start of the first-opening introduction, before the first film example."
+  }
+}

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import '../widgets/creator_interview.dart';
 
 import 'package:flutter/material.dart';
@@ -10,7 +11,9 @@ import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/mini_stats.dart';
-import 'package:flixie_app/features/profile/presentation/widgets/favorite_movies_section.dart';
+import 'friend_profile_favourites.dart';
+import 'favourite_poster_rail.dart';
+import 'package:flixie_app/core/widgets/flixie_section_header.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/lists_preview_section.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/activity_tile.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/review_card.dart'
@@ -100,7 +103,7 @@ class _FriendProfileContent {
         .toList();
     if (shared.isEmpty) return [];
     return [
-      const Text('Your next movie night',
+      const Text('Your next film night',
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
       const SizedBox(height: 4),
       Text('Films you both want to see',
@@ -112,7 +115,7 @@ class _FriendProfileContent {
             for (final entry in shared)
               _profilePoster(
                   context,
-                  entry.movie?.title ?? 'Movie',
+                  entry.movie?.title ?? 'Film',
                   entry.movie?.posterPath,
                   () => context.push(movieDetailPath(entry.movieId))),
           ])),
@@ -151,34 +154,6 @@ class _FriendProfileContent {
                                 fontSize: 13, color: context.colors.light)),
                       ]))));
 
-  Widget _friendShows(BuildContext context, User user) {
-    final shows = (user.favoriteShows ?? [])
-        .whereType<Map<String, dynamic>>()
-        .where((entry) => entry['removed'] != true)
-        .toList()
-      ..sort((a, b) =>
-          ((a['rank'] as num?) ?? 999).compareTo((b['rank'] as num?) ?? 999));
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Favourite shows',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 10),
-      SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final entry in shows.take(10))
-              Builder(builder: (_) {
-                final show = entry['show'] as Map<String, dynamic>? ?? entry;
-                final id = entry['showId'] ?? show['id'];
-                return _profilePoster(
-                    context,
-                    '${show['name'] ?? show['title'] ?? 'Show'}',
-                    show['posterPath'] as String?,
-                    () => context.push(showDetailPath(id as int)));
-              })
-          ])),
-    ]);
-  }
-
   Widget _sharedTasteLine(
           BuildContext context, IconData icon, String label, Color color) =>
       Row(
@@ -207,8 +182,9 @@ class _FriendProfileContent {
             !controller.reviewsFailed &&
             controller.activity.isEmpty &&
             controller.reviews.isEmpty &&
-            (user.favoriteMovies ?? []).isEmpty &&
-            (user.favoriteShows ?? []).isEmpty)
+            favouriteMovieItems(user.favoriteMovies ?? []).isEmpty &&
+            favouriteShowItems(user.favoriteShows ?? []).isEmpty &&
+            featuredProfilePeople(user).isEmpty)
           Padding(
               padding: const EdgeInsets.symmetric(vertical: 28),
               child: Column(children: [
@@ -247,10 +223,10 @@ class _FriendProfileContent {
                     children: [
                       Text('In common',
                           style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
                               color: context.colors.textPrimary)),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 6),
                       _sharedTasteLine(
                           context,
                           Icons.star_rounded,
@@ -261,7 +237,8 @@ class _FriendProfileContent {
                         _sharedTasteLine(
                             context,
                             Icons.favorite_rounded,
-                            '${controller.sharedFavCount} shared favourites',
+                            context.l10n.sharedFavourites(
+                                (controller.sharedFavCount).toString()),
                             context.colors.danger),
                       ],
                     ],
@@ -277,6 +254,12 @@ class _FriendProfileContent {
         ],
         if (controller.friendshipStatus == FriendshipStatus.friends)
           ..._sharedWatchlist(context, user),
+        if (favouriteMovieItems(user.favoriteMovies ?? []).isNotEmpty ||
+            favouriteShowItems(user.favoriteShows ?? []).isNotEmpty ||
+            featuredProfilePeople(user).isNotEmpty) ...[
+          FriendProfileFavourites(user: user),
+          const SizedBox(height: 24),
+        ],
         ListsPreviewSection(
           userId: controller.subjectId,
           title: controller.friendshipStatus == FriendshipStatus.friends
@@ -289,20 +272,17 @@ class _FriendProfileContent {
               (!controller.isSelf &&
                   controller.friendshipStatus != FriendshipStatus.friends),
         ),
-        if (user.favoriteMovies?.isNotEmpty == true) ...[
-          const SizedBox(height: 18),
-          FavoriteMoviesSection(favoriteMovies: user.favoriteMovies!),
-        ],
-        if ((user.favoriteShows ?? [])
-            .whereType<Map>()
-            .any((entry) => entry['removed'] != true)) ...[
-          const SizedBox(height: 18),
-          _friendShows(context, user),
-        ],
         if (controller.reviews.isNotEmpty) ...[
-          const SizedBox(height: 18),
+          const SizedBox(height: 24),
+          FlixieSectionHeader(
+              title: 'Latest review',
+              trailingLabel: 'All reviews',
+              onTrailingTap: () =>
+                  controller.change(() => controller.selectedTab = 2)),
+          const SizedBox(height: 8),
           shared.ReviewCard(
               showMediaTitle: true,
+              showMediaPoster: true,
               review: controller.reviews.first,
               currentUserId: context.read<AuthProvider>().dbUser?.id),
         ],

@@ -7,7 +7,7 @@ import 'support/api_fixture.dart';
 
 void main() {
   test(
-      'explicit favourite save precedes forced server taste refresh without changing sharing',
+      'explicit film and show favourites use their own APIs without changing sharing',
       () async {
     final calls = <String>[];
     useApiFixture(MockClient((request) async {
@@ -22,23 +22,24 @@ void main() {
             ]),
             200);
       }
-      expect(request.url.path, '/users/fictional-signup/recommendations');
-      expect(request.url.queryParameters, {'refresh': 'true'});
+      expect(request.url.path, '/users/fictional-signup/shows/favorites');
+      expect(jsonDecode(request.body), {
+        'showIds': [1396]
+      });
       return http.Response(
           jsonEncode([
-            {'id': 1368337, 'title': 'The Odyssey', 'posterPath': null}
+            {'showId': 1396}
           ]),
           200);
     }));
     const service = SetupService();
     await service.addProfileFavourite(
         'fictional-signup', const SetupTitle(348, 'Alien', null));
-    final recommendations =
-        await service.favouriteRecommendations('fictional-signup');
-    expect(recommendations.single.id, 1368337);
+    await service.addProfileFavourite('fictional-signup',
+        const SetupTitle(1396, 'Breaking Bad', null, isShow: true));
     expect(calls, [
       'POST /users/fictional-signup/movies/favorites',
-      'GET /users/fictional-signup/recommendations'
+      'POST /users/fictional-signup/shows/favorites'
     ]);
   });
 }

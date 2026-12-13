@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/models/movie.dart';
@@ -6,7 +7,9 @@ import '../../movie_detail_loading_test.dart' as fixture;
 import 'package:flixie_app/features/movies/presentation/widgets/movie_detail_hero.dart';
 
 void main() {
-  testWidgets('tablet availability sits beside story and tabs remain usable',
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets(
+      'tablet guest availability sits beside story and remains usable after resizing',
       (t) async {
     t.view.physicalSize = const Size(1194, 834);
     t.view.devicePixelRatio = 1;
@@ -39,13 +42,11 @@ void main() {
     expect(t.getRect(find.byType(MovieDetailHero)).width, 1194);
     expect(t.getTopLeft(find.text('Where to watch')).dx,
         greaterThan(t.getTopLeft(find.text('Story')).dx + 500));
-    await t.tap(find.text('Rent'));
-    await t.pumpAndSettle();
-    expect(find.text('Available to rent'), findsOneWidget);
+    expect(find.text('Join free to see watch options'), findsOneWidget);
     t.view.physicalSize = const Size(820, 1180);
     await t.pumpAndSettle();
-    expect(find.text('Available to rent'), findsOneWidget,
-        reason: 'The provider tab survives orientation changes');
+    expect(find.text('Join free to see watch options'), findsOneWidget,
+        reason: 'Guest viewing access remains reachable after resizing');
     expect(t.takeException(), isNull);
     await t.pumpWidget(const SizedBox.shrink());
   });

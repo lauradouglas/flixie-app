@@ -1,3 +1,5 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/core/widgets/load_failure_notice.dart';
 
@@ -111,7 +113,9 @@ class _FeaturedPersonSheetState extends State<FeaturedPersonSheet> {
                       padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
                       child: Row(children: [
                         Expanded(
-                            child: Text('Favourite ${widget.role}',
+                            child: Text(
+                                context.l10n
+                                    .favouriteRole((widget.role).toString()),
                                 style: Theme.of(context).textTheme.titleLarge)),
                         IconButton(
                             tooltip: 'Close',
@@ -125,19 +129,22 @@ class _FeaturedPersonSheetState extends State<FeaturedPersonSheet> {
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         sliver: SliverList.list(children: [
                           Text(widget.role == 'director'
-                              ? 'Directing favourites appear first. Use All people for other credits.'
-                              : 'Acting favourites appear first. You choose who to feature as your ${widget.role}.'),
+                              ? context.l10n
+                                  .directingFavouritesAppearFirstUseAllPeopleForOtherCredits
+                              : context.l10n
+                                  .actingFavouritesAppearFirstYouChooseWhoToFeatureAsYour(
+                                      (widget.role).toString())),
                           const SizedBox(height: 12),
                           TextField(
                               enabled: !saving,
-                              decoration: const InputDecoration(
-                                  labelText: 'Search favourite people',
-                                  prefixIcon: Icon(Icons.search)),
+                              decoration: InputDecoration(
+                                  labelText: context.l10n.searchFavouritePeople,
+                                  prefixIcon: const Icon(Icons.search)),
                               onChanged: (value) =>
                                   setState(() => query = value)),
                           const SizedBox(height: 12),
                           Wrap(spacing: 8, children: [
-                            ChoiceChip(
+                            FlixiePill.choice(
                                 label: Text(widget.role == 'director'
                                     ? 'Directing & unknown'
                                     : 'Acting & unknown'),
@@ -145,7 +152,7 @@ class _FeaturedPersonSheetState extends State<FeaturedPersonSheet> {
                                 onSelected: saving
                                     ? null
                                     : (_) => setState(() => allPeople = false)),
-                            ChoiceChip(
+                            FlixiePill.choice(
                                 label: const Text('All people'),
                                 selected: allPeople,
                                 onSelected: saving
@@ -153,10 +160,10 @@ class _FeaturedPersonSheetState extends State<FeaturedPersonSheet> {
                                     : (_) => setState(() => allPeople = true)),
                           ]),
                           if (candidates.isEmpty)
-                            const Padding(
-                                padding: EdgeInsets.all(20),
-                                child: Text(
-                                    'No matching favourites. Try another name or All people.')),
+                            Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Text(context.l10n
+                                    .noMatchingFavouritesTryAnotherNameOrAllPeople)),
                         ])),
                     SliverList.builder(
                         itemCount: candidates.length,
@@ -202,8 +209,8 @@ class _FeaturedPersonSheetState extends State<FeaturedPersonSheet> {
                                               : Icons.remove_circle_outline),
                                           label: const Text(
                                               'Clear this highlight'))),
-                                  const Text(
-                                      'Your favourite people stay saved.'),
+                                  Text(context
+                                      .l10n.yourFavouritePeopleStaySaved),
                                   if (failed)
                                     LoadFailureNotice(
                                         message:

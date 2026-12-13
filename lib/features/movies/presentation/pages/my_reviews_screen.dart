@@ -1,3 +1,5 @@
+import 'package:flixie_app/features/discovery/presentation/widgets/context_guide.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flixie_app/core/widgets/pip_reaction.dart';
 import 'package:flixie_app/core/widgets/load_failure_notice.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
@@ -165,6 +167,8 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
           ],
         ),
         actions: [
+          ContextGuideButton(guide: ContextGuide.ratings, actionLabel: 'Choose a title to rate',
+              onStart: () => context.push('/search?focus=1')),
           // Sort dropdown
           Container(
             margin: const EdgeInsets.only(right: 8),
@@ -257,7 +261,7 @@ class _MyReviewsScreenState extends State<MyReviewsScreen> {
             if (_searchController.text.isEmpty) ...[
               const SizedBox(height: 8),
               const Text(
-                'Start reviewing movies to see them here',
+                'Start reviewing films to see them here',
                 style: TextStyle(color: Colors.grey, fontSize: 14),
               ),
             ],

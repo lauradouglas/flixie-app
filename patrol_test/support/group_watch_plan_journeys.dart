@@ -202,7 +202,7 @@ void groupWatchPlanJourneys(void Function(String, GroupJourney) register) {
     final api = GroupWatchPlanFixture(creator: true)..schedule(dateOnly: true);
     final original = api.plan['scheduledFor'];
     await openGroup($, api);
-    await tapGroup($, 'Change movie options');
+    await tapGroup($, 'Change film options');
     expect(api.plan['selectedCandidateId'], isNull);
     await tapGroup($, 'Add another option');
     await $(find.descendant(

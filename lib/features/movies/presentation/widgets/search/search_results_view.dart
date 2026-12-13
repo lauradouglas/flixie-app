@@ -64,7 +64,8 @@ class SearchResultsView extends StatelessWidget {
 
     if (entityResults.isNotEmpty) {
       return ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: EdgeInsets.fromLTRB(
+            16, 8, 16, 8 + MediaQuery.paddingOf(context).bottom),
         itemCount: entityResults.length + (state.searchFailed ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (context, index) {
@@ -80,7 +81,8 @@ class SearchResultsView extends StatelessWidget {
     final total = state.results?.totalResults ?? results.length;
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+      padding: EdgeInsets.fromLTRB(
+          16, 12, 16, 28 + MediaQuery.paddingOf(context).bottom),
       itemCount: results.length + 2,
       itemBuilder: (context, index) {
         if (index == 0) {

@@ -33,6 +33,10 @@ void main() {
                       builder: (_) => AllRatingsSheet(ratings: ratings)),
                   child: const Text('Ratings')))),
       GoRoute(
+          path: '/search',
+          builder: (_, state) => Scaffold(
+              body: Text('Choose from ${state.uri.queryParameters['mode']}'))),
+      GoRoute(
           path: '/movies/:id',
           builder: (_, state) =>
               Scaffold(body: Text('Movie ${state.pathParameters['id']}'))),
@@ -40,6 +44,16 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(
         MaterialApp.router(routerConfig: router, theme: AppTheme.lightTheme));
+    await tester.tap(find.text('Ratings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Ratings & reviews guide'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Choose a title to rate'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose from movies'), findsOneWidget);
+    expect(find.byType(AllRatingsSheet), findsNothing);
+    router.pop();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ratings'));
     await tester.pumpAndSettle();
     expect(find.text('Search ratings...'), findsOneWidget);

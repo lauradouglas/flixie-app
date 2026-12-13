@@ -6,24 +6,52 @@
   "screens": [
     {
       "scene": "01-home",
-      "headline": "Films are better\nwith friends.",
+      "headline": "Find tonight’s\nfilm.",
       "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-perched-looking-down.png",
       "pip_position": "bottom-left",
-      "supporting_text": "Discover, plan and share your ratings.\nFind your next favourite through friends."
+      "supporting_text": "Personal film picks for your night.\nWatch through your chosen service."
     },
     {
       "scene": "02-diary",
-      "headline": "Your films.\nYour story.",
+      "headline": "Your logs.\nSmarter film picks.",
       "pip": "design/merch/pip/future-variants/pip-flixie-hoodie.png",
       "pip_position": "bottom-left",
-      "supporting_text": "Keep a diary of the films you watch.\nSave your ratings and little memories."
+      "supporting_text": "Rate, recommend and save your favourites.\nHelp Flixie get to know your taste."
+    },
+    {
+      "scene": "07-the-newsroom",
+      "headline": "Keep up with\nyour shows.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-perched-looking-down.png",
+      "pip_position": "top-right",
+      "supporting_text": "Follow your shows, season by season.\nKeep your progress in one place."
     },
     {
       "scene": "06-interstellar",
-      "headline": "Find a film.\nFind its service.",
+      "headline": "Find a film.\nSee where to watch.",
       "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-rear-view.png",
       "pip_position": "bottom-left",
-      "supporting_text": "See where to stream, rent or buy.\nFind a film for your next movie night."
+      "supporting_text": "Check where to stream, rent or buy.\nChoose a film for your next night in."
+    },
+    {
+      "scene": "03-watchlist",
+      "headline": "Your watchlist.\nTonight’s film.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie.png",
+      "pip_position": "bottom-left",
+      "supporting_text": "Filter saved films by genre and runtime.\nFind options on your streaming services."
+    },
+    {
+      "scene": "08-rating",
+      "headline": "Your rating.\nYour recommendation.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie.png",
+      "pip_position": "bottom-left",
+      "supporting_text": "Rate each viewing and share your thoughts.\nSee what your friends recommend."
+    },
+    {
+      "scene": "04-watch-plan",
+      "headline": "Pick a film.\nPlan your film night.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-rear-view.png",
+      "pip_position": "bottom-left",
+      "supporting_text": "Suggest a film. Choose a time and place.\nKeep your friends’ responses together."
     },
     {
       "scene": "05-community",
@@ -31,34 +59,6 @@
       "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-rear-view.png",
       "pip_position": "bottom-left",
       "supporting_text": "Join communities. Swap recommendations.\nKeep the plot twists spoiler-protected."
-    },
-    {
-      "scene": "04-watch-plan",
-      "headline": "Make movie\nnight happen.",
-      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-rear-view.png",
-      "pip_position": "bottom-left",
-      "supporting_text": "Suggest a film. Pick a time and place.\nKeep the plans out of the group-chat scroll."
-    },
-    {
-      "scene": "03-watchlist",
-      "headline": "Save the films.\nFind the right night.",
-      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie.png",
-      "pip_position": "bottom-left",
-      "supporting_text": "Filter your watchlist by genre and runtime.\nFind options on your streaming services."
-    },
-    {
-      "scene": "08-rating",
-      "headline": "Your watch.\nYour honest opinion.",
-      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie.png",
-      "pip_position": "bottom-left",
-      "supporting_text": "Rate each viewing and share your thoughts.\nSee what your friends recommend."
-    },
-    {
-      "scene": "07-the-newsroom",
-      "headline": "Keep up with\nyour favourite shows.",
-      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-perched-looking-down.png",
-      "pip_position": "top-right",
-      "supporting_text": "Track episodes, seasons and your progress.\nRemember where you left off."
     }
   ],
   "pip": "design/merch/pip/future-variants/pip-flixie-hoodie.png"

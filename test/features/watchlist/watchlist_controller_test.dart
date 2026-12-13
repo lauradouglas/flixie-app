@@ -131,6 +131,22 @@ void main() {
       auth.dispose();
     });
 
+    test('preview counts combine draft controls with live filters and search', () {
+      final draft = controller.filters..maxRuntime = 120;
+      expect(controller.previewFilterCount(draft), 1);
+      expect(controller.visibleItems, hasLength(3));
+      controller.setSearchQuery('Odyssey');
+      expect(controller.previewFilterCount(draft), 0);
+      expect(controller.visibleItems, hasLength(1));
+      controller.setSearchQuery('');
+      controller.updateFilters((f) => f.opportunityMovieIds = {2, 3});
+      expect(controller.previewFilterCount(draft), 1);
+      controller.updateFilters((f) => f.applySortAndFilter(draft));
+      expect(controller.visibleItems, hasLength(1));
+      expect(controller.filters.opportunityMovieIds, {2, 3});
+      expect(data.requests, isEmpty);
+    });
+
     test('search, time and clear project the library without making requests',
         () {
       controller.setSearchQuery('ALI');

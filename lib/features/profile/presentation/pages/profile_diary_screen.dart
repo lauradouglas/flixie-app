@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/discovery/presentation/widgets/context_guide.dart';
 import 'package:flixie_app/features/pip/presentation/widgets/pip_companion.dart';
 import 'package:go_router/go_router.dart';
 import 'dart:async';
@@ -171,6 +172,7 @@ class _ProfileDiaryScreenState extends State<ProfileDiaryScreen> {
       : Scaffold(
           backgroundColor: context.colors.background,
           appBar: AppBar(title: const Text('Your film diary'), actions: [
+            ContextGuideButton(guide: ContextGuide.diary, onStart: memory),
             IconButton(
                 tooltip: 'Device diary drafts',
                 icon: const Icon(Icons.edit_note),
@@ -270,15 +272,17 @@ class _ProfileDiaryScreenState extends State<ProfileDiaryScreen> {
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Row(children: [
-                                Expanded(
+                              Row(children: [
+                                const Expanded(
                                     child: Text('Dear film diary,',
                                         style: TextStyle(
                                             fontFamily: 'Georgia',
                                             fontFamilyFallback: ['serif'],
                                             fontSize: 29,
                                             fontWeight: FontWeight.w700))),
-                                PipDiaryCompanion()
+                                if (widget.embedded)
+                                  ContextGuideButton(guide: ContextGuide.diary, color: diaryInk, onStart: memory),
+                                const PipDiaryCompanion()
                               ]),
                               const SizedBox(height: 6),
                               const Text(
@@ -403,7 +407,7 @@ class _ProfileDiaryScreenState extends State<ProfileDiaryScreen> {
                                           const SizedBox(height: 10),
                                           Text(
                                               selectedDay == null
-                                                  ? 'No films logged this week. Every movie night will find a home here.'
+                                                  ? 'No films logged this week. Every film night will find a home here.'
                                                   : 'No films logged this day. Add a film above or show the whole week.',
                                               style: const TextStyle(
                                                   color: diaryMuted)),

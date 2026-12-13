@@ -86,10 +86,14 @@ void main() {
         MockClient((_) async => http.Response(jsonEncode(fixture()), 200)));
     addTearDown(() => ApiClient.useClientForTesting(null));
     final key = GlobalKey();
-    await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.darkTheme,
-        home: RepaintBoundary(
-            key: key, child: const CollectionScreen(collectionId: 10))));
+    final auth = _Auth();
+    addTearDown(auth.dispose);
+    await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: RepaintBoundary(
+                key: key, child: const CollectionScreen(collectionId: 10)))));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     await tester.runAsync(() async {
@@ -143,6 +147,11 @@ void main() {
           'id': 10,
           'name': 'The Avengers Collection'
         })))));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 3; i++) {
+      expect(find.byKey(ValueKey('collection-preview-$i')), findsOneWidget);
+    }
+    expect(find.byKey(const ValueKey('collection-preview-3')), findsNothing);
     await tester.tap(find.text('The Avengers Collection'));
     await tester.pumpAndSettle();
     expect(find.byType(CollectionScreen), findsOneWidget);

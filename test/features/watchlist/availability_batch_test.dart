@@ -43,8 +43,9 @@ void main() {
       await tester.tap(find.text('Newly available today'));
       await tester.pumpAndSettle();
       // Search after removing the date filter must find the unrelated saved film.
-      final search = find.byType(TextField).first;
-      await tester.ensureVisible(search);
+      final search = find.byType(TextField);
+      await tester.scrollUntilVisible(search, 250, scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
       await tester.enterText(search, 'The Odyssey');
       await tester.pumpAndSettle();
       final row = find.byType(WatchlistMovieRow);

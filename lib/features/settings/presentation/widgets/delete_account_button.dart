@@ -1,7 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:flixie_app/core/navigation/current_route.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'settings_tile.dart';
@@ -36,21 +40,32 @@ class DeleteAccountButton extends StatelessWidget {
           style: TextStyle(color: context.colors.medium, fontSize: 12),
         ),
         onTap: () async {
+          final router = GoRouter.maybeOf(context);
+          final location = router == null ? null : currentRouterUri(router);
+          ModalRoute<String>? confirmationRoute;
           final password = await showFlixiePromptSheet<String>(
             context: context,
             isDismissible: false,
-            builder: (_) => _DeleteAccountDialog(
-              needsPassword: context.read<AuthProvider>().deletionNeedsPassword,
-            ),
+            builder: (sheetContext) {
+              confirmationRoute = ModalRoute.of<String>(sheetContext);
+              return _DeleteAccountDialog(
+                needsPassword:
+                    context.read<AuthProvider>().deletionNeedsPassword,
+              );
+            },
           );
           if (password == null || !context.mounted) return;
+          await confirmationRoute?.completed;
+          if (!context.mounted ||
+              (router != null && currentRouterUri(router) != location)) {
+            return;
+          }
 
           final messenger = ScaffoldMessenger.of(context);
           final authProvider = context.read<AuthProvider>();
           final rootNavigator = Navigator.of(context, rootNavigator: true);
 
-          showGeneralDialog<void>(
-            context: context,
+          final progressRoute = RawDialogRoute<void>(
             barrierDismissible: false,
             barrierColor: context.colors.background,
             transitionDuration: const Duration(milliseconds: 220),
@@ -60,11 +75,28 @@ class DeleteAccountButton extends StatelessWidget {
               child: child,
             ),
           );
+          unawaited(rootNavigator.push(progressRoute));
 
           final error = await authProvider.deleteAccount(password);
 
-          if (rootNavigator.mounted && rootNavigator.canPop()) {
-            rootNavigator.pop();
+          // Auth redirects may have already removed this route. Only dismiss
+          // our progress screen, never a newer page pushed during deletion.
+          if (rootNavigator.mounted && progressRoute.isActive) {
+            if (progressRoute.isCurrent) {
+              rootNavigator.pop();
+            } else {
+              rootNavigator.removeRoute(progressRoute);
+            }
+          }
+          await progressRoute.completed;
+          if (error == null &&
+              router != null &&
+              router.routerDelegate.navigatorKey.currentState?.mounted ==
+                  true &&
+              currentRouterUri(router) == location) {
+            // Finish the root overlay dismissal before replacing Settings.
+            // The auth refresh alone can leave an imperative Settings push.
+            router.go('/');
           }
           if (error != null && messenger.mounted) {
             messenger.showFlixieToast(

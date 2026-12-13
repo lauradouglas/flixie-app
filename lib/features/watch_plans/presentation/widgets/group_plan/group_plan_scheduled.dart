@@ -178,7 +178,7 @@ class GroupPlanScheduled extends StatelessWidget {
             groupPlanText(
               context,
               actions.processing,
-              'Change movie options',
+              'Change film options',
               Icons.playlist_add_rounded,
               () => actions.reopenChoices(request),
             ),

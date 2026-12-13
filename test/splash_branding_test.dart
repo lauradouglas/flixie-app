@@ -1,11 +1,9 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
-import 'package:flixie_app/core/widgets/pip_startup_brand.dart';
-import 'package:flixie_app/core/widgets/pip_griddy.dart';
+import 'package:flixie_app/core/widgets/startup_wordmark.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -44,13 +42,48 @@ void main() {
     auth.dispose();
   });
 
-  testWidgets('Pip boot preview', (tester) async {
-    for (final family in ['Manrope', 'Roboto', '.SF Pro Display']) {
-      final fonts = FontLoader(family)
-        ..addFont(
-            rootBundle.load('assets/fonts/Manrope-VariableFont_wght.ttf'));
-      await fonts.load();
+  testWidgets('long recovery copy keeps Retry visible at large landscape text',
+      (tester) async {
+    tester.view.physicalSize = const Size(844, 390);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final auth = _SplashAuth()
+      ..error =
+          'We could not restore your session. Check your connection and try again. '
+              'Your saved account details will be checked again when you retry.';
+    await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: const MaterialApp(
+            home: MediaQuery(
+                data: MediaQueryData(
+                    size: Size(844, 390), textScaler: TextScaler.linear(2)),
+                child: SplashScreen()))));
+    expect(find.text('Retry').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    expect(auth.retries, 1);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+    auth.dispose();
+  });
+
+  testWidgets('startup wordmark follows light and dark appearance',
+      (tester) async {
+    for (final light in [true, false, true]) {
+      await tester.pumpWidget(MaterialApp(
+          theme: light ? AppTheme.lightTheme : AppTheme.darkTheme,
+          themeAnimationDuration: Duration.zero,
+          home: const Scaffold(body: Center(child: StartupWordmark()))));
+      await tester.pump();
+      expect(
+          find.image(AssetImage(
+              light ? StartupWordmark.lightAsset : StartupWordmark.darkAsset)),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
     }
+  });
+
+  testWidgets('Wordmark boot preview', (tester) async {
     final boundary = GlobalKey();
     await tester.binding.setSurfaceSize(const Size(390, 844));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -59,10 +92,13 @@ void main() {
         home: RepaintBoundary(
             key: boundary,
             child: const Scaffold(body: HomeBootLoadingScreen()))));
-    await tester.runAsync(() => precacheImage(const AssetImage(PipGriddy.asset),
+    await tester.runAsync(() => precacheImage(
+        const AssetImage(StartupWordmark.darkAsset),
         tester.element(find.byType(HomeBootLoadingScreen))));
     await tester.pump();
-    expect(find.byType(PipStartupBrand), findsOneWidget);
+    expect(find.byType(StartupWordmark), findsOneWidget);
+    expect(find.image(const AssetImage('assets/splash/pip/wordmark.png')),
+        findsOneWidget);
     expect(tester.takeException(), isNull);
     if (Platform.environment['PIP_CAPTURE'] == '1') {
       await tester.runAsync(() async {
@@ -102,13 +138,13 @@ void main() {
             home: const SplashScreen()),
       ));
       await tester.runAsync(() => precacheImage(
-          const AssetImage(PipGriddy.asset),
+          const AssetImage(StartupWordmark.darkAsset),
           tester.element(find.byType(SplashScreen))));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.bySemanticsLabel('Flixie'), findsOneWidget);
+      expect(find.bySemanticsLabel('Flixie. Opening Flixie'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      expect(find.byType(PipStartupBrand), findsOneWidget);
-      expect(find.byType(PipGriddy), findsOneWidget);
+      expect(find.byType(StartupWordmark), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(
           find.descendant(
               of: find.byType(SplashScreen),
@@ -118,7 +154,7 @@ void main() {
       await tester.pumpWidget(
           const MaterialApp(home: Scaffold(body: HomeBootLoadingScreen())));
       await tester.pump();
-      expect(find.byType(PipGriddy), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }

@@ -9,6 +9,7 @@ import 'package:flixie_app/models/movie_rating.dart';
 import 'package:flixie_app/models/favorite_movie.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
 import 'profile_controller_test.dart' show ProfileAuth;
+import '../../app/router/library_readiness_test.dart' show LibraryAuth;
 
 User friendUser(String id) => User.fromJson({
       'id': id,
@@ -79,6 +80,34 @@ Future<void> tick() async {
 }
 
 void main() {
+  test(
+      'friend profile loads while only compatibility waits for viewer favourites',
+      () async {
+    final auth = LibraryAuth(), data = FriendData();
+    addTearDown(auth.dispose);
+    data.userValues['friend'] = friendUser('friend').copyWith(favoriteMovies: [
+      const FavoriteMovie(id: 'friend-alien', userId: 'friend', movieId: 348)
+    ]);
+    final c =
+        FriendProfileController(auth: auth, subjectId: 'friend', service: data);
+    addTearDown(c.dispose);
+    final loading = c.loadAll();
+    await tick();
+    expect(c.user?.id, 'friend');
+    expect(c.userLoading, isFalse);
+    expect(c.activityLoading, isFalse);
+    expect(c.compatibilityLoading, isTrue);
+    expect(data.ratingCalls, 0);
+    expect(auth.libraryReads, 1);
+    auth.library.complete(auth.hydrated().copyWith(favoriteMovies: [
+      FavoriteMovie(id: 'casey-alien', userId: auth.dbUser!.id, movieId: 348)
+    ]));
+    await loading;
+    expect(c.compatibilityLoading, isFalse);
+    expect(c.compatibilityScore, 100);
+    expect(c.sharedFavCount, 1);
+  });
+
   test(
       'compatibility preserves rating agreement and double-weighted active favourites',
       () async {

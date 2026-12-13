@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
@@ -38,7 +39,7 @@ class MovieFriendsSummaryBadges extends StatelessWidget {
       _badge(Icons.bookmark_rounded, context.colors.warning, '$watchlisted',
           'On $watchlisted friends’ watchlists'),
       _badge(Icons.favorite_rounded, context.colors.danger, '$favourites',
-          'Favourited by $favourites friends'),
+          context.l10n.favouritedByFriends((favourites).toString())),
     ]);
   }
 

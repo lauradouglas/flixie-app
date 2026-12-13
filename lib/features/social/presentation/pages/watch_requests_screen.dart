@@ -87,7 +87,7 @@ class _WatchRequestsPageState extends State<_WatchRequestsPage>
       });
   WatchRequestScheduleFlow get _schedule => WatchRequestScheduleFlow(
       context: context, controller: _controller, actions: _actions);
-  WatchRequestCompletionFlow get _completion =>
+  late final WatchRequestCompletionFlow _completion =
       WatchRequestCompletionFlow(context: context, controller: _controller);
   WatchRequestChoiceFlow get _choices =>
       WatchRequestChoiceFlow(context: context, controller: _controller);
@@ -270,7 +270,7 @@ class _WatchRequestsPageState extends State<_WatchRequestsPage>
                 icon: Icon(flixieBackIcon(context)),
                 onPressed: _leaveFocusedViewing)
             : null,
-        backgroundColor: backdropBehindHeader && !filtered.first.isSharedViewing
+        backgroundColor: backdropBehindHeader
             ? Colors.transparent
             : context.colors.background,
         title: Column(
@@ -433,6 +433,7 @@ class _WatchRequestsPageState extends State<_WatchRequestsPage>
       onRespondToProposal: (proposal, decision) =>
           _schedule.respondToProposal(request, proposal, decision),
       onConfirmWatched: () => _completion.confirmWatched(request),
+      onReview: () => _completion.editReview(request),
       onClosePlan: () => _actions.closeWatchPlan(request),
       onNewPlan: () => _actions.startNewWatchPlan(
           initialFriendId: request.otherUser(myUserId)?.id),

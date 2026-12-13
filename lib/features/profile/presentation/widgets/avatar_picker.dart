@@ -27,7 +27,19 @@ class AvatarPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Center(child: CircularProgressIndicator());
+      return GridView.count(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: 3,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        children: List.generate(
+            9,
+            (_) => Container(
+                decoration: BoxDecoration(
+                    color: context.colors.surfaceElevated,
+                    borderRadius: BorderRadius.circular(16)))),
+      );
     }
     if (error != null || avatars.isEmpty) {
       return Center(
@@ -69,9 +81,9 @@ class AvatarPicker extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: selected
-                      ? FlixieColors.primary
-                      : context.colors.tabBarBorder,
-                  width: selected ? 3 : 1,
+                      ? context.colors.primaryText
+                      : Colors.transparent,
+                  width: selected ? 2 : 1,
                 ),
               ),
               child: LayoutBuilder(

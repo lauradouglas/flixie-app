@@ -176,7 +176,7 @@ class AddMovieToListSheetState extends State<AddMovieToListSheet> {
                 onChanged: _onQueryChanged,
                 style: TextStyle(color: context.colors.white),
                 decoration: InputDecoration(
-                  hintText: 'Search movies or shows',
+                  hintText: 'Search films or shows',
                   hintStyle: TextStyle(color: context.colors.medium),
                   prefixIcon: Icon(
                     Icons.search_rounded,
@@ -243,7 +243,7 @@ class AddMovieToListSheetState extends State<AddMovieToListSheet> {
     if (_controller.text.trim().length < 2) {
       return Center(
         child: Text(
-          'Find movies or shows to start your collection.',
+          'Find films or shows to start your collection.',
           style: TextStyle(color: context.colors.medium),
         ),
       );

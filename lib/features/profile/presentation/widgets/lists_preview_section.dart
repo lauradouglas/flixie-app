@@ -64,7 +64,9 @@ class _ListsPreviewSectionState extends State<ListsPreviewSection> {
     await context.push(route);
     if (!mounted) return;
     final future = _fetchLists();
-    setState(() => _listsFuture = future);
+    setState(() {
+      _listsFuture = future;
+    });
     try {
       final lists = await future;
       if (!mounted) return;
@@ -133,24 +135,43 @@ class _ListsPreviewSectionState extends State<ListsPreviewSection> {
                 ? Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      FlixieSectionHeader(title: widget.title),
-                      const SizedBox(height: 12),
+                      OverflowBar(
+                        alignment: MainAxisAlignment.spaceBetween,
+                        overflowAlignment: OverflowBarAlignment.start,
+                        spacing: 12,
+                        overflowSpacing: 8,
+                        children: [
+                          FlixieSectionHeader(title: widget.title),
+                          if (widget.allowManage && !widget.publicOnly)
+                            FilledButton.tonalIcon(
+                                onPressed: () =>
+                                    _openAndRefresh('/movie-lists?create=true'),
+                                style: FilledButton.styleFrom(
+                                    backgroundColor: context.colors.primaryText
+                                        .withValues(alpha: .12),
+                                    foregroundColor: context.colors.primaryText,
+                                    minimumSize: const Size(48, 44),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 10),
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(12)),
+                                    textStyle: Theme.of(context)
+                                        .textTheme
+                                        .labelLarge
+                                        ?.copyWith(fontSize: 14)),
+                                icon: const Icon(Icons.add, size: 18),
+                                label: const Text('Create a list')),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
                       Text(
                         widget.emptyMessage,
-                        style: TextStyle(
-                          color: context.colors.medium,
-                          fontSize: 14,
-                          height: 1.35,
-                        ),
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: context.colors.light),
                       ),
-                      if (widget.allowManage && !widget.publicOnly) ...[
-                        const SizedBox(height: 12),
-                        OutlinedButton.icon(
-                            onPressed: () =>
-                                _openAndRefresh('/movie-lists?create=true'),
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('Create a list')),
-                      ],
                     ],
                   )
                 : MediaListsSection(

@@ -28,7 +28,7 @@ void main() {
     f.install();
     addTearDown(f.dispose);
     await $.pumpWidgetAndSettle(f.app(1.5));
-    final gallery = find.byTooltip('See all favourite movies');
+    final gallery = find.text('All (10)');
     for (var i = 0; i < 15 && gallery.hitTestable().evaluate().isEmpty; i++) {
       await $.tester.drag(find.byType(ListView).first, const Offset(0, -200));
       await $.pumpAndSettle();
@@ -36,7 +36,7 @@ void main() {
     await $(gallery).tap();
     await $.tester.scrollUntilVisible(find.text('Spider-Man'), 200,
         scrollable: find.descendant(
-            of: find.byType(GridView), matching: find.byType(Scrollable)));
+            of: find.byType(BottomSheet), matching: find.byType(Scrollable)));
     await $.pumpAndSettle();
     expect(find.text('Spider-Man'), findsOneWidget);
     await $.tester.tapAt(const Offset(10, 70));

@@ -70,9 +70,10 @@ void main() {
         {'countryId': 2}
       ]);
       expect(auth.dbUser.watchProviderRegion, fails ? 'GB' : 'US');
-      if (fails)
+      if (fails) {
         expect(find.text('Couldn’t update your country. Please try again.'),
             findsOneWidget);
+      }
       expect(tester.takeException(), isNull);
     });
   }

@@ -44,7 +44,7 @@ void main() {
     expect(find.text('Because you enjoy Science Fiction'), findsOneWidget);
     expect(find.text('From a director you tend to enjoy'), findsOneWidget);
     expect(find.byTooltip('Mark watched'), findsOneWidget);
-    expect(find.text('2016 · Movie'), findsOneWidget);
+    expect(find.text('2016 · Film'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     final posterBox =

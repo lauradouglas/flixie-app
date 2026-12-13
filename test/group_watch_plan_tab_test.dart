@@ -101,7 +101,7 @@ void main() {
               .embedded,
           isTrue);
       expect(find.text('Open Group Watch Plans'), findsNothing);
-      expect(find.text('Plan your next movie night'), findsOneWidget);
+      expect(find.text('Plan your next film night'), findsOneWidget);
       final before = groupLoads;
       TabRefreshController.requestSocialRefresh();
       await tester.pumpAndSettle();

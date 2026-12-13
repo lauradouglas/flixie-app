@@ -144,10 +144,12 @@ class ShowEpisodesSection extends StatelessWidget {
             style: TextStyle(color: context.colors.light)),
       for (final episode in episodes)
         ShowEpisodeCard(
+            key: ValueKey(episode.id),
             isNext: nextEpisodeId == episode.id,
             hideSpoilers: hideSpoilers && !episode.watched,
             episode: episode,
             isUpdating: busy || updatingEpisodes.contains(episode.id),
+            showDivider: episode.id != episodes.last.id,
             onOpen: () => onOpenEpisode(episode),
             onToggleWatched: () => onEpisodeWatched(episode, !episode.watched)),
     ]);

@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/widgets/flixie_page.dart';
+import 'package:flixie_app/core/widgets/startup_wordmark.dart';
 
 class AboutCreditsScreen extends StatelessWidget {
   const AboutCreditsScreen({super.key});
@@ -44,15 +45,8 @@ class AboutCreditsScreen extends StatelessWidget {
               excludeFromSemantics: true,
             ),
           ),
-          Center(
-            child: Image.asset(
-              Theme.of(context).brightness == Brightness.light
-                  ? 'assets/icon/flixie_text_black.png'
-                  : 'assets/icon/flixie_text_1024.png',
-              height: 82,
-              fit: BoxFit.contain,
-              semanticLabel: 'Flixie',
-            ),
+          const Center(
+            child: StartupWordmark(width: 82 * StartupWordmark.aspectRatio),
           ),
           const SizedBox(height: 8),
           Text(
@@ -97,7 +91,7 @@ class AboutCreditsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  'Movie, television, cast, artwork, and related metadata are provided by TMDB.',
+                  'Film, television, cast, artwork, and related metadata are provided by TMDB.',
                   style: TextStyle(
                     color: context.colors.light,
                     height: 1.45,

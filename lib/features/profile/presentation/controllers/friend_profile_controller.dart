@@ -221,14 +221,25 @@ class FriendProfileController extends ChangeNotifier {
 
   Future<void> loadCompatibility() async {
     final current = _request("compatibility");
-    final currentUser = auth.dbUser;
+    var currentUser = auth.dbUser;
     final myId = currentUser?.id;
-    final myFavoriteMovies = currentUser?.favoriteMovies;
     if (myId == null || myId == subjectId) {
       if (current()) change(() => compatibilityLoading = false);
       return;
     }
     try {
+      // Only compatibility needs the viewer's favourites. The friend's header,
+      // activity and relationship actions remain available while they load.
+      if (currentUser?.favoriteMovies == null) {
+        final loaded = await auth.ensureLibraryLoaded();
+        if (!current()) return;
+        if (!loaded) {
+          change(() => compatibilityLoading = false);
+          return;
+        }
+        currentUser = auth.dbUser;
+      }
+      final myFavoriteMovies = currentUser?.favoriteMovies;
       final results = await Future.wait([
         service.ratings(myId),
         service.ratings(subjectId),

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -12,8 +13,13 @@ import 'widgets/person_detail/person_filmography.dart';
 
 Future<void> togglePersonFavorite(
     BuildContext context, PersonDetailController controller) async {
-  if (!await GuestAccess.require(context, title: 'Save your favourite people', path: '/people/${controller.personId}', intent: 'favorite')) return;
-    if (!context.mounted) return ;
+  if (!await GuestAccess.require(context,
+      title: context.l10n.saveYourFavouritePeople,
+      path: '/people/${controller.personId}',
+      intent: 'favorite')) {
+    return;
+  }
+  if (!context.mounted) return;
   final auth = context.read<AuthProvider>();
   bool current() =>
       context.mounted &&
@@ -33,13 +39,13 @@ Future<void> togglePersonFavorite(
     ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
         type: FlixieToastType.success,
         content: Text(change.favorite
-            ? 'Added to favourite people'
-            : 'Removed from favourite people')));
+            ? context.l10n.addedToFavouritePeople
+            : context.l10n.removedFromFavouritePeople)));
   } catch (_) {
     if (!context.mounted || !current()) return;
     ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
         type: FlixieToastType.error,
-        content: const Text('Could not update favourite person.'),
+        content: Text(context.l10n.couldNotUpdateFavouritePerson),
         backgroundColor: context.colors.danger));
   }
 }
