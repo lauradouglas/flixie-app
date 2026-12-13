@@ -462,6 +462,9 @@ class StoreScreenshotAuth extends TestAuth {
         'iconColorId': 0,
         'completedSetup': true,
         'darkMode': true,
+        'watchedShows': [],
+        'favoritePeople': [],
+        'favoriteGenres': [],
         'bio': 'Big stories, small cinemas. Always up for a film night.',
         'country': {'isoCode': americanEnglish ? 'US' : 'GB'},
         'favoriteMovies': [
@@ -531,6 +534,23 @@ class StoreScreenshotFixture {
 
   Object? response(http.Request request) {
     final path = request.url.path;
+    if (path == '/picks') return {'items': [], 'hasMore': false};
+    if (path == '/friends/store-viewer/activity-lists') return [];
+    final extras = RegExp(r'^/(movies|shows)/(\d+)/extras$').firstMatch(path);
+    if (request.method == 'GET' && extras != null) {
+      final id = int.parse(extras[2]!);
+      if ((extras[1] == 'shows' && id == 15621) ||
+          (extras[1] == 'movies' &&
+              screenshotMovies.any((movie) => movie['id'] == id))) {
+        return {
+          'titleId': id,
+          'mediaType': extras[1] == 'shows' ? 'tv' : 'movie',
+          'region': request.url.queryParameters['region'] ??
+              (americanEnglish ? 'US' : 'GB'),
+          'items': [],
+        };
+      }
+    }
     if (path == '/watch-plans') {
       return {
         'plans': [

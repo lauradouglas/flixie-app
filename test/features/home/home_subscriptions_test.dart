@@ -131,8 +131,8 @@ void main() {
     expect(find.byType(CompactTrendingCarousel), findsOneWidget);
     expect(find.byType(TrendingCarousel), findsNothing);
     expect(find.text('Alien'), findsWidgets);
-    expect(friendReads, isEmpty,
-        reason: 'compact preview does not read hidden social evidence');
+    expect(friendReads, [13, 14],
+        reason: 'visible compact friend evidence warms only one card ahead');
     final initialReads = List<int>.of(friendReads);
 
     auth.setUnreadNotificationCount(3);

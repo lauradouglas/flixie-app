@@ -6,6 +6,10 @@ import 'package:flixie_app/models/watch_provider.dart';
 
 class TestAuth extends ChangeNotifier implements AuthProvider {
   @override
+  AuthStatus get status => AuthStatus.authenticated;
+  @override
+  bool get termsVerified => true;
+  @override
   bool get activityIncludesRefreshedProfile => false;
 
   List<int> ids = [1];
@@ -26,6 +30,10 @@ class TestAuth extends ChangeNotifier implements AuthProvider {
       showWatchlist: const [],
       watchedMovies: const [],
       watchedShows: const [],
+      favoriteMovies: const [],
+      favoriteShows: const [],
+      favoritePeople: const [],
+      favoriteGenres: const [],
       movieWatchlist: ids
           .map((id) => WatchlistMovie(
               id: '$id',

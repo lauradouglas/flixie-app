@@ -35,6 +35,19 @@ The 29 branding/auth-animation/artwork checks pass across phone and tablet cases
 GitHub's first setup attempt could not resolve the floating Flutter action tag.
 CI now pins its verified v2.24.0 commit while preserving Flutter 3.44.0 and the
 existing regression/native-test commands and assertions.
+The complete suite exceeded the original single-job time budget. It now runs
+all tests across four SDK-managed shards on the same standard macOS runner,
+with the same 20-minute per-job limit, analysis and coverage collection. Every
+shard completes even if another fails, and each retains its own test artifact.
+
+Seventy focused checks now verify the repaired fixture owners: current public
+Picks/friend-list/extras reads and canonical plan responses; fully authenticated
+fictional library snapshots; isolated preferences and recent diary dates;
+visible compact friend evidence; distinct active-cache versus complete plan
+reads; lazy filter scrolling; and spacing around the visible diary shortcut.
+No assertion is skipped and no production layout or golden baseline is changed
+for these fixture repairs.
+
 Final focused and workflow receipts are retained locally in
 build/verification/main-merge-20261213/ and linked from the merge PR.
 

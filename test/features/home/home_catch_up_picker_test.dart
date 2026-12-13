@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -9,6 +10,7 @@ import 'support/home_episode_fixture.dart';
 import 'support/home_episode_quick_actions_journey.dart' show cue;
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   for (final size in [
     const Size(320, 568),
     const Size(844, 390),
@@ -37,10 +39,10 @@ void main() {
                         child: HomeContinueWatchingCue(
                             show: cue, service: service, onOpen: () {}))))));
         await t.pumpAndSettle();
-        final card = t.widget<Container>(
-            find.byKey(const ValueKey('continue-card-15621')));
-        expect(card.padding, const EdgeInsets.all(16));
-        expect((card.decoration! as BoxDecoration).color, FlixieColors.surface);
+        final cardFinder = find.byKey(const ValueKey('continue-card-15621'));
+        final card = t.widget<Padding>(cardFinder);
+        expect(card.padding, const EdgeInsets.symmetric(vertical: 8));
+        expect(t.getSize(cardFinder).width, lessThanOrEqualTo(size.width));
         await t.ensureVisible(find.text('I’ve watched more'));
         await t.tap(find.text('I’ve watched more'));
         await t.pumpAndSettle();

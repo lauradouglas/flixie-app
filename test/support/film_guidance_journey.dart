@@ -42,7 +42,7 @@ Future<void> filmGuidanceJourney(WidgetTester t) async {
                         movieId: 348,
                         movie: guideAlien,
                         removed: false,
-                        watchedAt: '2026-04-03',
+                        watchedAt: DateTime.now().toIso8601String(),
                         rating: 8,
                         notes: 'Still holds up.');
                     soon.watchLogged(348);
@@ -80,7 +80,7 @@ Future<void> filmGuidanceJourney(WidgetTester t) async {
   await t.ensureVisible(find.text('Done'));
   await t.tap(find.text('Done'));
   await t.pumpAndSettle();
-  expect(find.text('Dear film diary,'), findsOneWidget);
+  expect(find.text('Your film diary'), findsOneWidget);
   expect(soon.items, isEmpty);
   await t.ensureVisible(find.text('Open diary'));
   await t.tap(find.text('Open diary'));

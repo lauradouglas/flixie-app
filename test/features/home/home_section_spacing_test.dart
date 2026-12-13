@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_for_you_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_diary_card.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_discovery_section.dart';
+import 'package:flixie_app/features/home/presentation/widgets/find_tonights_film_section.dart';
 import 'support/home_section_spacing_fixture.dart';
 
 void main() {
@@ -53,7 +56,9 @@ void main() {
                   .height,
               greaterThanOrEqualTo(44));
           final card = find.byKey(const ValueKey('continue-card-15621'));
-          final diary = find.text('Your film diary');
+          final diary = find.descendant(
+              of: find.byType(HomeDiaryCard),
+              matching: find.text('Your film diary'));
           expect(diary, findsOneWidget);
           expect(t.getRect(diary).top - t.getRect(card).bottom,
               inInclusiveRange(12, 32));
@@ -66,10 +71,15 @@ void main() {
           final selected = find.ancestor(
               of: find.byKey(ValueKey('home-pick-save-$id')),
               matching: find.byType(HomeForYouCard));
-          final gap = t.getRect(heading).top - t.getRect(selected).bottom;
-          expect(gap, inInclusiveRange(12, 84),
+          final discovery = t.getRect(find.byType(HomeDiscoverySection));
+          expect(t.getRect(selected).bottom, lessThanOrEqualTo(discovery.bottom));
+          final journal = t.getRect(find.byType(HomeJournalShortcuts));
+          expect(journal.top - discovery.bottom, inInclusiveRange(0, 32));
+          expect(journal.height, greaterThanOrEqualTo(44));
+          final gap = t.getRect(heading).top - journal.bottom;
+          expect(gap, inInclusiveRange(0, 32),
               reason:
-                  'A shorter selected pick must not retain a hidden taller card’s space.');
+                  'The visible diary shortcut separates discovery from Continue Watching; adjacent blocks must not leave unexplained space.');
           await t.ensureVisible(all);
           await t.pumpAndSettle();
           await t.tap(all);

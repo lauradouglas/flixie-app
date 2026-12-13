@@ -94,6 +94,7 @@ void main() {
                     child: SizedBox(
                         width: 680,
                         child: TabletTrendingGallery(
+                            showDescription: true,
                             movies: const [alien, odyssey],
                             savedIds: const {},
                             pendingIds: const {},

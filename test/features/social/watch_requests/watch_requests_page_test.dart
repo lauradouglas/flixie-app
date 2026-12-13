@@ -74,11 +74,19 @@ void main() {
       'paired refresh listeners coalesce; Past and Active filtering add no reads',
       (tester) async {
     final api = WatchPlanFixture();
-    useApiFixture(api.client);
+    final completeReads = <http.Request>[];
+    useApiFixture(MockClient((request) async {
+      // The app cache separately preloads active plans. This screen owns the
+      // complete read so Past remains available without another filter request.
+      if (request.url.path == '/requests/store-viewer/all' &&
+          request.url.queryParameters['activeOnly'] != 'true') {
+        completeReads.add(request);
+      }
+      return api.handle(request);
+    }));
     final auth = PlansAuth();
     await mount(tester, auth);
-    expect(api.calls.where((c) => c == 'GET /requests/store-viewer/all'),
-        hasLength(1));
+    expect(completeReads, hasLength(1));
     final original = api.calls.length;
     await tester.tap(find.textContaining('Past ·'));
     await tester.pumpAndSettle();
@@ -89,8 +97,7 @@ void main() {
     TabRefreshController.social.value++;
     TabRefreshController.watchPlans.value++;
     await tester.pumpAndSettle();
-    expect(api.calls.where((c) => c == 'GET /requests/store-viewer/all'),
-        hasLength(2));
+    expect(completeReads, hasLength(2));
     expect(api.unexpected, isEmpty);
     await tester.pumpWidget(const SizedBox());
     final disposedReads = api.calls.length;
