@@ -36,7 +36,7 @@ GitHub's first setup attempt could not resolve the floating Flutter action tag.
 CI now pins its verified v2.24.0 commit while preserving Flutter 3.44.0 and the
 existing regression/native-test commands and assertions.
 The complete suite exceeded the original single-job time budget. It now runs
-all tests across four SDK-managed shards on the same standard macOS runner,
+all test files across four disjoint file shards on the same standard macOS runner,
 with the same 20-minute per-job limit, analysis and coverage collection. Every
 shard completes even if another fails, and each retains its own test artifact.
 
@@ -53,3 +53,9 @@ build/verification/main-merge-20261213/ and linked from the merge PR.
 
 This integrates source into main. The existing TestFlight binary remains the
 verified 2.0.28 (205) release; a Git merge is not a new store submission.
+
+The first case-level SDK split still compiled every file on every runner. CI now
+partitions the complete sorted test-file list exactly once, with an assertion
+that the four nonempty partitions cover the whole list. The guest carousel test
+checks the current compact preview and verifies that opening Alien retains its
+full synopsis, alongside existing actions, artwork and responsive checks.

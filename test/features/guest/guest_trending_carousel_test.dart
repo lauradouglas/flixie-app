@@ -33,7 +33,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
-      final details = <int>[], saves = <int>[], trailers = <int>[];
+      final details = <MovieShort>[];
+      final saves = <int>[], trailers = <int>[];
       await tester.pumpWidget(MaterialApp(
           home: Scaffold(
               body: MediaQuery(
@@ -41,13 +42,13 @@ void main() {
         child: SingleChildScrollView(
             child: GuestTrendingCarousel(
                 movies: movies,
-                onDetails: (m) => details.add(m.id),
+                onDetails: details.add,
                 onSave: (m) => saves.add(m.id),
                 onTrailer: (m) => trailers.add(m.id))),
       ))));
       expect(find.byType(TrendingCarousel), findsOneWidget);
-      expect(find.text('A crew encounters an alien aboard their ship.'),
-          findsOneWidget);
+      // Compact previews keep the synopsis available in the opened title.
+      expect(find.text(movies.first.overview!), findsNothing);
       expect(find.text('8.2'), findsOneWidget);
       final pager = tester.widget<PageView>(find.byType(PageView)).controller!;
       Future<void> reveal(Finder finder, int page) async {
@@ -58,7 +59,8 @@ void main() {
 
       await reveal(find.byTooltip('Details').first, 0);
       await tester.tap(find.byTooltip('Details').first);
-      expect(details, [348]);
+      expect(details.map((m) => m.id), [348]);
+      expect(details.single.overview, movies.first.overview);
       await reveal(find.text('Trailer'), 0);
       await tester.tap(find.text('Trailer'));
       expect(trailers, [348]);
@@ -69,12 +71,14 @@ void main() {
           tester.getCenter(find.byTooltip('Watchlist').first) -
               const Offset(80, 0),
           const Offset(-600, 0));
-      await tester.pumpAndSettle();
+      // The page snap finishes independently of animated poster placeholders.
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump();
       // Existing carousel aligns the final card flush with the trailing edge.
       expect(pager.page, greaterThan(.5));
       await reveal(find.byTooltip('Details').last, 1);
       await tester.tap(find.byTooltip('Details').last);
-      expect(details, [348, 1]);
+      expect(details.map((m) => m.id), [348, 1]);
       expect(find.text(movies[1].name), findsOneWidget);
       expect(find.text('TV show'), findsOneWidget);
       for (final image in tester
