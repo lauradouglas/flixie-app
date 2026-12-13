@@ -32,6 +32,9 @@ archive/app/widget validation comes from TestFlight 205; native iOS and dependen
 inputs remain byte-identical. The repository’s existing disabled build workflows
 are preserved.
 The 29 branding/auth-animation/artwork checks pass across phone and tablet cases.
+GitHub's first setup attempt could not resolve the floating Flutter action tag.
+CI now pins its verified v2.24.0 commit while preserving Flutter 3.44.0 and the
+existing regression/native-test commands and assertions.
 Final focused and workflow receipts are retained locally in
 build/verification/main-merge-20261213/ and linked from the merge PR.
 
