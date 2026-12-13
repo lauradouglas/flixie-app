@@ -27,7 +27,10 @@ fixture documents the analyzer's test-directory annotation false positive.
 The released article chooser already passed 69 focused checks and dedicated
 phone/dark and doubled-text/light iPad journeys, with 16 reviewed captures.
 Integration analysis and focused router/startup/discovery checks run on this
-branch; GitHub workflows supply the full regression and iOS compilation gates.
+branch; GitHub workflows supply the full regression gate. The signed iOS
+archive/app/widget validation comes from TestFlight 205; native iOS and dependency
+inputs remain byte-identical. The repository’s existing disabled build workflows
+are preserved.
 The 29 branding/auth-animation/artwork checks pass across phone and tablet cases.
 Final focused and workflow receipts are retained locally in
 build/verification/main-merge-20261213/ and linked from the merge PR.
