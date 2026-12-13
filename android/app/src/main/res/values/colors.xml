@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#0B0825</color>
+    <color name="flixie_launch_background">#151522</color>
 </resources>
