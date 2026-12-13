@@ -59,3 +59,12 @@ partitions the complete sorted test-file list exactly once, with an assertion
 that the four nonempty partitions cover the whole list. The guest carousel test
 checks the current compact preview and verifies that opening Alien retains its
 full synopsis, alongside existing actions, artwork and responsive checks.
+
+Public-store Android preparation restores the approved Vivid Purple launcher
+resources from the SHA-256 verified signed Android 2.0.13 (189) source archive.
+The documented projection renderer exports all ten Android density assets, and
+launch themes use those exports with the current #151522 background. All ten
+match the existing reviewed development exports; regenerated iOS inputs remain
+unchanged. Thirty-five focused projection/wordmark/artwork checks pass. This
+native-resource follow-up leaves the Dart/dependency tree tested by PR 78 intact;
+signed Android compilation and bundle validation supply its platform gate.
