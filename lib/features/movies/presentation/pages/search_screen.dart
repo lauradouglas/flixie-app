@@ -18,9 +18,11 @@ class SearchScreen extends StatefulWidget {
   const SearchScreen({
     super.key,
     this.focusSearch = false,
+    this.initialMode,
     this.onFocusHandled,
   });
   final bool focusSearch;
+  final SearchMode? initialMode;
   final VoidCallback? onFocusHandled;
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -37,14 +39,19 @@ class _SearchScreenState extends State<SearchScreen> {
       onSearchCompleted: (mode, count) => context
           .read<AnalyticsController?>()
           ?.searchCompleted(mode: mode.name, resultCount: count),
-      cachedTrending: context.read<AuthProvider>().cachedTrending,
     );
+    if (widget.initialMode != null) _search.setMode(widget.initialMode!);
     if (widget.focusSearch) _focusSearch();
   }
 
   @override
   void didUpdateWidget(covariant SearchScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.initialMode != null &&
+        (widget.initialMode != oldWidget.initialMode ||
+            (widget.focusSearch && !oldWidget.focusSearch))) {
+      _search.setMode(widget.initialMode!);
+    }
     if (widget.focusSearch && !oldWidget.focusSearch) _focusSearch();
   }
 

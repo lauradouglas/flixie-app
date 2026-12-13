@@ -1,301 +1,322 @@
-import 'package:flixie_app/core/utils/genre_catalogue.dart';
-import 'package:flixie_app/core/widgets/genre_icon.dart';
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/core/utils/genre_catalogue.dart';
+import 'package:flixie_app/core/widgets/flixie_sheet_layout.dart';
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
+import '../../models/watchlist_filters.dart';
 
 class WatchlistFilterSheet extends StatefulWidget {
   const WatchlistFilterSheet({
     super.key,
     required this.genres,
     required this.years,
-    required this.currentGenre,
-    required this.currentMinRating,
-    required this.currentYear,
-    required this.currentMaxRuntime,
-    required this.currentSort,
-    required this.onApply,
+    required this.initial,
+    required this.countMatches,
   });
 
   final List<String> genres;
   final List<int> years;
-  final String? currentGenre;
-  final double? currentMinRating;
-  final int? currentYear;
-  final int? currentMaxRuntime;
-  final String currentSort;
-  final void Function(String? genre, double? minRating, int? year,
-      int? maxRuntime, String sort) onApply;
+  final WatchlistFilters initial;
+  final int Function(WatchlistFilters draft) countMatches;
 
   @override
   State<WatchlistFilterSheet> createState() => _WatchlistFilterSheetState();
 }
 
+enum _Field {
+  sort('Sort by'),
+  time('How much time?'),
+  genre('Choose a genre'),
+  rating('Minimum rating'),
+  year('Release year');
+
+  const _Field(this.title);
+  final String title;
+}
+
 class _WatchlistFilterSheetState extends State<WatchlistFilterSheet> {
-  late String _sort;
-  String? _genre;
-  double? _minRating;
-  int? _year;
-  int? _maxRuntime;
-  bool _isEdgeSwipe = false;
-  double _edgeSwipeDistance = 0;
+  late var _draft = WatchlistFilters.copy(widget.initial);
+  _Field? _field;
+  var _query = '';
+  double? _edgeSwipeDistance;
 
-  static const _runtimeOptions = [
-    (null, 'Any'),
-    (30, 'Up to 30 min'),
-    (60, 'Up to 1h'),
-    (90, 'Up to 1h 30m'),
-    (120, 'Up to 2h'),
-    (150, 'Up to 2h 30m'),
-  ];
+  static const _sorts = {
+    'recent': 'Recently added',
+    'runtimeAsc': 'Shortest first',
+    'titleAsc': 'Title A–Z',
+    'titleDesc': 'Title Z–A',
+    'ratingDesc': 'Highest rated',
+    'yearDesc': 'Newest first',
+    'yearAsc': 'Oldest first',
+  };
+  static const _times = <int?, String>{
+    null: 'Any',
+    30: 'Up to 30 min',
+    60: 'Up to 1 hour',
+    90: 'Up to 90 min',
+    120: 'Up to 2 hours',
+    150: 'Up to 2h 30m',
+  };
 
-  static const _sortOptions = [
-    ('recent', 'Recently Added'),
-    ('runtimeAsc', 'Shortest first'),
-    ('titleAsc', 'Title A\u2013Z'),
-    ('titleDesc', 'Title Z\u2013A'),
-    ('ratingDesc', 'Highest Rated'),
-    ('yearDesc', 'Newest First'),
-    ('yearAsc', 'Oldest First'),
-  ];
-
-  static const _ratingOptions = [
-    (null, 'Any'),
-    (5.0, '5+'),
-    (6.0, '6+'),
-    (7.0, '7+'),
-    (8.0, '8+'),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _sort = widget.currentSort;
-    _genre = widget.currentGenre;
-    _minRating = widget.currentMinRating;
-    _year = widget.currentYear;
-    _maxRuntime = widget.currentMaxRuntime;
+  void _open(_Field? field) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _field = field;
+      _query = '';
+    });
   }
 
-  Widget _sectionLabel(String text) => Padding(
-        padding: const EdgeInsets.only(top: 20, bottom: 8),
-        child: Text(text,
-            style: TextStyle(
-                color: context.colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 14)),
+  String _genreLabel(String genre) =>
+      genre.toLowerCase() == 'science fiction' ? 'Sci-fi' : genre;
+
+  Widget _chip(String label, bool selected, VoidCallback choose) =>
+      FlixiePill.choice(
+        label: Text(label),
+        selected: selected,
+        onSelected: (_) => setState(choose),
       );
 
-  Widget _optionChip({
-    required String label,
-    required bool selected,
-    required VoidCallback onSelected,
-    bool genre = false,
-  }) {
-    return FlixiePill.choice(
-        label: Text(label),
-        avatar: genre ? GenreIcon(label) : null,
-        selected: selected,
-        onSelected: (_) => onSelected(),
-        showCheckmark: true);
+  Widget _sectionTitle(String label) => Text(label,
+      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          fontWeight: FontWeight.w800, color: context.colors.textPrimary));
+
+  Widget _line(String title, Widget control) => SizedBox(
+      width: double.infinity,
+      child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [_sectionTitle(title), control]));
+
+  Widget _picker(_Field field, String label, {bool wide = false}) => TextButton(
+        onPressed: () => _open(field),
+        style: TextButton.styleFrom(
+            foregroundColor: context.colors.textPrimary,
+            backgroundColor: context.colors.surfaceElevated,
+            minimumSize: const Size(48, 46),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10))),
+        child: Row(
+            mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              if (wide) ...[
+                const Icon(Icons.swap_vert_rounded, size: 18),
+                const SizedBox(width: 8)
+              ],
+              if (wide)
+                Expanded(child: Text(label))
+              else
+                Flexible(child: Text(label)),
+              const SizedBox(width: 6),
+              const Icon(Icons.expand_more, size: 18),
+            ]),
+      );
+
+  Widget _controls() {
+    final genres = widget.genres.where(isVisibleGenre).toList();
+    final commonGenres = {
+      ...genres.where(
+          (g) => ['Drama', 'Sci-fi', 'Thriller'].contains(_genreLabel(g))),
+      ...genres,
+    }.take(3);
+    final time = _draft.maxRuntime;
+    final genre = _draft.genre;
+    final sections = <Widget>[
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('Make your saved list fit tonight.',
+            style: Theme.of(context).textTheme.bodyMedium),
+        const SizedBox(height: 16),
+        _sectionTitle('Sort by'),
+        const SizedBox(height: 6),
+        _picker(_Field.sort, _sorts[_draft.sort] ?? 'Recently added',
+            wide: true),
+      ]),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _line(
+            'How much time?',
+            TextButton(
+                onPressed: () => _open(_Field.time),
+                child: const Text('More times'))),
+        Wrap(spacing: 6, children: [
+          for (final t in <int?>{null, 90, 120, if (time != null) time})
+            _chip(_times[t] ?? 'Up to $t min', t == time,
+                () => _draft.maxRuntime = t),
+        ]),
+      ]),
+      if (genres.isNotEmpty || genre != null)
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _line(
+              'Genre',
+              TextButton(
+                  onPressed: () => _open(_Field.genre),
+                  child: const Text('All genres'))),
+          Wrap(spacing: 6, children: [
+            _chip('All', genre == null, () => _draft.genre = null),
+            for (final g in {...commonGenres, if (genre != null) genre})
+              _chip(_genreLabel(g), genre == g, () => _draft.genre = g),
+          ]),
+        ]),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _line(
+            'Minimum rating',
+            _picker(
+                _Field.rating,
+                _draft.minRating == null
+                    ? 'Any'
+                    : '${_draft.minRating!.round()}+')),
+        Text('TMDB average · out of 10',
+            style: Theme.of(context).textTheme.bodyMedium),
+      ]),
+      if (widget.years.isNotEmpty || _draft.year != null)
+        _line('Release year',
+            _picker(_Field.year, _draft.year?.toString() ?? 'Any year')),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      for (var i = 0; i < sections.length; i++) ...[
+        if (i > 0) const Divider(height: 28),
+        sections[i],
+      ]
+    ]);
+  }
+
+  Widget _options<T>(
+          Map<T, String> options, T current, ValueChanged<T> choose) =>
+      Column(children: [
+        for (final entry in options.entries)
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            selected: entry.key == current,
+            title: Text(entry.value),
+            trailing:
+                entry.key == current ? const Icon(Icons.check_rounded) : null,
+            onTap: () {
+              choose(entry.key);
+              _open(null);
+            },
+          ),
+      ]);
+
+  Widget _choices(_Field field) {
+    switch (field) {
+      case _Field.sort:
+        return _options(_sorts, _draft.sort, (v) => _draft.sort = v);
+      case _Field.time:
+        return _options(
+            _times, _draft.maxRuntime, (v) => _draft.maxRuntime = v);
+      case _Field.rating:
+        return _options(<double?, String>{
+          null: 'Any rating',
+          for (final r in [5, 6, 7, 8]) r.toDouble(): '$r or higher'
+        }, _draft.minRating, (v) => _draft.minRating = v);
+      case _Field.year:
+        return _options(<int?, String>{
+          null: 'Any year',
+          for (final y in widget.years) y: '$y'
+        }, _draft.year, (v) => _draft.year = v);
+      case _Field.genre:
+        final options = <String?, String>{
+          if (_query.isEmpty) null: 'All genres',
+          for (final g in widget.genres.where(isVisibleGenre))
+            if ('$g ${_genreLabel(g)}'
+                .toLowerCase()
+                .contains(_query.trim().toLowerCase()))
+              g: g,
+        };
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              TextField(
+                  decoration: const InputDecoration(
+                      labelText: 'Search genres',
+                      prefixIcon: Icon(Icons.search)),
+                  onChanged: (v) => setState(() => _query = v)),
+              if (options.isEmpty)
+                const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Text('No matching genres.')),
+              _options(options, _draft.genre, (v) => _draft.genre = v),
+            ]);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
-    final sheet = Container(
-        padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottom),
-        decoration: BoxDecoration(
-          color: context.colors.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Handle
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: context.colors.medium,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Sort & Filter',
-                        style: TextStyle(
-                            color: context.colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold)),
-                    TextButton(
-                      onPressed: () => setState(() {
-                        _sort = 'recent';
-                        _genre = null;
-                        _minRating = null;
-                        _year = null;
-                        _maxRuntime = null;
-                      }),
-                      child: const Text('Reset',
-                          style: TextStyle(color: FlixieColors.primary)),
-                    ),
-                  ],
-                ),
-
-                // Sort
-                _sectionLabel('Sort By'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _sortOptions.map((opt) {
-                    final selected = _sort == opt.$1;
-                    return _optionChip(
-                      label: opt.$2,
-                      selected: selected,
-                      onSelected: () => setState(() => _sort = opt.$1),
-                    );
-                  }).toList(),
-                ),
-
-                // Runtime
-                _sectionLabel('Max Runtime'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _runtimeOptions.map((opt) {
-                    final selected = _maxRuntime == opt.$1;
-                    return _optionChip(
-                      label: opt.$2,
-                      selected: selected,
-                      onSelected: () => setState(() => _maxRuntime = opt.$1),
-                    );
-                  }).toList(),
-                ),
-
-                // Min Rating
-                _sectionLabel('Minimum Rating'),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _ratingOptions.map((opt) {
-                    final selected = _minRating == opt.$1;
-                    return _optionChip(
-                      label: opt.$2,
-                      selected: selected,
-                      onSelected: () => setState(() => _minRating = opt.$1),
-                    );
-                  }).toList(),
-                ),
-
-                // Genre
-                if (widget.genres.isNotEmpty) ...[
-                  _sectionLabel('Genre'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _optionChip(
-                        label: 'All',
-                        selected: _genre == null,
-                        onSelected: () => setState(() => _genre = null),
-                      ),
-                      ...widget.genres.where((g) => isVisibleGenre(g)).map((g) {
-                        final selected = _genre == g;
-                        return _optionChip(
-                          label: g,
-                          genre: true,
-                          selected: selected,
-                          onSelected: () => setState(() => _genre = g),
-                        );
-                      }),
-                    ],
-                  ),
-                ],
-
-                // Release Year
-                if (widget.years.isNotEmpty) ...[
-                  _sectionLabel('Release Year'),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      _optionChip(
-                        label: 'All',
-                        selected: _year == null,
-                        onSelected: () => setState(() => _year = null),
-                      ),
-                      ...widget.years.map((y) {
-                        final selected = _year == y;
-                        return _optionChip(
-                          label: '$y',
-                          selected: selected,
-                          onSelected: () => setState(() => _year = y),
-                        );
-                      }),
-                    ],
-                  ),
-                ],
-
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      widget.onApply(
-                          _genre, _minRating, _year, _maxRuntime, _sort);
-                    },
-                    style: FilledButton.styleFrom(
-                        backgroundColor: FlixieColors.primary),
-                    child: const Text('Apply'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ));
-
+    final field = _field;
+    final count = field == null ? widget.countMatches(_draft) : 0;
+    final scrollTitle = MediaQuery.sizeOf(context).width < 400 &&
+        MediaQuery.textScalerOf(context).scale(14) > 21;
+    final title = Semantics(
+        header: true,
+        child: Text(field?.title ?? 'Sort & filter',
+            style: Theme.of(context)
+                .textTheme
+                .headlineMedium
+                ?.copyWith(fontWeight: FontWeight.w800)));
+    final content = field == null ? _controls() : _choices(field);
+    final sheet = FlixieSheetLayout(
+      bodyKey: ValueKey(field),
+      header: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+          child: Row(children: [
+            if (field != null)
+              IconButton(
+                  tooltip: 'Back to filters',
+                  onPressed: () => _open(null),
+                  icon: const Icon(Icons.arrow_back)),
+            if (scrollTitle) const Spacer() else Expanded(child: title),
+            if (field == null)
+              TextButton(
+                  onPressed: () => setState(() => _draft = WatchlistFilters()),
+                  child: const Text('Reset')),
+            IconButton(
+                tooltip: 'Cancel filters',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close)),
+          ])),
+      body: scrollTitle
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [title, const SizedBox(height: 12), content])
+          : content,
+      footer: SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            iconAlignment: IconAlignment.end,
+            icon: field == null
+                ? const Icon(Icons.arrow_forward_rounded, size: 17)
+                : null,
+            style:
+                FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+            onPressed: () =>
+                field == null ? Navigator.pop(context, _draft) : _open(null),
+            label: Text(
+                field == null
+                    ? 'Show $count ${count == 1 ? 'title' : 'titles'}'
+                    : 'Done',
+                textAlign: TextAlign.center),
+          )),
+    );
     return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onHorizontalDragStart: (details) {
-        _isEdgeSwipe = details.globalPosition.dx <= 32;
-        _edgeSwipeDistance = 0;
-      },
-      onHorizontalDragUpdate: (details) {
-        if (!_isEdgeSwipe) return;
-        setState(() {
-          _edgeSwipeDistance =
-              (_edgeSwipeDistance + details.delta.dx).clamp(0, 120);
-        });
-      },
-      onHorizontalDragEnd: (details) {
-        if (!_isEdgeSwipe) return;
-        final shouldDismiss =
-            _edgeSwipeDistance >= 72 || (details.primaryVelocity ?? 0) > 500;
-        _isEdgeSwipe = false;
-        if (shouldDismiss) {
-          Navigator.of(context).pop();
-        } else {
-          setState(() => _edgeSwipeDistance = 0);
+      onHorizontalDragStart: (d) =>
+          _edgeSwipeDistance = d.globalPosition.dx <= 32 ? 0 : null,
+      onHorizontalDragUpdate: (d) {
+        if (_edgeSwipeDistance != null) {
+          setState(() => _edgeSwipeDistance =
+              (_edgeSwipeDistance! + d.delta.dx).clamp(0, 120));
         }
       },
-      onHorizontalDragCancel: () {
-        _isEdgeSwipe = false;
-        if (mounted) setState(() => _edgeSwipeDistance = 0);
+      onHorizontalDragEnd: (d) {
+        final distance = _edgeSwipeDistance;
+        setState(() => _edgeSwipeDistance = null);
+        if (distance != null &&
+            (distance >= 72 || (d.primaryVelocity ?? 0) > 500)) {
+          Navigator.pop(context);
+        }
       },
+      onHorizontalDragCancel: () => setState(() => _edgeSwipeDistance = null),
       child: Transform.translate(
-        offset: Offset(_edgeSwipeDistance, 0),
-        child: sheet,
-      ),
+          offset: Offset(_edgeSwipeDistance ?? 0, 0), child: sheet),
     );
   }
 }

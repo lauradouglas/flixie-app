@@ -1,3 +1,5 @@
+import 'watch_soon_button.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/storage/library_image_warmup.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -155,7 +157,7 @@ class WatchlistMovieRow extends StatelessWidget {
                 style: TextStyle(color: context.colors.light, fontSize: 13)),
             const SizedBox(height: 7),
             Wrap(spacing: 6, runSpacing: 6, children: [
-              FlixiePill.label(label: Text(isShow ? 'Show' : 'Movie')),
+              FlixiePill.label(label: Text(isShow ? 'Show' : 'Film')),
               if (releaseStatus(movie.releaseDate) == ReleaseStatus.comingSoon)
                 const FlixiePill.label(
                   avatar: Icon(Icons.event_outlined),
@@ -201,8 +203,8 @@ class WatchlistMovieRow extends StatelessWidget {
                 ? 'Manage episodes & watched status'
                 : 'Mark as Watched')),
         if (!isShow || onAddToFavourites != null)
-          const PopupMenuItem(
-              value: 'favourite', child: Text('Add to favourites')),
+          PopupMenuItem(
+              value: 'favourite', child: Text(context.l10n.addToFavourites2)),
         if (!isShow || onAddToList != null)
           const PopupMenuItem(value: 'list', child: Text('Add to list')),
         if (!isShow || onRequestToWatch != null)
@@ -245,6 +247,7 @@ class WatchlistMovieRow extends StatelessWidget {
               Expanded(child: details),
               menu,
             ]),
+          if (!isShow) WatchSoonButton(movie: movie),
           const SizedBox(height: 8),
           WatchlistFriendsViewing(
               movieId: movie.id,

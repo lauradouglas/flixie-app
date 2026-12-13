@@ -18,6 +18,7 @@ class WatchlistProvidersInline extends StatelessWidget {
       required this.userWatchProviderMatchKeys,
       required this.isLoading,
       this.failed = false,
+      this.compact = false,
       this.region = 'GB',
       this.onEditPreferences,
       this.onRetry});
@@ -25,6 +26,7 @@ class WatchlistProvidersInline extends StatelessWidget {
   final Set<int> userWatchProviderIds;
   final Set<String> userWatchProviderMatchKeys;
   final bool isLoading, failed;
+  final bool compact;
   final String region;
   final VoidCallback? onRetry, onEditPreferences;
 
@@ -175,7 +177,9 @@ class WatchlistProvidersInline extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Text('No providers found in this country.',
                     style: TextStyle(color: context.colors.light))),
-          for (final provider in offers) ...[
+          for (final (index, provider) in offers.indexed) ...[
+            if (index > 0)
+              Divider(height: 1, color: context.colors.tabBarBorder),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 14),
               child:
@@ -213,13 +217,54 @@ class WatchlistProvidersInline extends StatelessWidget {
                           size: 20, color: context.colors.primaryText)),
               ]),
             ),
-            Divider(height: 1, color: context.colors.tabBarBorder),
           ],
           const SizedBox(height: 20),
           Text(
               'Availability via TMDB / JustWatch. Confirm prices and plans with the service.',
               style: TextStyle(color: context.colors.light, fontSize: 12)),
         ]);
+    if (compact) {
+      final included = sorted.where(_included).firstOrNull;
+      final rental = sorted.any((p) => p.isRental);
+      final purchase = sorted.any((p) => p.isPurchase);
+      final label = included != null
+          ? included.isFree
+              ? 'Free${included.availabilityTypes.contains('ads') ? ' with ads' : ''} on ${included.providerName}'
+              : 'Included with ${included.providerName}'
+          : rental && purchase
+              ? 'Rent or buy options'
+              : rental
+                  ? 'Rental options available'
+                  : purchase
+                      ? 'Available to buy'
+                      : 'See where to watch';
+      return Semantics(
+          button: true,
+          label: 'All watch options: $label',
+          excludeSemantics: true,
+          child: InkWell(
+              onTap: openOptions,
+              borderRadius: BorderRadius.circular(6),
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(Icons.live_tv_outlined,
+                                size: 17, color: context.colors.light),
+                            const SizedBox(width: 6),
+                            Expanded(
+                                child: Text(label,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                            fontSize: 13,
+                                            color: context.colors.light))),
+                          ])))));
+    }
     return Semantics(
       button: true,
       label: 'All watch options',

@@ -480,8 +480,8 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
         child: ListView(
           key: PageStorageKey('community-feed-${widget.initialFollowing}'),
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(
-              16, widget.showAudienceSelector ? 12 : 0, 16, 28),
+          padding: EdgeInsets.fromLTRB(16, widget.showAudienceSelector ? 12 : 0,
+              16, 28 + MediaQuery.paddingOf(context).bottom),
           children: [
             if (widget.showAudienceSelector)
               Wrap(
@@ -538,7 +538,8 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                                           filter: entry.key, saved: false),
                                       style: TextButton.styleFrom(
                                           minimumSize: const Size(64, 44),
-                                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
                                           visualDensity: VisualDensity.standard,
                                           foregroundColor: !_savedOnly &&
                                                   _filter == entry.key

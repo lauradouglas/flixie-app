@@ -1,5 +1,181 @@
 # Flixie analytics
 
+## App versus web sign-ups — 6 December 2026
+
+Owner requested the sign-up source and explicitly selected **Analytics only**.
+The existing consent-gated sign-up viewed, started and completed events now carry
+`signup_platform`: `app` for the native app, `web` for the website. The central
+dispatchers derive the value, ignoring caller overrides. No account identifiers,
+form fields, account metadata or new analytics identity are added. Existing
+successful-completion triggers, failure handling and deduplication are retained.
+Unknown/declined consent suppresses collection; later acceptance does not replay
+earlier sign-ups. The app dispatches through the existing Firebase and PostHog
+backends; no new GA4 custom dimension was configured.
+
+Saved and verified the favourite PostHog insight **Flixie — Sign-ups: App vs Web**
+(`8005001` / `ce7nhuSH`):
+https://eu.posthog.com/project/311417/insights/ce7nhuSH .
+It compares `signup_completed` and `website_signup_completed` event totals over
+30 days with internal/test filtering enabled. Distinct existing completion event
+names include older app builds without requiring historical property backfill.
+These are consented event totals, not all registered accounts or verified unique
+people. No website completion event has been observed as of 6 December; an empty
+Web result does not establish zero website registrations. No dashboard delivery,
+subscription, Slack destination or internal exclusion was changed. The connection
+cannot check governed metrics because `data_catalog:read` is unavailable; this
+new report is an explicitly documented event comparison.
+
+The report is saved live. The new parameter is implemented and tested locally;
+website deployment and a new native app release remain pending. No backend or
+database deployment is required. Isolated fake analytics backends cover the new
+labels and OAuth attribution without production events or account fixtures.
+
+## Download reporting and first-open Slack alerts — 9 November 2026
+
+Owner requested first-open alerts and daily store-download totals, then selected
+plain totals (no AI summary), requested a dedicated downloads channel, and chose
+Apple first. Created private Slack `downloads` (`C0CGA7P4ZT3`), retaining the
+existing `analytics` channel and milestone destination. PostHog bot membership
+and the first actual analytics message were independently read back:
+https://flixieworkspace.slack.com/archives/C0CGA7P4ZT3/p1794257832690819 .
+
+### Apple daily report — enabled
+
+The existing AppStoreConnect source now has 528 download report rows and a
+successful daily sync (latest checked sync: 9 November at 01:37 UTC). Saved
+insight `7232863` / `S9IXeDbL`, **Flixie Apple downloads — latest daily totals**,
+shows the latest seven available report dates, first-time downloads, redownloads
+and processing dates:
+https://eu.posthog.com/project/311417/insights/S9IXeDbL .
+
+The query selects the maximum processing date for each report day before summing
+its dimensional rows. Raw source inspection confirmed overlapping report
+revisions; counting all rows would duplicate totals. Updates and restores are
+excluded, and first-time downloads remain separate from redownloads. Missing
+report days are not manufactured as zeroes. A category with no rows within an
+available report day shows zero reported downloads. Apple store aggregates do
+not depend on optional in-app analytics consent or establish person-level
+signup conversion. The saved SQL follows its date picker, with a 30-day default;
+the standalone verification query is `scripts/analytics/apple_download_totals.sql`.
+
+Subscription `65481`, **Flixie Apple downloads — daily**, is enabled for
+`C0CGA7P4ZT3|downloads` through integration `91025`, daily at **09:00
+Europe/London**. Saved readback confirms next delivery **10 November 2026 at
+09:00 UTC**, `summary_enabled: false`, and no immediate subscription test.
+It runs in PostHog without depending on the owner's Mac. The first ordinary
+analytics message was posted and verified; the scheduled subscription's first
+delivery is still future and is not claimed as delivered.
+
+Verified report dates 1–7 November: **17 first-time downloads, 1 redownload**.
+Latest available day, 7 November (processed 8 November): zero reported
+first-time downloads and redownloads. Report/processing dates remain visible
+because store figures lag the current date.
+
+### First opens — destination enabled, app release pending
+
+New destination `01a1c216-e854-0000-f764-fc33557a63f7`, **Flixie first opens**,
+routes only `app_first_open` to `downloads`, with the existing internal/test and
+confirmed-founder exclusions enabled. Created disabled, successfully invoked
+with mocked external calls, then enabled and independently read back. No
+synthetic app event or real first-open test notification was ingested/sent.
+
+The new event carries no custom properties. `FirstOpenAnalyticsStore` records a
+local eligibility marker at the start of bootstrap, before other preference
+writes. Any pre-existing app preference marks an upgraded installation as
+ineligible. A fresh pending installation waits for explicit consent, survives
+an undecided restart, and claims its marker before dispatch. Decline discards
+eligibility so later settings opt-in cannot replay it. Repeated opt-in and app
+restarts do not repeat the event. Storage failures fail closed. Dispatch is
+best-effort and favours at-most-once alerts; a provider failure after the claim
+can lose an alert. Restored preferences can suppress it; a reinstall/storage
+reset can become another installation, so these are not unique people.
+
+Bootstrap enables this marker only in release-mode native iOS/Android outside
+Firebase emulators; debug/profile/web runs do not produce it. Existing automatic
+lifecycle collection remains disabled. Signup is not required. New runtime
+instrumentation needs the next app release; no binary was built or deployed by
+this setup. The destination is ready, but current released clients do not emit
+the new event.
+
+Verification: 54 focused Flutter cases passed across the new ten-case first-open
+suite, PostHog backend, analytics controller and acquisition attribution tests.
+Targeted Dart CLI analysis found no issues. Dart MCP analysis had no configured
+roots, so the equivalent scoped CLI analysis was used. DTD discovery/connection
+found no running apps, so no hot restart was available for this bootstrap change.
+Fixtures are isolated preferences and fake analytics backends; no DB seed or
+real account activity was required. No full regression or golden update.
+
+### Google — deferred by the Apple-first choice
+
+The existing service account can now read the Play overview install exports:
+direct November retrieval returned HTTP 200. A local read-only verification also
+combined October/November overview reports without dimensional double counting;
+latest Google report day was 5 November. No permission changes were needed.
+GoogleCloudStorage imports still require a separate HMAC setup, and the current
+GooglePlayConsole connector covers vitals rather than acquisitions. No Google
+warehouse source, recurring import, Codex automation or Slack schedule was
+created. The new daily report is explicitly Apple-only.
+
+## Pick destination and outcome events — 7 November 2026
+
+The retained `/pick-for-us` branch now records screen name `Pick`, replacing its
+generic Flixie fallback. `picker_opened` records visibility entry, including a
+return to the retained tab, without recording retaps or rebuilding as new opens.
+It carries no additional dimensions. `picker_results_returned` records a successful completed
+picker response with `company` (solo/friend/group), `venue` (streaming/cinema)
+and bounded `result_count` (0–3 fresh films after session exclusions). It is a returned-response event, not an
+impression: a request can finish while another tab is visible. Failed/stale
+requests do not emit it. `picker_choice_made` records `company`, `venue` and
+`choice_action`: `view_film` for an explicit detail open, or `plan_created` only
+after the plan composer reports successful creation. Opening/cancelling the
+composer does not claim a created plan. These events use the existing consent,
+allowlist, anonymous-installation and no-replay policy, with no catalogue IDs,
+participant identities, provider selections or mood/preferences collected.
+
+Detail opens from the picker carry `source=pick`; existing subsequent save/log
+events can retain that source. This supports aggregate outcome reporting, not
+proof that opening a film led to watching or enjoying it. Shared-plan logging
+retains its established plan attribution. No dashboard, PostHog configuration,
+owner exclusion or delivery schedule is changed by this implementation.
+
+## Founder exclusion — verified 3 November 2026
+
+Owner explicitly requested that her activity not count. She confirmed iPhone 16
+Pro and completed a live Search → Profile → Search challenge. A narrowly scoped
+lookup matched one anonymous installation; its exact distinct ID is stored only
+in PostHog project 311417's internal/test filter, not as an account/person profile
+or a device-model exclusion. The existing cohort exclusion remains in place.
+The added HogQL keep-condition is `distinct_id != '<confirmed owner ID>'`.
+Retrieve the actual value from project settings for authorised reporting; do not
+guess owner identity from engagement, geography or phone model.
+
+Enabled `test_account_filters_default_checked` and `filterTestAccounts` on all
+15 distinct saved insights used by weekly dashboard 1036187 and product dashboard
+1035487 (eight shared insights). Complete-query readback confirmed only that flag
+changed; series, dates, presentation and dashboard membership were retained.
+Existing weekly subscription uses these saved insights; no message/test delivery
+or schedule change was made. Other reports that explicitly disable filtering,
+raw event inspection and standalone SQL do not automatically become owner-free.
+Explicitly apply the same exact-ID keep-condition to custom SQL.
+
+Verification for complete days 19 October–2 November: 514 owner screen events
+are zero with internal filtering enabled; 1,175 other screen events across 90
+tracked identities remain. Recomputed mature signup/action baseline is 19/29
+within 24 hours, useful days 1–7 return 2/15, and exact Day-7 screen return 2/15.
+These remain consented anonymous-installation measures, not verified accounts.
+Historical audit figures without exclusion are superseded by this correction.
+
+This is reversible reporting exclusion, not event deletion or an ingestion block.
+It covers historical and future events using the confirmed installation ID.
+Reinstallation/storage reset, another phone, and website browsers can have other
+IDs and require separate verification. Do not blanket-exclude TestFlight users,
+all iPhone 16 Pros, or enable person profiles to solve this.
+
+Automatic approval review initially rejected a broad recent-ID lookup because it
+could expose unrelated users' identifiers. The successful alternative first
+verified an aggregate-only, model/time-bounded challenge and then retrieved only
+its single matching installation ID. No unrelated person IDs were returned.
+
 `AnalyticsController` is the single entry point for product analytics. Feature
 code must not call `FirebaseAnalytics` directly. Event names are
 `lowercase_snake_case`, describe a completed product action, and are emitted
@@ -27,8 +203,10 @@ once by `DetailSource`: `search`, `trending`, `just_for_you`,
 
 | Event | Successful trigger | Parameters |
 |---|---|---|
-| `signup_started` | Signup submission begins | none |
-| `signup_completed` | Account creation succeeds | none |
+| `campaign_link_opened` | Consented tagged app arrival | controlled UTM labels |
+| `signup_viewed` | Consented signup form appears | signup entry/action, optional UTM labels |
+| `signup_started` | Signup submission begins | signup entry/action, optional UTM labels |
+| `signup_completed` | Account creation succeeds | signup entry/action, optional UTM labels |
 | `taste_signal_added` | Onboarding taste choice is added | `signal_type` |
 | `taste_profile_completed` | Taste onboarding succeeds | `signal_count` |
 | `content_opened` | Movie/show detail data opens | `content_type`, optional `genre`, `source` |
@@ -37,7 +215,7 @@ once by `DetailSource`: `search`, `trending`, `just_for_you`,
 | `watch_logged` | A new watch entry succeeds | `content_type`, `source`, optional watch-plan attribution |
 | `rating_added` | Rating save succeeds | `content_type`, `source`, optional recommendation attribution |
 | `review_created` | Review creation succeeds | `content_type`, `source` |
-| `recommendation_given` | A recommendation is successfully sent | `content_type`, `source` |
+| `recommendation_given` | An explicit recommendation decision is successfully saved | `content_type`, `source`, `recommendation_choice`, optional recommendation attribution |
 | `recommendation_impression` | A recommendation card is actually presented | recommendation attribution fields below |
 | `recommendation_opened` | Presented recommendation opens | same recommendation parameters |
 | `recommendation_saved` | Presented recommendation is saved | same recommendation parameters |
@@ -460,3 +638,344 @@ identified account within the session/24 hours. Compare first-action time and
 event. Signup alone is not activation. Existing event fields do not identify every
 entry-point variant; avoid claiming a precise entry-point comparison without an
 explicitly approved analytics contract extension.
+
+## Campaign and signup attribution — 31 October 2026
+
+Implemented locally in the mobile app and `../../flixie-corp/flixie`. User confirmed
+Instagram ads will point to `/download`. The website was deployed on 31 October 2026 (see deployment evidence below);
+the app instrumentation still needs a future store release. Website visits/store clicks and app signup attribution
+are separate; this is not a complete ad click → store install → signup measurement.
+No install-referrer SDK, iOS deferred linking, cross-device identity or person
+profiles were added. Do not call untagged traffic “direct” or claim historical backfill.
+
+`campaign_link_opened` carries `utm_source`, `utm_medium`, `utm_campaign` and
+`utm_content`. Only controlled values in `AcquisitionAttribution` are accepted;
+unknown campaigns/creatives become `unknown`, unknown sources are ignored.
+Raw URLs, click IDs (including `fbclid`), referral codes and arbitrary text are
+never collected. Relative router locations, existing `flixie:///` app links and HTTPS links on
+flixie.co.uk or www.flixie.co.uk are supported. Consecutive identical campaign labels are
+suppressed across router redirects within the running app; this counts attributed
+app arrivals, not every external click. A different valid campaign replaces the
+previous one. Untagged internal navigation does not replace attribution.
+
+Before consent, campaign labels are held only in memory. Acceptance emits the
+pending arrival and permits local storage; refusal/withdrawal discards attribution
+and removes storage. After acceptance, the last tagged campaign survives app
+restarts for at most 30 days from capture (read on startup). Storage/analytics
+failures do not block signup. Completion and logout clear attribution. A restored
+campaign does not manufacture a new arrival event. Signup attribution is frozen
+when the form opens; returning through login/social auth retains that attempt's
+origin. A new explicit signup entry replaces it. This is a within-installation
+journey; it cannot link browsers, devices or reinstallations.
+
+`signup_viewed`, `signup_started` and `signup_completed` carry the same campaign
+labels plus controlled `signup_entry_point` and `signup_action`. View means the
+signup form appears with consent (or consent is granted while it remains open),
+not exposure to every Create account prompt. Start remains a valid form submission,
+not a CTA tap. Completion remains successful profile/account creation, not an
+attempt. Rebuilds/retries do not duplicate the screen's lifecycle events. The
+legacy no-argument lifecycle methods retain their original once-per-controller
+behaviour. New form instances represent new attempts.
+
+Explicit entry points cover Home, welcome, guest profile, Why Flixie, login,
+social auth, movie/show detail, guest diary/watchlist, curated lists, referral links
+and protected routes. Shared account sheets classify their **opening route**
+before awaiting the choice (including search, games and community) rather than
+inferring it later from a global previous screen. Actions describe the requested
+feature without sending the title or its ID. Unknown/missing entry points remain
+`unknown`. Review exact allowed labels before preparing future campaigns.
+
+### Instagram links ready for handoff testing
+
+| Placement | URL |
+|---|---|
+| Paid diary creative | `https://www.flixie.co.uk/download?utm_source=instagram&utm_medium=paid_social&utm_campaign=launch&utm_content=diary_video` |
+| Paid watchlist creative | `https://www.flixie.co.uk/download?utm_source=instagram&utm_medium=paid_social&utm_campaign=launch&utm_content=watchlist_video` |
+| Organic bio | `https://www.flixie.co.uk/download?utm_source=instagram&utm_medium=organic_social&utm_campaign=launch&utm_content=bio` |
+| Organic Story | `https://www.flixie.co.uk/download?utm_source=instagram&utm_medium=organic_social&utm_campaign=launch&utm_content=story` |
+
+These are website landing links. **Tagged `/download` visits show store buttons
+instead of automatically redirecting**, so visitors can make an optional analytics
+choice; downloading never requires consent. Untagged visits retain automatic
+device routing. `/android` and `/iphone` remain HTTP redirects and do not execute
+page analytics. Do not use them when measuring landing-page/store-click funnels.
+The native app records campaign labels only when a tagged link reaches it. Merely
+installing after a store click does not preserve them; no website-to-app identity
+stitching or install attribution is claimed. Verify published links in physical
+iOS/Android Instagram before spending on ads. Use only shipped label values.
+
+### Website instrumentation
+
+The official PostHog browser SDK is dynamically imported only after explicit
+website consent, separately from the app's choice. Production collection is
+restricted to the production build on `https://www.flixie.co.uk`; local previews
+never send product data. `website_page_viewed`, `website_campaign_landed` and
+`website_store_clicked` contain controlled page categories, campaign labels and
+`store` (`ios`/`android`). A final SDK `before_send` allowlist removes full URLs,
+referrers, click IDs, private text and unknown events. Auto-pageviews, autocapture,
+replay, flags, surveys, exception/performance/heatmap/dead-click collection and
+person profiles are disabled. Browser SDK anonymous identity/session fields remain
+for within-browser funnels. No Meta pixel or ad-platform conversion reporting.
+
+Website labels persist for up to 30 days after acceptance; restored labels do not
+fabricate campaign arrivals. Refusal clears them. Analytics choices at the page
+footer lets visitors withdraw. Browser storage/SDK errors do not block navigation.
+An immediate click while the SDK is still loading may go unmeasured; store access
+is never delayed for tracking. Attribution is measured only among consenting
+visitors and cannot recover pre-consent page navigation or cross-browser journeys.
+The privacy disclosure now describes website/app campaign measurement.
+
+### Saved dashboard reports
+
+Added to [Flixie weekly analytics](https://eu.posthog.com/project/311417/dashboard/1036187),
+retaining its existing eight tiles and seven-day date filter:
+
+- Campaign arrivals: insight `8Eb6xoFi`, source/medium/campaign.
+- Signups by campaign creative: `YIR1nxKm`, source/campaign/creative.
+- Signups by entry point: `prQtcv8b`, entry/action.
+- Signup conversion by entry point: `BMehcjLe`, ordered viewed → submitted →
+  completed, within 24 hours, attributed to first entry point in the funnel.
+- Website campaign visits: `S8XqhYzS`, source/medium/campaign.
+- Website store clicks by creative: `U2u70oQ5`, campaign/creative/store.
+- Website campaign to store conversion: `N4vvP7Wi`, ordered arrival → store click
+  within 24 hours, by source. Store clicks are not installs.
+
+These are descriptive event/funnel reports, not governed Data Catalog metrics
+(the connection does not expose catalog read/write scopes). Totals are consented
+events; funnel actors are anonymous app installations or website browsers,
+not authoritative accounts.
+Null breakdowns include older builds and untagged journeys. Do not interpret them
+as organic/direct traffic. Saved queries were executed successfully; no synthetic
+production events were sent. New arrivals/funnel data await website/mobile rollout. Existing
+weekly Slack subscription selection/cadence was not changed or tested here.
+
+### Validation
+
+91 focused app/signup/route tests passed. After the last consent/custom-scheme
+refinement, all 34 analytics/acquisition tests passed again and targeted Dart
+analysis was clean. Local app hot restart and final hot reload succeeded. Three
+wider existing guest-router tests still expect visible Home/Discover labels and
+fail against the already-existing icon-only/Search navigation; assertions were
+retained. No full regression or Patrol reinstall was run for this instrumentation
+change. Fictional Alien/title routes and controlled campaign URLs are the fixtures;
+no database seed or real account modification is needed.
+
+Website TypeScript, campaign/privacy/expiry/SDK-failure checks, production build
+and all existing SEO/HTTP/download/media-share/watch-invite checks passed. The
+real browser SDK was tested behind intercepted network routes: no pre-consent
+analytics, then exactly page/campaign/store events with matching labels and no
+URLs/referrers/click IDs, successful store navigation. An iPhone Instagram simulation also reached the
+App Store after refusal with zero analytics requests. Desktop/390px controls fit;
+at 320px with 200% root text the new consent panel remains bounded/scrollable with
+44px-or-larger controls. Existing site navigation overflows at that extreme; it
+was not changed. Browser screenshots and intercepted payload proof are under
+`output/playwright/analytics/`. Impeccable's detector returned no findings.
+
+No mobile release, production synthetic event, ad launch or new reporting
+schedule was performed. The website was subsequently deployed as recorded below.
+
+### Website production deployment — 31 October 2026
+
+User authorised website deployment only and explicitly wants to keep the newly
+approved app release without resubmitting it for analytics. Corporate commit
+`a95b2968339b76b250e276b18181f8018f8af5f3` was pushed to main and deployed through
+[successful Azure workflow 41215784499](https://github.com/lauradouglas/flixie-corp/actions/runs/41215784499).
+CI TypeScript, focused campaign checks, build, SEO/HTTP/download/share checks and
+Azure upload all passed. The existing workflow's release-channel notification
+also succeeded; no separate Slack message was sent. Live HTTPS readback confirms
+analytics choices on `/download` and the updated privacy disclosure. Website
+reports can now collect consented traffic; native signup-source reports await a
+future planned app release. Website store clicks still are not attributed installs
+or signups. Evidence: `output/website-analytics-deploy-2026-10-31/`.
+
+Post-deployment browser verification passed against the real live bundle: no
+pre-consent requests, then the three expected website events with Instagram/launch/
+diary_video labels and successful Play Store navigation. All analytics/store
+requests were intercepted; no fictional production events were submitted. Decoded
+payload proof: output/website-analytics-deploy-2026-10-31/live-check.json.
+
+
+## Availability-alert watch outcomes — 3 November 2026
+
+Implemented locally; collection requires an app build containing this change.
+Grouped push → inbox attribution additionally requires the additive backend token
+fields in `availabilityPushBatch`, `availabilityAlerts` and `movieAvailabilityDigest`.
+No deployment, app distribution, historical backfill or extra alerts are included.
+
+| Event | Trigger | Properties |
+| --- | --- | --- |
+| `availability_alert_opened` | Availability push tapped, after navigation/account readiness | `alert_kind`, `alert_scope`, `open_surface: push` |
+| `availability_alert_title_opened` | Availability inbox item opened, or a film selected from its date-filtered Watchlist | `alert_kind`, `alert_scope`, `open_surface` |
+| `availability_alert_watch_logged` | Matching film log or newly watched episode successfully saved within seven days | Above plus `content_type`, `watch_kind`, `time_to_watch` |
+| `episode_watched` | Successful new episode watched-state save, including each successful episode in season/catch-up actions | `content_type: show`, `source: show_detail`, `episode_count: 1` |
+
+`alert_kind`: `subscription_available`, `new_episode_release`,
+`new_season_release`, `watchlist_digest`, `watchlist_movie_digest`.
+`alert_scope`: `single`/`grouped`. `open_surface`: `push`/`inbox`;
+matched grouped selections retain the push origin on the outcome, while the
+selection event itself records the inbox surface. `watch_kind`: `film_log` or
+`episode_progress`. `time_to_watch`: `within_24h` or `days_1_to_7` (up to seven
+elapsed days inclusive). A push summary is an open, not a title selection.
+A direct successful watch log from a filtered daily-digest row can convert
+without fabricating a title-open event. Watchlist watch saves now also emit the
+canonical `watch_logged` event; this expands coverage compared with older builds.
+
+Matching is device-local and account-scoped, and only runs after accepted
+analytics consent. A bounded SharedPreferences record holds at most 100 recent
+alert/title records; entries older than seven days or dated in the future are
+discarded on access. Sign-out, account changes and declining consent clear it.
+It survives a process restart for the same signed-in account. Duplicate opens
+do not reset the window. Each matching alert/title converts at most once; when
+several opened alerts match one save, only the latest eligible one is reported
+and the matching older entries are consumed. New-episode alerts require the
+exact episode; new-season alerts require an episode in that season. Failed saves,
+already-watched episodes, unwatch and Undo actions do not create conversions.
+An Undo does not retract an already recorded successful save.
+
+Film/show/episode IDs, notification IDs, account IDs, opaque attribution tokens,
+title/provider names and raw payloads are never included in these event payloads.
+The existing global analytics ID stripping remains in place. Backend tokens are
+128-bit truncated SHA-256 values of notification IDs, used only for local
+transport correlation; summaries carry at most 32. The dated inbox digest also carries a bounded film-to-token map, used only
+locally to check that a selected film was actually in the opened push batch.
+Films added to the daily digest later can produce inbox-origin outcomes, but
+are not credited to an earlier push that did not include them. Internal raw
+source IDs remain stripped before FCM delivery. Existing payloads remain navigable; older summaries
+without tokens cannot be reliably linked to their later inbox selection.
+Standalone inbox opens still support inbox-origin outcomes.
+
+### Reading retention value
+
+Use an ordered unique-person funnel from `availability_alert_opened` to
+`availability_alert_watch_logged` with a seven-day conversion window and outcome
+filter `open_surface = push`. Split by single/grouped and film/episode outcomes.
+Report inbox-origin outcomes separately. Count people, not conversion event count
+divided by push event count: one grouped alert can lead to several saved watches.
+Exclude immature cohorts from complete seven-day reporting. Do not include the
+generic SDK `$push_notification_opened` as an availability-specific denominator.
+
+This measures successful logging/marking watched after opening an alert, not
+provider playback, actual viewing time, delivery rate, causality or cross-device
+conversion. Backdated film diary entries can still be logged after an alert.
+Consent exclusions, anonymous device identity, cleared app storage, account
+switches, old payloads and the bounded local store can reduce observed outcomes.
+
+Regression fixtures are fictional and offline: `test/core/analytics/availability_alert_attribution_test.dart`,
+`test/availability_alert_navigation_tracking_test.dart`, and episode save/partial
+failure/Undo coverage in `test/features/movies/show_detail_action_flow_test.dart`.
+No production data seed or live test push is needed for these analytics checks.
+
+Validation: focused Flutter navigation/consent/save checks passed (118 tests),
+with the final ten attribution checks rerun successfully after the exact-film
+grouped-digest refinement. Thirteen backend availability/delivery/digest checks
+passed; TypeScript and focused Dart analysis are clean. No connected development
+app was available for hot reload; no live FCM/native-device delivery validation
+or deployment was performed.
+
+
+## Pre-release review — smarter-picks welcome, 4 November 2026
+
+Assessment requested; analytics implementation remains unchanged.
+
+Two concrete gaps were verified in source:
+
+- FirstOpenIntroScreen opens signup with `entry=first_open`, but
+  AcquisitionAttribution.entries omits that value. SignupScreen passes it to
+  signupAttribution, so the controlled value becomes `unknown`. Correct this
+  mapping/allowlist and regression-test the real welcome → signup route before
+  production. Existing signup view/start/completion events can be reused.
+- `recommendation_given` has an approved event contract and dispatcher method,
+  but neither the app nor backend calls it. Its presence in the contract table
+  above is not evidence of emitted events. A successful rating save can be
+  tracked without exposing its Recommend/Don't recommend preference. Add a
+  success-only controlled preference measurement, including the choice, without
+  inventing completed actions from a button tap or failed request.
+
+Suggested measurement additions: controlled welcome/recommendation revision
+metadata and a boolean for actually displayed friend context on the existing
+recommendation funnel. Carry relevant context to the real resulting action;
+reapply allowlist/privacy checks and do not include friend identities or title IDs.
+These are proposals, not approved changes. Verify ingestion after consent before
+claiming the events are live. Focus on signup → actual taste-building action
+within 24 hours, then useful days 1–7 return, retaining founder/test exclusions
+and the existing anonymous-installation measurement limits.
+
+The first-boot analytics consent prompt is deliberately deferred during welcome
+and authentication. Preserve this: do not collect unconsented slide/demo taps or
+replay them retroactively as consented behavior. Example Rate/Recommend/Favourite
+controls must not emit real rating/recommendation/favourite completion events.
+Read-only review used the PostHog instrumentation skill and current
+[product analytics guidance](https://posthog.com/docs/product-analytics/best-practices);
+no SDK, live project settings, dashboards, alerts or notifications were changed.
+
+
+## Implemented release-readiness changes — 4 November 2026
+
+User explicitly approved all three recommendations. These are local client
+changes awaiting a new release; they are not a claim of verified live ingestion.
+
+### Welcome signup attribution
+
+`first_open` is now an approved signup entry. Signup view/start/completion carry
+`welcome_version: smarter_picks_v2` for that entry. The same attribution snapshot
+is retained across the existing in-session social-auth handoff; successful signup
+clears it so another entry cannot inherit the revision. Other signup entries do
+not invent welcome exposure. No welcome/demo interaction event was added.
+
+### Successfully saved recommendation preferences
+
+The existing `recommendation_given` event now represents a saved explicit
+preference, with controlled `recommendation_choice: recommend | avoid | neutral`.
+`not-recommend` is normalised to `avoid`; unrecognised choices are ignored. A score
+save without a recommendation choice emits only `rating_added`. An explicit
+No opinion choice is `neutral`; an absent optional watch/review preference is
+not fabricated as neutral or positive.
+
+Instrumentation runs after successful persistence in film/show rating flows,
+Home/detail/watchlist watch saves, watch-plan completion, reviews, contextual
+signup/guest-diary saves and signed-in taste setup. Rating plus opinion produces
+two distinct events describing the same committed action; a watch with an
+optional score emits its preference once through the watch event path. Failed
+requests and preview/example toggles emit no completed-action event. Count
+positive recommendations by `recommendation_choice = recommend`, not by the
+unfiltered event total. Successful taste/setup favourites also reuse the existing
+favourite events so first real taste-building activity is measurable.
+
+### Recommendation revision and friend context
+
+The existing Home Just For You attribution carries
+`recommendation_experience_version: friend_context_v1` and
+`friend_context_shown: 0 | 1`. The latter is card-level presence of at least one
+eligible friend-context row after the viewer's rating-privacy filter. A hidden
+rating-only endorsement is 0; a visible explicit recommendation/favourite remains
+1. This is not a separate view count for every friend row or proof that the viewer
+read it. Other-device relationship changes still follow the feature's existing
+fetch/revocation behavior.
+
+The snapshot follows impression → open → saved/watch/rating/opinion/favourite
+through the existing detail-route context. Quick actions snapshot context when
+invoked; bookmark attribution is captured before its asynchronous request.
+Old or malformed routes omit unknown friend flags rather than asserting 0. No
+friend names/IDs, opinion prose or catalogue IDs are emitted. Values are numeric
+0/1 to work with both existing Firebase and PostHog sinks. The backend scoring
+`recommendation_version: v1` is deliberately unchanged: the new key describes the
+client experience, not an invented server algorithm revision. The guided picker
+is outside the existing Just For You attribution funnel.
+
+Impressions attempted before consent no longer consume the deduplication key.
+An actually presented card can emit a later consented impression; accepting
+consent does not replay the earlier observation. These changes preserve the
+existing deferred first-boot/auth consent prompt. Welcome/signup steps completed
+before consent remain unrecorded; the signup funnel therefore covers consented
+activity, not every fresh installation. Existing anonymous-installation and
+founder/test exclusion limitations continue to apply.
+
+Validation: 172 focused analytics, attribution, rating, taste, auth and first-open
+checks pass. Changed source/test analysis reports no errors. One dedicated native
+journey passes with no skips, proving demo isolation, welcome/signup attribution,
+real save failure/retry and withdrawal. Native result
+`build/ios_results_1793828012703.xcresult`. Evidence, pre-change snapshots and
+scoped patch: `output/analytics-release-readiness/`.
+Two auth assertions against an obsolete heading also failed in an isolated
+pre-analytics baseline. They now assert the actual welcome screen and route;
+edge-swipe/reduced-motion/draft assertions remain. No tests were skipped.

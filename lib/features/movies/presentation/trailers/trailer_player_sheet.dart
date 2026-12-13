@@ -36,6 +36,7 @@ Future<void> showTrailerPlayerSheet(
   BuildContext context, {
   required String source,
   String title = 'Trailer',
+  String closeLabel = 'Close trailer',
   @visibleForTesting Widget Function(String videoId)? playerBuilder,
 }) async {
   final id = trailerVideoId(source);
@@ -67,7 +68,8 @@ Future<void> showTrailerPlayerSheet(
                     child: SizedBox(
                         width: width,
                         child: playerBuilder?.call(id) ??
-                            _TrailerPlayer(videoId: id)));
+                            _TrailerPlayer(
+                                videoId: id, closeLabel: closeLabel)));
               })),
               Positioned(
                   top: 0,
@@ -81,7 +83,7 @@ Future<void> showTrailerPlayerSheet(
                           child: Text(title,
                               style: const TextStyle(color: Colors.white))),
                       IconButton(
-                          tooltip: 'Close trailer',
+                          tooltip: closeLabel,
                           color: Colors.white,
                           onPressed: () => _closeTrailer(context),
                           icon: const Icon(Icons.close)),
@@ -129,8 +131,9 @@ void _launchError(BuildContext context) {
 }
 
 class _TrailerPlayer extends StatefulWidget {
-  const _TrailerPlayer({required this.videoId});
+  const _TrailerPlayer({required this.videoId, required this.closeLabel});
   final String videoId;
+  final String closeLabel;
   @override
   State<_TrailerPlayer> createState() => _TrailerPlayerState();
 }
@@ -200,7 +203,7 @@ class _TrailerPlayerState extends State<_TrailerPlayer>
                 color: Colors.black87,
                 shape: const CircleBorder(),
                 child: IconButton(
-                    tooltip: 'Close trailer',
+                    tooltip: widget.closeLabel,
                     color: Colors.white,
                     onPressed: () => _closeTrailer(this.context),
                     icon: const Icon(Icons.close)),

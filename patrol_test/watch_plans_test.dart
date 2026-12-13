@@ -348,8 +348,8 @@ void main() {
     await tapVisible($, 'Save my picks');
     expect(api.writes.single['candidateIds'],
         unorderedEquals(['alien', 'odyssey']));
-    await $.tester.ensureVisible(find.text('Choose the final movie'));
-    await $('Choose the final movie').waitUntilVisible();
+    await $.tester.ensureVisible(find.text('Choose the final film'));
+    await $('Choose the final film').waitUntilVisible();
     expect(find.text('Alien'), findsWidgets);
     expect(find.text('The Odyssey'), findsWidgets);
     await tapVisible($, 'Choose');
@@ -357,7 +357,7 @@ void main() {
     expect(api.plan['movieId'], 348);
     expect(api.plan['selectedCandidateId'], 'alien');
     expect((api.plan['candidates'] as List).length, 2);
-    expect(find.text('Choose the final movie'), findsNothing);
+    expect(find.text('Choose the final film'), findsNothing);
     await $.tester.ensureVisible(find.text('Propose a date'));
     await $('Propose a date').waitUntilVisible();
   });
@@ -453,7 +453,7 @@ void main() {
     await $(note).enterText('Alien is perfect for movie night.');
     await $.tester.testTextInput.receiveAction(TextInputAction.done);
     await tapVisible($, 'Save & write review');
-    await $('Dear movie diary…').waitUntilVisible();
+    await $('Write your review').waitUntilVisible();
     expect(api.reviews, isEmpty);
     final title =
         find.widgetWithText(TextFormField, 'Still thinking about that ending');
@@ -465,7 +465,7 @@ void main() {
     await $(body).enterText('Alien builds tension brilliantly.');
     await $.tester.testTextInput.receiveAction(TextInputAction.done);
     await tapVisible($, 'Post review');
-    await $('Your recap').waitUntilVisible();
+    await $('Your review').waitUntilVisible();
     expect(api.reviews.single['title'], 'A perfect movie night');
     expect(api.reviews.single['body'], 'Alien builds tension brilliantly.');
     expect(api.reviews.single['watchEntryId'], 'fixture-watch');
@@ -473,6 +473,16 @@ void main() {
     expect(api.diary.values.single['rating'], 8);
     expect(api.diary.values.single['reviewText'],
         'Alien is perfect for movie night.');
+    expect(find.text('Your review'), findsOneWidget);
+    expect(find.text('Your diary note'), findsOneWidget);
+    expect(find.text('Alien builds tension brilliantly.'), findsOneWidget);
+    expect(find.text('Alien is perfect for movie night.'), findsOneWidget);
+    await tapVisible($, 'Edit review');
+    await $('Write your review').waitUntilVisible();
+    expect(find.text('A perfect movie night'), findsOneWidget);
+    expect(find.byType(TextFormField), findsNWidgets(2));
+    await $.tester.tap(find.byTooltip('Close review'));
+    await $.pumpAndSettle();
     expect(
         api.calls
             .where((c) =>
@@ -481,7 +491,7 @@ void main() {
         1);
     await $.platform.mobile.pressHome();
     await $.platform.mobile.openApp();
-    await $('Your recap').waitUntilVisible();
+    await $('Your review').waitUntilVisible();
     expect(api.diary.length, 1);
     expect(find.text('Save watch'), findsNothing);
   }, tags: ['review-continuation']);

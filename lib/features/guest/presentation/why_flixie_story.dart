@@ -1,3 +1,6 @@
+import 'package:flixie_app/l10n/localization.dart';
+import 'package:flutter/widgets.dart';
+
 enum WhyFlixieStory {
   friends,
   providers,
@@ -17,9 +20,8 @@ enum WhyFlixieStory {
         extras => 'A few extras\nto make it yours.',
       };
 
-  String get description => switch (this) {
-        friends =>
-          'A friend’s favourite. A film you both want to see. Your next great watch can start with your people.',
+  String localizedDescription(BuildContext context) => switch (this) {
+        friends => context.l10n.friendFavouriteStory,
         providers =>
           'See watch providers right in your watchlist. Filter by your subscriptions and see which saved films you can put on tonight - and which friends want to watch too.',
         plans =>
@@ -28,9 +30,7 @@ enum WhyFlixieStory {
           'Keep the date, who you watched with, your rating and a comment in a watch entry. Watch together, keep your own opinions. Rewatch it later and keep that occasion separately.',
         communities =>
           'Join genre discussions, vote in film and TV polls, and discover titles rated by people who love the same things.',
-        television =>
-          'Keep track of watched episodes and see what’s next. Your film diary, TV progress, reviews, favourite rankings and taste-based recommendations all have a home.',
-        extras =>
-          'Rank your all-time favourites, earn badges and avatar borders, and take a break with Pip’s arcade games. A little friendly competition between films.',
+        television => context.l10n.televisionStory,
+        extras => context.l10n.extrasStory,
       };
 }

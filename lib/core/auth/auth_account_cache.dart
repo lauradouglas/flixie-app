@@ -40,6 +40,7 @@ class AuthAccountCache {
   final Map<int, List<WatchProvider>> _cachedWatchProvidersByMovieId = {};
   Set<int>? _cachedUserWatchProviderIds;
   String? _cachedWatchProviderRegion;
+  String? get cachedWatchProviderRegion => _cachedWatchProviderRegion;
   Future<void>? _watchProviderCacheFuture;
 
   List<ActivityListItem>? get cachedActivity => _cachedActivity;

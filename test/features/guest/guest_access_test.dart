@@ -20,6 +20,8 @@ void main() {
       '/profile',
       '/movies/348',
       '/shows/1399',
+      '/movies/348/cast',
+      '/shows/1399/cast',
       '/people/1',
       '/play',
       '/play/pip-pairs',
@@ -34,6 +36,8 @@ void main() {
       '/messages',
       '/community/settings',
       '/movies/348/history',
+      '/people/1/cast',
+      '/shows/1399/cast/private',
       '/play/unknown-game'
     ]) {
       expect(GuestAccess.isPublicPath(path), isFalse);

@@ -1,3 +1,4 @@
+import 'support/watchlist_opportunity_fixture.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -41,6 +42,8 @@ class ScreenAuth extends TestAuth {
           iconColorId: 0,
           completedSetup: true,
           darkMode: true,
+          watchedMovies: const [],
+          watchedShows: const [],
           movieWatchlist: [
             for (final id in [1, 2])
               WatchlistMovie(
@@ -163,6 +166,8 @@ void main() {
       expect(find.text('A title with an included offer'), findsOneWidget);
     },
         () => MockClient((request) async {
+              final opportunity = watchlistOpportunityFixtureResponse(request);
+              if (opportunity != null) return opportunity;
               expect(request.url.path.endsWith('/watchlist-fit'), false);
               return handle(request);
             }));
@@ -191,6 +196,8 @@ void main() {
       await tester.scrollUntilVisible(find.text('No watchlist matches'), 180,
           scrollable: find.byType(Scrollable).first);
       expect(find.text('No watchlist matches'), findsOneWidget);
+      await tester.ensureVisible(find.text('Clear filters').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Clear filters').last);
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
@@ -198,7 +205,9 @@ void main() {
           scrollable: find.byType(Scrollable).first);
       expect(find.text('A title with an included offer'), findsOneWidget);
       expect(tester.takeException(), isNull);
-    }, () => MockClient((request) async => handle(request)));
+    },
+        () => MockClient((request) async =>
+            watchlistOpportunityFixtureResponse(request) ?? handle(request)));
   });
 
   testWidgets('ID-only saved show loads its title, poster and season details',
@@ -222,6 +231,8 @@ void main() {
       expect(tester.takeException(), isNull);
     },
         () => MockClient((request) async {
+              final opportunity = watchlistOpportunityFixtureResponse(request);
+              if (opportunity != null) return opportunity;
               if (request.url.path.endsWith('/shows/by-ids')) {
                 detailBatches++;
                 expect(jsonDecode(request.body)['ids'], [15621]);
@@ -262,7 +273,9 @@ void main() {
       auth.notifyOnly();
       await tester.pumpAndSettle();
       expect(find.text('A title with an included offer'), findsOneWidget);
-    }, () => MockClient((request) async => handle(request)));
+    },
+        () => MockClient((request) async =>
+            watchlistOpportunityFixtureResponse(request) ?? handle(request)));
   });
   test('movie fallback preserves region, nested offers and rental semantics',
       () async {
@@ -273,6 +286,8 @@ void main() {
       expect(offers.single.isIncludedOffer, isFalse);
     },
         () => MockClient((request) async {
+              final opportunity = watchlistOpportunityFixtureResponse(request);
+              if (opportunity != null) return opportunity;
               if (request.url.path.endsWith('/US/watch/providers')) {
                 return response({'message': 'missing'}, 404);
               }
@@ -299,6 +314,8 @@ void main() {
       expect(result.keys, containsAll([1, 25, 51]));
     },
         () => MockClient((request) async {
+              final opportunity = watchlistOpportunityFixtureResponse(request);
+              if (opportunity != null) return opportunity;
               calls++;
               final ids = jsonDecode(request.body)['showIds'] as List;
               expect(ids.length, lessThanOrEqualTo(25));
@@ -352,8 +369,8 @@ void main() {
           }
           final servicesControl = find.ancestor(
               of: find.text('Services'), matching: find.byType(FlixiePill));
-          await Scrollable.ensureVisible(
-              tester.element(servicesControl), alignment: .5);
+          await tester.scrollUntilVisible(servicesControl, 200,
+              scrollable: find.byType(Scrollable).first);
           await tester.pumpAndSettle();
           await tester.tap(servicesControl);
           await tester.pumpAndSettle();
@@ -404,7 +421,10 @@ void main() {
               scrollable: find.byType(Scrollable).first);
           expect(find.text('A show my friends watched'), findsOneWidget);
           expect(tester.takeException(), isNull);
-        }, () => MockClient((request) async => handle(request)));
+        },
+            () => MockClient((request) async =>
+                watchlistOpportunityFixtureResponse(request) ??
+                handle(request)));
       });
     }
   }

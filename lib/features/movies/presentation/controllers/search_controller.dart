@@ -1,8 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/search_result.dart';
-import 'package:flixie_app/features/home/data/trending_service.dart';
 import '../../data/search_service.dart';
 import '../../data/search_history_store.dart';
 import '../widgets/search/search_mode.dart';
@@ -11,59 +9,44 @@ typedef SearchMedia = Future<SearchResults> Function(String query,
     {String type, int page});
 typedef SearchEntities = Future<SearchEntityResults> Function(String query,
     {int page});
-typedef LoadSearchTrending = Future<List<MovieShort>> Function({bool refresh});
 
 /// Query, debounce and request ownership for one mounted Search screen.
 class SearchScreenController extends ChangeNotifier {
   SearchScreenController({
-    List<MovieShort>? cachedTrending,
     SearchMedia? search,
     this.onSearchCompleted,
     SearchEntities? collections,
     SearchEntities? companies,
-    LoadSearchTrending? trending,
     SearchHistoryStore? history,
   })  : _search = search ?? SearchService.search,
         _collections = collections ?? SearchService.searchCollection,
         _companies = companies ?? SearchService.searchCompany,
-        _trending = trending ?? _loadTrending,
-        _history = history ?? SearchHistoryStore(),
-        _trendingMovies = List.unmodifiable(cachedTrending ?? []) {
-    _isLoadingDefault = _trendingMovies.isEmpty;
+        _history = history ?? SearchHistoryStore() {
     _historyReady = _loadHistory();
-    unawaited(loadDefault());
   }
-  static Future<List<MovieShort>> _loadTrending({bool refresh = false}) =>
-      TrendingService.getTrendingMovies(refresh: refresh);
   final void Function(SearchMode mode, int resultCount)? onSearchCompleted;
   final SearchMedia _search;
   final SearchEntities _collections, _companies;
-  final LoadSearchTrending _trending;
   final SearchHistoryStore _history;
   late final Future<void> _historyReady;
   Timer? _debounce;
   bool _disposed = false;
-  int _generation = 0, _defaultGeneration = 0;
+  int _generation = 0;
   Future<void>? _pending;
   String? _pendingKey;
   bool _failedLoadMore = false, _failedRefresh = false;
 
   String _query = '';
   SearchMode _mode = SearchMode.all;
-  List<MovieShort> _trendingMovies;
   List<String> _recentSearches = const [];
   SearchResults? _results;
   SearchEntityResults? _entityResults;
-  bool _isLoadingDefault = true, _defaultFailed = false;
   bool _isSearching = false, _loadingMore = false, _searchFailed = false;
   String get query => _query;
   SearchMode get mode => _mode;
-  List<MovieShort> get trendingMovies => _trendingMovies;
   List<String> get recentSearches => _recentSearches;
   SearchResults? get results => _results;
   SearchEntityResults? get entityResults => _entityResults;
-  bool get isLoadingDefault => _isLoadingDefault;
-  bool get defaultFailed => _defaultFailed;
   bool get isSearching => _isSearching;
   bool get loadingMore => _loadingMore;
   bool get searchFailed => _searchFailed;
@@ -117,27 +100,6 @@ class SearchScreenController extends ChangeNotifier {
     }
   }
 
-  Future<void> loadDefault({bool refresh = false}) async {
-    if (_disposed) return;
-    final generation = ++_defaultGeneration;
-    _defaultFailed = false;
-    _isLoadingDefault = _trendingMovies.isEmpty;
-    _notify();
-    try {
-      final value = await _trending(refresh: refresh);
-      if (_disposed || generation != _defaultGeneration) return;
-      _trendingMovies = List.unmodifiable(value);
-    } catch (_) {
-      if (_disposed || generation != _defaultGeneration) return;
-      _defaultFailed = true;
-    } finally {
-      if (!_disposed && generation == _defaultGeneration) {
-        _isLoadingDefault = false;
-        _notify();
-      }
-    }
-  }
-
   void changeQuery(String value) {
     if (_disposed) return;
     _resetRequest();
@@ -186,9 +148,7 @@ class SearchScreenController extends ChangeNotifier {
   Future<void> refresh() {
     if (_disposed) return Future.value();
     _debounce?.cancel();
-    return _query.trim().isEmpty
-        ? loadDefault(refresh: true)
-        : _perform(refresh: true);
+    return _query.trim().isEmpty ? _loadHistory() : _perform(refresh: true);
   }
 
   Future<void> loadMore() {
@@ -284,11 +244,9 @@ class SearchScreenController extends ChangeNotifier {
     _disposed = true;
     _debounce?.cancel();
     _generation++;
-    _defaultGeneration++;
     _pending = null;
     _results = null;
     _entityResults = null;
-    _trendingMovies = const [];
     _recentSearches = const [];
     super.dispose();
   }

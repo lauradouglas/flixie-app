@@ -1,7 +1,11 @@
+import 'availability_alert_attribution.dart';
 import 'package:flutter/foundation.dart';
 
 import 'analytics_backend.dart';
+import 'acquisition_attribution.dart';
+import 'campaign_attribution_store.dart';
 import 'analytics_consent.dart';
+import 'first_open_analytics_store.dart';
 import 'detail_source.dart';
 import 'recommendation_attribution.dart';
 import '../utils/app_logger.dart';
@@ -12,16 +16,76 @@ class AnalyticsController extends ChangeNotifier {
   AnalyticsController({
     required AnalyticsBackend backend,
     required AnalyticsConsentStore consentStore,
+    CampaignAttributionStore? campaignStore,
+    FirstOpenAnalyticsStore? firstOpenStore,
+    AvailabilityAlertAttribution? availabilityAlerts,
   })  : _backend = backend,
-        _consentStore = consentStore;
+        _consentStore = consentStore,
+        _campaignStore = campaignStore,
+        _firstOpenStore = firstOpenStore,
+        _availabilityAlerts =
+            availabilityAlerts ?? AvailabilityAlertAttribution();
 
   static const approvedEvents = <String, Set<String>>{
+    'app_first_open': {},
+    'availability_alert_opened': {'alert_kind', 'alert_scope', 'open_surface'},
+    'availability_alert_title_opened': {
+      'alert_kind',
+      'alert_scope',
+      'open_surface'
+    },
+    'availability_alert_watch_logged': {
+      'alert_kind',
+      'alert_scope',
+      'open_surface',
+      'content_type',
+      'watch_kind',
+      'time_to_watch'
+    },
+    'episode_watched': {'content_type', 'source', 'episode_count'},
     'search_completed': {'search_mode', 'result_count', 'has_results'},
     'search_result_opened': {'search_mode', 'result_type', 'position'},
+    'picker_opened': {},
+    'picker_results_returned': {'company', 'venue', 'result_count'},
+    'picker_choice_made': {'company', 'venue', 'choice_action'},
     'detail_action_tapped': {'content_type', 'action'},
     'detail_tab_selected': {'content_type', 'tab'},
-    'signup_started': {},
-    'signup_completed': {},
+    'campaign_link_opened': {
+      'utm_source',
+      'utm_medium',
+      'utm_campaign',
+      'utm_content'
+    },
+    'signup_viewed': {
+      'signup_platform',
+      'welcome_version',
+      'signup_entry_point',
+      'signup_action',
+      'utm_source',
+      'utm_medium',
+      'utm_campaign',
+      'utm_content'
+    },
+    'signup_started': {
+      'signup_platform',
+      'welcome_version',
+      'signup_entry_point',
+      'signup_action',
+      'utm_source',
+      'utm_medium',
+      'utm_campaign',
+      'utm_content'
+    },
+    'signup_completed': {
+      'signup_platform',
+      'welcome_version',
+      'signup_entry_point',
+      'signup_action',
+      'utm_source',
+      'utm_medium',
+      'utm_campaign',
+      'utm_content'
+    },
     'taste_signal_added': {'signal_type'},
     'taste_profile_completed': {'signal_count'},
     'content_opened': {'content_type', 'content_id', 'genre', 'source'},
@@ -32,6 +96,8 @@ class AnalyticsController extends ChangeNotifier {
       'parent_content_type'
     },
     'watchlist_added': {'content_type', 'content_id', 'source'},
+    'film_check_in_opened': {'variant'},
+    'film_check_in_logged': {'variant'},
     'watch_logged': {
       'content_type',
       'content_id',
@@ -41,6 +107,8 @@ class AnalyticsController extends ChangeNotifier {
       'participant_count'
     },
     'rating_added': {
+      'recommendation_experience_version',
+      'friend_context_shown',
       'content_type',
       'content_id',
       'source',
@@ -52,8 +120,23 @@ class AnalyticsController extends ChangeNotifier {
       'predicted_score'
     },
     'review_created': {'content_type', 'content_id', 'source'},
-    'recommendation_given': {'content_type', 'content_id', 'source'},
+    'recommendation_given': {
+      'content_type',
+      'content_id',
+      'source',
+      'recommendation_choice',
+      'recommendation_source',
+      'position',
+      'recommendation_algorithm',
+      'recommendation_version',
+      'recommendation_reason',
+      'predicted_score',
+      'recommendation_experience_version',
+      'friend_context_shown',
+    },
     'recommendation_impression': {
+      'recommendation_experience_version',
+      'friend_context_shown',
       'content_type',
       'content_id',
       'recommendation_source',
@@ -64,6 +147,8 @@ class AnalyticsController extends ChangeNotifier {
       'predicted_score'
     },
     'recommendation_opened': {
+      'recommendation_experience_version',
+      'friend_context_shown',
       'content_type',
       'content_id',
       'recommendation_source',
@@ -74,6 +159,8 @@ class AnalyticsController extends ChangeNotifier {
       'predicted_score'
     },
     'recommendation_saved': {
+      'recommendation_experience_version',
+      'friend_context_shown',
       'content_type',
       'content_id',
       'recommendation_source',
@@ -84,6 +171,8 @@ class AnalyticsController extends ChangeNotifier {
       'predicted_score'
     },
     'recommendation_watched': {
+      'recommendation_experience_version',
+      'friend_context_shown',
       'content_type',
       'content_id',
       'recommendation_source',
@@ -144,8 +233,32 @@ class AnalyticsController extends ChangeNotifier {
     // above represents the action.
     'onboarding_started': {},
     'watchlist_removed': {'content_type', 'content_id', 'source'},
-    'content_favourited': {'content_type', 'content_id', 'source'},
-    'content_unfavourited': {'content_type', 'content_id', 'source'},
+    'content_favourited': {
+      'content_type',
+      'content_id',
+      'source',
+      'recommendation_source',
+      'position',
+      'recommendation_algorithm',
+      'recommendation_version',
+      'recommendation_reason',
+      'predicted_score',
+      'recommendation_experience_version',
+      'friend_context_shown',
+    },
+    'content_unfavourited': {
+      'content_type',
+      'content_id',
+      'source',
+      'recommendation_source',
+      'position',
+      'recommendation_algorithm',
+      'recommendation_version',
+      'recommendation_reason',
+      'predicted_score',
+      'recommendation_experience_version',
+      'friend_context_shown',
+    },
     'content_list_added': {'content_type', 'content_id', 'source'},
     'content_list_removed': {'content_type', 'content_id', 'source'},
     'reward_unlocked': {},
@@ -179,13 +292,138 @@ class AnalyticsController extends ChangeNotifier {
     'watch_plan'
   };
 
+  final AvailabilityAlertAttribution _availabilityAlerts;
+  String? _availabilityAccount;
+  void bindAvailabilityAccount(String? account) {
+    _availabilityAccount = account;
+    _availabilityAlerts.configure(account, isEnabled);
+  }
+
+  Future<void> availabilityAlertOpened(Map<String, dynamic> payload,
+      {String surface = 'push', String? notificationId}) async {
+    if (!isEnabled) return;
+    final account = _availabilityAccount;
+    final parameters = await _availabilityAlerts.opened(payload,
+        surface: surface, notificationId: notificationId);
+    if (parameters == null || account != _availabilityAccount || !isEnabled) {
+      return;
+    }
+    await logEvent(
+        surface == 'inbox'
+            ? 'availability_alert_title_opened'
+            : 'availability_alert_opened',
+        parameters);
+  }
+
+  Future<void> availabilityDigestMovieOpened(int id, String date,
+      {bool recordOpen = true}) async {
+    if (!isEnabled) return;
+    final parameters = await _availabilityAlerts.selectMovie(id, date);
+    if (parameters != null && recordOpen) {
+      await logEvent('availability_alert_title_opened', parameters);
+    }
+  }
+
+  Future<void> availabilityWatchLogged(
+      {required String contentType,
+      required int contentId,
+      int? episodeId,
+      int? seasonNumber}) async {
+    if (!isEnabled) return;
+    final parameters = await _availabilityAlerts.watched(contentType, contentId,
+        episodeId: episodeId, seasonNumber: seasonNumber);
+    if (parameters != null) {
+      await logEvent('availability_alert_watch_logged', parameters);
+    }
+  }
+
+  Future<void> episodeWatched(
+      {required int showId,
+      required int episodeId,
+      required int seasonNumber}) async {
+    final account = _availabilityAccount;
+    await logEvent('episode_watched',
+        {'content_type': 'show', 'source': 'show_detail', 'episode_count': 1});
+    if (account == _availabilityAccount) {
+      await availabilityWatchLogged(
+          contentType: 'show',
+          contentId: showId,
+          episodeId: episodeId,
+          seasonNumber: seasonNumber);
+    }
+  }
+
   final AnalyticsBackend _backend;
   final AnalyticsConsentStore _consentStore;
+  final CampaignAttributionStore? _campaignStore;
+  final FirstOpenAnalyticsStore? _firstOpenStore;
+  Future<void> _storage = Future.value();
+  void _persistCampaign() {
+    final snapshot =
+        _campaign == null ? null : Map<String, Object>.of(_campaign!);
+    _storage = _storage.then((_) => _safely(() async {
+          await _campaignStore?.write(snapshot);
+        }));
+  }
+
   AnalyticsConsent _consent = AnalyticsConsent.unknown;
   bool _initialized = false;
   final Set<String> _loggedOnce = {};
   final Set<String> _impressions = {};
   String? _lastScreenName;
+  Map<String, Object>? _campaign;
+  String? _lastCampaignKey;
+  Map<String, Object>? _signupContext;
+  bool _pendingCampaign = false;
+
+  void campaignLinkOpened(Uri uri) {
+    if (_consent == AnalyticsConsent.declined) return;
+    final campaign = AcquisitionAttribution.campaign(uri);
+    if (campaign == null) return;
+    final key = campaign.values.join('|');
+    if (_lastCampaignKey == key) return;
+    _lastCampaignKey = key;
+    _campaign = campaign;
+    _pendingCampaign = true;
+    if (isEnabled) {
+      _persistCampaign();
+      _flushCampaign();
+    }
+  }
+
+  Future<void> _flushCampaign() async {
+    if (!_pendingCampaign || !isEnabled) return;
+    _pendingCampaign = false;
+    await logEvent('campaign_link_opened', _campaign);
+  }
+
+  Map<String, Object> signupAttribution({String? entryPoint, String? action}) {
+    final entry = AcquisitionAttribution.controlled(
+        entryPoint, AcquisitionAttribution.entries);
+    if (_signupContext != null &&
+        {'login', 'social_auth', 'unknown'}.contains(entry)) {
+      return Map.of(_signupContext!);
+    }
+    final snapshot = <String, Object>{
+      'signup_entry_point': entry,
+      if (entry == 'first_open')
+        'welcome_version': AcquisitionAttribution.welcomeVersion,
+      'signup_action': AcquisitionAttribution.controlled(
+          action, AcquisitionAttribution.actions),
+      ...?_campaign,
+    };
+    _signupContext = Map.of(snapshot);
+    return snapshot;
+  }
+
+  void clearAcquisition() {
+    _campaign = null;
+    _lastCampaignKey = null;
+    _signupContext = null;
+    _pendingCampaign = false;
+    _persistCampaign();
+  }
+
   bool _pendingReferralLinkOpen = false;
   bool _referralLinkOpenLogged = false;
 
@@ -194,13 +432,23 @@ class AnalyticsController extends ChangeNotifier {
   bool get isEnabled => _consent == AnalyticsConsent.accepted;
 
   Future<void> initialize() async {
+    await _firstOpenStore?.prepareLaunch();
     await _safely(() => _backend.setCollectionEnabled(false));
     try {
       _consent = await _consentStore.read();
     } catch (_) {
       _consent = AnalyticsConsent.unknown;
     }
-    if (isEnabled) await _safely(() => _backend.setCollectionEnabled(true));
+    if (isEnabled) {
+      await _safely(() async {
+        _campaign = await _campaignStore?.read();
+      });
+      await _safely(() => _backend.setCollectionEnabled(true));
+      await _recordFirstOpen();
+    } else if (_consent == AnalyticsConsent.declined) {
+      await _firstOpenStore?.decline();
+      clearAcquisition();
+    }
     _initialized = true;
   }
 
@@ -209,11 +457,21 @@ class AnalyticsController extends ChangeNotifier {
 
   Future<void> _setConsent(AnalyticsConsent value) async {
     _consent = value;
+    _availabilityAlerts.configure(_availabilityAccount, isEnabled);
     await _safely(() => _backend.setCollectionEnabled(isEnabled));
     try {
       await _consentStore.write(value);
     } catch (_) {}
     notifyListeners();
+    if (value == AnalyticsConsent.accepted) {
+      await _recordFirstOpen();
+      if (_campaign != null) _persistCampaign();
+      await _flushCampaign();
+    }
+    if (value == AnalyticsConsent.declined) {
+      await _firstOpenStore?.decline();
+      clearAcquisition();
+    }
     if (value == AnalyticsConsent.accepted && _pendingReferralLinkOpen) {
       await referralLinkOpened();
     } else if (value == AnalyticsConsent.declined) {
@@ -224,7 +482,7 @@ class AnalyticsController extends ChangeNotifier {
   Future<void> logEvent(String name, [Map<String, Object>? parameters]) async {
     if (!isEnabled || !approvedEvents.containsKey(name)) return;
     final allowedKeys = approvedEvents[name]!;
-    final safe = parameters == null
+    var safe = parameters == null
         ? null
         : Map<String, Object>.fromEntries(parameters.entries.where(
             (entry) =>
@@ -236,10 +494,53 @@ class AnalyticsController extends ChangeNotifier {
                   'person_id'
                 }.contains(entry.key),
           ));
+    if (safe != null) {
+      if (_campaign == null) {
+        safe.removeWhere((key, _) => key.startsWith('utm_'));
+      }
+      final controlled = {
+        'utm_source': AcquisitionAttribution.sources,
+        'utm_medium': AcquisitionAttribution.mediums,
+        'utm_campaign': AcquisitionAttribution.campaigns,
+        'utm_content': AcquisitionAttribution.creatives,
+        'signup_entry_point': AcquisitionAttribution.entries,
+        'signup_action': AcquisitionAttribution.actions,
+        'welcome_version': {AcquisitionAttribution.welcomeVersion},
+        'recommendation_experience_version': {
+          RecommendationAttribution.currentExperienceVersion,
+        },
+        'recommendation_choice': {'recommend', 'avoid', 'neutral'},
+      };
+      safe = {
+        for (final entry in safe.entries)
+          entry.key: controlled.containsKey(entry.key)
+              ? AcquisitionAttribution.controlled(
+                  entry.value is String ? entry.value as String : null,
+                  controlled[entry.key]!)
+              : entry.value
+      };
+      if (safe.containsKey('friend_context_shown') &&
+          safe['friend_context_shown'] != 0 &&
+          safe['friend_context_shown'] != 1) {
+        safe.remove('friend_context_shown');
+      }
+    }
+    // Derive the registration surface here; caller input cannot override it.
+    if (const {'signup_viewed', 'signup_started', 'signup_completed'}
+        .contains(name)) {
+      safe = {...?safe, 'signup_platform': kIsWeb ? 'web' : 'app'};
+    }
     if (kDebugMode && verboseFlutterLogs) {
       debugPrint('[Analytics] $name ${safe ?? const {}}');
     }
     await _safely(() => _backend.logEvent(name, safe));
+  }
+
+  Future<void> _recordFirstOpen() async {
+    if (!isEnabled || _firstOpenStore == null) return;
+    if (await _firstOpenStore.claim() && isEnabled) {
+      await logEvent('app_first_open');
+    }
   }
 
   Future<void> _logOnce(String name, [Map<String, Object>? parameters]) async {
@@ -280,6 +581,33 @@ class AnalyticsController extends ChangeNotifier {
         'result_count': resultCount.clamp(0, 100000),
         'has_results': resultCount > 0 ? 1 : 0,
       });
+
+  Future<void> pickerOpened() => logEvent('picker_opened');
+
+  Future<void> pickerResultsReturned(
+          {required String company,
+          required String venue,
+          required int resultCount}) =>
+      logEvent('picker_results_returned', {
+        'company': const {'solo', 'friend', 'group'}.contains(company)
+            ? company
+            : 'solo',
+        'venue': venue == 'cinema' ? 'cinema' : 'streaming',
+        'result_count': resultCount.clamp(0, 3),
+      });
+
+  Future<void> pickerChoiceMade(
+          {required String company,
+          required String venue,
+          required String action}) =>
+      logEvent('picker_choice_made', {
+        'company': const {'solo', 'friend', 'group'}.contains(company)
+            ? company
+            : 'solo',
+        'venue': venue == 'cinema' ? 'cinema' : 'streaming',
+        'choice_action':
+            action == 'plan_created' ? 'plan_created' : 'view_film',
+      });
   Future<void> searchResultOpened(
           {required String mode,
           required String resultType,
@@ -314,8 +642,21 @@ class AnalyticsController extends ChangeNotifier {
         {'content_type': _contentType(contentType), 'tab': tab});
   }
 
-  Future<void> signupStarted() => _logOnce('signup_started');
-  Future<void> signupCompleted() => _logOnce('signup_completed');
+  Future<void> signupViewed(Map<String, Object> attribution) =>
+      logEvent('signup_viewed', attribution);
+  Future<void> signupStarted([Map<String, Object>? attribution]) =>
+      attribution == null
+          ? _logOnce('signup_started')
+          : logEvent('signup_started', attribution);
+  Future<void> signupCompleted([Map<String, Object>? attribution]) async {
+    if (attribution == null) {
+      await _logOnce('signup_completed');
+    } else {
+      await logEvent('signup_completed', attribution);
+    }
+    clearAcquisition();
+  }
+
   Future<void> tasteSignalAdded({required String signalType}) =>
       logEvent('taste_signal_added', {'signal_type': signalType});
   Future<void> tasteProfileCompleted({required int signalCount}) => _logOnce(
@@ -362,46 +703,101 @@ class AnalyticsController extends ChangeNotifier {
     required String contentType,
     required int contentId,
     String source = 'unknown',
+    bool? recommended,
+    RecommendationAttribution? recommendation,
     String? watchPlanId,
     String? planType,
     int? participantCount,
-  }) =>
-      logEvent('watch_logged', {
-        'content_type': _contentType(contentType),
-        'content_id': contentId,
-        'source': _source(source),
-        if (watchPlanId?.isNotEmpty == true) 'watch_plan_id': watchPlanId!,
-        if (planType != null) 'plan_type': _planType(planType),
-        if (participantCount != null)
-          'participant_count': participantCount.clamp(1, 100),
-      });
+  }) async {
+    final account = _availabilityAccount;
+    await logEvent('watch_logged', {
+      'content_type': _contentType(contentType),
+      'content_id': contentId,
+      'source': _source(source),
+      if (watchPlanId?.isNotEmpty == true) 'watch_plan_id': watchPlanId!,
+      if (planType != null) 'plan_type': _planType(planType),
+      if (participantCount != null)
+        'participant_count': participantCount.clamp(1, 100),
+    });
+    if (account == _availabilityAccount && contentType == 'movie') {
+      await availabilityWatchLogged(
+          contentType: contentType, contentId: contentId);
+    }
+    if (recommended != null) {
+      await recommendationGiven(
+          contentType: contentType,
+          contentId: contentId,
+          source: source,
+          choice: recommended ? 'recommend' : 'avoid',
+          recommendation: recommendation);
+    }
+  }
+
   Future<void> ratingAdded({
     required String contentType,
     required int contentId,
     String source = 'unknown',
     RecommendationAttribution? recommendation,
-  }) =>
-      logEvent('rating_added', {
-        'content_type': _contentType(contentType),
-        'content_id': contentId,
-        'source': _source(source),
-        ...?recommendation?.analyticsParameters,
-      });
+    String? recommendationChoice,
+  }) async {
+    await logEvent('rating_added', {
+      'content_type': _contentType(contentType),
+      'content_id': contentId,
+      'source': _source(source),
+      ...?recommendation?.analyticsParameters,
+    });
+    if (recommendationChoice != null) {
+      await recommendationGiven(
+          contentType: contentType,
+          contentId: contentId,
+          source: source,
+          choice: recommendationChoice,
+          recommendation: recommendation);
+    }
+  }
+
   Future<void> reviewCreated(
-          {required String contentType,
-          required int contentId,
-          String source = 'unknown'}) =>
-      _contentEvent('review_created', contentType, contentId, source);
+      {required String contentType,
+      required int contentId,
+      String source = 'unknown',
+      bool? recommended}) async {
+    await _contentEvent('review_created', contentType, contentId, source);
+    if (recommended != null) {
+      await recommendationGiven(
+          contentType: contentType,
+          contentId: contentId,
+          source: source,
+          choice: recommended ? 'recommend' : 'avoid');
+    }
+  }
+
   Future<void> recommendationGiven(
-          {required String contentType,
-          required int contentId,
-          String source = 'unknown'}) =>
-      _contentEvent('recommendation_given', contentType, contentId, source);
+      {required String contentType,
+      required int contentId,
+      required String choice,
+      String source = 'unknown',
+      RecommendationAttribution? recommendation}) async {
+    final normalized = switch (choice) {
+      'recommend' => 'recommend',
+      'avoid' || 'not-recommend' => 'avoid',
+      'neutral' => 'neutral',
+      _ => null,
+    };
+    if (normalized == null) return;
+    await logEvent('recommendation_given', {
+      'content_type': _contentType(contentType),
+      'content_id': contentId,
+      'source': _source(source),
+      'recommendation_choice': normalized,
+      ...?recommendation?.analyticsParameters,
+    });
+  }
 
   Future<void> recommendationImpression(
       {required RecommendationAttribution attribution}) async {
+    if (!isEnabled) return;
     final key =
-        '${attribution.source}:${attribution.algorithm}:${attribution.version}:${attribution.contentId}:${attribution.position}';
+        '${attribution.source}:${attribution.algorithm}:${attribution.version}:${attribution.contentId}:${attribution.position}:${attribution.friendContextShown}';
     if (!_impressions.add(key)) return;
     await _recommendationEvent('recommendation_impression', attribution);
   }
@@ -587,12 +983,27 @@ class AnalyticsController extends ChangeNotifier {
   Future<void> watchlistItemRemoved({required String source}) => logEvent(
       'watchlist_removed',
       {'content_type': 'movie', 'content_id': 0, 'source': _source(source)});
-  Future<void> movieFavourited() => logEvent('content_favourited',
-      {'content_type': 'movie', 'content_id': 0, 'source': 'unknown'});
-  Future<void> movieUnfavourited() => logEvent('content_unfavourited',
-      {'content_type': 'movie', 'content_id': 0, 'source': 'unknown'});
-  Future<void> showFavourited() => logEvent('content_favourited',
-      {'content_type': 'show', 'content_id': 0, 'source': 'unknown'});
+  Future<void> movieFavourited(
+          {String source = 'unknown',
+          RecommendationAttribution? recommendation}) =>
+      logEvent('content_favourited', {
+        'content_type': 'movie',
+        'content_id': 0,
+        'source': _source(source),
+        ...?recommendation?.analyticsParameters
+      });
+  Future<void> movieUnfavourited(
+          {String source = 'unknown',
+          RecommendationAttribution? recommendation}) =>
+      logEvent('content_unfavourited', {
+        'content_type': 'movie',
+        'content_id': 0,
+        'source': _source(source),
+        ...?recommendation?.analyticsParameters
+      });
+  Future<void> showFavourited({String source = 'unknown'}) => logEvent(
+      'content_favourited',
+      {'content_type': 'show', 'content_id': 0, 'source': _source(source)});
   Future<void> showUnfavourited() => logEvent('content_unfavourited',
       {'content_type': 'show', 'content_id': 0, 'source': 'unknown'});
   Future<void> movieAddedToWatchlist() =>

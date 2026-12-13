@@ -1,3 +1,6 @@
+import 'package:flixie_app/core/analytics/flixie_analytics.dart';
+import 'features/movies/movie_detail_action_flow_test.dart'
+    show ActionAnalytics;
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:firebase_auth/firebase_auth.dart' as fb;
@@ -65,8 +68,13 @@ void main() {
         final auth = _Auth(needsSocialProfile: screen == 'social-profile');
         addTearDown(auth.dispose);
         final capture = GlobalKey();
-        await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
-          value: auth,
+        final analytics = ActionAnalytics();
+        addTearDown(analytics.dispose);
+        await tester.pumpWidget(MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
+            ChangeNotifierProvider<AnalyticsController>.value(value: analytics),
+          ],
           child: MaterialApp(
             theme: AppTheme.darkTheme,
             builder: (context, child) => MediaQuery(

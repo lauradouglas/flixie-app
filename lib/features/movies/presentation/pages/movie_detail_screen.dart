@@ -1,3 +1,13 @@
+import 'package:flixie_app/features/watchlist/presentation/widgets/watch_soon_button.dart';
+import 'package:flixie_app/models/watchlist_movie.dart';
+import '../rewatch_reflection_flow.dart';
+import '../widgets/regional_title_info.dart';
+import '../widgets/title_videos_section.dart';
+import 'package:flixie_app/l10n/localization.dart';
+import '../widgets/genre_chip.dart';
+import 'package:flixie_app/core/utils/genre_catalogue.dart';
+import '../widgets/rating_score_info_sheet.dart';
+import '../widgets/guest_movie_conversion.dart';
 import '../../../settings/presentation/widgets/watch_providers_sheet.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/review_count_label.dart';
 import 'package:flixie_app/core/widgets/flixie_adaptive_content.dart';
@@ -16,7 +26,7 @@ import '../widgets/movie_photos_section.dart';
 import '../widgets/movie_trailers_section.dart';
 import '../widgets/movie_watch_providers_section.dart';
 export '../widgets/movie_watch_providers_section.dart' show WatchProviderTab;
-import 'package:flixie_app/features/movies/presentation/widgets/movie_cast_sheet.dart';
+import 'package:flixie_app/features/movies/models/title_cast.dart';
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
 import 'package:flixie_app/core/widgets/flixie_section_header.dart';
 import 'package:flixie_app/features/collections/movie_collection_card.dart';
@@ -25,7 +35,6 @@ import 'package:flixie_app/features/sharing/presentation/media_chat_share.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/movie_social_opinions.dart';
 import 'package:flixie_app/features/settings/presentation/pages/settings_screen.dart'
     show showSettingsEditDetailsSheet;
-import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -99,6 +108,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         auth: context.read<AuthProvider>(),
         service: context.read<MovieService>())
       ..addListener(_sectionsChanged);
+    // Availability alerts can arrive after this title was cached without offers.
+    if (id != null && widget.source == DetailSource.notification) {
+      context.read<MovieService>().evictMovie(id);
+    }
     _load();
   }
 
@@ -132,8 +145,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         await _actionFlow.showRatingSheet();
       case 'log':
         await _actionFlow.showLogWatchSheet();
+      case 'read-reviews':
+        setState(() => _movieDetailTab = MovieDetailTab.reviews);
       case 'review':
         await _actionFlow.showWriteReviewSheet(context);
+      case 'watch-options':
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final target = _providersKey.currentContext;
+          if (mounted && target != null) {
+            Scrollable.ensureVisible(target,
+                duration: const Duration(milliseconds: 250));
+          }
+        });
       case 'providers':
         await showSettingsEditDetailsSheet(context);
       case 'plan':
@@ -232,7 +255,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Failed to load movie',
+                  'Failed to load film',
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
@@ -269,7 +292,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         ),
         body: Center(
           child: Text(
-            'Movie data is unavailable.',
+            'Film data is unavailable.',
             style: TextStyle(color: context.colors.medium),
           ),
         ),
@@ -281,9 +304,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         final tablet = constraints.maxWidth >= 900 &&
             MediaQuery.textScalerOf(context).scale(1) <= 1.4;
         final hero = MovieDetailHero(
+            region: context.watch<AuthProvider>().dbUser?.watchProviderRegion ??
+                'GB',
             key: _heroKey,
             animateBackdropInset: true,
             movie: movie,
+            onShare: () => MediaChatShare(context).show(ChatShareMedia(
+                id: movie.id,
+                title: movie.title,
+                posterPath: movie.posterPath)),
             onShowScoreInfo: () => _showTmdbScoreInfo(context));
         return RefreshIndicator(
           color: FlixieColors.primary,
@@ -325,28 +354,44 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   final _heroKey = GlobalKey();
   final _providersKey = GlobalKey();
 
-  Widget _buildProviders(Movie movie) => _optionalSection(
-      'providers',
-      'watch providers',
-      MovieWatchProvidersSection(
-        key: _providersKey,
-        providers: _data.watchProviders,
-        onAddProviders: context.watch<AuthProvider>().dbUser == null ||
-                !_data.loadedSections.contains('your services')
-            ? null
-            : () async {
-                await showWatchProvidersSetup(context);
-                if (mounted) await _load();
-              },
-        userProviderIds: _data.userProviderIds,
-        userProviderMatchKeys: _data.userProviderMatchKeys,
-        region:
-            context.watch<AuthProvider>().dbUser?.watchProviderRegion ?? 'GB',
-        onChangeRegion: () async {
-          await showSettingsEditDetailsSheet(context);
-          if (mounted) await _load();
-        },
-      ));
+  void _guestAccount({bool signIn = false, String intent = 'watch-options'}) {
+    GuestAccess.clear();
+    GuestAccess.destination = '/movies/${widget.movieId}';
+    GuestAccess.action = intent;
+    GuestAccess.bookmarkTitle = _data.movie?.title;
+    GuestAccess.poster = _data.movie?.posterPath;
+    GuestAccess.awaitingAccount = true;
+    context.push(signIn ? '/auth/login' : '/auth/signup?entry=movie_detail');
+  }
+
+  Widget _buildProviders(Movie movie) =>
+      context.watch<AuthProvider>().dbUser == null
+          ? GuestMovieWatchOptions(
+              onSignup: _guestAccount,
+              onSignin: () => _guestAccount(signIn: true))
+          : _optionalSection(
+              'providers',
+              'watch providers',
+              MovieWatchProvidersSection(
+                key: _providersKey,
+                providers: _data.watchProviders,
+                onAddProviders: context.watch<AuthProvider>().dbUser == null ||
+                        !_data.loadedSections.contains('your services')
+                    ? null
+                    : () async {
+                        await showWatchProvidersSetup(context);
+                        if (mounted) await _load();
+                      },
+                userProviderIds: _data.userProviderIds,
+                userProviderMatchKeys: _data.userProviderMatchKeys,
+                region:
+                    context.watch<AuthProvider>().dbUser?.watchProviderRegion ??
+                        'GB',
+                onChangeRegion: () async {
+                  await showSettingsEditDetailsSheet(context);
+                  if (mounted) await _load();
+                },
+              ));
 
   Widget _buildWatchHistory() => _optionalSection(
       'history',
@@ -358,6 +403,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         onAdd: () => _actionFlow.showLogWatchSheet(),
         onEdit: (entry) => _actionFlow.showLogWatchSheet(entry: entry),
         onDelete: _actionFlow.deleteWatchEntry,
+        onCompare: () {
+          final userId = context.read<AuthProvider>().dbUser?.id;
+          if (userId != null) {
+            showRewatchHistory(context,
+                userId: userId,
+                movieId: _data.movieId!,
+                movieTitle: _data.movie?.title ?? 'Watch history');
+          }
+        },
       ));
 
   Widget _buildPageSections(Movie movie, {required bool tablet}) => Padding(
@@ -368,7 +422,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           children: [
             const SizedBox(height: MovieDetailHeroTokens.heroToWatchSectionGap),
             _buildActionButtons(),
-            const SizedBox(height: 18),
+            SizedBox(
+                height: context.watch<AuthProvider>().dbUser == null ? 4 : 18),
             if (!tablet) ...[
               _buildProviders(movie),
               const SizedBox(height: 18),
@@ -433,28 +488,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   // ---- Hero top actions ----------------------------------------------------
 
   void _showTmdbScoreInfo(BuildContext context) {
-    showFlixiePromptSheet<void>(
-      context: context,
-      builder: (context) => FlixiePromptSheetContent(
-        title: const Text('TMDB movie ratings'),
-        content: const Text(
-          'Scores come from TMDB. Ratings submitted through Flixie also '
-          'contribute to TMDB, while being saved separately in Flixie.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
-              'Got it',
-              style: TextStyle(
-                color: FlixieColors.primary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    showRatingScoreInfoSheet(context,
+        isShow: false,
+        usesFlixScore: _data.movie?.usesFlixScore ?? false,
+        hasScore: _data.movie?.displayScore != null);
   }
 
   // ---- Synopsis ------------------------------------------------------------
@@ -570,6 +607,19 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   Widget _buildActionButtons() {
     final signedIn = context.watch<AuthProvider>().dbUser != null;
+    if (!signedIn) {
+      return GuestMovieActions(
+        saved: _data.inWatchlist,
+        saving: _data.currentlyUpdating != null,
+        onLog: () => _actionFlow.showLogWatchSheet(),
+        onSave: () => _actionFlow.toggleWatchlist(),
+        onShare: () => MediaChatShare(context).show(ChatShareMedia(
+            id: _data.movie!.id,
+            title: _data.movie!.title,
+            posterPath: _data.movie!.posterPath)),
+        onSignup: _guestAccount,
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -579,18 +629,27 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           FilledButton.icon(
             onPressed: () => _actionFlow.showLogWatchSheet(),
             icon: const Icon(Icons.edit_note_outlined),
-            label: const Text('Log watch & rate'),
+            label: const Text('Rate & log'),
           ),
-        const SizedBox(height: 8),
-        Divider(
-          height: 1,
-          thickness: 1,
-          color: Colors.white.withValues(alpha: 0.12),
-        ),
-        const SizedBox(height: 6),
-        Padding(
-          padding: EdgeInsets.zero,
-          child: Row(
+        if (signedIn && _data.inWatchlist && _data.movie != null)
+          Align(
+              alignment: Alignment.centerLeft,
+              child: WatchSoonButton(
+                  movie: WatchlistMovieDetails(
+                id: _data.movie!.id,
+                title: _data.movie!.title,
+                posterPath: _data.movie!.posterPath,
+                releaseDate: _data.movie!.releaseDate,
+              ))),
+        const SizedBox(height: 14),
+        Container(
+          decoration: BoxDecoration(
+              color: context.colors.surface,
+              borderRadius: BorderRadius.circular(14)),
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: IntrinsicHeight(
+              child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Expanded(
                 child: _statusActionItem(
@@ -607,13 +666,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                       : _actionFlow.toggleWatchlist,
                 ),
               ),
+              _actionDivider(),
               if (signedIn)
                 Expanded(
                   child: _statusActionItem(
                     icon: _data.isFavorite
                         ? Icons.favorite
                         : Icons.favorite_outline,
-                    label: 'Favourite',
+                    label: context.l10n.favourite,
                     color: context.colors.danger,
                     isActive: _data.isFavorite,
                     isLoading:
@@ -623,6 +683,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         : _actionFlow.toggleFavorite,
                   ),
                 ),
+              _actionDivider(),
               if (signedIn)
                 Expanded(
                   child: _statusActionItem(
@@ -638,6 +699,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         : _actionFlow.showAddToListSheet,
                   ),
                 ),
+              _actionDivider(),
               if (signedIn)
                 Expanded(
                   child: _statusActionItem(
@@ -651,25 +713,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         : _showWatchRequestSheet,
                   ),
                 ),
-              Expanded(
-                child: _statusActionItem(
-                  icon: Icons.ios_share_rounded,
-                  label: 'Share',
-                  color: Theme.of(context).brightness == Brightness.light
-                      ? const Color(0xFF16658C)
-                      : const Color(0xFF5CC8FF),
-                  isActive: true,
-                  isLoading: false,
-                  onTap: _data.movie == null
-                      ? null
-                      : () => MediaChatShare(context).show(ChatShareMedia(
-                          id: _data.movie!.id,
-                          title: _data.movie!.title,
-                          posterPath: _data.movie!.posterPath)),
-                ),
-              ),
             ],
-          ),
+          )),
         ),
       ],
     );
@@ -743,10 +788,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             ? 'Wouldn’t recommend'
             : null;
     final recommendationIcon = latest?.recommended == true
-        ? '👍'
-        : latest?.recommended == false
-            ? '👎'
-            : null;
+        ? Icons.thumb_up_outlined
+        : Icons.thumb_down_outlined;
 
     void openHistory() {
       setState(() => _movieDetailTab = MovieDetailTab.activity);
@@ -775,20 +818,21 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
     final needsRating = watchedCount > 0 && !latestRated;
     final primaryLabel = watchedCount == 0
-        ? 'Log watch'
+        ? 'Rate & log'
         : needsRating
             ? (isRewatch ? 'Rate latest' : 'Add rating')
             : 'Log again';
     final primaryAction =
         watchedCount == 0 || latestRated ? logAgain : rateLatest;
-    final primaryButton = FilledButton(
+    final primaryButton = TextButton.icon(
       onPressed: canInteract ? primaryAction : null,
-      style: FilledButton.styleFrom(
+      style: TextButton.styleFrom(
         minimumSize: const Size(0, 40),
         padding: const EdgeInsets.symmetric(horizontal: 12),
         textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
-      child: Text(primaryLabel),
+      icon: const Icon(Icons.add_rounded, size: 18),
+      label: Text(primaryLabel),
     );
 
     final latestRating = latest?.rating;
@@ -816,11 +860,15 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title,
+                  Text('Your watch',
                       style: TextStyle(
-                          color: context.colors.light,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600)),
+                          color: context.colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 3),
+                  Text('$title · $watchDetailText',
+                      style: TextStyle(
+                          color: context.colors.medium, fontSize: 12)),
                   if (ratingText != null) ...[
                     const SizedBox(height: 4),
                     Wrap(
@@ -855,33 +903,23 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                             ),
                           ),
                           const SizedBox(width: 4),
-                          Text(
-                            recommendationIcon!,
-                            style: const TextStyle(fontSize: 13),
-                          ),
+                          Icon(recommendationIcon,
+                              size: 16,
+                              color: latest?.recommended == true
+                                  ? context.colors.success
+                                  : context.colors.danger),
                         ],
                       ],
                     ),
                   ],
-                  const SizedBox(height: 3),
-                  Text(
-                    watchDetailText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: context.colors.medium,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
                 ],
               );
               final leading = Container(
-                width: 48,
-                height: 48,
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
                     color: iconBackground, shape: BoxShape.circle),
-                child: Icon(icon, color: iconColor, size: 24),
+                child: Icon(icon, color: iconColor, size: 20),
               );
               final action = needsRating && !isRewatch
                   ? Row(mainAxisSize: MainAxisSize.min, children: [
@@ -905,8 +943,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   : primaryButton;
 
               return Column(mainAxisSize: MainAxisSize.min, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                  leading,
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Padding(
+                      padding: const EdgeInsets.only(top: 2), child: leading),
                   const SizedBox(width: 10),
                   Expanded(child: details),
                   if (!stackAction) ...[const SizedBox(width: 8), action],
@@ -954,6 +993,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
+  Widget _actionDivider() => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: VerticalDivider(
+          width: 1, thickness: 1, color: context.colors.tabBarBorder));
+
   Widget _statusActionItem({
     required IconData icon,
     required String label,
@@ -964,6 +1008,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     required VoidCallback? onTap,
   }) {
     return MediaDetailAction(
+        compact: true,
         icon: icon,
         label: label,
         badge: badge,
@@ -981,7 +1026,21 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   String _formatWatchDate(String? iso) {
     final dt = DateTime.tryParse(iso ?? '');
     if (dt == null) return 'Unknown date';
-    return '${dt.day}/${dt.month}/${dt.year}';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
+    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
 
   Widget _buildMovieDetailTabs() {
@@ -1049,6 +1108,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       {bool showHistory = true}) {
     return switch (_movieDetailTab) {
       MovieDetailTab.overview => _tabContent([
+          if (movie.genres?.any((genre) => isVisibleGenre(genre.name)) == true)
+            OverviewGenres(genres: movie.genres!.map((genre) => genre.name)),
           if (movie.collection != null)
             MovieCollectionCard(
                 collection: movie.collection!,
@@ -1060,7 +1121,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                           ?.isMovieInWatchlist(movie.id) ??
                       false);
                 }),
-          MovieTrailersSection(movie: movie),
+          if (movie.videos?.isNotEmpty == true)
+            MovieTrailersSection(movie: movie),
+          if (_data.extras.isNotEmpty)
+            TitleVideosSection(
+                key: ValueKey('movie-extras-${movie.id}'),
+                videos: _data.extras),
           _optionalSection(
               'credits', 'cast and crew', _buildTopCastSection(context)),
           _optionalSection(
@@ -1082,6 +1148,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           _optionalSection('lists', 'lists', _buildListsSection(context)),
         ]),
       MovieDetailTab.details => _tabContent([
+          RegionalTitleInfo(
+              id: movie.id,
+              region:
+                  context.watch<AuthProvider>().dbUser?.watchProviderRegion ??
+                      'GB'),
           FilmInfoCard(
             director: null,
             writers: _data.writers,
@@ -1166,16 +1237,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   // ---- Top cast ------------------------------------------------------------
 
   void _showAllCast(BuildContext context) {
-    showModalBottomSheet(
-      useRootNavigator: true,
-      useSafeArea: true,
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => MovieCastSheet(
-        cast: _data.cast,
-        parentContentId: int.parse(widget.movieId),
-      ),
+    context.push(
+      '/movies/${widget.movieId}/cast',
+      extra: TitleCast.movie(_data.cast, title: _data.movie?.title),
     );
   }
 
@@ -1233,7 +1297,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   // ---- User reviews --------------------------------------------------------
 
   Widget _buildUserReviewsSection(BuildContext context) => MediaReviewsSection(
+        key: ValueKey(widget.movieId),
+        onRate: _actionFlow.showRatingSheet,
         reviews: _data.reviews,
+        mediaTitle: _data.movie?.title,
+        mediaPoster: _data.movie?.posterPath,
+        onJoin: () => _guestAccount(intent: 'read-reviews'),
+        onSignin: () => _guestAccount(signIn: true, intent: 'read-reviews'),
         currentUserId: context.read<AuthProvider>().dbUser?.id,
         onWriteReview: () => _actionFlow.showWriteReviewSheet(context),
       );

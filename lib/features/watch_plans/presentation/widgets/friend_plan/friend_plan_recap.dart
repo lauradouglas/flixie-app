@@ -18,6 +18,7 @@ class FriendPlanRecap extends StatelessWidget {
       required this.onConfirmWatched,
       required this.onNewPlan,
       this.onNotThisTime,
+      this.onReview,
       this.myAvatar,
       this.myProfileBadges = const [],
       this.busy = false});
@@ -29,6 +30,7 @@ class FriendPlanRecap extends StatelessWidget {
   final bool busy;
   final VoidCallback onConfirmWatched, onNewPlan;
   final VoidCallback? onNotThisTime;
+  final VoidCallback? onReview;
   WatchRequest get r => request;
   WatchRequestUser? get other => r.otherUser(myUserId);
   String get friend => other?.username ?? 'your friend';
@@ -175,7 +177,31 @@ class FriendPlanRecap extends StatelessWidget {
                 r.isSharedViewing ? person?.id == myUserId : person == null,
                 person: person)),
       ],
-      if (mine != null) ...[
+      if (mine?.reviewBody?.trim().isNotEmpty == true) ...[
+        const SizedBox(height: 24),
+        WatchPlanSurface(
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Your review',
+              style:
+                  friendPlanTitle.copyWith(color: context.colors.textPrimary)),
+          if (mine!.reviewTitle?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 8),
+            Text(mine.reviewTitle!,
+                style: friendPlanTitle.copyWith(
+                    color: context.colors.textPrimary)),
+          ],
+          const SizedBox(height: 8),
+          Text(mine.reviewBody!,
+              style: friendPlanBody.copyWith(color: context.colors.light)),
+          if (onReview != null && mine.watchEntryId != null)
+            _button('Edit review', Icons.edit_outlined, onReview,
+                primary: false),
+        ])),
+      ],
+      if (mine != null &&
+          (mine.watchComment?.trim().isNotEmpty == true ||
+              mine.reviewBody?.trim().isNotEmpty != true)) ...[
         const SizedBox(height: 24),
         WatchPlanSurface(
             child:
@@ -199,7 +225,7 @@ class FriendPlanRecap extends StatelessWidget {
         ])),
       ],
       const SizedBox(height: 12),
-      _button('Plan another movie', Icons.add, onNewPlan),
+      _button('Plan another film', Icons.add, onNewPlan),
       if (!r.isSharedViewing) _message(context),
     ]);
   }

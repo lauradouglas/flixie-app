@@ -99,7 +99,7 @@ class WatchComposerActions {
     final region = controller.providers.region;
     final movie = await _sheet<MovieShort>(SingleChildScrollView(
         child: MovieSearchSheet(
-            title: cinema ? 'In cinemas near you' : 'Add a movie option',
+            title: cinema ? 'In cinemas near you' : 'Add a film option',
             initialResultsLabel: cinema ? 'Now playing in $region' : null,
             initialMovies: cinema
                 ? () async {

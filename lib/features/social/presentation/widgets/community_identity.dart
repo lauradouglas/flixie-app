@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'community_pip.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -62,6 +63,17 @@ class CommunityIdentity {
         'Wide horizons. Hard choices. Stories from the frontier.'),
   };
 
+  static String localizedBlurb(BuildContext context, int id) => id <= -1000
+      ? context.l10n.communityCustom
+      : switch (id) {
+          -2 => context.l10n.communityHeroes,
+          -4 => context.l10n.communityKorean,
+          -7 => context.l10n.communityCult,
+          35 => context.l10n.communityComedy,
+          10770 => context.l10n.communityTv,
+          _ => forId(id).blurb,
+        };
+
   static CommunityIdentity forId(int id) =>
       (id <= -1000
           ? const CommunityIdentity(
@@ -79,7 +91,6 @@ class CommunityIdentityHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final identity = CommunityIdentity.forId(id);
     final title = Semantics(
       header: true,
       child: Wrap(
@@ -95,7 +106,7 @@ class CommunityIdentityHeader extends StatelessWidget {
             ExcludeSemantics(child: CommunityIcon(id: id, size: 26)),
           ]),
     );
-    final description = Text(identity.blurb,
+    final description = Text(CommunityIdentity.localizedBlurb(context, id),
         style: TextStyle(
             fontSize: 14, height: 1.45, color: context.colors.medium));
     return Padding(

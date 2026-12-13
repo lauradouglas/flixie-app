@@ -27,7 +27,7 @@ void main() {
           const Row(
             children: [
               StatsCard(
-                label: 'Movies Watched',
+                label: 'Films Watched',
                 value: '12',
                 subtitle: 'this year',
                 icon: Icons.movie_outlined,
@@ -37,7 +37,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Movies Watched'), findsOneWidget);
+      expect(find.text('Films Watched'), findsOneWidget);
       expect(find.text('12'), findsOneWidget);
       expect(find.text('this year'), findsOneWidget);
     });

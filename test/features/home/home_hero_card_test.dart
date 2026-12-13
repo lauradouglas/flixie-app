@@ -4,6 +4,37 @@ import 'package:flixie_app/features/home/presentation/widgets/home_hero_card.dar
 import 'package:flixie_app/models/movie_short.dart';
 
 void main() {
+  for (final raw in [
+    '2026-10-07',
+    'Wed Oct 07 2026',
+    'Wednesday, Oct 7 2026'
+  ]) {
+    testWidgets('release date omits the weekday for $raw', (t) async {
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: SingleChildScrollView(
+                  child: HomeHeroCard(
+                      movie:
+                          MovieShort(id: 348, name: 'Alien', releaseDate: raw),
+                      posterHeight: 200,
+                      inWatchlist: false,
+                      isUpdating: false,
+                      interactions: const [],
+                      friendActivityLoading: false,
+                      friendActivityFailed: false,
+                      contentSized: true,
+                      onOpen: () {},
+                      onDetails: () {},
+                      onWatchlist: () {},
+                      onTrailer: () {},
+                      onFriendsRetry: () {})))));
+      expect(find.text('7 Oct 2026'), findsOneWidget);
+      expect(
+          find.textContaining(RegExp(r'\b(?:Wed|Wednesday)\b')), findsNothing);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   for (final size in [
     const Size(320, 800),
     const Size(390, 850),
@@ -44,7 +75,7 @@ void main() {
                 onFriendsRetry: () {}),
           ))),
         ));
-        expect(find.text('Movie'), findsNothing);
+        expect(find.text('Film'), findsNothing);
         final bookmark = find.byIcon(Icons.bookmark_outline_rounded);
         expect(tester.getTopLeft(bookmark).dy,
             tester.getTopLeft(find.text('Alien')).dy);

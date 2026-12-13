@@ -20,11 +20,16 @@ class ReviewCard extends StatefulWidget {
     required this.review,
     required this.currentUserId,
     this.showMediaTitle = false,
+    this.showMediaPoster = false,
+    this.mediaTitle,
+    this.mediaPoster,
   });
 
   final Review review;
   final String? currentUserId;
   final bool showMediaTitle;
+  final bool showMediaPoster;
+  final String? mediaTitle, mediaPoster;
 
   @override
   State<ReviewCard> createState() => _ReviewCardState();
@@ -149,6 +154,8 @@ class _ReviewCardState extends State<ReviewCard> {
       backgroundColor: Colors.transparent,
       builder: (_) => ReviewDetailSheet(
         review: widget.review,
+        mediaTitle: widget.mediaTitle,
+        mediaPoster: widget.mediaPoster,
         currentUserId: widget.currentUserId,
         initialReactions: _reactions,
         initialMyReaction: _myReaction,
@@ -201,7 +208,7 @@ class _ReviewCardState extends State<ReviewCard> {
             style: TextStyle(
                 color: context.colors.white,
                 fontWeight: FontWeight.w700,
-                fontSize: 16)),
+                fontSize: 14)),
       ],
     );
     return Padding(
@@ -301,14 +308,54 @@ class _ReviewCardState extends State<ReviewCard> {
                     ],
                   );
                 }),
+                if (review.recommended) ...[
+                  const SizedBox(height: 8),
+                  Row(children: [
+                    Icon(Icons.thumb_up_alt_rounded,
+                        color: context.colors.success, size: 16),
+                    const SizedBox(width: 7),
+                    Expanded(
+                        child: Text('Recommends',
+                            style: TextStyle(
+                                color: context.colors.success,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600))),
+                  ]),
+                ],
                 if (widget.showMediaTitle &&
                     review.movieTitle?.trim().isNotEmpty == true) ...[
                   const SizedBox(height: 12),
-                  Text(review.movieTitle!,
-                      style: TextStyle(
-                          color: context.colors.primaryText,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 16)),
+                  Row(children: [
+                    if (widget.showMediaPoster &&
+                        (widget.mediaPoster ?? review.moviePosterPath)
+                                ?.isNotEmpty ==
+                            true) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: SizedBox(
+                            width: 48,
+                            height: 72,
+                            child: Image.network(
+                              (widget.mediaPoster ?? review.moviePosterPath)!
+                                      .startsWith('http')
+                                  ? (widget.mediaPoster ??
+                                      review.moviePosterPath)!
+                                  : 'https://image.tmdb.org/t/p/w185${widget.mediaPoster ?? review.moviePosterPath}',
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Icon(
+                                  Icons.movie_outlined,
+                                  color: context.colors.medium),
+                            )),
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(
+                        child: Text(review.movieTitle!,
+                            style: TextStyle(
+                                color: context.colors.primaryText,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 16))),
+                  ]),
                 ],
                 if (review.title.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -316,7 +363,7 @@ class _ReviewCardState extends State<ReviewCard> {
                       style: TextStyle(
                           color: context.colors.white,
                           fontWeight: FontWeight.w700,
-                          fontSize: 17)),
+                          fontSize: 16)),
                 ],
                 if (hasSpoilers) ...[
                   const SizedBox(height: 8),
@@ -353,26 +400,12 @@ class _ReviewCardState extends State<ReviewCard> {
                     review.body.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(review.body,
-                      maxLines: 4,
+                      maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                           color: context.colors.light,
                           fontSize: 14,
                           height: 1.5)),
-                ],
-                if (review.recommended) ...[
-                  const SizedBox(height: 12),
-                  Row(children: [
-                    Icon(Icons.thumb_up_alt_rounded,
-                        color: context.colors.success, size: 16),
-                    const SizedBox(width: 7),
-                    Expanded(
-                        child: Text('Recommends',
-                            style: TextStyle(
-                                color: context.colors.success,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600))),
-                  ]),
                 ],
                 const SizedBox(height: 4),
                 SizedBox(

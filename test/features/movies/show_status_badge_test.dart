@@ -55,7 +55,11 @@ void main() {
     ]) {
       await tester.pumpWidget(
           MaterialApp(home: Scaffold(body: ShowStatusBadge(status: status))));
-      colors.add(tester.widget<Text>(find.text(status)).style!.color);
+      colors.add(tester
+          .widget<Text>(find.descendant(
+              of: find.byType(ShowStatusBadge), matching: find.byType(Text)))
+          .style!
+          .color);
     }
     expect(colors.length, 4);
     expect(tester.takeException(), isNull);

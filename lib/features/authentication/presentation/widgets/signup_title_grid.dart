@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import '../../data/setup_service.dart';
@@ -52,7 +53,7 @@ class SignupTitleGrid extends StatelessWidget {
                                                 title.poster!.startsWith('http')
                                                     ? title.poster!
                                                     : 'https://image.tmdb.org/t/p/w342${title.poster}',
-                                                fit: BoxFit.cover,
+                                                fit: BoxFit.contain,
                                                 errorBuilder: (_, __, ___) =>
                                                     const Icon(Icons
                                                         .local_movies_outlined))),
@@ -71,15 +72,19 @@ class SignupTitleGrid extends StatelessWidget {
                                                                 title.key)
                                                             ? (favourites
                                                                 ? (allowRemoval
-                                                                    ? 'Remove ${title.name} from favourites'
-                                                                    : 'Added to favourites')
+                                                                    ? context.l10n.removeFromFavourites((title.name)
+                                                                        .toString())
+                                                                    : context
+                                                                        .l10n
+                                                                        .addedToFavourites)
                                                                 : 'Saved to watchlist')
                                                             : (favourites
-                                                                ? 'Add ${title.name} to favourites'
+                                                                ? context.l10n.addToFavourites(
+                                                                    (title.name)
+                                                                        .toString())
                                                                 : 'Save ${title.name}'),
                                                 onPressed: disabled ||
-                                                        (saved.contains(
-                                                                title.key) &&
+                                                        (saved.contains(title.key) &&
                                                             !allowRemoval &&
                                                             !selectForRating) ||
                                                         pending
@@ -90,25 +95,15 @@ class SignupTitleGrid extends StatelessWidget {
                                                         .contains(title.key)
                                                     ? const SizedBox.square(
                                                         dimension: 20,
-                                                        child:
-                                                            CircularProgressIndicator(
-                                                                strokeWidth: 2))
+                                                        child: CircularProgressIndicator(strokeWidth: 2))
                                                     : Icon(
                                                         selectForRating
                                                             ? Icons.star_outline
                                                             : selectForLog
-                                                                ? Icons
-                                                                    .edit_note
+                                                                ? Icons.edit_note
                                                                 : favourites
-                                                                    ? (saved.contains(title.key)
-                                                                        ? Icons
-                                                                            .favorite
-                                                                        : Icons
-                                                                            .favorite_border)
-                                                                    : (saved.contains(title.key)
-                                                                        ? Icons
-                                                                            .bookmark
-                                                                        : Icons.bookmark_border),
+                                                                    ? (saved.contains(title.key) ? Icons.favorite : Icons.favorite_border)
+                                                                    : (saved.contains(title.key) ? Icons.bookmark : Icons.bookmark_border),
                                                         color: saved.contains(title.key) ? context.colors.primaryText : context.colors.textPrimary))))
                                   ])))),
                       const SizedBox(height: 8),

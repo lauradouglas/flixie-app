@@ -28,6 +28,7 @@ class ComposerFixture extends WatchComposerService {
   final writes = <Map<String, Object?>>[];
   Completer<String?>? writeGate;
   Completer<List<Friendship>>? friendGate;
+  Object? sendFailure;
   bool failSend = false, failFriends = false, failGroups = false;
   final failUsers = <String>{};
   int friendReads = 0, groupReads = 0, memberReads = 0;
@@ -105,7 +106,9 @@ class ComposerFixture extends WatchComposerService {
       required String message,
       String? proposedDate,
       required bool dateOnly,
-      String? location, String? draftId}) async {
+      String? location,
+      String? draftId}) async {
+    if (sendFailure != null) throw sendFailure!;
     if (failSend) {
       failSend = false;
       throw StateError('Save unavailable');

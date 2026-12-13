@@ -43,7 +43,7 @@ class WatchInviteSavedScreen extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: Icon(Icons.check_circle_outline, size: 48)),
                     const SizedBox(height: 24),
-                    Text('One movie night. Your own take.',
+                    Text('One film night. Your own take.',
                         style: Theme.of(context).textTheme.headlineMedium),
                     const SizedBox(height: 16),
                     Text(movieTitle == null
@@ -57,7 +57,7 @@ class WatchInviteSavedScreen extends StatelessWidget {
                                   Theme.of(context).textTheme.headlineLarge)),
                     const SizedBox(height: 16),
                     if (watchState != null) ...[
-                      Text('Your movie night',
+                      Text('Your film night',
                           style: Theme.of(context).textTheme.titleLarge),
                       for (final confirmation in watchState!
                           .request.watchConfirmations

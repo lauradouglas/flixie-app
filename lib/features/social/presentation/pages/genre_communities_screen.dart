@@ -170,7 +170,7 @@ class _GenreCommunitiesViewState extends State<GenreCommunitiesView> {
                         style: const TextStyle(
                             fontSize: 14, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 4),
-                    Text(CommunityIdentity.forId(g.id).blurb,
+                    Text(CommunityIdentity.localizedBlurb(context, g.id),
                         style: TextStyle(
                             fontSize: 14,
                             height: 1.5,
@@ -352,7 +352,9 @@ class _GenreCommunitiesViewState extends State<GenreCommunitiesView> {
               SliverList.builder(
                   itemCount: visible.length,
                   itemBuilder: (context, index) => _row(visible[index])),
-            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+            SliverToBoxAdapter(
+                child: SizedBox(
+                    height: 24 + MediaQuery.paddingOf(context).bottom)),
           ],
         ));
   }

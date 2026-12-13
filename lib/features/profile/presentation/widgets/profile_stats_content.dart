@@ -101,7 +101,7 @@ class ProfileStatsContent extends StatelessWidget {
             onPressed: onRetry,
             icon: const Icon(Icons.refresh),
             label: const Text('Couldn’t refresh stats. Retry')),
-      Text('Movie watching · ${data.year}',
+      Text('Film watching · ${data.year}',
           style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
@@ -109,7 +109,7 @@ class ProfileStatsContent extends StatelessWidget {
       const SizedBox(height: 14),
       Wrap(spacing: 28, runSpacing: 12, children: [
         _StatsValue('${data.rewatchCount}', 'Watches'),
-        _StatsValue('${data.totalMoviesWatched}', 'Unique movies'),
+        _StatsValue('${data.totalMoviesWatched}', 'Unique films'),
         _StatsValue('${minutes ~/ 60}h ${minutes % 60}m', 'Estimated time'),
       ]),
       Align(
@@ -189,14 +189,14 @@ class ProfileStatsContent extends StatelessWidget {
                 child: Row(children: [
                   Expanded(
                       child: Text(
-                          '$average / 10 average · ${ratings.length} movie ratings',
+                          '$average / 10 average · ${ratings.length} film ratings',
                           style: TextStyle(color: context.colors.light))),
                   Icon(Icons.chevron_right, color: context.colors.primaryText),
                 ])),
           )),
       Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: Text('$reviewCount movie and show reviews · All time',
+          child: Text('$reviewCount film and show reviews · All time',
               style: TextStyle(color: context.colors.medium))),
       if (data.topMovies.isNotEmpty && data.topMovies.first.watchCount > 1) ...[
         heading('Most watched again'),
@@ -236,7 +236,7 @@ class ProfileStatsContent extends StatelessWidget {
                   color: context.colors.primaryText,
                   backgroundColor: context.colors.surfaceElevated),
             ]))),
-        Text('Viewing counts by genre; movies can have several genres.',
+        Text('Viewing counts by genre; films can have several genres.',
             style: TextStyle(color: context.colors.medium, fontSize: 12)),
       ],
       if (favoriteGenres.isNotEmpty) ...[
@@ -351,7 +351,7 @@ class _RecentRatingTile extends StatelessWidget {
                             imageUrl: 'https://image.tmdb.org/t/p/w342$path',
                             fit: BoxFit.cover))),
             const SizedBox(height: 5),
-            Text(rating.movie?.title ?? 'Movie',
+            Text(rating.movie?.title ?? 'Film',
                 style: TextStyle(color: context.colors.light, fontSize: 12)),
             Row(children: [
               Icon(Icons.star_rounded, color: context.colors.warning, size: 15),

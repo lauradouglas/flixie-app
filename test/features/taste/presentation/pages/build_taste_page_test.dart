@@ -4,7 +4,6 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/features/taste/presentation/pages/build_taste_page.dart';
 import 'package:flixie_app/features/taste/presentation/widgets/taste_home_card.dart';
 import 'package:flixie_app/features/taste/data/taste_setup_store.dart';
@@ -39,16 +38,23 @@ void main() {
     testWidgets('taste exit returns to profile, system back: $systemBack',
         (tester) async {
       final router = GoRouter(initialLocation: '/profile', routes: [
-        GoRoute(path: '/', builder: (_, __) => const Scaffold(body: Text('Home fixture'))),
-        GoRoute(path: '/profile', builder: (context, _) => Scaffold(
-          body: TextButton(onPressed: () => context.push('/build-your-taste'),
-              child: const Text('Refine your taste')))),
-        GoRoute(path: '/build-your-taste',
+        GoRoute(
+            path: '/',
+            builder: (_, __) => const Scaffold(body: Text('Home fixture'))),
+        GoRoute(
+            path: '/profile',
+            builder: (context, _) => Scaffold(
+                body: TextButton(
+                    onPressed: () => context.push('/build-your-taste'),
+                    child: const Text('Refine your taste')))),
+        GoRoute(
+            path: '/build-your-taste',
             builder: (_, __) => BuildTastePage(service: TasteFixture())),
       ]);
       addTearDown(router.dispose);
       await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
-          value: JourneyAuth(), child: MaterialApp.router(routerConfig: router)));
+          value: JourneyAuth(),
+          child: MaterialApp.router(routerConfig: router)));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Refine your taste'));
       await tester.pumpAndSettle();
@@ -97,8 +103,10 @@ void main() {
       await tester.ensureVisible(find.byTooltip('Rate Alien'));
       await tester.tap(find.byTooltip('Rate Alien'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.widgetWithText(FlixiePill, '8'));
-      await tester.tap(find.widgetWithText(FlixiePill, '8'));
+      await tester.ensureVisible(find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == '8 out of 10'));
+      await tester.tap(find.byWidgetPredicate(
+          (w) => w is Semantics && w.properties.label == '8 out of 10'));
       await tester.ensureVisible(find.text('Save rating'));
       await tester.tap(find.text('Save rating'));
       await tester.pumpAndSettle();

@@ -29,6 +29,38 @@ class SigningOutAuth extends GuestAuth {
 }
 
 void main() {
+  testWidgets(
+      'Home signin overrides a previously browsed challenge destination',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    GuestAccess.clear();
+    final auth = SigningOutAuth()..currentStatus = AuthStatus.unauthenticated;
+    final analytics = ActionAnalytics();
+    final router = buildRouter(auth, analytics, GuestReferrals());
+    late BuildContext context;
+    await tester.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+      context = c;
+      return const SizedBox();
+    })));
+    router.go('/flixie-lists/stale-christmas');
+    await router.routeInformationParser.parseRouteInformationWithDependencies(
+        router.routeInformationProvider.value, context);
+    GuestAccess.beginGeneralSignup('home');
+    router.go('/auth/login');
+    await router.routeInformationParser.parseRouteInformationWithDependencies(
+        router.routeInformationProvider.value, context);
+    auth.currentStatus = AuthStatus.authenticated;
+    router.go('/auth/login');
+    final result = await router.routeInformationParser
+        .parseRouteInformationWithDependencies(
+            router.routeInformationProvider.value, context);
+    expect(result.uri.path, '/');
+    router.dispose();
+    auth.dispose();
+    analytics.dispose();
+    GuestAccess.clear();
+  });
+
   setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets(
       'real router sends a signed-out Settings session to Home and clears intent',
@@ -90,7 +122,7 @@ void main() {
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.tap(find.text('Open logout'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Log Out'));
+    await tester.tap(find.widgetWithText(FilledButton, 'Log out'));
     await tester.pumpAndSettle();
     expect(calls, 1);
     expect(find.text('Guest Home'), findsOneWidget);

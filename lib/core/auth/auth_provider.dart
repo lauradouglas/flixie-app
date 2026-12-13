@@ -5,6 +5,8 @@ import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flixie_app/features/social/data/people_cache.dart';
 import 'package:flixie_app/features/social/data/community_service.dart';
 import 'package:flixie_app/features/profile/data/milestone_cache.dart';
+import 'package:flixie_app/features/profile/data/milestone_badge_cache.dart';
+import 'package:flixie_app/features/profile/data/milestone_badge_service.dart';
 import 'package:flixie_app/core/safety/safety_service.dart';
 import 'dart:async';
 import 'package:flixie_app/core/auth/startup_trace.dart';
@@ -190,7 +192,12 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
         }
         // A mutation or refreshed profile takes precedence over this old read.
         if (activity != _activityVersion || revision != _libraryRevision) {
-          return libraryReady;
+          if (libraryReady) return true;
+          // Watchlist can now be used while the full library is pending. A
+          // committed edit must not leave favourites/diary unloaded forever,
+          // and this older response must not undo that edit.
+          _libraryInFlight = null;
+          return _loadLibrary(force: true);
         }
         _dbUser = _dbUser!.copyWith(
             watchedMovies: full.watchedMovies,
@@ -290,6 +297,8 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool get isPrefetching => _isPrefetching;
   Map<int, List<WatchProvider>> get cachedWatchProvidersByMovieId =>
       _accountCache.cachedWatchProvidersByMovieId;
+  String? get cachedWatchProviderRegion =>
+      _accountCache.cachedWatchProviderRegion;
   Set<int>? get cachedUserWatchProviderIds =>
       _accountCache.cachedUserWatchProviderIds;
 
@@ -377,6 +386,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void markActivityChanged() {
     MilestoneCache.instance.invalidate();
+    MilestoneBadgeCache.instance.invalidate();
     _accountCache.invalidateActivity();
     _activityVersion++;
     notifyListeners();
@@ -434,6 +444,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (!sameUser || user == null) {
       SafetyService.reset();
       MilestoneCache.instance.clear();
+      MilestoneBadgeCache.instance.clear();
       _termsVerified = false;
       _sessionGeneration++;
       _prefetchGeneration++;
@@ -572,6 +583,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
         _status = AuthStatus.authenticated;
         _recovery.succeeded();
         MilestoneCache.instance.useOwner(profile.id);
+        MilestoneBadgeCache.instance.useOwner(profile.id);
         if (_prefetchAfterAuth) _prefetch(profile.id);
       } catch (error) {
         if (!current()) return;
@@ -665,6 +677,12 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     SchedulerBinding.instance.addPostFrameCallback((_) {
       if (_disposed || session != _sessionGeneration || _dbUser?.id != userId) {
         return;
+      }
+      // Warm collections and own-profile badges on every entry route. Neither
+      // request blocks painting, navigation, or the first Home reveal.
+      if (_termsVerified && _dbUser?.completedSetup == true) {
+        unawaited(ensureLibraryLoaded());
+        unawaited(const MilestoneBadgeService().warm(userId));
       }
       if (_startupWarmupReleased) {
         _runPrefetch(userId, region: region);
@@ -847,6 +865,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _onResumeRecovered() {
+    MilestoneBadgeCache.instance.invalidate();
     _activityVersion++;
     _profileRefreshedActivityVersion = _activityVersion;
     _accountCache.invalidateFriendsActivity();
@@ -1123,6 +1142,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       _status = AuthStatus.authenticated;
       if (_dbUser?.id != null) {
         MilestoneCache.instance.useOwner(_dbUser!.id);
+        MilestoneBadgeCache.instance.useOwner(_dbUser!.id);
         if (_prefetchAfterAuth) _prefetch(_dbUser!.id);
       }
       // Defer router notification so GoRouter navigates *after* the current
@@ -1281,6 +1301,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       _needsSocialProfile = false;
       _status = AuthStatus.authenticated;
       MilestoneCache.instance.useOwner(_dbUser!.id);
+      MilestoneBadgeCache.instance.useOwner(_dbUser!.id);
       if (_prefetchAfterAuth) _prefetch(_dbUser!.id);
       SchedulerBinding.instance.addPostFrameCallback((_) {
         _authStatusNotifier.notify();
@@ -1492,6 +1513,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void dispose() {
     _disposed = true;
+    MilestoneBadgeCache.instance.clear();
     _startupWarmupTimer?.cancel();
     _pendingStartupWarmup = null;
     _sessionGeneration++;

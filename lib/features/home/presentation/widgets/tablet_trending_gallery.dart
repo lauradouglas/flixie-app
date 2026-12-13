@@ -23,11 +23,13 @@ class TabletTrendingGallery extends StatefulWidget {
       required this.pendingIds,
       required this.onDetails,
       required this.onSave,
-      required this.onTrailer});
+      required this.onTrailer,
+      this.showDescription = false});
   final HomeSection<List<FriendMediaInteraction>> Function(int)? friendActivity;
   final ValueChanged<int>? onPageChanged;
   final ValueChanged<MovieShort>? onFriendsRetry;
   final List<MovieShort> movies;
+  final bool showDescription;
   final Set<int> savedIds, pendingIds;
   final ValueChanged<MovieShort> onDetails, onSave, onTrailer;
 
@@ -97,7 +99,11 @@ class _TabletTrendingGalleryState extends State<TabletTrendingGallery> {
                                 height: 1.12)),
                       ),
                       if (movie.releaseDate?.isNotEmpty == true)
-                        Text(movie.releaseDate!.split('-').first,
+                        Text(
+                            RegExp(r'\b\d{4}\b')
+                                    .firstMatch(movie.releaseDate!)
+                                    ?.group(0) ??
+                                movie.releaseDate!.split('-').first,
                             style: TextStyle(color: context.colors.light)),
                       if (!hidden && (movie.voteAverage ?? 0) > 0) ...[
                         const SizedBox(height: 12),
@@ -111,7 +117,8 @@ class _TabletTrendingGalleryState extends State<TabletTrendingGallery> {
                                   fontWeight: FontWeight.w700))
                         ]),
                       ],
-                      if (movie.overview?.isNotEmpty == true) ...[
+                      if (widget.showDescription &&
+                          movie.overview?.isNotEmpty == true) ...[
                         const SizedBox(height: 16),
                         Text(
                             compact
@@ -244,10 +251,8 @@ class _TabletTrendingGalleryState extends State<TabletTrendingGallery> {
                       children: [
                     if (movie.isShow || year != null)
                       Text(
-                          [
-                            if (movie.isShow) 'TV show',
-                            if (year != null) '$year'
-                          ].join(' · '),
+                          [if (movie.isShow) 'TV show', if (year != null) year]
+                              .join(' · '),
                           style: TextStyle(
                               color: context.colors.light, fontSize: 12)),
                     TextButton(
@@ -274,7 +279,8 @@ class _TabletTrendingGalleryState extends State<TabletTrendingGallery> {
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700)),
                           ])),
-                    if (movie.overview?.trim().isNotEmpty == true) ...[
+                    if (widget.showDescription &&
+                        movie.overview?.trim().isNotEmpty == true) ...[
                       const SizedBox(height: 8),
                       Text(
                           movie.overview!

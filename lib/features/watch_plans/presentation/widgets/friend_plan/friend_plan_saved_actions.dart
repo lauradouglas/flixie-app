@@ -59,7 +59,7 @@ class FriendPlanSavedActions extends StatelessWidget {
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: Column(children: [
-          _row(context, 'Change movie', Icons.movie_outlined, onChangeMovie),
+          _row(context, 'Change film', Icons.movie_outlined, onChangeMovie),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Divider(height: 1, color: context.colors.tabBarBorder),

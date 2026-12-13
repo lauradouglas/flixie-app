@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/api_client.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/movies/presentation/controllers/watch_composer_controller.dart';
@@ -17,6 +18,34 @@ WatchComposerController create(ComposerFixture api,
 }
 
 void main() {
+  test('duplicate group plan keeps draft and exposes actionable error',
+      () async {
+    final api = ComposerFixture();
+    final c = create(api);
+    await settle();
+    c.setGroupMode(true);
+    c.selectGroup('Film friends');
+    c.setSchedule(DateTime(2099, 7, 10), true);
+    api.sendFailure = const ApiException(
+        statusCode: 409,
+        code: 'GROUP_WATCH_PLAN_EXISTS',
+        message: 'This group already has an active Watch Plan for this title.');
+    await expectLater(
+        c.send('Keep this message'), throwsA(isA<ApiException>()));
+    expect(c.sendError,
+        'This group already has an active Watch Plan for this title.');
+    expect(c.selectedGroupId, 'Film friends');
+    expect(c.movieChoices.single.id, 348);
+    expect(c.selectedDate, DateTime(2099, 7, 10));
+    expect(c.canSend, isTrue);
+    expect(api.writes, isEmpty);
+    c.selectGroup('Alien fans');
+    expect(c.sendError, isNull);
+    api.sendFailure = null;
+    expect(await c.send('Keep this message'), isNotNull);
+    expect(api.writes.single['message'], 'Keep this message');
+  });
+
   test(
       'switching overlapping groups reuses user providers only within this sheet',
       () async {

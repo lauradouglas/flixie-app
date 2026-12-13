@@ -59,7 +59,7 @@ class GreetingHeader extends StatelessWidget {
                 avatar: avatar,
                 fallbackText: initial,
                 fallbackColor: context.colors.surfaceElevated,
-                size: compact ? 28 : 30,
+                size: compact ? 32 : 38,
                 profileBadges: profileBadges,
               ),
               const SizedBox(width: 9),
@@ -80,7 +80,7 @@ class GreetingHeader extends StatelessWidget {
             const SizedBox(height: 12),
             featureCard!,
           ],
-          SizedBox(height: compact ? 4 : 10),
+          if (showShortcuts) SizedBox(height: compact ? 4 : 10),
           if (showShortcuts)
             LayoutBuilder(builder: (context, constraints) {
               final largeText = MediaQuery.textScalerOf(context).scale(12) > 15;

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import '../../data/community_service.dart';
 
@@ -71,14 +72,15 @@ class _CommunityPreferencesState extends State<CommunityPreferences> {
             }
           },
           child: const Text('Restore hidden posts and authors')),
-      for (final entry in const {
+      for (final entry in {
         'communityProfileDetails': (
-          'Show bio and favourites',
-          'Include my bio and favourite films. Public favourites can help people find me through similar taste.'
+          context.l10n.showBioAndFavourites,
+          context.l10n
+              .includeMyBioAndFavouriteFilmsPublicFavouritesCanHelpPeopleFind
         ),
         'communityProfileGenres': (
-          'Show favourite genres',
-          'Include my favourite genres in my public profile.'
+          context.l10n.showFavouriteGenres,
+          context.l10n.includeMyFavouriteGenresInMyPublicProfile
         ),
         'communityReplyNotifications': (
           'Replies and mentions',

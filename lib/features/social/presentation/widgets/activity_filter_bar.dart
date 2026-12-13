@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
 
@@ -61,7 +62,9 @@ class ActivityFilterBar extends StatelessWidget {
                 selected: active,
                 onSelected: (_) => onChanged(filter),
                 showCheckmark: false,
-                label: Text(filter.label));
+                label: Text(filter == ActivityFeedFilter.favourites
+                    ? context.l10n.favourites
+                    : filter.label));
           },
         ),
       );

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/edit_profile_sheet.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
-import 'package:flixie_app/features/profile/presentation/widgets/change_avatar_sheet.dart';
 import 'package:flixie_app/models/profile_avatar.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_badges.dart';
 
@@ -15,6 +14,8 @@ class ProfileHeader extends StatelessWidget {
     required this.displayName,
     required this.username,
     this.memberSince,
+    this.headerActions = const [],
+    this.topInset = 0,
     this.userId,
     this.onPreview,
     this.onPeople,
@@ -24,6 +25,8 @@ class ProfileHeader extends StatelessWidget {
     this.profileBadges = const [],
   });
 
+  final List<Widget> headerActions;
+  final double topInset;
   final String? userId;
   final String displayName;
   final String username;
@@ -61,59 +64,31 @@ class ProfileHeader extends StatelessWidget {
     );
   }
 
-  void _openAvatarSheet(BuildContext context) => showModalBottomSheet<void>(
-        context: context,
-        useRootNavigator: true,
-        isScrollControlled: true,
-        enableDrag: false,
-        isDismissible: false,
-        useSafeArea: true,
-        backgroundColor: context.colors.background,
-        builder: (_) => const FractionallySizedBox(
-          heightFactor: .9,
-          child: ChangeAvatarSheet(),
-        ),
-      );
-
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      padding: EdgeInsets.fromLTRB(20, topInset + 8, 20, 0),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Semantics(
-              button: true,
-              label: 'Change profile avatar',
-              child: InkWell(
-                  onTap: () => _openAvatarSheet(context),
-                  child: Stack(children: [
-                    Padding(
-                        padding: const EdgeInsets.all(6),
-                        child: ProfileAvatarView(
-                            avatar: avatar,
-                            fallbackText: displayName.isEmpty
-                                ? '?'
-                                : displayName[0].toUpperCase(),
-                            fallbackColor: _avatarColor,
-                            size: 80,
-                            profileBadges: profileBadges)),
-                    Positioned(
-                        right: 0,
-                        bottom: 0,
-                        child: ExcludeSemantics(
-                            child: Container(
-                                padding: const EdgeInsets.all(5),
-                                decoration: BoxDecoration(
-                                    color: context.colors.background,
-                                    shape: BoxShape.circle),
-                                child: const Icon(Icons.edit_outlined,
-                                    size: 18, color: FlixieColors.primary)))),
-                  ]))),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Padding(
+              padding: const EdgeInsets.all(6),
+              child: ProfileAvatarView(
+                  avatar: avatar,
+                  fallbackText:
+                      displayName.isEmpty ? '?' : displayName[0].toUpperCase(),
+                  fallbackColor: _avatarColor,
+                  size: 96,
+                  profileBadges: profileBadges)),
           const SizedBox(width: 16),
           Expanded(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                if (headerActions.isNotEmpty)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: headerActions,
+                  ),
                 Text(displayName,
                     style: TextStyle(
                         color: context.colors.white,
@@ -126,18 +101,16 @@ class ProfileHeader extends StatelessWidget {
               ])),
         ]),
         if (profileBadges.isNotEmpty && userId == null) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 4),
           ProfileBadgePills(badges: profileBadges, compact: true),
         ],
         if (userId != null) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 4),
           ProfileMilestoneBadges(
               key: ValueKey(userId),
               userId: userId!,
               editable: true,
-              identityBadges: profileBadges.isEmpty
-                  ? null
-                  : ProfileBadgePills(badges: profileBadges, compact: true)),
+              identityBadges: profileBadges),
         ],
         if (bio?.isNotEmpty == true) ...[
           SizedBox(height: userId == null ? 12 : 4),
@@ -152,14 +125,15 @@ class ProfileHeader extends StatelessWidget {
                 onPressed: () => _openEditSheet(context),
                 icon: const Icon(Icons.edit_outlined, size: 18),
                 label: Text('Edit profile',
-                    style: TextStyle(fontSize: 13, color: context.colors.light))),
+                    style:
+                        TextStyle(fontSize: 13, color: context.colors.white))),
             if (onPreview != null)
               TextButton.icon(
                   onPressed: onPreview,
                   icon: const Icon(Icons.visibility_outlined, size: 18),
                   label: Text('Preview profile',
                       style: TextStyle(
-                          fontSize: 13, color: context.colors.light))),
+                          fontSize: 13, color: context.colors.white))),
           ];
           return Container(
               width: double.infinity,

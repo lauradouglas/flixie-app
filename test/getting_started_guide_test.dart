@@ -27,11 +27,11 @@ void main() {
       ),
     );
 
-    expect(find.textContaining('Favourite on a movie'), findsOneWidget);
+    expect(find.textContaining('Favourite on a film'), findsOneWidget);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('movie log'), findsOneWidget);
+    expect(find.textContaining('film log'), findsOneWidget);
 
     await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();

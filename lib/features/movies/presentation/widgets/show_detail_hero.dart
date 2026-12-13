@@ -1,15 +1,15 @@
+import 'regional_title_info.dart';
+import 'media_hero_icon_button.dart';
 import '../../domain/release_status.dart';
 import 'unreleased_status_label.dart';
 import 'media_backdrop_inset.dart';
 import 'show_status_badge.dart';
-import 'genre_chip.dart';
-import 'package:flixie_app/core/utils/genre_catalogue.dart';
 import 'movie_header_backdrop.dart';
 import 'movie_detail_hero_tokens.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/show_detail_images.dart';
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
-import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
+import 'rating_score_info_sheet.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flixie_app/models/show.dart';
@@ -17,9 +17,15 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 
 class ShowDetailHero extends StatefulWidget {
   const ShowDetailHero(
-      {super.key, required this.show, this.animateBackdropInset = false});
+      {super.key,
+      required this.show,
+      this.onShare,
+      this.region,
+      this.animateBackdropInset = false});
   final bool animateBackdropInset;
   final TvShow show;
+  final String? region;
+  final VoidCallback? onShare;
   @override
   State<ShowDetailHero> createState() => _ShowDetailHeroState();
 }
@@ -103,19 +109,26 @@ class _ShowDetailHeroState extends State<ShowDetailHero> {
               onTap: () => flixieBackOrHome(context),
             ),
           ),
+          if (widget.onShare != null)
+            Positioned(
+              top: safeTop + MovieDetailHeroTokens.heroControlsTopInset,
+              right: MovieDetailHeroTokens.pageHorizontalPadding,
+              child: _heroIconButton(
+                  icon: Icons.ios_share_rounded, onTap: widget.onShare!),
+            ),
         ]);
       }),
     );
   }
 
   Widget _buildHeroInformation(TvShow show, {required bool compact}) {
-    final genres = show.genres.where(isVisibleGenre).toList(growable: false);
     final unreleased = isShowNotReleasedYet(show);
     final years = unreleased ? null : showYearRange(show);
     final seasons = show.numberOfSeasons ?? show.seasons.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.end,
       children: [
         Text(show.name,
             style: TextStyle(
@@ -135,24 +148,28 @@ class _ShowDetailHeroState extends State<ShowDetailHero> {
           ),
         ),
         const SizedBox(height: 7),
-        Text(
-            [
-              if (years != null) years,
-              if (seasons > 0)
-                '$seasons ${seasons == 1 ? 'season' : 'seasons'}',
-            ].join('  ·  '),
-            style: TextStyle(color: context.colors.light, fontSize: 14)),
-        if (genres.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final genre in genres)
-                GenreChip(label: genre.toUpperCase(), compact: true),
-            ],
-          ),
-        ],
+        if (widget.region != null)
+          RegionalTitleInfo(
+              id: show.id,
+              region: widget.region!,
+              isShow: true,
+              compact: true,
+              metadata: [
+                if (years != null) years,
+                if (seasons > 0)
+                  '$seasons ${seasons == 1 ? 'season' : 'seasons'}'
+              ],
+              metadataStyle: TextStyle(
+                  color: context.colors.light, fontSize: 14, height: 1.4))
+        else
+          Text(
+              [
+                if (years != null) years,
+                if (seasons > 0)
+                  '$seasons ${seasons == 1 ? 'season' : 'seasons'}'
+              ].join('  ·  '),
+              style: TextStyle(
+                  color: context.colors.light, fontSize: 14, height: 1.4)),
       ],
     );
   }
@@ -175,58 +192,25 @@ class _ShowDetailHeroState extends State<ShowDetailHero> {
     required IconData icon,
     required VoidCallback onTap,
   }) {
-    return SizedBox(
-      width: 46,
-      height: 46,
-      child: IconButton(
-        onPressed: onTap,
-        tooltip: icon == Icons.ios_share_rounded
-            ? 'Share show'
-            : icon == Icons.home_outlined
-                ? 'Home'
-                : 'Back',
-        style: IconButton.styleFrom(
-          backgroundColor: context.colors.surface,
-          shape: const CircleBorder(),
-        ),
-        icon: Icon(icon, color: context.colors.light, size: 21),
-      ),
+    return MediaHeroIconButton(
+      icon: icon,
+      onPressed: onTap,
+      label: icon == Icons.ios_share_rounded
+          ? 'Share show'
+          : icon == Icons.home_outlined
+              ? 'Home'
+              : 'Back',
+      color: icon == Icons.ios_share_rounded
+          ? const Color(0xFF5599FF)
+          : Colors.white,
     );
   }
 
   void _showFlixScoreInfo(BuildContext context) {
-    showFlixiePromptSheet<void>(
-      context: context,
-      builder: (context) => FlixiePromptSheetContent(
-        title: Text(
-          'FLIXSCORE',
-          style: TextStyle(
-            color: context.colors.white,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        content: Text(
-          'Community ratings from Flixie. The score updates as viewers rate this show.',
-          style: TextStyle(
-            color: context.colors.light,
-            fontSize: 14,
-            height: 1.5,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text(
-              'Got it',
-              style: TextStyle(
-                color: FlixieColors.primary,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    showRatingScoreInfoSheet(context,
+        isShow: true,
+        usesFlixScore: widget.show.usesFlixScore,
+        hasScore: widget.show.displayScore != null);
   }
 }
 
@@ -238,9 +222,8 @@ class _ShowScoreBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final score = show.flixieScore ?? show.voteAverage;
-    final voteCount = show.voteCount ?? 0;
-    final hasScore = score != null && score > 0 && voteCount > 0;
+    final score = show.displayScore;
+    final hasScore = score != null;
     final color = !hasScore
         ? context.colors.medium
         : score >= 8
@@ -251,18 +234,32 @@ class _ShowScoreBadge extends StatelessWidget {
                     ? context.colors.warning
                     : context.colors.danger;
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(999),
-        onTap: onTap,
-        child: FlixiePill.label(
+    if (!hasScore) {
+      return TextButton.icon(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+            padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
+        icon: Icon(Icons.info_outline_rounded, size: 20, color: color),
+        label: Text('No ratings yet',
+            style: TextStyle(fontSize: 12, color: color)),
+      );
+    }
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        FlixiePill.label(
             compact: false,
             avatar: Icon(Icons.star_rounded, color: color),
-            label: Text(hasScore
-                ? '${score.toStringAsFixed(1)}/10  FlixScore'
-                : 'No FlixScore yet')),
-      ),
+            label: Text('${score.toStringAsFixed(1)}/10')),
+        IconButton(
+            tooltip: 'About show ratings',
+            onPressed: onTap,
+            padding: const EdgeInsets.only(left: 4),
+            alignment: Alignment.centerLeft,
+            constraints: const BoxConstraints.tightFor(width: 44, height: 48),
+            icon: Icon(Icons.info_outline_rounded,
+                size: 20, color: context.colors.light)),
+      ],
     );
   }
 }

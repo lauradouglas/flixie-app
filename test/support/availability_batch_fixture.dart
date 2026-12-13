@@ -1,3 +1,4 @@
+import 'watchlist_opportunity_fixture.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -39,6 +40,8 @@ class AvailabilityBatchFixture {
   final auth = AvailabilityBatchAuth();
   int availabilityRequests = 0;
   late final client = MockClient((request) async {
+      final opportunity = watchlistOpportunityFixtureResponse(request);
+      if (opportunity != null) return opportunity;
     Object body = {'watchProviders': []};
     if (request.url.path == '/availability-alerts/movies') {
       availabilityRequests++;

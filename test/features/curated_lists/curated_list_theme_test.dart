@@ -10,6 +10,34 @@ import 'package:flixie_app/features/curated_lists/presentation/widgets/christmas
 import 'curated_list_fixtures.dart';
 
 void main() {
+  test('join descriptions use custom copy and default when blank or missing',
+      () {
+    expect(
+        CuratedList.fromJson(
+                {'id': 'list', 'joinDescription': ' Christmas rewards '})
+            .guestJoinDescription,
+        'Christmas rewards');
+    for (final value in [null, '', '   ']) {
+      expect(
+          CuratedList.fromJson({'id': 'list', 'joinDescription': value})
+              .guestJoinDescription,
+          'Watch, rate and track your films.');
+    }
+  });
+
+  test('custom join headings and neutral fallback are independent of theme',
+      () {
+    expect(
+        CuratedList.fromJson({'id': 'list', 'theme': 'CHRISTMAS'}).joinHeading,
+        'Make your next watch count');
+    expect(
+        CuratedList.fromJson({'id': 'list', 'joinHeading': '  Spooky nights  '})
+            .joinHeading,
+        'Spooky nights');
+    expect(
+        CuratedList.fromJson({'id': 'list', 'joinHeading': '  '}).joinHeading,
+        'Make your next watch count');
+  });
   test('missing and unknown themes default to standard', () {
     expect(
         CuratedList.fromJson({'id': 'list'}).theme, CuratedListTheme.standard);

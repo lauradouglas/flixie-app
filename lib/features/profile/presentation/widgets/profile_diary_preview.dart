@@ -48,7 +48,7 @@ class ProfileDiaryPreview extends StatelessWidget {
                   const Padding(
                       padding: EdgeInsets.symmetric(vertical: 20),
                       child: Text(
-                          'A quiet page. Your next movie night will find a home here.')),
+                          'A quiet page. Your next film night will find a home here.')),
                 for (final entry in entries.take(2))
                   DiaryWatchEntry(
                       entry: entry,

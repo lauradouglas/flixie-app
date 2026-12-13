@@ -64,23 +64,58 @@ class _MovieWatchProvidersSectionState
             children: WatchProviderTab.values
                 .map((tab) => Expanded(child: _watchProviderTabButton(tab)))
                 .toList()),
-      for (final provider in providers.take(3))
-        _buildCompactProviderCard(provider),
-      if (providers.isEmpty)
-        Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 8),
-            child: Text(
-                hasOptions
-                    ? 'No ${_providerTabLabel(_watchProviderTab).toLowerCase()} options listed. Check the other options above.'
-                    : 'No watch options listed yet.',
-                style: TextStyle(
-                    color: context.colors.light, fontSize: 14, height: 1.7))),
+      for (var index = 0; index < providers.take(3).length; index++)
+        _buildCompactProviderCard(providers[index],
+            showDivider: index < providers.take(3).length - 1),
+      if (providers.isEmpty) _emptyOptions(),
       if (providers.length > 3)
         TextButton(
             onPressed: () => _showAllProviderOptions(providers),
             child: Text(
                 'See all ${providers.length} ${_providerTabLabel(_watchProviderTab).toLowerCase()} options')),
     ]);
+  }
+
+  Widget _emptyOptions() {
+    final alternatives = WatchProviderTab.values
+        .where((tab) =>
+            tab != _watchProviderTab && _providersForTab(tab).isNotEmpty)
+        .toList();
+    final actions = alternatives
+        .map((tab) => switch (tab) {
+              WatchProviderTab.stream => 'stream',
+              WatchProviderTab.rent => 'rent',
+              WatchProviderTab.buy => 'buy',
+            })
+        .join(' or ');
+    final title = switch (_watchProviderTab) {
+      WatchProviderTab.stream => 'No streaming options listed',
+      WatchProviderTab.rent => 'No rental options listed',
+      WatchProviderTab.buy => 'No purchase options listed',
+    };
+    return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(Icons.ondemand_video_outlined,
+              size: 30, color: context.colors.primaryText),
+          const SizedBox(width: 14),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(title,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: context.colors.white)),
+                if (alternatives.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text('You can still $actions this film.',
+                      style:
+                          TextStyle(fontSize: 13, color: context.colors.light)),
+                ],
+              ])),
+        ]));
   }
 
   Widget _watchProviderTabButton(WatchProviderTab tab) {
@@ -130,7 +165,8 @@ class _MovieWatchProvidersSectionState
     );
   }
 
-  Widget _buildCompactProviderCard(WatchProvider provider) {
+  Widget _buildCompactProviderCard(WatchProvider provider,
+      {bool showDivider = false}) {
     final owned = _isUserProvider(provider) &&
         _watchProviderTab == WatchProviderTab.stream;
     final label = _watchProviderTab == WatchProviderTab.rent
@@ -146,9 +182,11 @@ class _MovieWatchProvidersSectionState
         provider: provider,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-              border: Border(
-                  bottom: BorderSide(color: context.colors.tabBarBorder))),
+          decoration: showDivider
+              ? BoxDecoration(
+                  border: Border(
+                      bottom: BorderSide(color: context.colors.tabBarBorder)))
+              : null,
           child: Row(children: [
             Container(
                 width: 40,
@@ -231,7 +269,11 @@ class _MovieWatchProvidersSectionState
                         fontWeight: FontWeight.w800)),
                 const SizedBox(height: 12),
                 Column(
-                  children: providers.map(_buildCompactProviderCard).toList(),
+                  children: [
+                    for (var index = 0; index < providers.length; index++)
+                      _buildCompactProviderCard(providers[index],
+                          showDivider: index < providers.length - 1)
+                  ],
                 ),
                 Padding(
                     padding: const EdgeInsets.only(top: 12),

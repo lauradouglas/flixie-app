@@ -114,6 +114,7 @@ class GroupWatchPlanFixture extends WatchPlanFixture {
       return json({'message': 'Fixture temporarily unavailable'}, 503);
     }
     if (request.method == 'GET') {
+      if (path == '/groups/home/watch-plans') return json({'groups': []});
       if (path == '/search') {
         return json({
           'page': 1,

@@ -16,7 +16,9 @@ GoRouter _router(String initialLocation) => GoRouter(
         GoRoute(
             path: '/',
             builder: (_, __) => const Scaffold(
-                body: SingleChildScrollView(child: Column(children: [GuestDiaryTeaser(), WhyFlixieButton()])))),
+                body: SingleChildScrollView(
+                    child: Column(
+                        children: [GuestDiaryTeaser(), WhyFlixieButton()])))),
         GoRoute(
             path: '/welcome', builder: (_, __) => const GuestWelcomeScreen()),
         GoRoute(
@@ -66,7 +68,7 @@ void main() {
     expect(GuestAccess.isPublicPath('/watchlist'), isFalse);
   });
 
-  for (final path in ['/welcome', '/', '/profile']) {
+  for (final path in ['/', '/profile']) {
     testWidgets(
         '$path offers tour only after an explicit tap; system Back returns',
         (tester) async {

@@ -142,7 +142,7 @@ void main() {
     await tester.ensureVisible(find.text('Post to leaderboard'));
     await tester.tap(find.text('Post to leaderboard'));
     await tester.pumpAndSettle();
-    expect(find.text('Out of lives—give Pip another go!'), findsOneWidget);
+    expect(find.text('Out of lives-give Pip another go!'), findsOneWidget);
     expect(find.text('Score posted'), findsOneWidget);
     expect(service.best, isNotNull);
     await tester.tap(find.byTooltip('Leaderboard'));

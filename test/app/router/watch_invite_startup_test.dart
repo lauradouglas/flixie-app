@@ -76,13 +76,14 @@ void main() {
         '/watch-requests/shared-plan');
     expect((await parse('/watch-entry-saved/shared-plan')).path,
         '/watch-entry-saved/shared-plan');
-    expect((await parse('/watch-requests/unrelated')).path, '/onboarding');
+    expect((await parse('/watch-requests/unrelated')).path, '/signup-journey');
     router.dispose();
     router = buildRouter(auth, analytics, GuestReferrals());
     expect((await parse('/')).path, '/watch-requests/shared-plan');
     await PendingWatchInviteStore.clear();
     GuestAccess.clear();
-    expect((await parse('/')).path, '/onboarding');
+    expect((await parse('/')).path, '/signup-journey');
+    expect(GuestAccess.journey!.action, 'home');
     router.dispose();
     auth.dispose();
     analytics.dispose();

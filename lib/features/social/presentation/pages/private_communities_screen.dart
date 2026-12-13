@@ -95,7 +95,7 @@ class _PrivateCommunitiesScreenState extends State<PrivateCommunitiesScreen> {
                       style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: 8),
                   const Text(
-                      'A home for your stream community, a big group of friends or the next movie night. Only members can see inside.'),
+                      'A home for your stream community, a big group of friends or the next film night. Only members can see inside.'),
                   const SizedBox(height: 20),
                   Wrap(spacing: 12, runSpacing: 8, children: [
                     if (_canCreate)

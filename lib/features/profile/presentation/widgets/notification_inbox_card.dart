@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'notification_inbox/availability_notification_card.dart';
 import 'package:flutter/gestures.dart';
 import 'package:go_router/go_router.dart';
@@ -66,7 +67,8 @@ String? notificationPlanLabel(FlixieNotification n) {
       : 'Your watch plan';
 }
 
-String notificationHeadline(FlixieNotification n) {
+String notificationHeadline(FlixieNotification n, {AppLocalizations? strings}) {
+  final copy = strings ?? britishEnglish;
   if (n.type == FlixieNotification.availabilityAlert) return n.message;
   if (n.type == FlixieNotification.communityInvite) {
     final community = n.data?['communityName']?.toString() ?? 'the community';
@@ -119,7 +121,7 @@ String notificationHeadline(FlixieNotification n) {
     'PLAN_SCHEDULED' => 'Your watch plan is confirmed',
     'PLAN_RESCHEDULED' => 'Your watch plan was rescheduled',
     'LOCATION_UPDATED' => 'Location updated',
-    'PLAN_CANCELLED' => 'Watch plan cancelled',
+    'PLAN_CANCELLED' => copy.watchPlanCancelled,
     'PLAN_DUE_SOON' => 'Your watch plan starts soon',
     'PLAN_READY_TO_LOG' => 'Did you watch it?',
     'PARTICIPANT_LOGGED' => '$name logged their watch',
@@ -130,7 +132,7 @@ String notificationHeadline(FlixieNotification n) {
     'TITLE_SELECTION_REOPENED' => 'Film selection reopened',
     'CANDIDATE_ADDED' => 'A new option was added',
     'CANDIDATE_REMOVED' => 'A watch option was removed',
-    'CHOICES_SUBMITTED' || 'CHOICES_SAVED' => '$name chose their favourites',
+    'CHOICES_SUBMITTED' || 'CHOICES_SAVED' => copy.choseTheirFavourites(name),
     'CHOICES_COMPLETE' => 'Everyone has made their choices',
     _ => n.message.isNotEmpty ? n.message : 'New notification',
   };
@@ -332,7 +334,7 @@ class NotificationInboxCard extends StatelessWidget {
     }
     if (!needs) {
       final detail = cancelled
-          ? 'This plan has been cancelled.'
+          ? context.l10n.thisPlanHasBeenCancelled
           : n.type == FlixieNotification.friendRequest && positive
               ? 'You’re now friends on Flixie!'
               : subtitle;
@@ -636,7 +638,7 @@ class _NotificationHeadlineState extends State<_NotificationHeadline> {
   @override
   Widget build(BuildContext context) {
     final n = widget.notification;
-    final headline = notificationHeadline(n);
+    final headline = notificationHeadline(n, strings: context.l10n);
     final name = n.senderName;
     final id = n.senderId;
     final index = name.isEmpty ? -1 : headline.indexOf(name);

@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -140,6 +141,19 @@ class _NotificationScreenState extends State<NotificationScreen>
             onRespond: (n, action) =>
                 respondToInboxNotification(context, _inbox, n, action),
             onOpen: (n, route) {
+              if (n.type == FlixieNotification.availabilityAlert &&
+                  n.userId == _auth?.dbUser?.id) {
+                unawaited(context
+                        .read<AnalyticsController?>()
+                        ?.availabilityAlertOpened({
+                      ...?n.data,
+                      'type': n.type,
+                      'event': n.event ?? n.data?['event'],
+                      'recipientId': n.userId,
+                      'route': n.route ?? route,
+                    }, surface: 'inbox', notificationId: n.id) ??
+                    Future<void>.value());
+              }
               if (!n.isRead) unawaited(_setRead(n, true));
               context.push(route);
             },

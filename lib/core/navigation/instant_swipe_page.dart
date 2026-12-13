@@ -9,30 +9,38 @@ class InstantSwipePage<T> extends Page<T> {
       this.dismissDuration = const Duration(milliseconds: 300),
       this.swipeSettleDuration});
 
+  /// Short return for lightweight social detail navigation.
+  const InstantSwipePage.quick({super.key, super.name, required this.child})
+      : dismissDuration = const Duration(milliseconds: 180),
+        swipeSettleDuration = const Duration(milliseconds: 180);
+
   final Widget child;
   final Duration dismissDuration;
   final Duration? swipeSettleDuration;
 
   @override
-  Route<T> createRoute(BuildContext context) => _InstantSwipeRoute<T>(this);
+  Route<T> createRoute(BuildContext context) => _InstantSwipeRoute<T>(
+      this, MediaQuery.maybeOf(context)?.disableAnimations ?? false);
 }
 
 class _InstantSwipeRoute<T> extends CupertinoPageRoute<T> {
-  _InstantSwipeRoute(InstantSwipePage<T> page)
+  _InstantSwipeRoute(InstantSwipePage<T> page, this.reducedMotion)
       : _page = page,
         super(settings: page, builder: (_) => page.child);
 
   final InstantSwipePage<T> _page;
+  final bool reducedMotion;
 
   @override
   Duration get transitionDuration => Duration.zero;
 
   @override
-  Duration get reverseTransitionDuration => _page.dismissDuration;
+  Duration get reverseTransitionDuration =>
+      reducedMotion ? Duration.zero : _page.dismissDuration;
 
   @override
   AnimationController createAnimationController() {
-    final settle = _page.swipeSettleDuration;
+    final settle = reducedMotion ? Duration.zero : _page.swipeSettleDuration;
     if (settle == null) return super.createAnimationController();
     return _SwipeSettleController(
         vsync: navigator!,

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/person.dart';
@@ -73,7 +74,7 @@ class PersonKnownForCard extends StatelessWidget {
             if (_year(item.releaseDate) != null) ...[
               const SizedBox(height: 3),
               Text(
-                '${_year(item.releaseDate)!} · ${item.type == 'tv' ? 'TV' : 'Movie'}',
+                '${_year(item.releaseDate)!} · ${item.type == 'tv' ? 'TV' : 'Film'}',
                 style: TextStyle(color: context.colors.medium, fontSize: 11),
               ),
             ],
@@ -105,7 +106,7 @@ class PersonKnownForCard extends StatelessWidget {
         _posterStatusBadge(
           context,
           icon: Icons.favorite_rounded,
-          label: 'Favourite',
+          label: context.l10n.favourite,
           color: context.colors.danger,
         ),
       if (library.watchlist.contains(movieId))
@@ -159,7 +160,7 @@ class PersonCreditRow extends StatelessWidget {
         ),
       if (item.isMovie && library.favourites.contains(item.id))
         Tooltip(
-          message: 'Favourite',
+          message: context.l10n.favourite,
           child: Icon(
             Icons.favorite_rounded,
             color: context.colors.danger,
@@ -210,7 +211,7 @@ class PersonCreditRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Wrap(spacing: 6, runSpacing: 4, children: [
                     if (item.year != null)
-                      Text('${item.year!} · ${item.isMovie ? 'Movie' : 'TV'}',
+                      Text('${item.year!} · ${item.isMovie ? 'Film' : 'TV'}',
                           style: TextStyle(
                               color: context.colors.medium, fontSize: 11)),
                     ...statusIcons,

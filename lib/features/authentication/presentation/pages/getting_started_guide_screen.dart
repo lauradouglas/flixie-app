@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -23,110 +24,110 @@ class _GettingStartedGuideScreenState extends State<GettingStartedGuideScreen> {
   final PageController _controller = PageController();
   int _page = 0;
 
-  static const _pages = [
-    _GuidePageData(
-      eyebrow: 'DISCOVER',
-      title: 'Find your next favourite',
-      description:
-          'Flixie learns from your taste and brings recommendations, trending picks and search together.',
-      heroIcon: Icons.auto_awesome_rounded,
-      accent: FlixieColors.primary,
-      actions: [
-        _GuideAction(Icons.refresh_rounded,
-            'Refresh Just for you whenever you want fresh picks'),
-        _GuideAction(Icons.favorite_outline_rounded,
-            'Tap Favourite on a movie or show to shape your taste'),
-        _GuideAction(Icons.visibility_off_outlined,
-            'Use Not interested to improve future recommendations'),
-      ],
-    ),
-    _GuidePageData(
-      eyebrow: 'KEEP TRACK',
-      title: 'Build your film life',
-      description:
-          'Save what is next, log what you watched and leave ratings or reviews you can revisit later.',
-      heroIcon: Icons.bookmark_added_rounded,
-      accent: FlixieColors.tertiary,
-      actions: [
-        _GuideAction(Icons.bookmark_outline_rounded,
-            'Tap Watchlist on any movie or show to save it for later'),
-        _GuideAction(Icons.check_circle_outline_rounded,
-            'Tap Watched to create a movie log with its date and notes'),
-        _GuideAction(Icons.star_outline_rounded,
-            'Add a rating or review to each individual watch'),
-      ],
-    ),
-    _GuidePageData(
-      eyebrow: 'BRING YOUR LIBRARY',
-      title: 'Move in without starting over',
-      description:
-          'Already use IMDb or Letterboxd? Export your ratings and watchlist, then bring the downloaded files into Flixie.',
-      heroIcon: Icons.move_to_inbox_rounded,
-      accent: FlixieColors.secondary,
-      actions: [
-        _GuideAction(Icons.star_outline_rounded,
-            'IMDb: open Your Ratings or Your Watchlist on the website, then choose Export at the top right'),
-        _GuideAction(Icons.archive_outlined,
-            'Letterboxd: open Settings → Import & Export, then choose Export Your Data'),
-        _GuideAction(Icons.file_upload_outlined,
-            'In Flixie, open Settings → Import ratings & watchlist and choose the downloaded ZIP or CSV files'),
-      ],
-      externalLinks: [
-        _GuideExternalLink('IMDb ratings', imdbRatingsExportUrl),
-        _GuideExternalLink('IMDb watchlist', imdbWatchlistExportUrl),
-        _GuideExternalLink('Letterboxd export', letterboxdExportUrl),
-      ],
-    ),
-    _GuidePageData(
-      eyebrow: 'WHERE TO WATCH',
-      title: 'See what is on your services',
-      description:
-          'Choose your streaming services once and Flixie will highlight where your saved movies are available.',
-      heroIcon: Icons.live_tv_rounded,
-      accent: FlixieColors.warning,
-      actions: [
-        _GuideAction(Icons.settings_outlined,
-            'Open Settings → Watch Providers and select your services'),
-        _GuideAction(Icons.play_circle_outline_rounded,
-            'Check Where to watch on every movie and show page'),
-        _GuideAction(Icons.bookmarks_outlined,
-            'Your Watchlist can show which saved titles are available'),
-      ],
-    ),
-    _GuidePageData(
-      eyebrow: 'WATCH TOGETHER',
-      title: 'Plan it with friends',
-      description:
-          'Turn “we should watch that” into an actual plan, then keep everyone together in Flixie.',
-      heroIcon: Icons.people_alt_rounded,
-      accent: FlixieColors.secondary,
-      actions: [
-        _GuideAction(Icons.event_available_outlined,
-            'Tap Invite on a movie to create a Watch Plan with a friend'),
-        _GuideAction(Icons.groups_rounded,
-            'Open Social to create a group for your film crew'),
-        _GuideAction(Icons.forum_outlined,
-            'Chat directly with friends or inside a group'),
-      ],
-    ),
-    _GuidePageData(
-      eyebrow: 'BETTER TOGETHER',
-      title: 'Flixie is better with friends',
-      description:
-          'Build joint lists, plan movie nights and see what your people are loving. Invite your first film friend to get started.',
-      heroIcon: Icons.playlist_add_check_circle_rounded,
-      accent: FlixieColors.success,
-      actions: [
-        _GuideAction(Icons.add_rounded,
-            'Create lists from your profile or any movie page'),
-        _GuideAction(Icons.group_add_outlined,
-            'Choose selected friends who can add to a joint list'),
-        _GuideAction(Icons.person_add_alt_1_rounded,
-            'Invite a film friend and unlock your profile badge'),
-      ],
-      actionLabel: 'Invite a film friend',
-    ),
-  ];
+  List<_GuidePageData> get _pages => [
+        _GuidePageData(
+          eyebrow: 'DISCOVER',
+          title: context.l10n.findYourNextFavourite,
+          description:
+              'Flixie learns from your taste and brings recommendations, trending picks and search together.',
+          heroIcon: Icons.auto_awesome_rounded,
+          accent: FlixieColors.primary,
+          actions: [
+            const _GuideAction(Icons.refresh_rounded,
+                'Refresh Just for you whenever you want fresh picks'),
+            _GuideAction(Icons.favorite_outline_rounded,
+                context.l10n.guideFavouriteAction),
+            const _GuideAction(Icons.visibility_off_outlined,
+                'Use Not interested to improve future recommendations'),
+          ],
+        ),
+        const _GuidePageData(
+          eyebrow: 'KEEP TRACK',
+          title: 'Build your film life',
+          description:
+              'Save what is next, log what you watched and leave ratings or reviews you can revisit later.',
+          heroIcon: Icons.bookmark_added_rounded,
+          accent: FlixieColors.tertiary,
+          actions: [
+            _GuideAction(Icons.bookmark_outline_rounded,
+                'Tap Watchlist on any film or show to save it for later'),
+            _GuideAction(Icons.check_circle_outline_rounded,
+                'Tap Watched to create a film log with its date and notes'),
+            _GuideAction(Icons.star_outline_rounded,
+                'Add a rating or review to each individual watch'),
+          ],
+        ),
+        const _GuidePageData(
+          eyebrow: 'BRING YOUR LIBRARY',
+          title: 'Move in without starting over',
+          description:
+              'Already use IMDb or Letterboxd? Export your ratings and watchlist, then bring the downloaded files into Flixie.',
+          heroIcon: Icons.move_to_inbox_rounded,
+          accent: FlixieColors.secondary,
+          actions: [
+            _GuideAction(Icons.star_outline_rounded,
+                'IMDb: open Your Ratings or Your Watchlist on the website, then choose Export at the top right'),
+            _GuideAction(Icons.archive_outlined,
+                'Letterboxd: open Settings → Import & Export, then choose Export Your Data'),
+            _GuideAction(Icons.file_upload_outlined,
+                'In Flixie, open Settings → Import ratings & watchlist and choose the downloaded ZIP or CSV files'),
+          ],
+          externalLinks: [
+            _GuideExternalLink('IMDb ratings', imdbRatingsExportUrl),
+            _GuideExternalLink('IMDb watchlist', imdbWatchlistExportUrl),
+            _GuideExternalLink('Letterboxd export', letterboxdExportUrl),
+          ],
+        ),
+        const _GuidePageData(
+          eyebrow: 'WHERE TO WATCH',
+          title: 'See what is on your services',
+          description:
+              'Choose your streaming services once and Flixie will highlight where your saved films are available.',
+          heroIcon: Icons.live_tv_rounded,
+          accent: FlixieColors.warning,
+          actions: [
+            _GuideAction(Icons.settings_outlined,
+                'Open Settings → Watch Providers and select your services'),
+            _GuideAction(Icons.play_circle_outline_rounded,
+                'Check Where to watch on every film and show page'),
+            _GuideAction(Icons.bookmarks_outlined,
+                'Your Watchlist can show which saved titles are available'),
+          ],
+        ),
+        const _GuidePageData(
+          eyebrow: 'WATCH TOGETHER',
+          title: 'Plan it with friends',
+          description:
+              'Turn “we should watch that” into an actual plan, then keep everyone together in Flixie.',
+          heroIcon: Icons.people_alt_rounded,
+          accent: FlixieColors.secondary,
+          actions: [
+            _GuideAction(Icons.event_available_outlined,
+                'Tap Invite on a film to create a Watch Plan with a friend'),
+            _GuideAction(Icons.groups_rounded,
+                'Open Social to create a group for your film crew'),
+            _GuideAction(Icons.forum_outlined,
+                'Chat directly with friends or inside a group'),
+          ],
+        ),
+        const _GuidePageData(
+          eyebrow: 'BETTER TOGETHER',
+          title: 'Flixie is better with friends',
+          description:
+              'Build joint lists, plan film nights and see what your people are loving. Invite your first film friend to get started.',
+          heroIcon: Icons.playlist_add_check_circle_rounded,
+          accent: FlixieColors.success,
+          actions: [
+            _GuideAction(Icons.add_rounded,
+                'Create lists from your profile or any film page'),
+            _GuideAction(Icons.group_add_outlined,
+                'Choose selected friends who can add to a joint list'),
+            _GuideAction(Icons.person_add_alt_1_rounded,
+                'Invite a film friend and unlock your profile badge'),
+          ],
+          actionLabel: 'Invite a film friend',
+        ),
+      ];
 
   @override
   void dispose() {

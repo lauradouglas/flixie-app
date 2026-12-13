@@ -1,0 +1,239 @@
+{
+  "choices": [
+    {
+      "id": 1,
+      "title": "Alien",
+      "posterPath": null,
+      "overview": "Fictional contract fixture.",
+      "runtime": 110,
+      "genreIds": [
+        878,
+        27
+      ],
+      "genreNames": [],
+      "keywordNames": [],
+      "directorIds": [],
+      "castIds": [],
+      "quality": 8,
+      "voteCount": 3000,
+      "eligible": true,
+      "experienceScore": 2,
+      "reasons": [
+        "110 minutes — fits your time",
+        "Highly rated by a broad TMDB audience",
+        "Stream on Netflix (Casey, GB)"
+      ],
+      "reasonDetails": [
+        {
+          "code": "runtime",
+          "minutes": 110,
+          "maximumMinutes": 120,
+          "text": "110 minutes — fits your time"
+        },
+        {
+          "code": "audience",
+          "source": "tmdb",
+          "score": 8,
+          "voteCount": 3000,
+          "text": "Highly rated by a broad TMDB audience"
+        },
+        {
+          "code": "availability",
+          "access": "stream",
+          "text": "Stream on Netflix (Casey, GB)"
+        }
+      ],
+      "score": 0,
+      "audienceScore": 1.4954531990849707,
+      "services": [
+        "Netflix (Casey, GB)"
+      ],
+      "rental": false,
+      "availability": {
+        "venue": "streaming",
+        "rule": "any_participant",
+        "evaluatedAt": "2026-11-04T10:12:17.093Z",
+        "source": "tmdb_justwatch",
+        "viewers": [
+          {
+            "userId": "fixture-casey",
+            "region": "GB",
+            "check": "checked",
+            "offers": [
+              {
+                "providerId": 8,
+                "providerName": "Netflix",
+                "region": "GB",
+                "type": "subscription",
+                "watchUrl": "https://www.themoviedb.org/movie/1/watch?locale=GB"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "title": "Obsession",
+      "posterPath": null,
+      "overview": "Fictional contract fixture.",
+      "runtime": 110,
+      "genreIds": [
+        27
+      ],
+      "genreNames": [],
+      "keywordNames": [],
+      "directorIds": [],
+      "castIds": [],
+      "quality": 8,
+      "voteCount": 3000,
+      "eligible": true,
+      "experienceScore": 2,
+      "reasons": [
+        "110 minutes — fits your time",
+        "Highly rated by a broad TMDB audience",
+        "Stream on Netflix (Casey, GB)"
+      ],
+      "reasonDetails": [
+        {
+          "code": "runtime",
+          "minutes": 110,
+          "maximumMinutes": 120,
+          "text": "110 minutes — fits your time"
+        },
+        {
+          "code": "audience",
+          "source": "tmdb",
+          "score": 8,
+          "voteCount": 3000,
+          "text": "Highly rated by a broad TMDB audience"
+        },
+        {
+          "code": "availability",
+          "access": "stream",
+          "text": "Stream on Netflix (Casey, GB)"
+        }
+      ],
+      "score": 0,
+      "audienceScore": 1.4954531990849707,
+      "services": [
+        "Netflix (Casey, GB)"
+      ],
+      "rental": false,
+      "availability": {
+        "venue": "streaming",
+        "rule": "any_participant",
+        "evaluatedAt": "2026-11-04T10:12:17.093Z",
+        "source": "tmdb_justwatch",
+        "viewers": [
+          {
+            "userId": "fixture-casey",
+            "region": "GB",
+            "check": "checked",
+            "offers": [
+              {
+                "providerId": 8,
+                "providerName": "Netflix",
+                "region": "GB",
+                "type": "subscription",
+                "watchUrl": "https://www.themoviedb.org/movie/1/watch?locale=GB"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "title": "Spider-Man",
+      "posterPath": null,
+      "overview": "Fictional contract fixture.",
+      "runtime": 110,
+      "genreIds": [
+        878
+      ],
+      "genreNames": [],
+      "keywordNames": [],
+      "directorIds": [],
+      "castIds": [],
+      "quality": 8,
+      "voteCount": 3000,
+      "eligible": true,
+      "experienceScore": 2,
+      "reasons": [
+        "110 minutes — fits your time",
+        "Highly rated by a broad TMDB audience",
+        "Stream on Netflix (Casey, GB)"
+      ],
+      "reasonDetails": [
+        {
+          "code": "runtime",
+          "minutes": 110,
+          "maximumMinutes": 120,
+          "text": "110 minutes — fits your time"
+        },
+        {
+          "code": "audience",
+          "source": "tmdb",
+          "score": 8,
+          "voteCount": 3000,
+          "text": "Highly rated by a broad TMDB audience"
+        },
+        {
+          "code": "availability",
+          "access": "stream",
+          "text": "Stream on Netflix (Casey, GB)"
+        }
+      ],
+      "score": 0,
+      "audienceScore": 1.4954531990849707,
+      "services": [
+        "Netflix (Casey, GB)"
+      ],
+      "rental": false,
+      "availability": {
+        "venue": "streaming",
+        "rule": "any_participant",
+        "evaluatedAt": "2026-11-04T10:12:17.093Z",
+        "source": "tmdb_justwatch",
+        "viewers": [
+          {
+            "userId": "fixture-casey",
+            "region": "GB",
+            "check": "checked",
+            "offers": [
+              {
+                "providerId": 8,
+                "providerName": "Netflix",
+                "region": "GB",
+                "type": "subscription",
+                "watchUrl": "https://www.themoviedb.org/movie/1/watch?locale=GB"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "search": {
+    "outcome": "matches",
+    "scope": "bounded_catalogue_pool",
+    "returnedCount": 3,
+    "issues": [],
+    "coverage": {
+      "rankedCandidates": 3,
+      "evaluatedCandidates": 3,
+      "successfulRegionChecks": 3,
+      "failedRegionChecks": 0,
+      "skippedCandidates": 0,
+      "candidatePoolMayBeTruncated": false
+    },
+    "availabilityComplete": true,
+    "applied": {
+      "genreIds": [],
+      "genreMatch": "all",
+      "maxMinutes": 120
+    }
+  },
+  "message": null
+}

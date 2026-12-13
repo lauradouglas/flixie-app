@@ -99,6 +99,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(selected, isFalse);
   });
+  testWidgets(
+      'removable items retain the native delete action and disabled state',
+      (tester) async {
+    var removed = 0;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Wrap(children: [
+      FlixiePill.input(
+          label: const Text('Alien'),
+          deleteButtonTooltipMessage: 'Remove Alien',
+          onDeleted: () => removed++),
+      const FlixiePill.input(label: Text('Unavailable'), onDeleted: null),
+    ]))));
+    expect(tester.getSize(find.byType(FlixiePill).first).height,
+        greaterThanOrEqualTo(48));
+    await tester.tap(find.byTooltip('Remove Alien'));
+    await tester.pump();
+    expect(removed, 1);
+    expect(
+        tester.widget<RawChip>(find.byType(RawChip).last).isEnabled, isFalse);
+    expect(tester.takeException(), isNull);
+  });
   for (final size in [
     const Size(320, 640),
     const Size(430, 932),
@@ -209,8 +231,7 @@ void main() {
                                   ]),
                                   const SizedBox(height: 24),
                                   Wrap(spacing: 8, children: [
-                                    const FlixiePill.label(
-                                        label: Text('Movie')),
+                                    const FlixiePill.label(label: Text('Film')),
                                     const FlixiePill.label(
                                         label: Text('Recommended'),
                                         avatar: Icon(Icons.thumb_up_outlined)),

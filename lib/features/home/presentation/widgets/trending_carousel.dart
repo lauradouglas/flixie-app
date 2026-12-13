@@ -19,11 +19,13 @@ class TrendingCarousel extends StatefulWidget {
       this.onPageChanged,
       this.onFriendsRetry,
       this.savedIds = const {},
-      this.pendingIds = const {}});
+      this.pendingIds = const {},
+      this.showDescription = false});
   final HomeSection<List<FriendMediaInteraction>> Function(int)? friendActivity;
   final ValueChanged<int>? onPageChanged;
   final ValueChanged<MovieShort>? onFriendsRetry;
   final List<MovieShort> movies;
+  final bool showDescription;
   final Set<int> savedIds, pendingIds;
   final ValueChanged<MovieShort> onDetails, onSave, onTrailer;
   @override
@@ -60,12 +62,13 @@ class _TrendingCarouselState extends State<TrendingCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    final movies = widget.movies.take(20).toList(growable: false);
+    final movies = widget.movies.take(12).toList(growable: false);
     if (movies.isEmpty) return const SizedBox.shrink();
     final scale = MediaQuery.textScalerOf(context).scale(1);
     return LayoutBuilder(builder: (context, constraints) {
       if (constraints.maxWidth >= 560 && scale <= 1.4) {
         return TabletTrendingGallery(
+            showDescription: widget.showDescription,
             movies: movies,
             friendActivity: widget.friendActivity,
             onPageChanged: widget.onPageChanged,
@@ -81,6 +84,7 @@ class _TrendingCarouselState extends State<TrendingCarousel> {
         return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6),
             child: HomeHeroCard(
+                showDescription: widget.showDescription,
                 movie: movie,
                 contentSized: contentSized,
                 posterHeight: 280,

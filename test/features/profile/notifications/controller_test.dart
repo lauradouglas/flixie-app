@@ -14,6 +14,48 @@ FlixieNotification item(String id, {String user = 'viewer', String? plan}) =>
 Future<void> flush() => Future<void>.delayed(Duration.zero);
 
 void main() {
+  test('refresh restores the sender on an existing invitation without a timestamp change', () async {
+    const original = FlixieNotification(
+        id: 'existing-plan-invite',
+        userId: 'viewer',
+        type: 'MOVIE_WATCH_REQUEST',
+        action: 'RECEIVED',
+        event: 'PLAN_INVITED',
+        message: 'Open the plan to reply.',
+        updatedAt: '2026-11-07T20:00:00Z',
+        data: {
+          'category': 'WATCH_PLAN',
+          'simplePlanId': 'plan',
+          'senderId': 'organiser'
+        });
+    final restored = original.copyWith(senderUser: {
+      'id': 'organiser',
+      'username': 'dougasaur',
+      'profileBadges': ['EARLY_ADOPTER'],
+      'avatar': {
+        'id': 9,
+        'key': 'cavalier',
+        'displayName': 'Cavalier',
+        'storagePath': 'avatars/cavalier.png'
+      }
+    });
+    List<FlixieNotification>? cached;
+    final inbox = NotificationInboxController(
+        fetch: (_) async => [restored],
+        onCache: (_, items) => cached = items);
+    addTearDown(inbox.dispose);
+    inbox.bind('viewer', [original]);
+    expect(inbox.notifications.single.senderName, isEmpty);
+    await inbox.refresh();
+    final current = inbox.notifications.single;
+    expect(current.id, original.id);
+    expect(current.updatedAt, original.updatedAt);
+    expect(current.senderName, 'dougasaur');
+    expect(current.senderAvatar?.key, 'cavalier');
+    expect(current.senderProfileBadges, ['EARLY_ADOPTER']);
+    expect(cached!.single.senderName, 'dougasaur');
+  });
+
   test('overlapping loads share one read and one cache publication', () async {
     final gate = Completer<List<FlixieNotification>>();
     var reads = 0, caches = 0;

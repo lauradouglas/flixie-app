@@ -30,7 +30,7 @@ class _InviteFriendScreenState extends State<InviteFriendScreen> {
     try {
       final box = context.findRenderObject() as RenderBox?;
       final result = await Share.share(
-          'Come join me on Flixie - we can save our next-watch ideas and compare what we thought of our movie nights.\n\n${summary.inviteUrl}\n\nJoin through my invite and we’ll be connected as friends.',
+          'Come join me on Flixie - we can save our next-watch ideas and compare what we thought of our film nights.\n\n${summary.inviteUrl}\n\nJoin through my invite and we’ll be connected as friends.',
           subject: 'Your film person is on Flixie',
           sharePositionOrigin:
               box == null ? null : box.localToGlobal(Offset.zero) & box.size);

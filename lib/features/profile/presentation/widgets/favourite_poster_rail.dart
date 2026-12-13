@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/flixie_section_header.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -11,7 +12,7 @@ List<FavouriteDisplayItem> favouriteMovieItems(List<FavoriteMovie> movies) {
   return ranked.map((favorite) {
     final movie = favorite.movie ?? const <String, dynamic>{};
     return FavouriteDisplayItem(
-      title: movie['title']?.toString() ?? 'Movie',
+      title: movie['title']?.toString() ?? 'Film',
       imagePath: movie['posterPath']?.toString(),
       route: '/movies/${favorite.movieId}',
     );
@@ -21,7 +22,7 @@ List<FavouriteDisplayItem> favouriteMovieItems(List<FavoriteMovie> movies) {
 void showFavouriteMoviesSheet(
     BuildContext context, List<FavoriteMovie> movies) {
   FavouritePosterRail(
-    title: 'Favourite movies',
+    title: context.l10n.favouriteMovies,
     items: favouriteMovieItems(movies),
     limit: maxFavouriteMovies,
   ).showAll(context);
@@ -57,12 +58,12 @@ void showAllFavouritesSheet(
             Padding(
                 padding: const EdgeInsets.fromLTRB(20, 12, 8, 8),
                 child: Row(children: [
-                  const Expanded(
-                      child: Text('Favourite films & shows',
-                          style: TextStyle(
+                  Expanded(
+                      child: Text(context.l10n.favouriteFilmsShows,
+                          style: const TextStyle(
                               fontSize: 22, fontWeight: FontWeight.w800))),
                   IconButton(
-                      tooltip: 'Close favourites',
+                      tooltip: context.l10n.closeFavourites,
                       onPressed: () => Navigator.pop(sheet),
                       icon: const Icon(Icons.close)),
                 ])),
@@ -80,7 +81,8 @@ void showAllFavouritesSheet(
                             style: const TextStyle(
                                 fontSize: 18, fontWeight: FontWeight.w700))),
                     if (group.$2.isEmpty)
-                      Text('No favourite ${group.$1.toLowerCase()} yet.'),
+                      Text(context.l10n
+                          .noFavouriteYet((group.$1.toLowerCase()).toString())),
                     for (final item in group.$2)
                       ListTile(
                           contentPadding: EdgeInsets.zero,
@@ -156,8 +158,11 @@ class FavouritePosterRail extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                           limit == null
-                              ? '${items.length} favourites'
-                              : '${items.length} of $limit favourites',
+                              ? context.l10n
+                                  .favouriteCount((items.length).toString())
+                              : context.l10n.ofFavourites(
+                                  (items.length).toString(),
+                                  (limit).toString()),
                           style: TextStyle(
                               fontSize: circular ? 12 : 13,
                               color: circular
@@ -307,16 +312,22 @@ class FavouritePosterRail extends StatelessWidget {
           Expanded(child: FlixieSectionHeader(title: title)),
           if (onRank != null)
             IconButton(
-              tooltip:
-                  title == 'Favourite shows' ? 'Rank shows' : 'Rank movies',
+              tooltip: title == context.l10n.favouriteShows
+                  ? context.l10n.editFavourite('shows')
+                  : context.l10n.editFavourite('films'),
               onPressed: onRank,
-              icon: Icon(Icons.format_list_numbered,
+              icon: Icon(Icons.edit_outlined,
                   color: context.colors.primaryText, size: 22),
             ),
           TextButton(
             onPressed: onSeeAll ?? () => showAll(context),
             child: Text(
-                title.startsWith('Favourite ')
+                [
+                  context.l10n.favouriteFilms,
+                  context.l10n.favouriteMovies,
+                  context.l10n.favouriteShows,
+                  context.l10n.favouritePeople
+                ].contains(title)
                     ? 'All (${items.length})'
                     : 'See all',
                 style:
@@ -329,23 +340,24 @@ class FavouritePosterRail extends StatelessWidget {
           final width = tablet
               ? ((constraints.maxWidth - 40) / 5).clamp(104.0, 160.0)
               : 104.0;
-          final posterHeight = circular
-              ? width - 8
-              : tablet
-                  ? width * 1.5
-                  : 146.0;
-          var titleHeight = MediaQuery.textScalerOf(context).scale(36);
+          final posterHeight = circular ? width - 8 : width * 1.5;
+          final scaler = MediaQuery.textScalerOf(context);
+          final titleStyle = TextStyle(
+              inherit: false,
+              fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
+              color: context.colors.light,
+              fontSize: 13,
+              height: 1.4,
+              fontWeight: FontWeight.w600);
+          var titleHeight = scaler.scale(36);
           {
             for (final item in (circular ? items : items.take(10))) {
               final painter = TextPainter(
-                text: TextSpan(
-                    text: item.title,
-                    style: DefaultTextStyle.of(context).style.merge(
-                        const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w700))),
+                text: TextSpan(text: item.title, style: titleStyle),
                 textDirection: Directionality.of(context),
                 textScaler: MediaQuery.textScalerOf(context),
-              )..layout(maxWidth: width);
+              )..layout(
+                  maxWidth: circular ? width : width - scaler.scale(20) - 6);
               if (painter.height > titleHeight) titleHeight = painter.height;
               painter.dispose();
             }
@@ -414,10 +426,7 @@ class FavouritePosterRail extends StatelessWidget {
                                       textAlign: circular
                                           ? TextAlign.center
                                           : TextAlign.start,
-                                      style: TextStyle(
-                                          color: context.colors.light,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700))),
+                                      style: titleStyle)),
                             ]),
                       ],
                     ),

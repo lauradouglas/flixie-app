@@ -51,7 +51,10 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(800, 1400));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     double? saved;
+    bool? requestedReview;
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: RewatchLogSheet(
+        showReviewOption: true,
+        onReviewSelected: (value) => requestedReview = value,
         onSubmit: (
             {required watchedAt,
             required rating,
@@ -80,6 +83,8 @@ void main() {
     await tester.tap(find.text('Save watch'));
     await tester.pumpAndSettle();
     expect(saved, 8);
+    expect(requestedReview, isFalse,
+        reason: 'Saving a rating must not require a written review');
   });
 
   testWidgets(

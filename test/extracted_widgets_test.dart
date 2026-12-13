@@ -73,7 +73,7 @@ void main() {
         ),
       );
       // The card should not render any content rows
-      expect(find.text('DIRECTOR'), findsNothing);
+      expect(find.text('Director'), findsNothing);
     });
 
     testWidgets('renders director row when provided', (tester) async {
@@ -87,7 +87,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('DIRECTOR'), findsOneWidget);
+      expect(find.text('Director'), findsOneWidget);
       expect(find.text('Christopher Nolan'), findsOneWidget);
     });
 
@@ -102,7 +102,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('WRITER'), findsOneWidget);
+      expect(find.text('Writer'), findsOneWidget);
       expect(find.text('Jane Doe'), findsOneWidget);
     });
 
@@ -118,7 +118,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('WRITERS'), findsOneWidget);
+      expect(find.text('Writers'), findsOneWidget);
     });
 
     testWidgets('renders budget when present', (tester) async {
@@ -134,7 +134,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('BUDGET'), findsOneWidget);
+      expect(find.text('Budget'), findsOneWidget);
       expect(find.text('\$150M'), findsOneWidget);
     });
 
@@ -154,7 +154,7 @@ void main() {
           ),
         ),
       );
-      expect(find.text('COLLECTION'), findsOneWidget);
+      expect(find.text('Collection'), findsOneWidget);
       expect(find.text('Avengers Collection'), findsOneWidget);
     });
   });

@@ -51,14 +51,24 @@ class GuestSignupSection extends StatelessWidget {
                           ?.copyWith(color: context.colors.light, height: 1.5)),
                 ])),
           ]),
-          const SizedBox(height: 18),
-          const Wrap(spacing: 24, runSpacing: 12, children: [
-            _AccountBenefit(
-                icon: Icons.bookmark_outline_rounded, label: 'Watchlist'),
-            _AccountBenefit(
-                icon: Icons.menu_book_outlined, label: 'Film diary'),
-          ]),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
+          LayoutBuilder(builder: (context, constraints) {
+            const watchlist = _AccountBenefit(
+                icon: Icons.bookmark_outline_rounded, label: 'Watchlist');
+            const diary = _AccountBenefit(
+                icon: Icons.menu_book_outlined, label: 'Film diary');
+            if (constraints.maxWidth >= 280 &&
+                MediaQuery.textScalerOf(context).scale(14) <= 20) {
+              return const Row(children: [
+                Expanded(child: watchlist),
+                SizedBox(width: 16),
+                Expanded(child: diary),
+              ]);
+            }
+            return const Wrap(
+                spacing: 24, runSpacing: 12, children: [watchlist, diary]);
+          }),
+          const SizedBox(height: 16),
           FilledButton(
               onPressed: onSignup,
               style: FilledButton.styleFrom(

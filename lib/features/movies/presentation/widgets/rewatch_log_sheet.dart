@@ -20,7 +20,9 @@ Future<T?> showMovieWatchLogSheet<T>(
     String? movieTitle,
     String? releaseDate,
     String? status,
-    bool editingExisting = false}) async {
+    bool editingExisting = false,
+    bool Function()? isCurrent}) async {
+  if (!context.mounted || !(isCurrent?.call() ?? true)) return null;
   if (!editingExisting && movieId != null) {
     if (releaseDate == null && status == null) {
       try {
@@ -32,12 +34,12 @@ Future<T?> showMovieWatchLogSheet<T>(
         // Unknown availability must not be presented as a definite unreleased title.
       }
     }
-    if (!context.mounted) return null;
+    if (!context.mounted || !(isCurrent?.call() ?? true)) return null;
     if (!await confirmUnreleasedMovie(context,
         title: movieTitle, releaseDate: releaseDate, status: status)) {
       return null;
     }
-    if (!context.mounted) return null;
+    if (!context.mounted || !(isCurrent?.call() ?? true)) return null;
   }
   return showModalBottomSheet<T>(
       context: context,
@@ -81,6 +83,8 @@ class RewatchLogSheet extends StatefulWidget {
       this.companion,
       this.companions = const [],
       this.initialWatchedAt,
+      this.initialWatchedAtCinema = false,
+      this.planAttendance,
       this.initialDateUnknown = false});
   final ValueChanged<bool>? onBusyChanged;
   final bool embedded, requireRating;
@@ -94,6 +98,8 @@ class RewatchLogSheet extends StatefulWidget {
       required bool? recommended,
       required String? notes}) onSubmit;
   final bool showCinemaOption;
+  final bool initialWatchedAtCinema;
+  final Widget? planAttendance;
   final bool showReviewOption, isRewatch, isPlanReview, initialDateUnknown;
   final ValueChanged<bool>? onReviewSelected;
   final Future<List<MovieWatchPlanChoice>>? watchPlans;
@@ -129,10 +135,14 @@ class _RewatchLogSheetState extends State<RewatchLogSheet> {
                 widget.initial?.watchedAt ?? widget.initialWatchedAt ?? '') ??
             DateTime.now())
         .toLocal();
+    // A proposed trip (or another person's imported date) can be in the future.
+    // A diary entry records an actual viewing, so start with today in that case.
+    final now = DateTime.now();
+    if (_date.isAfter(now)) _date = now;
     _known = widget.initial != null
         ? widget.initial!.watchedAt != null
         : !widget.initialDateUnknown;
-    _cinema = widget.initial?.watchedAtCinema ?? false;
+    _cinema = widget.initial?.watchedAtCinema ?? widget.initialWatchedAtCinema;
     _rating = (widget.initial?.rating ?? widget.initialRating)?.round();
     _recommended = widget.initial?.recommended ?? widget.initialRecommended;
     _selectedCompanions = widget.companions.isNotEmpty
@@ -506,7 +516,7 @@ class _RewatchLogSheetState extends State<RewatchLogSheet> {
             : '$_rating / 10'),
         if (widget.isRewatch && widget.previousWatch?.rating != null) ...[
           const SizedBox(height: 8),
-          _hint('Previous watch: ${widget.previousWatch!.rating!.round()}/10')
+          _hint('Your earlier reaction is available after you log this watch.')
         ],
       ]);
   Widget _writing() =>
@@ -565,6 +575,9 @@ class _RewatchLogSheetState extends State<RewatchLogSheet> {
             ? (size.height * .88).clamp(0.0, availableHeight)
             : availableHeight;
         final compactKeyboard = inset > 0 && height < 280;
+        final scrollAll = !compactKeyboard &&
+            height < 650 &&
+            MediaQuery.textScalerOf(context).scale(14) > 21;
         return Padding(
             padding: EdgeInsets.only(bottom: inset),
             child: SizedBox(
@@ -577,7 +590,7 @@ class _RewatchLogSheetState extends State<RewatchLogSheet> {
                     clipBehavior: Clip.antiAlias,
                     child: SafeArea(
                         top: false,
-                        child: Column(children: [
+                        child: _WatchForm(scrollAll: scrollAll, children: [
                           if (!compactKeyboard)
                             Padding(
                                 padding:
@@ -624,7 +637,9 @@ class _RewatchLogSheetState extends State<RewatchLogSheet> {
                                 ])),
                           Divider(
                               height: 1, color: context.colors.tabBarBorder),
-                          Expanded(
+                          Flexible(
+                              flex: scrollAll ? 0 : 1,
+                              fit: FlexFit.tight,
                               child: SingleChildScrollView(
                                   keyboardDismissBehavior:
                                       ScrollViewKeyboardDismissBehavior.onDrag,
@@ -638,7 +653,10 @@ class _RewatchLogSheetState extends State<RewatchLogSheet> {
                                           Divider(
                                               color:
                                                   context.colors.tabBarBorder),
-                                          _companions(),
+                                          if (widget.planAttendance != null)
+                                            widget.planAttendance!
+                                          else
+                                            _companions(),
                                           if (widget.watchPlans != null)
                                             _planChoices()
                                         ]);
@@ -734,4 +752,17 @@ class _RewatchLogSheetState extends State<RewatchLogSheet> {
                                   ])),
                         ])))));
       });
+}
+
+/// Keep the whole form reachable when enlarged text leaves no room for a body
+/// between its header and Save action. Ordinary sizes retain their fixed Save.
+class _WatchForm extends StatelessWidget {
+  const _WatchForm({required this.scrollAll, required this.children});
+  final bool scrollAll;
+  final List<Widget> children;
+  @override
+  Widget build(BuildContext context) {
+    final form = Column(children: children);
+    return scrollAll ? SingleChildScrollView(child: form) : form;
+  }
 }

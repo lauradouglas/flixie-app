@@ -22,19 +22,36 @@ jobs:
   flutter-tests:
     runs-on: macos-15
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: '3.44.0'
           cache: true
       - run: flutter pub get
       - run: flutter analyze lib test patrol_test
-      - run: flutter test --coverage --reporter expanded
+      - name: Run complete regression file shard
+        env:
+          TEST_SHARD: ${{ matrix.shard }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          files = sorted(str(p) for p in Path('test').rglob('*_test.dart'))
+          shards = [files[index::4] for index in range(4)]
+          assert all(shards) and sorted(p for shard in shards for p in shard) == files
+          selected = shards[int(os.environ['TEST_SHARD'])]
+          print(f"Running {len(selected)} of {len(files)} test files", flush=True)
+          os.execvp('flutter', ['flutter', 'test', '--coverage', '--reporter', 'expanded', *selected])
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: flutter-test-results
+          name: flutter-test-results-${{ matrix.shard }}
           path: |
             coverage/
             test/failures/
@@ -46,7 +63,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
         with:
           flutter-version: '3.44.0'
           cache: true

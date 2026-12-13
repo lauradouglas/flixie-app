@@ -56,6 +56,10 @@ class WatchlistSelection {
     final query = searchQuery.toLowerCase();
 
     _filteredWatchlist = movies.where((item) {
+      if (filters.opportunityMovieIds != null &&
+          !filters.opportunityMovieIds!.contains(item.movieId)) {
+        return false;
+      }
       if (filters.availableMovieIds != null &&
           !filters.availableMovieIds!.contains(item.movieId)) {
         return false;
@@ -97,6 +101,7 @@ class WatchlistSelection {
       return true;
     }).toList();
     _filteredShowWatchlist = shows.where((item) {
+      if (filters.opportunityMovieIds != null) return false;
       if (filters.availableMovieIds != null) return false;
       if (!item.title.toLowerCase().contains(query)) return false;
       if (filters.release != null &&
@@ -328,6 +333,8 @@ class WatchlistSelection {
         DateTime.fromMillisecondsSinceEpoch(0);
     return secondAddedAt.compareTo(firstAddedAt);
   }
+
+  int get visibleCount => _visibleWatchlist().length + _visibleShowWatchlist().length;
 
   List<Object> get visibleItems {
     final movieItems = _visibleWatchlist();

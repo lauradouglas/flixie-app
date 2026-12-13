@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'friend_plan_saved_actions.dart';
 import 'friend_plan_stage_view.dart';
 import 'friend_plan_button.dart';
@@ -11,6 +12,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import 'package:flixie_app/features/watch_plans/presentation/widgets/shared/watch_plan_components.dart';
+import '../shared/watch_plan_backdrop_page.dart';
 import 'package:flixie_app/models/profile_avatar.dart';
 import 'package:flixie_app/models/watch_request.dart';
 
@@ -40,6 +42,7 @@ class FriendWatchPlanFlow extends StatefulWidget {
       required this.onSelectCandidate,
       required this.onChangeMovie,
       this.myAvatar,
+      this.onReview,
       this.headerTopInset = 0,
       this.myProfileBadges = const [],
       this.busy = false});
@@ -47,6 +50,7 @@ class FriendWatchPlanFlow extends StatefulWidget {
   final String myUserId;
   final double headerTopInset;
   final ProfileAvatar? myAvatar;
+  final VoidCallback? onReview;
   final List<String> myProfileBadges;
   final bool compact, busy;
   final String scheduledLabel;
@@ -91,7 +95,7 @@ class _FriendWatchPlanFlowState extends State<FriendWatchPlanFlow> {
       chosen?.title ??
       r.movie?.title ??
       (r.candidates.length == 1 ? r.candidates.first.title : null) ??
-      'Movie night';
+      'Film night';
   String? get poster =>
       chosen?.posterPath ??
       r.movie?.posterPath ??
@@ -148,8 +152,8 @@ class _FriendWatchPlanFlowState extends State<FriendWatchPlanFlow> {
     }
     if (needsMovie) {
       return _showFinalChoices
-          ? (_isCreator ? 'Finalise movie' : 'Waiting for creator')
-          : 'Pick movies';
+          ? (_isCreator ? context.l10n.finaliseFilm : 'Waiting for creator')
+          : 'Pick films';
     }
     if (r.latestPendingProposal != null) {
       return r.latestPendingProposal!.dateOnly
@@ -176,60 +180,70 @@ class _FriendWatchPlanFlowState extends State<FriendWatchPlanFlow> {
   @override
   Widget build(BuildContext context) {
     if (widget.compact) return _card();
+    final body = Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (!r.hasSelectedTitle) ...[
+            _summary(),
+            const SizedBox(height: 20),
+            Divider(color: context.colors.tabBarBorder),
+            const SizedBox(height: 16),
+          ],
+          if (complete ||
+              (r.isSharedViewing && !r.isTerminal) ||
+              (!r.isTerminal &&
+                  r.watchConfirmations
+                      .any((c) => c.userId == widget.myUserId && c.watched)))
+            _recap()
+          else if (r.isDeclined || r.isCancelled || r.isExpired) ...[
+            const SizedBox(height: 16),
+            Text(
+                'This plan is closed. You can make another whenever you’re ready.',
+                style: friendPlanBody.copyWith(color: context.colors.light)),
+            _button('Plan another film', Icons.add, widget.onNewPlan),
+            _button('Close', Icons.close, widget.onClosePlan, primary: false),
+          ] else if (r.isPending)
+            _stage(FriendPlanStage.invitation)
+          else if (needsMovie)
+            _movies()
+          else if (r.latestPendingProposal != null)
+            _stage(FriendPlanStage.schedule)
+          else if (due)
+            _stage(FriendPlanStage.afterWatch)
+          else if (r.scheduledFor != null &&
+              r.normalizedScheduleStatus == 'AGREED')
+            _stage(FriendPlanStage.scheduled)
+          else
+            _stage(FriendPlanStage.schedule),
+          if (!complete && !r.isSharedViewing && !_usesSavedActions) _message(),
+          if (!complete &&
+              (!r.isSharedViewing || _isCreator) &&
+              !r.isPending &&
+              !r.isDeclined &&
+              !r.isCancelled &&
+              !r.isExpired)
+            Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: TextButton(
+                    style: TextButton.styleFrom(
+                        foregroundColor: context.colors.danger),
+                    onPressed: widget.busy ? null : widget.onCancelPlan,
+                    child: const Text('Cancel plan'))),
+        ]));
+    final viewport = MediaQuery.sizeOf(context);
+    if (r.hasSelectedTitle &&
+        backdrop?.isNotEmpty == true &&
+        viewport.shortestSide >= 600) {
+      return WatchPlanBackdropPage(
+          minimumHeight:
+              (viewport.height - 24 - MediaQuery.paddingOf(context).bottom)
+                  .clamp(0, double.infinity),
+          header: _movieHeader(),
+          body: body);
+    }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (r.hasSelectedTitle) _movieHeader(),
-      Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (!r.hasSelectedTitle) ...[
-              _summary(),
-              const SizedBox(height: 20),
-              Divider(color: context.colors.tabBarBorder),
-              const SizedBox(height: 16),
-            ],
-            if (complete ||
-                (r.isSharedViewing && !r.isTerminal) ||
-                (!r.isTerminal &&
-                    r.watchConfirmations
-                        .any((c) => c.userId == widget.myUserId && c.watched)))
-              _recap()
-            else if (r.isDeclined || r.isCancelled || r.isExpired) ...[
-              const SizedBox(height: 16),
-              Text(
-                  'This plan is closed. You can make another whenever you’re ready.',
-                  style: friendPlanBody.copyWith(color: context.colors.light)),
-              _button('Plan another movie', Icons.add, widget.onNewPlan),
-              _button('Close', Icons.close, widget.onClosePlan, primary: false),
-            ] else if (r.isPending)
-              _stage(FriendPlanStage.invitation)
-            else if (needsMovie)
-              _movies()
-            else if (r.latestPendingProposal != null)
-              _stage(FriendPlanStage.schedule)
-            else if (due)
-              _stage(FriendPlanStage.afterWatch)
-            else if (r.scheduledFor != null &&
-                r.normalizedScheduleStatus == 'AGREED')
-              _stage(FriendPlanStage.scheduled)
-            else
-              _stage(FriendPlanStage.schedule),
-            if (!complete && !r.isSharedViewing && !_usesSavedActions)
-              _message(),
-            if (!complete &&
-                (!r.isSharedViewing || _isCreator) &&
-                !r.isPending &&
-                !r.isDeclined &&
-                !r.isCancelled &&
-                !r.isExpired)
-              Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: TextButton(
-                      style: TextButton.styleFrom(
-                          foregroundColor: context.colors.danger),
-                      onPressed: widget.busy ? null : widget.onCancelPlan,
-                      child: const Text('Cancel plan'))),
-          ])),
+      body,
     ]);
   }
 
@@ -453,56 +467,61 @@ class _FriendWatchPlanFlowState extends State<FriendWatchPlanFlow> {
                 context.colors.background
               ]),
         ))),
-        Padding(
-            padding:
-                EdgeInsets.fromLTRB(24, widget.headerTopInset + 40, 24, 28),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _movieLink(
-                    WatchPlanPoster(path: poster, title: title, width: 80),
-                    'watch-plan-movie-poster'),
-                const SizedBox(width: 16),
-                Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                      if (!complete) ...[
-                        Text(stage.toUpperCase(),
-                            style: TextStyle(
-                                color: context.colors.primaryText,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 12)),
-                        const SizedBox(height: 8),
-                      ],
-                      _movieLink(
-                          Text(title,
-                              style: TextStyle(
-                                  color: context.colors.textPrimary,
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w800)),
-                          'watch-plan-movie-title'),
-                      const SizedBox(height: 8),
-                      if (r.scheduledFor != null)
-                        Text('Planned ${widget.scheduledLabel}',
-                            style: TextStyle(
-                                color: context.colors.light, height: 1.4)),
-                      if (r.location?.isNotEmpty == true)
-                        Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(r.location!,
-                                style: TextStyle(color: context.colors.light))),
-                      const SizedBox(height: 14),
-                      Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _viewingAvatars(38)),
-                    ])),
-              ],
-            )),
+        Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+                padding:
+                    EdgeInsets.fromLTRB(24, widget.headerTopInset + 40, 24, 28),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _movieLink(
+                        WatchPlanPoster(path: poster, title: title, width: 80),
+                        'watch-plan-movie-poster'),
+                    const SizedBox(width: 16),
+                    Expanded(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                          if (!complete) ...[
+                            Text(stage.toUpperCase(),
+                                style: TextStyle(
+                                    color: context.colors.primaryText,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 12)),
+                            const SizedBox(height: 8),
+                          ],
+                          _movieLink(
+                              Text(title,
+                                  style: TextStyle(
+                                      color: context.colors.textPrimary,
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w800)),
+                              'watch-plan-movie-title'),
+                          const SizedBox(height: 8),
+                          if (r.scheduledFor != null)
+                            Text('Planned ${widget.scheduledLabel}',
+                                style: TextStyle(
+                                    color: context.colors.light, height: 1.4)),
+                          if (r.location?.isNotEmpty == true)
+                            Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(r.location!,
+                                    style: TextStyle(
+                                        color: context.colors.light))),
+                          const SizedBox(height: 14),
+                          Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: _viewingAvatars(38)),
+                        ])),
+                  ],
+                ))),
       ]);
 
   Widget _recap() => FriendPlanRecap(
+      onReview: widget.onReview,
       title: title,
       request: r,
       myUserId: widget.myUserId,

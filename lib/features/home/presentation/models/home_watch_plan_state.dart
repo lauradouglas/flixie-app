@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/app_localizations.dart';
 import 'package:flixie_app/core/utils/watch_plan_schedule.dart';
 import 'package:flutter/material.dart';
 
@@ -41,6 +42,8 @@ class HomeWatchPlanState {
   final HomeWatchPlanStateType type;
   final int priority;
   final String eyebrow;
+  String localizedEyebrow(AppLocalizations strings) =>
+      eyebrow == 'READY TO FINALISE' ? strings.readyToFinalise : eyebrow;
   final String title;
   final String supportingText;
   final String actionLabel;
@@ -279,7 +282,7 @@ HomeWatchPlanState? _stateFor(
         HomeWatchPlanStateType.invitation,
         1,
         'NEEDS YOUR REPLY',
-        options > 1 ? '$options movies to choose from' : plan.watchPlanTitle,
+        options > 1 ? '$options films to choose from' : plan.watchPlanTitle,
         group ? '$companion · Invited by @$other' : 'Invited by @$other',
         'View invitation',
         true);
@@ -319,10 +322,10 @@ HomeWatchPlanState? _stateFor(
           plan,
           HomeWatchPlanStateType.chooseMovies,
           2,
-          'CHOOSE YOUR MOVIES',
-          '$options movies to choose from',
+          'CHOOSE YOUR FILMS',
+          '$options films to choose from',
           group ? companion : 'With @$other',
-          'Choose movies',
+          'Choose films',
           true);
     }
     if (isCreator) {
@@ -343,8 +346,8 @@ HomeWatchPlanState? _stateFor(
             3,
             'READY TO FINALISE',
             'Everyone has chosen',
-            '$unanimous ${unanimous == 1 ? 'movie works' : 'movies work'} for everyone',
-            'Choose final movie',
+            '$unanimous ${unanimous == 1 ? 'film works' : 'films work'} for everyone',
+            'Choose final film',
             true);
       }
     }
@@ -354,7 +357,7 @@ HomeWatchPlanState? _stateFor(
         10,
         'CHOICES SAVED',
         group ? 'Waiting for the group’s picks' : 'Waiting for @$other',
-        'You would watch $selectedByMe of $options movies',
+        'You would watch $selectedByMe of $options films',
         'View plan',
         false);
   }

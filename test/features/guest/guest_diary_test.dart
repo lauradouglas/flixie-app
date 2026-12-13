@@ -13,6 +13,7 @@ import 'package:flixie_app/models/movie_watch_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:flixie_app/features/guest/data/guest_diary_store.dart';
 import 'package:flixie_app/features/guest/models/guest_diary_draft.dart';
 import 'package:flixie_app/features/guest/presentation/widgets/guest_diary_editor.dart';
@@ -27,6 +28,12 @@ const entry = GuestDiaryDraft(
     date: '2026-10-20',
     note: 'That final scene!',
     recommended: true);
+
+class RejectingDiaryCleanup extends InMemorySharedPreferencesStore {
+  RejectingDiaryCleanup(super.data) : super.withData();
+  @override
+  Future<bool> remove(String key) async => false;
+}
 
 class SwitchingDiaryAuth extends JourneyAuth {
   void simulateSignOut() {
@@ -76,6 +83,9 @@ Future<void> guestDiaryContinuation(WidgetTester tester) async {
   expect(data.attempts[0].draftId, data.attempts[1].draftId);
   expect(data.attempts[1].notes, entry.note);
   expect(await GuestDiaryStore.instance.read(entry.id, 'fixture'), isNull);
+  expect(
+      (await SharedPreferences.getInstance()).containsKey(GuestDiaryStore.key),
+      isFalse);
 }
 
 Future<void> guestDiaryDraftJourney(WidgetTester tester) async {
@@ -120,10 +130,10 @@ Future<void> guestDiaryDraftJourney(WidgetTester tester) async {
   expect(find.text('Dear film diary,'), findsOneWidget);
   expect(find.text('That final scene!'), findsOneWidget);
   await tester.scrollUntilVisible(
-      find.text('Create account & keep my entry').hitTestable(), 250,
+      find.text('Create account & keep entry').hitTestable(), 250,
       scrollable: find.byType(Scrollable).first);
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Create account & keep my entry'));
+  await tester.tap(find.text('Create account & keep entry'));
   await tester.pumpAndSettle();
   expect(find.text('Account details'), findsOneWidget);
   final bound = await GuestDiaryStore().claim('fixture');
@@ -173,6 +183,45 @@ void main() {
     await store.pause(entry.id);
     expect(await store.claim('fixture'), isNull);
     expect((await store.list('fixture')).single.note, entry.note);
+  });
+  test(
+      'transferred diary entry removes only its local draft and pending marker',
+      () async {
+    final store = GuestDiaryStore();
+    await store.save(entry);
+    await store.beginSignup(entry.id);
+    await store.claim('fixture');
+    const other = GuestDiaryDraft(
+        id: 'untransferred', movieId: 329, title: 'Jurassic Park');
+    await store.save(other);
+    await store.finish(entry.id, 'fixture');
+    expect((await store.list(null)).single.id, other.id);
+    expect(await store.claim('fixture'), isNull);
+    expect(
+        (await SharedPreferences.getInstance())
+            .containsKey(GuestDiaryStore.key),
+        isTrue);
+    await store.discard(other.id, null);
+    expect(
+        (await SharedPreferences.getInstance())
+            .containsKey(GuestDiaryStore.key),
+        isFalse);
+  });
+  test('failed local cleanup retains the transferred draft for a safe retry',
+      () async {
+    final store = GuestDiaryStore();
+    await store.save(entry);
+    await store.beginSignup(entry.id);
+    await store.claim('fixture');
+    final prefs = await SharedPreferences.getInstance();
+    final platform = SharedPreferencesStorePlatform.instance;
+    SharedPreferencesStorePlatform.instance = RejectingDiaryCleanup({
+      'flutter.${GuestDiaryStore.key}': prefs.getString(GuestDiaryStore.key)!,
+    });
+    addTearDown(() => SharedPreferencesStorePlatform.instance = platform);
+    await expectLater(store.finish(entry.id, 'fixture'), throwsStateError);
+    expect((await store.read(entry.id, 'fixture'))!.note, entry.note);
+    expect((await store.claim('fixture'))!.id, entry.id);
   });
   test('queued edits retain latest value and unknown dates stay unknown',
       () async {
@@ -237,6 +286,10 @@ void main() {
     expect(sent.recommended, true);
     expect(DateTime.parse(sent.watchedAt!).toLocal().day, 20);
     expect(await GuestDiaryStore.instance.read(entry.id, 'fixture'), isNull);
+    expect(
+        (await SharedPreferences.getInstance())
+            .containsKey(GuestDiaryStore.key),
+        isFalse);
   });
   testWidgets('failed account save retains draft and retries the same entry',
       guestDiaryContinuation);

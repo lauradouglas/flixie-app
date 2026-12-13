@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_community_section.dart';
 import 'package:flixie_app/features/social/data/community_service.dart';
-import 'package:flixie_app/features/profile/presentation/widgets/activity_tile.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_community_preview.dart';
 import 'community_activity_feed_test.dart' as fixtures;
 
 class HomeFeedFixture extends fixtures.FixtureCommunity {
@@ -59,7 +59,7 @@ void main() {
     addTearDown(router.dispose);
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     await tester.pumpAndSettle();
-    expect(find.byType(ActivityTile), findsNWidgets(3));
+    expect(find.byType(HomeCommunityPreview), findsNWidgets(3));
     expect(service.lastLimit, 3);
     await tester.tap(find.text(fixtures.fixture('0').mediaTitle!).first);
     await tester.pump();
@@ -74,12 +74,12 @@ void main() {
     await tester.pumpAndSettle();
     final originalOffset = scroll.offset;
     expect(originalOffset, greaterThan(0));
-    await tester.tap(find.text('View post').first);
+    await tester.tap(find.text('Read review').first);
     await tester.pumpAndSettle();
     expect(find.text('Post 0'), findsOneWidget);
     await tester.dragFrom(const Offset(1, 250), const Offset(700, 0));
     await tester.pumpAndSettle();
-    expect(find.byType(ActivityTile), findsNWidgets(3));
+    expect(find.byType(HomeCommunityPreview), findsNWidgets(3));
     expect(service.lastLimit, 3);
     expect(service.loads, 1);
     expect(scroll.offset, originalOffset);
@@ -111,12 +111,12 @@ void main() {
     service.fail = false;
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
-    expect(find.byType(ActivityTile), findsNWidgets(3));
+    expect(find.byType(HomeCommunityPreview), findsNWidgets(3));
     expect(service.lastLimit, 3);
     service.pending = Completer<CommunityPage>();
     await tester.pumpWidget(home('second'));
     await tester.pump();
-    expect(find.byType(ActivityTile), findsNothing);
+    expect(find.byType(HomeCommunityPreview), findsNothing);
     service.pending!.complete(const CommunityPage([], null));
     await tester.pumpAndSettle();
     expect(find.text('Explore Around Flixie'), findsOneWidget);
@@ -131,7 +131,7 @@ void main() {
                     userId: 'viewer', service: service, previewLimit: 5)))));
     await tester.pumpAndSettle();
     expect(service.lastLimit, 5);
-    expect(find.byType(ActivityTile), findsNWidgets(5));
+    expect(find.byType(HomeCommunityPreview), findsNWidgets(5));
     expect(tester.takeException(), isNull);
   });
 }

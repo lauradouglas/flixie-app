@@ -1,3 +1,7 @@
+import '../watch_log_feedback.dart';
+import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
+import '../rewatch_reflection_flow.dart';
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import '../widgets/watched_shows_history.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/watch_entry_review_sheet.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/external_watch_invite_sheet.dart';
@@ -216,6 +220,8 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
             : null,
         onDetailsChanged: (value) => details = value,
         initial: initial,
+        isRewatch: initial == null && entry.watches.isNotEmpty,
+        previousWatch: initial == null ? entry.watches.firstOrNull : null,
         onSubmit: ({
           required String? watchedAt,
           required double? rating,
@@ -245,6 +251,9 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
               ),
             );
             reviewWatch = savedWatch;
+            if (mounted && context.read<AuthProvider>().dbUser?.id == userId) {
+              context.read<WatchSoonController?>()?.watchLogged(entry.movieId);
+            }
             invite = savedWatch.externalInvite;
           } else {
             final updatedWatch =
@@ -278,6 +287,7 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
           userId: userId,
           movieId: entry.movieId,
           mediaTitle: entry.movie?.title,
+          mediaPoster: entry.movie?.posterPath,
           watchedAt: reviewWatch!.watchedAt,
           watchEntryId: reviewWatch!.id,
           rating: reviewWatch!.rating,
@@ -286,11 +296,28 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
           initialBody: initial?.reviewBody,
           initialContainsSpoilers: initial?.reviewContainsSpoilers ?? false);
     }
+    if (initial == null && reviewWatch != null && mounted) {
+      await offerRewatchReflection(context,
+          userId: userId, saved: reviewWatch!, movieTitle: entry.movie?.title);
+    }
     if (mounted &&
         context.read<AuthProvider>().dbUser?.id == userId &&
         invite?.available == true) {
       await showExternalWatchInviteSheet(
           context, invite!, entry.movie?.title ?? 'this film');
+    }
+    if (initial == null &&
+        reviewWatch != null &&
+        mounted &&
+        context.read<AuthProvider>().dbUser?.id == userId) {
+      await showWatchLogFeedback(context,
+          entry: reviewWatch!,
+          title: entry.movie?.title,
+          posterPath: entry.movie?.posterPath,
+          isCurrent: () => context.read<AuthProvider>().dbUser?.id == userId,
+          allowGuidance: !writeReview &&
+              invite?.available != true &&
+              entry.watches.isEmpty);
     }
     if (mounted) await _load();
   }
@@ -308,6 +335,7 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
       builder: (_) => WriteReviewSheet(
         movieId: entry.movieId,
         mediaTitle: entry.movie?.title,
+        mediaPoster: entry.movie?.posterPath,
         initialRating: entry.rating,
         userId: userId,
         onSubmitted: (_) {
@@ -375,7 +403,7 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
               Text('$_showCount shows watched',
                   style: TextStyle(color: context.colors.medium, fontSize: 12)),
             if (!_showShows && !_loading && (_error == null || _all.isNotEmpty))
-              Text('${_all.length} movies watched',
+              Text('${_all.length} films watched',
                   style: TextStyle(color: context.colors.medium, fontSize: 12)),
           ],
         ),
@@ -438,11 +466,11 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
         Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Wrap(spacing: 8, children: [
-              ChoiceChip(
+              FlixiePill.choice(
                   label: const Text('Films'),
                   selected: !_showShows,
                   onSelected: (_) => setState(() => _showShows = false)),
-              ChoiceChip(
+              FlixiePill.choice(
                   label: const Text('Shows'),
                   selected: _showShows,
                   onSelected: (_) => setState(() => _showShows = true)),
@@ -453,8 +481,9 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
                     query: _searchController.text,
                     sortBy: _sortBy,
                     onCountChanged: (count) {
-                      if (mounted && count != _showCount)
+                      if (mounted && count != _showCount) {
                         setState(() => _showCount = count);
+                      }
                     })
                 : _loading
                     ? const ContentListSkeleton()
@@ -502,6 +531,15 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
                 source: DetailSource.watchHistory,
               )),
               onLogAgain: () => _openWatchEntry(entry),
+              onCompare: () {
+                final userId = context.read<AuthProvider>().dbUser?.id;
+                if (userId != null) {
+                  showRewatchHistory(context,
+                      userId: userId,
+                      movieId: entry.movieId,
+                      movieTitle: entry.movie!.title);
+                }
+              },
               onEditEntry: entry.watches.isEmpty
                   ? null
                   : () => _openWatchEntry(
@@ -523,7 +561,7 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
           const SizedBox(height: 16),
           Text(
             _searchController.text.isNotEmpty
-                ? 'No movies found'
+                ? 'No films found'
                 : 'No watch history yet',
             style: TextStyle(color: context.colors.medium, fontSize: 14),
           ),

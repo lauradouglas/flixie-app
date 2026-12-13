@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/api_client.dart';
 import 'package:uuid/uuid.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -54,6 +55,7 @@ class WatchComposerController extends ChangeNotifier {
       loadingGroups = false,
       groupsLoadFailed = false,
       isSending = false;
+  String? sendError;
   bool isGroupMode;
   String? selectedFriendId, selectedGroupId;
   int? selectedMovieId;
@@ -135,6 +137,7 @@ class WatchComposerController extends ChangeNotifier {
 
   void setGroupMode(bool value) {
     if (!_editable || isGroupMode == value) return;
+    sendError = null;
     isGroupMode = value;
     if (value) {
       selectedFriendId = null;
@@ -148,6 +151,7 @@ class WatchComposerController extends ChangeNotifier {
 
   void selectFriend(String id) {
     if (!_editable) return;
+    sendError = null;
     selectedFriendId = id;
     unawaited(providers.selectFriend(id));
     _notify();
@@ -155,6 +159,7 @@ class WatchComposerController extends ChangeNotifier {
 
   void selectGroup(String id) {
     if (!_editable) return;
+    sendError = null;
     selectedGroupId = id;
     unawaited(providers.selectGroup(id));
     _notify();
@@ -162,6 +167,7 @@ class WatchComposerController extends ChangeNotifier {
 
   void selectMovieChoice(MovieShort movie) {
     if (!_editable) return;
+    sendError = null;
     selectedMovieId = movie.id;
     unawaited(providers.loadMovie(movie.id));
     _notify();
@@ -179,6 +185,7 @@ class WatchComposerController extends ChangeNotifier {
 
   void removeMovieChoice(MovieShort movie) {
     if (!_editable) return;
+    sendError = null;
     _movieChoices.removeWhere((m) => m.id == movie.id);
     if (selectedMovieId == movie.id) {
       selectedMovieId = _movieChoices.firstOrNull?.id;
@@ -238,7 +245,7 @@ class WatchComposerController extends ChangeNotifier {
     if ((isGroupMode ? selectedGroupId : selectedFriendId) == null) {
       return "Choose who's watching";
     }
-    if (_movieChoices.isEmpty) return 'Choose a movie for this invitation.';
+    if (_movieChoices.isEmpty) return 'Choose a film for this invitation.';
     if (_movieChoices.length > maxMovieChoices) {
       return 'Choose up to $maxMovieChoices films for this invitation.';
     }
@@ -253,6 +260,7 @@ class WatchComposerController extends ChangeNotifier {
     final participantCount = group
         ? (providers.groupMemberCount > 0 ? providers.groupMemberCount : null)
         : 2;
+    sendError = null;
     isSending = true;
     _notify();
     try {
@@ -269,6 +277,13 @@ class WatchComposerController extends ChangeNotifier {
       if (!active) return null;
       _sent = true;
       return ComposerSubmission(id, movieId, group, participantCount);
+    } catch (error) {
+      if (active) {
+        sendError = error is ApiException
+            ? error.message
+            : 'Couldn’t save your Watch Plan. Your draft is still here. Please try again.';
+      }
+      rethrow;
     } finally {
       if (active) {
         isSending = false;

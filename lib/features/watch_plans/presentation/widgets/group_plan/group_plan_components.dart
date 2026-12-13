@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -185,7 +186,7 @@ Widget groupPlanText(
 String groupPlanOptionLabel(GroupWatchRequest request) => request
         .candidates.isEmpty
     ? 'Group Watch Plan'
-    : '${request.candidates.length} movie ${request.candidates.length == 1 ? 'option' : 'options'}';
+    : '${request.candidates.length} film ${request.candidates.length == 1 ? 'option' : 'options'}';
 
 String groupPlanTiming(BuildContext context, GroupWatchRequest request) {
   final iso = request.scheduledFor ??
@@ -254,19 +255,21 @@ GroupPlanStatusData groupPlanState(
         ),
       GroupPlanStage.closed => GroupPlanStatusData(
           view.stage,
-          view.request.statusLabel,
+          view.request.status == WatchRequestStatus.cancelled
+              ? context.l10n.cancelled
+              : view.request.statusLabel,
           context.colors.medium,
           Icons.block_rounded,
         ),
       GroupPlanStage.finalMovie => GroupPlanStatusData(
           view.stage,
-          'Choose final movie',
+          'Choose final film',
           context.colors.primaryText,
           Icons.movie_filter_rounded,
         ),
       GroupPlanStage.picking => GroupPlanStatusData(
           view.stage,
-          'Picking movies',
+          'Picking films',
           context.colors.primaryText,
           Icons.how_to_vote_outlined,
         ),

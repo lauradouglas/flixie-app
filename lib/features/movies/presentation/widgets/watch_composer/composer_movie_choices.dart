@@ -89,7 +89,7 @@ class SelectedPlanTitle extends StatelessWidget {
                     width: 56,
                     child: Center(
                       child: Tooltip(
-                        message: 'Add another movie option',
+                        message: 'Add another film option',
                         child: InkWell(
                           onTap: onAddOption,
                           customBorder: const CircleBorder(),

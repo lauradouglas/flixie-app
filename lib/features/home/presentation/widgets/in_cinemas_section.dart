@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'home_tablet_layout.dart';
 import 'cinema_list.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -21,7 +22,8 @@ class InCinemasSection extends StatefulWidget {
       this.pendingIds = const {},
       this.loader,
       this.initialMovies = const [],
-      this.loadingPlaceholder = const TrendingCarouselSkeleton(),
+      this.loadingPlaceholder =
+          const TrendingCarouselSkeleton(showDescription: true),
       this.mediaBuilder,
       this.bottomSpacing = 28});
   final double bottomSpacing;
@@ -181,8 +183,8 @@ class InCinemasSectionState extends State<InCinemasSection>
                         padding: const EdgeInsets.symmetric(horizontal: 4),
                         textStyle: const TextStyle(fontSize: 12)),
                     label: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(
-                          '${widget.region == 'GB' ? 'UK' : widget.region} theatres'),
+                      Text(context.l10n.regionTheatres(
+                          widget.region == 'GB' ? 'UK' : widget.region)),
                       const SizedBox(width: 4),
                       const Icon(Icons.expand_more, size: 16),
                     ])),
@@ -216,6 +218,7 @@ class InCinemasSectionState extends State<InCinemasSection>
           if (_movies.isNotEmpty)
             widget.mediaBuilder?.call(_movies) ??
                 TrendingCarousel(
+                    showDescription: true,
                     key: ValueKey(widget.region),
                     movies: _movies,
                     savedIds: widget.savedIds,

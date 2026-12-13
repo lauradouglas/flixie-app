@@ -169,7 +169,7 @@ void main() {
     ], 'me', now: now);
 
     expect(selected?.type, HomeWatchPlanStateType.chooseMovies);
-    expect(selected?.actionLabel, 'Choose movies');
+    expect(selected?.actionLabel, 'Choose films');
   });
 
   test('creator sees final selection after every person has chosen', () {
@@ -184,7 +184,7 @@ void main() {
     ], 'me', now: now);
 
     expect(selected?.type, HomeWatchPlanStateType.chooseFinalMovie);
-    expect(selected?.supportingText, '1 movie works for everyone');
+    expect(selected?.supportingText, '1 film works for everyone');
   });
 
   test('today is stronger than an ordinary upcoming plan', () {

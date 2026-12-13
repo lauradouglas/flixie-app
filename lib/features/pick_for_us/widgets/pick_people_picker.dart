@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flixie_app/features/social/presentation/widgets/friend_search_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -32,16 +33,108 @@ class PickPeoplePicker extends StatefulWidget {
 class _PickPeoplePickerState extends State<PickPeoplePicker>
     with StarredFriendsState<PickPeoplePicker> {
   final _search = TextEditingController();
+  bool _editingSelection = false;
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
   }
 
+  Widget _avatar(FriendshipUser friend) => ProfileAvatarView(
+      avatar: friend.avatar,
+      profileBadges: friend.profileBadges,
+      fallbackText: friend.initials ?? friend.displayName,
+      fallbackColor: FlixieColors.primary,
+      size: 40);
+  Widget _friendName(FriendshipUser friend) => Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 6,
+          children: [
+            Text(friend.displayName, style: const TextStyle(fontSize: 14)),
+            if (StarredPeople.instance.ids.contains(friend.id))
+              const Tooltip(
+                  message: 'Favourite friend',
+                  child: Icon(Icons.star_rounded,
+                      size: 16, color: Color(0xffffca61))),
+          ]);
+
+  bool _eligibleGroup(Group group) =>
+      group.memberCount == null ||
+      (group.memberCount! >= 2 && group.memberCount! <= 12);
+  String _groupLabel(Group group) {
+    final count = group.memberCount;
+    if (count == null) return 'Accepted members · 2–12 viewers';
+    if (count < 2) {
+      return '$count accepted ${count == 1 ? 'member' : 'members'} · Needs at least 2';
+    }
+    if (count > 12) return '$count accepted members · Maximum 12 for picks';
+    return '$count accepted members';
+  }
+
   Widget _note(String text) =>
       Text(text, style: TextStyle(color: context.colors.medium, height: 1.5));
   @override
   Widget build(BuildContext context) {
+    final selectedFriend = widget.friends
+        .map((f) => f.friendUser)
+        .whereType<FriendshipUser>()
+        .where((f) => f.id == widget.friendId)
+        .firstOrNull;
+    if (widget.company == 'friend' &&
+        selectedFriend != null &&
+        !_editingSelection) {
+      return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Material(
+            color: context.colors.surface,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: context.colors.tabBarBorder)),
+            child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              leading: _avatar(selectedFriend),
+              title: _friendName(selectedFriend),
+              trailing: TextButton(
+                  onPressed: () => setState(() {
+                        _editingSelection = true;
+                        _search.clear();
+                      }),
+                  child: const Text('Edit')),
+            ),
+          ));
+    }
+    final selectedGroup =
+        widget.groups.where((g) => g.id == widget.groupId).firstOrNull;
+    if (widget.company == 'group' &&
+        selectedGroup != null &&
+        !_editingSelection) {
+      return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Material(
+            color: context.colors.surface,
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+                side: BorderSide(color: context.colors.tabBarBorder)),
+            child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              leading: const Icon(Icons.groups_outlined),
+              title: Text(selectedGroup.name,
+                  style: const TextStyle(fontSize: 14)),
+              subtitle: Text(_groupLabel(selectedGroup),
+                  style: const TextStyle(fontSize: 14)),
+              trailing: TextButton(
+                  onPressed: () => setState(() {
+                        _editingSelection = true;
+                        _search.clear();
+                      }),
+                  child: const Text('Edit')),
+            ),
+          ));
+    }
     final query = _search.text.trim().toLowerCase();
     final friends = orderedFriends(
         widget.friends.map((f) => f.friendUser).whereType<FriendshipUser>(),
@@ -90,18 +183,18 @@ class _PickPeoplePickerState extends State<PickPeoplePicker>
                           child: ListTile(
                             contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 4, vertical: 4),
-                            leading: ProfileAvatarView(
-                                avatar: friend.avatar,
-                                profileBadges: friend.profileBadges,
-                                fallbackText:
-                                    friend.initials ?? friend.displayName,
-                                fallbackColor: FlixieColors.primary,
-                                size: 40),
-                            title: Text(friend.displayName),
+                            leading: _avatar(friend),
+                            title: _friendName(friend),
                             trailing: Icon(widget.friendId == friend.id
                                 ? Icons.radio_button_checked
                                 : Icons.radio_button_off),
-                            onTap: () => widget.onFriend(friend.id),
+                            onTap: () {
+                              setState(() {
+                                _editingSelection = false;
+                                _search.clear();
+                              });
+                              widget.onFriend(friend.id);
+                            },
                           )),
                   ]
                 : [
@@ -112,12 +205,21 @@ class _PickPeoplePickerState extends State<PickPeoplePicker>
                             contentPadding: EdgeInsets.zero,
                             leading: const Icon(Icons.groups_outlined),
                             title: Text(group.name),
-                            subtitle:
-                                const Text('Accepted members · 2–12 viewers'),
+                            subtitle: Text(_groupLabel(group),
+                                style: const TextStyle(fontSize: 14)),
+                            enabled: _eligibleGroup(group),
                             trailing: Icon(widget.groupId == group.id
                                 ? Icons.radio_button_checked
                                 : Icons.radio_button_off),
-                            onTap: () => widget.onGroup(group.id!),
+                            onTap: !_eligibleGroup(group)
+                                ? null
+                                : () {
+                                    setState(() {
+                                      _editingSelection = false;
+                                      _search.clear();
+                                    });
+                                    widget.onGroup(group.id!);
+                                  },
                           )),
                   ],
           )),

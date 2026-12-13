@@ -61,8 +61,11 @@ void main() {
       await tester.tap(find.text('Open review'));
       await tester.pumpAndSettle();
       expect(find.text('Alien'), findsOneWidget);
-      expect(find.text('Dear movie diary…'), findsOneWidget);
-      expect(find.text('Your watch is saved.\nNow for your take.'),
+      expect(find.text('Write your review'), findsOneWidget);
+      expect(
+          find.text(MaterialLocalizations.of(
+                  tester.element(find.byType(WriteReviewSheet)))
+              .formatMediumDate(DateTime(2026, 10, 16))),
           findsOneWidget);
       expect(tester.takeException(), isNull);
       if (const bool.fromEnvironment('CAPTURE_NOTEBOOK')) {

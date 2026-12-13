@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flutter/foundation.dart';
 import '../../../../core/utils/favourite_limits.dart';
 import '../../../authentication/data/setup_service.dart';
@@ -5,18 +7,26 @@ import '../../data/taste_service.dart';
 import '../../data/taste_setup_store.dart';
 
 /// Owns search, persisted actions and account-safe progress; no signup gates.
+const favouriteLimitError =
+    'Your ten favourite film spots are full. Remove a heart to make room, or carry on to ratings.';
+
+const favouriteSaveError =
+    'Couldn’t save that favourite. Your other picks are safe. Try again.';
+
 class TasteController extends ChangeNotifier {
   TasteController(
       {required this.userId,
       required this.isCurrent,
       this.service = const TasteService(),
       this.store = const TasteSetupStore(),
+      this.analytics,
       required this.onSaved});
   final String userId;
   final bool Function() isCurrent;
   final VoidCallback onSaved;
   final TasteService service;
   final TasteSetupStore store;
+  final AnalyticsController? analytics;
   bool _disposed = false;
   bool get active => !_disposed && isCurrent();
   String step = 'favourites';
@@ -82,8 +92,7 @@ class TasteController extends ChangeNotifier {
     if (!active || busy || title.isShow) return;
     final add = !favourites.contains(title.id);
     if (add && favourites.length >= maxFavouriteMovies) {
-      error =
-          'Your ten favourite film spots are full. Remove a heart to make room, or carry on to ratings.';
+      error = favouriteLimitError;
       changed();
       return;
     }
@@ -96,15 +105,20 @@ class TasteController extends ChangeNotifier {
       if (!active) return;
       if (add) {
         favourites.add(title.id);
+        unawaited(analytics
+            ?.movieFavourited(source: 'onboarding')
+            .catchError((Object _) {}));
       } else {
         favourites.remove(title.id);
+        unawaited(analytics
+            ?.movieUnfavourited(source: 'onboarding')
+            .catchError((Object _) {}));
       }
       service.invalidate(userId);
       onSaved();
     } catch (_) {
       if (active) {
-        error =
-            'Couldn’t save that favourite. Your other picks are safe. Try again.';
+        error = favouriteSaveError;
       }
     } finally {
       if (active) {
@@ -169,6 +183,13 @@ class TasteController extends ChangeNotifier {
     try {
       await service.rate(userId, title.id, score, recommendation);
       if (!active) return;
+      unawaited(analytics
+          ?.ratingAdded(
+              contentType: 'movie',
+              contentId: title.id,
+              source: 'onboarding',
+              recommendationChoice: recommendation)
+          .catchError((Object _) {}));
       ratings[title.id] = (title: title, score: score);
       service.invalidate(userId);
       onSaved();

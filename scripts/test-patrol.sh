@@ -19,6 +19,12 @@ if [[ "$(uname -s)" == "Darwin" && -z "${XCODE_XCCONFIG_FILE:-}" ]]; then
   printf 'ARCHS[sdk=iphonesimulator*] = %s\n' "$(uname -m)" > "$patrol_xcconfig"
   export XCODE_XCCONFIG_FILE="$patrol_xcconfig"
 fi
+# The Android target also contains native widget/auth tests with their own
+# runners and required arguments. Patrol owns MainActivityTest, which discovers
+# the selected Dart journeys. Preserve an explicit caller-provided class filter.
+patrol_class_property='ORG_GRADLE_PROJECT_android.testInstrumentationRunnerArguments.class'
+patrol_class_filter="$(printenv "$patrol_class_property")" ||
+  patrol_class_filter='com.flixie.app.MainActivityTest'
 # Invalidate Flutter's native build cache on every regression run. Without a
 # changed build define, incremental Xcode builds can reuse an older test bundle.
-"$PATROL_BIN" test --dart-define="PATROL_BUILD_ID=$(date +%s)-$$" "$@"
+env "$patrol_class_property=$patrol_class_filter" "$PATROL_BIN" test --dart-define="PATROL_BUILD_ID=$(date +%s)-$$" "$@"

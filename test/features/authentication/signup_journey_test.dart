@@ -3,8 +3,8 @@ import 'package:flixie_app/features/taste/data/taste_setup_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/features/watchlist/data/guest_watchlist_store.dart';
 import 'package:flixie_app/features/authentication/presentation/widgets/signup_title_context.dart';
+import 'package:flixie_app/features/authentication/presentation/widgets/signup_purpose_choices.dart';
 import 'package:flutter/services.dart';
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -21,6 +21,7 @@ import 'package:flixie_app/features/authentication/data/setup_service.dart';
 import 'package:flixie_app/features/authentication/data/signup_journey_service.dart';
 import 'package:flixie_app/features/authentication/models/signup_journey.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/signup_journey_page.dart';
+import 'package:flixie_app/features/authentication/presentation/widgets/signup_title_grid.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import 'package:flixie_app/features/movies/models/external_watch_invite.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
@@ -120,6 +121,8 @@ class JourneyData extends SignupJourneyService {
 }
 
 class JourneySetup extends SetupService {
+  int watchingSaves = 0;
+  bool failWatching = false;
   bool _publicSharing = true;
   @override
   Future<bool> sharing() async => _publicSharing;
@@ -160,7 +163,10 @@ class JourneySetup extends SetupService {
   Future<List<WatchProvider>> savedProviders(String id) async => [];
   @override
   Future<void> saveWatching(
-      String id, Country country, Set<int> providers) async {}
+      String id, Country country, Set<int> providers) async {
+    if (failWatching) throw StateError('Fixture save unavailable');
+    watchingSaves++;
+  }
 }
 
 class PosterSearchSetup extends JourneySetup {
@@ -177,7 +183,8 @@ Future<GoRouter> pumpJourney(
     {bool show = false,
     GlobalKey? boundary,
     SetupService? setup,
-    String? diaryDraftId}) async {
+    String? diaryDraftId,
+    bool firstFrameOnly = false}) async {
   final request = SignupJourney(
       userId: 'fixture',
       diaryDraftId: diaryDraftId,
@@ -222,9 +229,13 @@ Future<GoRouter> pumpJourney(
           child: MaterialApp.router(
               debugShowCheckedModeBanner: false,
               theme: AppTheme.darkTheme,
+              builder: (context, child) =>
+                  ColoredBox(color: context.colors.background, child: child!),
               routerConfig: router))));
-  await tester.pump();
-  await tester.pump();
+  if (!firstFrameOnly) {
+    await tester.pump();
+    await tester.pump();
+  }
   return router;
 }
 
@@ -256,6 +267,9 @@ void main() {
       ('collection', '/collections/8091'),
       ('plan', '/movies/348'),
       ('providers', '/movies/348'),
+      ('watch-options', '/movies/348'),
+      ('read-reviews', '/movies/348'),
+      ('read-reviews', '/shows/1547'),
       ('post-score', '/play/popcorn-catch'),
       ('home', '/'),
       ('profile', '/profile'),
@@ -296,6 +310,30 @@ void main() {
     expect(find.text('Destination /movies/348'), findsOneWidget);
     expect(GuestAccess.takeAction('/movies/348'), 'list');
     router.dispose();
+  });
+  testWidgets(
+      'read reviews signup returns to the selected title without writing a review',
+      (tester) async {
+    final data = JourneyData();
+    final router =
+        await pumpJourney(tester, 'read-reviews', data, JourneyAuth());
+    addTearDown(router.dispose);
+    await tester.pumpAndSettle();
+    expect(find.text('Destination /movies/348'), findsOneWidget);
+    expect(GuestAccess.takeAction('/movies/348'), 'read-reviews');
+    expect(data.saves, isEmpty);
+  });
+  testWidgets('watch-options signup returns to the same film with its handoff',
+      (tester) async {
+    final auth = JourneyAuth();
+    final data = JourneyData();
+    final router = await pumpJourney(tester, 'watch-options', data, auth);
+    addTearDown(router.dispose);
+    await tester.pumpAndSettle();
+    expect(auth.finishes, 1);
+    expect(data.saves, isEmpty);
+    expect(find.text('Destination /movies/348'), findsOneWidget);
+    expect(GuestAccess.takeAction('/movies/348'), 'watch-options');
   });
   for (final size in [
     const Size(320, 568),
@@ -377,7 +415,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(find.text('Spider-Man'), findsOneWidget);
-    final poster = tester.widget<Image>(find.byType(Image));
+    final poster = tester.widget<Image>(find.descendant(
+        of: find.widgetWithText(SignupTitleGrid, 'Spider-Man'),
+        matching: find.byType(Image)));
     expect((poster.image as NetworkImage).url,
         endsWith('/spider-man-fixture.jpg'));
     await tester.tap(find.text('TV shows'));
@@ -398,7 +438,7 @@ void main() {
     expect(rows.map((t) => t.key), ['movie:1', 'movie:2', 'show:1']);
   });
   testWidgets(
-      'original watchlist save precedes suggestions and optional services; skip finishes',
+      'watchlist save precedes optional services; only explicit Explore finishes setup',
       (tester) async {
     final data = JourneyData()..saveGate = Completer<void>();
     final auth = JourneyAuth();
@@ -420,6 +460,16 @@ void main() {
     expect(auth.finishes, 0);
     await tester.ensureVisible(find.text('Skip for now'));
     await tester.tap(find.text('Skip for now'));
+    await tester.pumpAndSettle();
+    expect(auth.finishes, 0);
+    expect(find.text('What brings you to Flixie?'), findsOneWidget);
+    expect(
+        tester
+            .widget<SignupPurposeChoices>(find.byType(SignupPurposeChoices))
+            .watchlistComplete,
+        isTrue);
+    await tester.ensureVisible(find.text('I’ll explore now'));
+    await tester.tap(find.text('I’ll explore now'));
     await tester.pumpAndSettle();
     expect(auth.finishes, 1);
     expect(auth.refreshes, 1);
@@ -477,7 +527,7 @@ void main() {
                   find.widgetWithText(FilledButton, 'Save rating'))
               .onPressed,
           isNull);
-      await tester.tap(find.widgetWithText(FlixiePill, '8'));
+      await tester.tap(find.widgetWithText(TextButton, '8'));
       await tester.pump();
       await tester.tap(find.text('Save rating'));
       await tester.pumpAndSettle();
@@ -497,6 +547,19 @@ void main() {
       router.dispose();
     });
   }
+  testWidgets('home purpose choices are available on the first frame',
+      (tester) async {
+    final router = await pumpJourney(
+        tester, 'home', JourneyData(), JourneyAuth(),
+        firstFrameOnly: true);
+    expect(find.text('What brings you to Flixie?'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await tester.tap(find.text('Find something for my watchlist'));
+    await tester.pumpAndSettle();
+    expect(find.text('Interstellar'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    router.dispose();
+  });
   testWidgets('home starts with purpose and profile starts with favourites',
       (tester) async {
     final home =
@@ -511,6 +574,128 @@ void main() {
     expect(find.byIcon(Icons.favorite_border), findsWidgets);
     profile.dispose();
   });
+  testWidgets(
+      'Back preserves favourites and permits saving the same title to watchlist; tick returns to purpose',
+      (tester) async {
+    final data = JourneyData();
+    final auth = JourneyAuth();
+    final router = await pumpJourney(tester, 'home', data, auth);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Add my favourites'));
+    await tester.tap(find.text('Add my favourites'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Save and go back'), findsOneWidget);
+    expect(find.byTooltip('Close'), findsNothing);
+    await tester.tap(find.byTooltip('Add Interstellar to favourites'));
+    await tester.pumpAndSettle();
+    expect(data.favourites, ['movie:157336']);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('What brings you to Flixie?'), findsOneWidget);
+    expect(auth.finishes, 0);
+    var choices =
+        tester.widget<SignupPurposeChoices>(find.byType(SignupPurposeChoices));
+    expect(choices.favouritesComplete, isTrue);
+    expect(choices.watchlistComplete, isFalse);
+    expect(choices.logComplete, isFalse);
+    expect(choices.avatarComplete, isFalse);
+    await tester.ensureVisible(find.text('Find something for my watchlist'));
+    await tester.tap(find.text('Find something for my watchlist'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save Interstellar'));
+    await tester.pumpAndSettle();
+    expect(data.saves, ['movie:157336']);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    choices =
+        tester.widget<SignupPurposeChoices>(find.byType(SignupPurposeChoices));
+    expect(choices.favouritesComplete, isTrue);
+    expect(choices.watchlistComplete, isTrue);
+    await tester.ensureVisible(find.text('Add my favourites'));
+    await tester.tap(find.text('Add my favourites'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Added to favourites'), findsOneWidget);
+    await tester.tap(find.byTooltip('Save and go back'));
+    await tester.pumpAndSettle();
+    expect(auth.finishes, 0);
+    expect(find.text('What brings you to Flixie?'), findsOneWidget);
+    await tester.ensureVisible(find.text('Find something for my watchlist'));
+    await tester.tap(find.text('Find something for my watchlist'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Saved to watchlist'), findsOneWidget);
+    expect(data.favourites, ['movie:157336']);
+    await tester.pumpWidget(const SizedBox());
+    router.dispose();
+  });
+  testWidgets(
+      'Back waits for a pending save and system back returns to purpose',
+      (tester) async {
+    final data = JourneyData()..saveGate = Completer<void>();
+    final auth = JourneyAuth();
+    final router = await pumpJourney(tester, 'home', data, auth);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Find something for my watchlist'));
+    await tester.tap(find.text('Find something for my watchlist'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save Interstellar'));
+    await tester.pump();
+    expect(
+        tester
+            .widget<IconButton>(find.byWidgetPredicate(
+                (w) => w is IconButton && w.tooltip == 'Back'))
+            .onPressed,
+        isNull);
+    expect(
+        tester
+            .widget<IconButton>(find.byWidgetPredicate(
+                (w) => w is IconButton && w.tooltip == 'Save and go back'))
+            .onPressed,
+        isNull);
+    data.saveGate!.complete();
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('What brings you to Flixie?'), findsOneWidget);
+    expect(auth.finishes, 0);
+    expect(data.saves, ['movie:157336']);
+    await tester.pumpWidget(const SizedBox());
+    router.dispose();
+  });
+  testWidgets(
+      'service step returns to suggestions and tick persists preferences',
+      (tester) async {
+    final setup = JourneySetup();
+    final auth = JourneyAuth();
+    auth.account = auth.account!.copyWith(countryId: 1);
+    final router = await pumpJourney(tester, 'watchlist', JourneyData(), auth,
+        setup: setup);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    expect(find.text('Where do you watch?'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Anything else for later?'), findsOneWidget);
+    expect(setup.watchingSaves, 0);
+    await tester.ensureVisible(find.text('Continue'));
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    setup.failWatching = true;
+    await tester.tap(find.byTooltip('Save and go back'));
+    await tester.pumpAndSettle();
+    expect(find.text('Where do you watch?'), findsOneWidget);
+    expect(setup.watchingSaves, 0);
+    expect(auth.finishes, 0);
+    setup.failWatching = false;
+    await tester.tap(find.byTooltip('Save and go back'));
+    await tester.pumpAndSettle();
+    expect(setup.watchingSaves, 1);
+    expect(auth.finishes, 0);
+    expect(find.text('Anything else for later?'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    router.dispose();
+  });
   testWidgets('episode is fulfilled before setup and keeps the show',
       (tester) async {
     final data = JourneyData();
@@ -522,7 +707,17 @@ void main() {
     expect(find.textContaining('Season 1 · Episode 2: Cat’s in the Bag…'),
         findsOneWidget);
     expect(auth.finishes, 0);
-    await tester.tap(find.text('Back to the show'));
+    await tester.ensureVisible(find.text('Back to setup'));
+    await tester.tap(find.text('Back to setup'));
+    await tester.pumpAndSettle();
+    expect(auth.finishes, 0);
+    expect(
+        tester
+            .widget<SignupPurposeChoices>(find.byType(SignupPurposeChoices))
+            .logComplete,
+        isTrue);
+    await tester.ensureVisible(find.text('I’ll explore now'));
+    await tester.tap(find.text('I’ll explore now'));
     await tester.pumpAndSettle();
     expect(find.text('Destination /shows/1547'), findsOneWidget);
     router.dispose();
@@ -587,7 +782,8 @@ void main() {
     final router = await pumpJourney(tester, 'review', data, auth);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('8'));
-    await tester.tap(find.widgetWithText(FlixiePill, '8'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('review-rating-8')));
     await tester.pumpAndSettle();
     final fields = find.byType(TextFormField);
     await tester.enterText(fields.first, 'Still a classic');
@@ -615,6 +811,7 @@ void main() {
     final auth = JourneyAuth();
     final router = await pumpJourney(tester, 'home', data, auth);
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Log something I’ve watched'));
     await tester.tap(find.text('Log something I’ve watched'));
     await tester.pumpAndSettle();
     expect(find.text('What have you watched?'), findsOneWidget);
@@ -629,6 +826,32 @@ void main() {
     expect(data.logs.single.movieId, 157336);
     router.dispose();
   });
+  testWidgets(
+      'Back after a saved watch permits a second film with an independent draft',
+      (tester) async {
+    final data = JourneyData();
+    final auth = JourneyAuth();
+    final router = await pumpJourney(tester, 'home', data, auth);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Log something I’ve watched'));
+    await tester.tap(find.text('Log something I’ve watched'));
+    await tester.pumpAndSettle();
+    for (final title in ['Interstellar', 'The Godfather']) {
+      await tester.ensureVisible(find.byTooltip('Log $title'));
+      await tester.tap(find.byTooltip('Log $title'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save watch'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('What have you watched?'), findsOneWidget);
+    }
+    expect(data.logs.map((entry) => entry.movieId), [157336, 238]);
+    expect(data.logs.map((entry) => entry.draftId).toSet(), hasLength(2));
+    expect(auth.finishes, 0);
+    await tester.pumpWidget(const SizedBox());
+    router.dispose();
+  });
   testWidgets('leaving an unfinished rating never implies a save',
       (tester) async {
     final data = JourneyData();
@@ -639,6 +862,16 @@ void main() {
     await tester.tap(find.byTooltip('Skip for now'));
     await tester.pumpAndSettle();
     expect(data.ratings, 0);
+    expect(auth.finishes, 0);
+    expect(find.text('What brings you to Flixie?'), findsOneWidget);
+    expect(
+        tester
+            .widget<SignupPurposeChoices>(find.byType(SignupPurposeChoices))
+            .logComplete,
+        isFalse);
+    await tester.ensureVisible(find.text('I’ll explore now'));
+    await tester.tap(find.text('I’ll explore now'));
+    await tester.pumpAndSettle();
     expect(auth.finishes, 1);
     router.dispose();
   });
@@ -666,7 +899,7 @@ void main() {
         if (action == 'rate' || action == 'review') {
           final editor = action == 'rate'
               ? find.text('How was Alien?')
-              : find.byKey(const ValueKey('review-notebook'));
+              : find.byKey(const ValueKey('review-editor'));
           expect(tester.getTopLeft(find.byType(SignupTitleContext)).dx,
               closeTo(tester.getTopLeft(editor).dx, 1),
               reason: 'Poster context aligns with the editor at every width');

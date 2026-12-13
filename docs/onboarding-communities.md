@@ -1,5 +1,11 @@
 # Optional communities during setup
 
+Historical record: this setup UI was retired on 7 November 2026 at the user’s
+request. Communities remain available through Social; their membership and
+sharing controls are unchanged. Current signup ownership and verification live
+in `architecture.md` and `testing.md`. The former flow below is retained as
+design and consent history, not current setup instructions.
+
 Implemented locally following the user's approval on 26 September 2026.
 
 The post-account flow remains four steps: country/services → taste → optional

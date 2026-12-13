@@ -1,3 +1,6 @@
+import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -58,19 +61,24 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(800, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final auth = ProfileAuth(), service = EntryData();
+    SharedPreferences.setMockInitialValues({});
     MovieWatchEntry? saved;
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: Builder(
-                builder: (context) => TextButton(
-                    onPressed: () async => saved = await editDiaryMemory(
-                        context,
-                        auth: auth,
-                        service: service,
-                        movie: const MovieShort(
-                            id: 348, name: 'Alien', releaseDate: '1979-05-25'),
-                        day: DateTime(2026, 1, 12)),
-                    child: const Text('Log fixture'))))));
+    await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp(
+            home: Scaffold(
+                body: Builder(
+                    builder: (context) => TextButton(
+                        onPressed: () async => saved = await editDiaryMemory(
+                            context,
+                            auth: auth,
+                            service: service,
+                            movie: const MovieShort(
+                                id: 348,
+                                name: 'Alien',
+                                releaseDate: '1979-05-25'),
+                            day: DateTime(2026, 1, 12)),
+                        child: const Text('Log fixture')))))));
     await tester.tap(find.text('Log fixture'));
     await tester.pumpAndSettle();
     final note = find.widgetWithText(TextField, 'Diary note (optional)');
@@ -78,6 +86,10 @@ void main() {
     await tester.enterText(note, 'A new diary memory.');
     await tester.tap(find.text('Save watch'));
     await tester.pumpAndSettle();
+    if (find.text('Added to your diary').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+    }
     expect(service.logged?.movieId, 348);
     expect(service.logged?.draftId, isNotEmpty);
     expect(DateTime.parse(service.logged!.watchedAt!).toLocal().day, 12);
@@ -149,6 +161,27 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     c.dispose();
+    auth.dispose();
+  });
+
+  testWidgets('diary guide opens the real film picker before logging',
+      (tester) async {
+    final auth = ProfileAuth(), service = EntryData();
+    final data = ProfileDiaryController(auth: auth, service: DiaryData());
+    await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp(
+            home:
+                ProfileDiaryScreen(controller: data, entryService: service))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Diary guide'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Log a watch'));
+    await tester.pumpAndSettle();
+    expect(find.byType(DiaryFilmSearchSheet), findsOneWidget);
+    expect(service.logged, isNull);
+    await tester.pumpWidget(const SizedBox());
+    data.dispose();
     auth.dispose();
   });
 

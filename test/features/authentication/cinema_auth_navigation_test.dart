@@ -43,7 +43,8 @@ void main() {
       await tester.timedDragFrom(const Offset(5, 250), const Offset(600, 0),
           const Duration(milliseconds: 500));
       await tester.pumpAndSettle();
-      expect(find.text('Explore Flixie'), findsOneWidget);
+      expect(find.byType(GuestWelcomeScreen), findsOneWidget);
+      expect(router.routeInformationProvider.value.uri.path, '/welcome');
       expect(find.text('Welcome back'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       router.dispose();

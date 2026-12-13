@@ -181,7 +181,7 @@ void main() {
         w.properties.label == 'Pip' &&
         w.properties.selected != null));
     await tester.pump();
-    await tester.tap(find.text('Save avatar'));
+    await tester.tap(find.text('Save changes'));
     await tester.pumpAndSettle();
     expect(
         find.byWidgetPredicate(

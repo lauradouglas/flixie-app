@@ -1,4 +1,8 @@
-import 'package:flixie_app/features/referrals/presentation/saved_film_invite_prompt.dart';
+import 'rewatch_reflection_flow.dart';
+import 'watch_log_feedback.dart';
+import 'package:flixie_app/features/watchlist/presentation/watchlist_save_feedback.dart';
+import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import 'dart:async';
 import '../../taste/data/taste_setup_store.dart';
 import '../../watchlist/data/guest_watchlist_store.dart';
@@ -36,8 +40,6 @@ import 'package:flixie_app/features/movies/presentation/widgets/rewatch_log_shee
 import 'package:flixie_app/features/movies/presentation/widgets/write_review_sheet.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/analytics/recommendation_attribution.dart';
-import 'package:flixie_app/features/sharing/models/share_card_data.dart';
-import 'package:flixie_app/features/sharing/presentation/share_card_sheet.dart';
 
 import 'controllers/movie_detail_controller.dart';
 
@@ -197,34 +199,59 @@ class MovieDetailActionFlow {
         }
         if (context.mounted && isCurrent) {
           final savedState = data.inWatchlist;
-          ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
-            type: FlixieToastType.success,
-            content: Text(savedState
-                ? (GuestAccess.bookmarkSetupPath != null
-                    ? '${data.movie?.title ?? 'Title'} is on your watchlist'
-                    : 'Added to watchlist')
-                : 'Removed from watchlist'),
-            action: savedState &&
-                    !user.completedSetup &&
-                    GuestAccess.bookmarkSetupPath != null
-                ? SnackBarAction(
-                    label: 'Set up Flixie',
-                    onPressed: () {
-                      if (context.mounted) context.go('/onboarding');
-                    })
-                : offerUndo
+          if (savedState && user.completedSetup) {
+            await showWatchlistSaveFeedback(context,
+                owner: user.id,
+                movie: currentWatchlist
+                        .lastWhere((item) => item.movieId == movieId)
+                        .movie ??
+                    WatchlistMovieDetails(
+                        id: movieId,
+                        title: data.movie?.title ?? 'Film',
+                        posterPath: data.movie?.posterPath),
+                isCurrent: () => isCurrent,
+                quietAction: offerUndo
                     ? SnackBarAction(
                         label: 'Undo',
                         onPressed: () {
                           if (context.mounted &&
                               isCurrent &&
                               data.currentlyUpdating == null &&
-                              data.inWatchlist == savedState) {
+                              data.inWatchlist) {
                             toggleWatchlist(offerUndo: false);
                           }
                         })
-                    : null,
-          ));
+                    : null);
+          } else {
+            ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
+              type: FlixieToastType.success,
+              content: Text(savedState
+                  ? (GuestAccess.bookmarkSetupPath != null
+                      ? '${data.movie?.title ?? 'Title'} is on your watchlist'
+                      : 'Added to watchlist')
+                  : 'Removed from watchlist'),
+              action: savedState &&
+                      !user.completedSetup &&
+                      GuestAccess.bookmarkSetupPath != null
+                  ? SnackBarAction(
+                      label: 'Set up Flixie',
+                      onPressed: () {
+                        if (context.mounted) context.go('/onboarding');
+                      })
+                  : offerUndo
+                      ? SnackBarAction(
+                          label: 'Undo',
+                          onPressed: () {
+                            if (context.mounted &&
+                                isCurrent &&
+                                data.currentlyUpdating == null &&
+                                data.inWatchlist == savedState) {
+                              toggleWatchlist(offerUndo: false);
+                            }
+                          })
+                      : null,
+            ));
+          }
         }
       }
     } catch (e) {
@@ -251,7 +278,7 @@ class MovieDetailActionFlow {
 
   Future<void> toggleFavorite({bool offerUndo = true}) async {
     if (!await GuestAccess.require(context,
-        title: 'Save your favourites',
+        title: context.l10n.saveYourFavourites,
         path: '/movies/${data.movieId}',
         mediaTitle: data.movie?.title,
         mediaPoster: data.movie?.posterPath,
@@ -287,11 +314,13 @@ class MovieDetailActionFlow {
       final FavoriteMovie? addedFavorite;
       if (data.isFavorite) {
         await data.actions.removeFromFavorites(user.id, movieId);
-        await analytics.movieUnfavourited();
+        await analytics.movieUnfavourited(
+            source: 'movie_detail', recommendation: recommendation);
         addedFavorite = null;
       } else {
         addedFavorite = await data.actions.addToFavorites(user.id, movieId);
-        await analytics.movieFavourited();
+        await analytics.movieFavourited(
+            source: 'movie_detail', recommendation: recommendation);
       }
 
       // Successfully updated on server, toggle UI state and update user list
@@ -323,8 +352,9 @@ class MovieDetailActionFlow {
         final savedState = data.isFavorite;
         ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
           type: FlixieToastType.success,
-          content: Text(
-              savedState ? 'Added to favourites' : 'Removed from favourites'),
+          content: Text(savedState
+              ? context.l10n.addedToFavourites
+              : context.l10n.removedFromFavourites),
           action: savedState
               ? SnackBarAction(
                   label: 'Rank',
@@ -361,7 +391,7 @@ class MovieDetailActionFlow {
           ScaffoldMessenger.of(context).showFlixieToast(
             FlixieToast(
                 type: FlixieToastType.error,
-                content: const Text('Couldn’t update your favourites'),
+                content: Text(context.l10n.couldnTUpdateYourFavourites),
                 action: SnackBarAction(
                     label: 'Retry',
                     onPressed: () {
@@ -455,7 +485,9 @@ class MovieDetailActionFlow {
                         ?.ratingAdded(
                             contentType: 'movie',
                             contentId: movieId,
-                            source: 'movie_detail')
+                            source: 'movie_detail',
+                            recommendationChoice: recommendation,
+                            recommendation: this.recommendation)
                         .catchError((Object _) {});
                     Navigator.pop(sheet);
                   }))),
@@ -464,9 +496,9 @@ class MovieDetailActionFlow {
 
   Future<bool> showLogWatchSheet({MovieWatchEntry? entry}) async {
     if (!await GuestAccess.require(context,
-        title: 'Log your movie entry',
+        title: 'Log your film entry',
         message:
-            'Create an account to log when you watched this film, add a rating and keep your movie diary.',
+            'Create an account to log when you watched this film, add a rating and keep your film diary.',
         path: '/movies/${data.movieId}',
         mediaTitle: data.movie?.title,
         mediaPoster: data.movie?.posterPath,
@@ -488,7 +520,6 @@ class MovieDetailActionFlow {
     String? reviewWatchEntryId = entry?.id;
     double? reviewRating;
     bool? reviewRecommended;
-    String? shareNote;
     final draftId = const Uuid().v4();
     var details = const WatchLogDetails();
     MovieWatchEntry? newlySavedWatch;
@@ -527,7 +558,6 @@ class MovieDetailActionFlow {
           try {
             reviewRating = rating;
             reviewRecommended = recommended;
-            shareNote = notes;
             if (entry == null) {
               if (selectedPlan != null) {
                 await selectedPlan!.save(
@@ -556,6 +586,9 @@ class MovieDetailActionFlow {
                 newlySavedWatch = savedWatch;
                 reviewWatchEntryId = savedWatch.id;
                 invite = savedWatch.externalInvite;
+              }
+              if (context.mounted && isCurrent) {
+                context.read<WatchSoonController?>()?.watchLogged(movieId);
               }
               didSubmit = true;
               // Also mark the movie as watched in the main watched list and
@@ -586,7 +619,7 @@ class MovieDetailActionFlow {
                     title: Text('Remove from Watchlist?',
                         style: TextStyle(color: context.colors.light)),
                     content: Text(
-                        "This movie is in your watchlist. Remove it now that you've watched it?",
+                        "This film is in your watchlist. Remove it now that you've watched it?",
                         style: TextStyle(color: context.colors.medium)),
                     actions: [
                       TextButton(
@@ -645,6 +678,8 @@ class MovieDetailActionFlow {
                 contentType: 'movie',
                 contentId: movieId,
                 source: 'movie_detail',
+                recommended: recommended,
+                recommendation: this.recommendation,
               );
               final recommendation = this.recommendation;
               if (recommendation != null) {
@@ -660,6 +695,14 @@ class MovieDetailActionFlow {
                   recommendation: recommendation,
                 );
               }
+            }
+            if (entry != null && recommended != null) {
+              await analytics.recommendationGiven(
+                  contentType: 'movie',
+                  contentId: movieId,
+                  choice: recommended ? 'recommend' : 'avoid',
+                  source: 'movie_detail',
+                  recommendation: recommendation);
             }
             if (!context.mounted || !isCurrent) return;
             await data.loadWatchHistory(userId, movieId);
@@ -681,13 +724,14 @@ class MovieDetailActionFlow {
                 data.movie = updatedMovie;
                 if (rating != null) data.userRating = rating.round();
               });
-              ScaffoldMessenger.of(context).showFlixieToast(
-                FlixieToast(
-                  type: FlixieToastType.success,
-                  content: Text(
-                      entry == null ? 'Watch logged' : 'Watch entry updated'),
-                ),
-              );
+              if (entry != null) {
+                ScaffoldMessenger.of(context).showFlixieToast(
+                  FlixieToast(
+                    type: FlixieToastType.success,
+                    content: const Text('Watch entry updated'),
+                  ),
+                );
+              }
             }
           } catch (e) {
             if (didSubmit) {
@@ -719,6 +763,21 @@ class MovieDetailActionFlow {
         initialReview: entry,
       );
     }
+    newlySavedWatch ??= entry == null
+        ? data.movieWatchHistory
+            .where((watch) => watch.id == reviewWatchEntryId)
+            .firstOrNull
+        : null;
+    if (entry == null &&
+        didSubmit &&
+        newlySavedWatch != null &&
+        isCurrent &&
+        context.mounted) {
+      await offerRewatchReflection(context,
+          userId: userId,
+          saved: newlySavedWatch!,
+          movieTitle: data.movie?.title);
+    }
     if (context.mounted &&
         isCurrent &&
         didSubmit &&
@@ -736,52 +795,21 @@ class MovieDetailActionFlow {
         );
       }
     }
-    var offeredInvite = false;
-    if (didSubmit &&
-        entry == null &&
-        selectedPlan == null &&
-        !writeReview &&
-        details.companion == null &&
-        details.companions.isEmpty &&
-        details.externalCompanionName == null &&
+    if (entry == null &&
+        didSubmit &&
         newlySavedWatch != null &&
         context.mounted &&
         isCurrent) {
-      offeredInvite = await maybeOfferSavedFilmInvite(context,
+      await showWatchLogFeedback(context,
           entry: newlySavedWatch!,
-          title: data.movie?.title ?? 'this film',
-          isCurrent: () => context.mounted && isCurrent);
-      if (context.mounted && isCurrent && offeredInvite) {
-        authProvider.markActivityChanged();
-        try {
-          await data.loadWatchHistory(userId, movieId);
-        } catch (error) {
-          logger.w('Companion saved; watch history refresh will retry: $error');
-        }
-      }
-    }
-    if (!offeredInvite &&
-        context.mounted &&
-        didSubmit &&
-        reviewRating != null &&
-        isCurrent) {
-      final user = authProvider.dbUser;
-      final movie = data.movie;
-      if (user != null && movie != null) {
-        promptShareCard(
-          context,
-          ShareCardData.rating(
-            mediaType: ShareCardMediaType.movie,
-            mediaId: movieId,
-            title: movie.title,
-            posterPath: movie.posterPath,
-            user: user,
-            rating: reviewRating!.round(),
-            recommended: reviewRecommended,
-            note: shareNote,
-          ),
-        );
-      }
+          title: data.movie?.title,
+          posterPath: data.movie?.posterPath,
+          isCurrent: () => isCurrent,
+          allowGuidance: !writeReview &&
+              invite?.available != true &&
+              data.movieWatchHistory.length < 2);
+      // A committed new watch ends with its confirmation. Explicit follow-ups ran above.
+      return true;
     }
     return didSubmit;
   }
@@ -863,6 +891,7 @@ class MovieDetailActionFlow {
       builder: (ctx) => WriteReviewSheet(
         movieId: movieId,
         mediaTitle: data.movie?.title,
+        mediaPoster: data.movie?.posterPath,
         initialWatchedAt: data.movieWatchHistory
             .where((entry) => entry.id == watchEntryId)
             .firstOrNull

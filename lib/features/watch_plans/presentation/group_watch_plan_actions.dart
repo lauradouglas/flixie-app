@@ -1,3 +1,7 @@
+import 'package:flixie_app/features/movies/presentation/watch_log_feedback.dart';
+import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
+import 'package:flixie_app/models/movie_watch_entry.dart';
+import 'package:flixie_app/features/movies/presentation/rewatch_reflection_flow.dart';
 import 'package:flixie_app/features/movies/models/watch_log_details.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
@@ -92,7 +96,7 @@ class GroupWatchPlanActions {
     Set<String> choices,
   ) async {
     if (choices.isEmpty) {
-      _showError('Choose at least one movie you would watch.');
+      _showError('Choose at least one film you would watch.');
       return;
     }
     await _run(() async {
@@ -102,7 +106,7 @@ class GroupWatchPlanActions {
         choices.toList(),
       );
       if (active) controller.clearDraft(request.id);
-    }, success: 'Your movie picks are saved.');
+    }, success: 'Your film picks are saved.');
   }
 
   Future<void> reopenChoices(GroupWatchRequest request) async {
@@ -120,7 +124,7 @@ class GroupWatchPlanActions {
     final movie = await _sheet<MovieShort>(
       backgroundColor: context.colors.surface,
       builder: (_) => MovieSearchSheet(
-        title: 'Add a movie option',
+        title: 'Add a film option',
         searchMovies: (query) async {
           final result = await SearchService.search(query, type: 'movie');
           final existing =
@@ -158,7 +162,7 @@ class GroupWatchPlanActions {
   Future<void> chooseMovie(GroupWatchRequest request, String id) async {
     await _run(() async {
       await GroupService.selectWatchPlanMovie(_requestId(request), _userId, id);
-    }, success: 'The final movie is set.');
+    }, success: 'The final film is set.');
   }
 
   Future<void> propose(GroupWatchRequest request, {String? initialIso}) async {
@@ -275,6 +279,7 @@ class GroupWatchPlanActions {
 
   Future<void> logWatch(GroupWatchRequest request) async {
     if (!active) return;
+    MovieWatchEntry? reflectionWatch;
     var details = const WatchLogDetails();
     await showMovieWatchLogSheet<void>(
       context: context,
@@ -295,7 +300,7 @@ class GroupWatchPlanActions {
             }) async {
               _ensureActive();
               final saved = await controller.run(() async {
-                await GroupService.logGroupWatchPlan(
+                final completed = await GroupService.logGroupWatchPlan(
                   request,
                   _userId,
                   watchedAt: watchedAt,
@@ -304,6 +309,23 @@ class GroupWatchPlanActions {
                   recommended: recommended,
                   reviewText: notes,
                 );
+                final own = completed.memberStatuses
+                    .where((member) => member.memberId == _userId)
+                    .firstOrNull;
+                if (request.mediaType == 'movie' &&
+                    request.mediaId != null &&
+                    own?.watchEntryId != null) {
+                  reflectionWatch = MovieWatchEntry(
+                      id: own!.watchEntryId!,
+                      userId: _userId,
+                      movieId: request.mediaId!,
+                      watchedAt: own.watchedAt,
+                      rating: own.rating?.toDouble(),
+                      notes: notes,
+                      recommended: recommended,
+                      watchedAtCinema: details.watchedAtCinema,
+                      removed: false);
+                }
               });
               if (!saved) {
                 throw StateError('This Watch Plan session has changed.');
@@ -311,6 +333,25 @@ class GroupWatchPlanActions {
             },
           )),
     );
+    if (context.mounted &&
+        active &&
+        reflectionWatch != null &&
+        request.hasCurrentUserCompleted != true) {
+      context
+          .read<WatchSoonController?>()
+          ?.watchLogged(reflectionWatch!.movieId);
+      final reflectionShown = await offerRewatchReflection(context,
+          userId: _userId,
+          saved: reflectionWatch!,
+          movieTitle: request.movieTitle);
+      if (context.mounted && active) {
+        await showWatchLogFeedback(context,
+            entry: reflectionWatch!,
+            title: request.movieTitle,
+            isCurrent: () => active,
+            allowGuidance: !reflectionShown);
+      }
+    }
   }
 
   Future<void> missed(GroupWatchRequest request) async {

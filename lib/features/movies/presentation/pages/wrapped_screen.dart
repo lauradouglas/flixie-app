@@ -146,7 +146,7 @@ class _WrappedViewState extends State<_WrappedView> {
                       children: [
                         Expanded(
                           child: WrappedHeadlineCard(
-                            title: 'Movies',
+                            title: 'Films',
                             value: '${wrapped.totalMoviesWatched}',
                             icon: Icons.movie_outlined,
                           ),

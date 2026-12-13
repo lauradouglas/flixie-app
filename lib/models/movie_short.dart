@@ -1,3 +1,5 @@
+import 'package:flixie_app/features/recommendations/models/friend_endorsement.dart';
+
 class MovieShort {
   bool get isShow => const {'SHOW', 'TV'}.contains(mediaType?.toUpperCase());
 
@@ -19,6 +21,8 @@ class MovieShort {
   final List<String> recommendationReasons;
   final List<String> recommendationSourceTypes;
   final bool previouslyWatched;
+  final List<FriendEndorsement> friendEndorsements;
+  final double socialBoost;
 
   const MovieShort({
     required this.id,
@@ -36,6 +40,8 @@ class MovieShort {
     this.recommendationReasons = const [],
     this.recommendationSourceTypes = const [],
     this.previouslyWatched = false,
+    this.friendEndorsements = const [],
+    this.socialBoost = 0,
   });
 
   factory MovieShort.fromJson(Map<String, dynamic> json) {
@@ -71,6 +77,8 @@ class MovieShort {
           (json['sourceTypes'] as List<dynamic>? ?? const [])
               .whereType<String>()
               .toList(growable: false),
+      friendEndorsements: FriendEndorsement.parse(json['friendEndorsements']),
+      socialBoost: (json['socialBoost'] as num?)?.toDouble() ?? 0,
       previouslyWatched: json['previouslyWatched'] == true,
     );
   }
@@ -92,6 +100,8 @@ class MovieShort {
       'reasons': recommendationReasons,
       'sourceTypes': recommendationSourceTypes,
       'previouslyWatched': previouslyWatched,
+      'friendEndorsements': friendEndorsements.map((e) => e.toJson()).toList(),
+      'socialBoost': socialBoost,
     };
   }
 }

@@ -46,8 +46,8 @@ class WatchRequestsList extends StatelessWidget {
         onRefresh: controller.load,
         color: FlixieColors.primary,
         child: ListView.separated(
-          padding: EdgeInsets.fromLTRB(
-              isFocused ? 0 : 16, isFocused ? 0 : 16, isFocused ? 0 : 16, 24),
+          padding: EdgeInsets.fromLTRB(isFocused ? 0 : 16, isFocused ? 0 : 16,
+              isFocused ? 0 : 16, 24 + MediaQuery.paddingOf(context).bottom),
           itemCount: filtered.length,
           separatorBuilder: (_, __) => const SizedBox(height: 10),
           itemBuilder: (_, index) =>
@@ -94,7 +94,8 @@ class WatchRequestsList extends StatelessWidget {
           color: FlixieColors.primary,
           child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+              padding: EdgeInsets.fromLTRB(
+                  16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
               children: [
                 LayoutBuilder(builder: (context, constraints) {
                   if (constraints.maxWidth < 700 ||
@@ -159,7 +160,8 @@ class WatchRequestsList extends StatelessWidget {
       color: FlixieColors.primary,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        padding: EdgeInsets.fromLTRB(
+            16, 8, 16, 16 + MediaQuery.paddingOf(context).bottom),
         children: children,
       ),
     );

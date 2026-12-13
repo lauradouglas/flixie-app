@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'profile_favourite_people.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/favourite_poster_rail.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/favourite_ranking_sheet.dart';
@@ -48,23 +49,25 @@ class ProfileFavouritesLibrary extends StatelessWidget {
       children: [
         if (movieItems.isNotEmpty)
           FavouritePosterRail(
-            title: 'Favourite films',
+            title: context.l10n.favouriteFilms,
             items: movieItems,
             limit: maxFavouriteMovies,
             onRank: () => showFavouriteRankingSheet(context, shows: false),
           ),
         if (movieItems.isEmpty)
-          _empty(context, 'Favourite films', 'Add favourite films'),
+          _empty(context, context.l10n.favouriteFilms,
+              context.l10n.addFavouriteFilms),
         const SizedBox(height: 18),
         if (showItems.isNotEmpty)
           FavouritePosterRail(
-            title: 'Favourite shows',
+            title: context.l10n.favouriteShows,
             items: showItems,
             limit: maxFavouriteShows,
             onRank: () => showFavouriteRankingSheet(context, shows: true),
           ),
         if (showItems.isEmpty)
-          _empty(context, 'Favourite shows', 'Add favourite shows'),
+          _empty(context, context.l10n.favouriteShows,
+              context.l10n.addFavouriteShows),
         const SizedBox(height: 18),
         ProfileFavouritePeople(
             people: people,

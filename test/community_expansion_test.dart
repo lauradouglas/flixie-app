@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/pip_reaction.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/activity_tile.dart';
 import 'package:flixie_app/features/social/data/community_service.dart';
@@ -206,8 +207,14 @@ void main() {
                     age: '1h',
                     reactions: const ActivityReactionSummary(
                         counts: {'❤️': 2, '🔥': 1}))))));
-    expect(find.text('❤️'), findsOneWidget);
-    expect(find.text('🔥'), findsOneWidget);
+    expect(
+        find.byWidgetPredicate(
+            (widget) => widget is PipReaction && widget.value == '❤️'),
+        findsOneWidget);
+    expect(
+        find.byWidgetPredicate(
+            (widget) => widget is PipReaction && widget.value == '🔥'),
+        findsOneWidget);
     expect(find.text('2'), findsOneWidget);
   });
   testWidgets('public replies preserve failed drafts and spoiler protection',
@@ -226,7 +233,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
         'A spoiler reply');
-    expect(find.text('Couldn’t post your reply. Your draft is still here. Please try again.'), findsOneWidget);
+    expect(
+        find.text(
+            'Couldn’t post your reply. Your draft is still here. Please try again.'),
+        findsOneWidget);
     expect(find.textContaining('turned off'), findsNothing);
     service.failReply = false;
     await tester.tap(find.text('Post reply'));

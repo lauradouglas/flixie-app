@@ -1,15 +1,13 @@
 import '../../domain/home_community_selection.dart';
 import 'home_tablet_layout.dart';
-import 'home_community_preview.dart';
+import 'home_activity_story.dart';
+import '../models/home_activity_presentation.dart';
 import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flutter/material.dart';
+import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/core/safety/safety_service.dart';
-import 'package:flixie_app/core/safety/safety_actions.dart';
-import 'package:flixie_app/core/analytics/detail_source.dart';
-import 'package:flixie_app/features/profile/presentation/widgets/activity_tile.dart';
 import 'package:flixie_app/features/social/data/community_service.dart';
-import 'package:flixie_app/features/social/presentation/widgets/community_bookmark_button.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
 import 'section_header.dart';
 
@@ -96,13 +94,21 @@ class HomeCommunitySectionState extends State<HomeCommunitySection> {
   @override
   Widget build(BuildContext context) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+            padding: EdgeInsets.symmetric(
+                horizontal: HomeTabletLayout.active(context) ? 12 : 20),
+            child: Divider(
+                key: const ValueKey('home-community-section-divider'),
+                height: 24,
+                thickness: 1,
+                color: context.colors.tabBarBorder)),
         HomeSectionHeader(
             title: 'Around Flixie',
             onSeeAll: () => _open('/friends-activity?tab=community')),
         Padding(
             padding: HomeTabletLayout.active(context)
                 ? const EdgeInsets.fromLTRB(12, 0, 12, 8)
-                : const EdgeInsets.fromLTRB(20, 0, 20, 24),
+                : const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (_loading)
@@ -120,64 +126,53 @@ class HomeCommunitySectionState extends State<HomeCommunitySection> {
                     onPressed: () => _open('/friends-activity?tab=community'),
                     child: const Text('Explore Around Flixie'))
               ] else if (HomeTabletLayout.portrait(context))
-                LayoutBuilder(
-                    builder: (context, box) => Wrap(spacing: 16, children: [
-                          for (final item in _items)
-                            SizedBox(
-                                width: (box.maxWidth - 16) / 2,
-                                child: HomeCommunityPreview(
-                                    item: item,
-                                    onOpen: () =>
-                                        _open(widget.service.postPath(item)),
-                                    onProfile: () => _open(
-                                        '/community/profiles/${item.userId}'))),
-                        ]))
+                Column(children: [
+                  for (var i = 0; i < _items.length; i += 2) ...[
+                    if (i > 0)
+                      Divider(height: 16, color: context.colors.tabBarBorder),
+                    if (i + 1 < _items.length)
+                      Table(
+                          key: ValueKey('home-community-pair-$i'),
+                          defaultVerticalAlignment:
+                              TableCellVerticalAlignment.intrinsicHeight,
+                          border: TableBorder(
+                              verticalInside: BorderSide(
+                                  color: context.colors.tabBarBorder)),
+                          children: [
+                            TableRow(children: [
+                              Padding(
+                                  padding:
+                                      const EdgeInsetsDirectional.only(end: 12),
+                                  child: _story(_items[i])),
+                              Padding(
+                                  padding: const EdgeInsetsDirectional.only(
+                                      start: 12),
+                                  child: _story(_items[i + 1])),
+                            ])
+                          ])
+                    else
+                      _story(_items[i]),
+                  ]
+                ])
               else
-                for (final item in _items)
-                  if (HomeTabletLayout.active(context))
-                    HomeCommunityPreview(
-                        item: item,
-                        onOpen: () => _open(widget.service.postPath(item)),
-                        onProfile: () =>
-                            _open('/community/profiles/${item.userId}'))
-                  else
-                    ActivityTile(
-                        key: ValueKey(
-                            'home-community:${item.type.value}:${item.id}'),
-                        item: item,
-                        community: true,
-                        feedStyle: true,
-                        openPostOnContent: true,
-                        detailSource: DetailSource.communityActivity,
-                        onCommunityProfile: () =>
-                            _open('/community/profiles/${item.userId}'),
-                        onDiscussion: () =>
-                            _open(widget.service.postPath(item)),
-                        saveAction: CommunityBookmarkButton(
-                            item: item,
-                            service: widget.service,
-                            iconOnly: true),
-                        onOptions: item.userId == widget.userId
-                            ? null
-                            : () => SafetyActions.contentMenu(context,
-                                targetType: item.type ==
-                                        ActivityListType.movieReview
-                                    ? 'MOVIE_REVIEW'
-                                    : item.type == ActivityListType.showReview
-                                        ? 'SHOW_REVIEW'
-                                        : item.type ==
-                                                ActivityListType.movieRating
-                                            ? 'MOVIE_RATING'
-                                            : item.type ==
-                                                    ActivityListType.showRating
-                                                ? 'SHOW_RATING'
-                                                : 'MOVIE_LIST',
-                                targetId: item.id,
-                                reportedUserId: item.userId,
-                                username: item.username,
-                                contentPreview: item.reviewData?.body ??
-                                    item.listName ??
-                                    '')),
+                for (final item in _items) ...[
+                  if (!identical(item, _items.first))
+                    Divider(
+                        height: 16,
+                        thickness: .5,
+                        color:
+                            context.colors.tabBarBorder.withValues(alpha: .55)),
+                  _story(item),
+                ],
             ])),
       ]);
+
+  Widget _story(ActivityListItem item) => HomeActivityStory(
+      item: item,
+      community: true,
+      bottomSpacing: 0,
+      onComments: () => _open(widget.service.postPath(item)),
+      onOpen: () => _open(HomeActivityPresentation(item).listPath ??
+          widget.service.postPath(item)),
+      onProfile: () => _open('/community/profiles/${item.userId}'));
 }

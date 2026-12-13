@@ -10,6 +10,7 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/utils/favourite_limits.dart';
 import 'package:flixie_app/core/widgets/flixie_page.dart';
+import 'package:flixie_app/core/widgets/library_readiness_gate.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_header.dart';
 
 import '../controllers/profile_controller.dart';
@@ -93,17 +94,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     return FlixiePageScaffold(
       adaptiveContent: true,
-      appBar: FlixieTitleAppBar(
-        title: const Text('Profile'),
-        actions: [
-          IconButton(
-            tooltip: 'Settings',
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => context.push('/settings'),
-          ),
-          const ProfileNotificationButton(),
-        ],
-      ),
       body: FlixieRefresh(
         color: FlixieColors.primary,
         onRefresh: () async {
@@ -115,6 +105,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
           slivers: [
             SliverToBoxAdapter(
                 child: ProfileHeader(
+              topInset: MediaQuery.paddingOf(context).top,
+              headerActions: [
+                IconButton(
+                  tooltip: 'Settings',
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => context.push('/settings'),
+                ),
+                const ProfileNotificationButton(),
+              ],
               displayName: displayName,
               userId: userId,
               username: username,
@@ -126,6 +125,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onPreview: () => context.push('/friends/$userId?preview=true'),
               onPeople: () => context.push('/profile/people'),
             )),
+            SliverToBoxAdapter(
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                            onPressed: () => context.push('/explore-flixie'),
+                            icon: const Icon(Icons.explore_outlined),
+                            label: const Text('Explore Flixie'))))),
             SliverPersistentHeader(
                 pinned: true,
                 delegate: ProfileTabsDelegate(
@@ -145,45 +153,58 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     : _data.selectedTab == ProfileTab.activity
                         ? _activityTab()
                         : SliverToBoxAdapter(
-                            child: _data.selectedTab == ProfileTab.stats
-                                ? ProfileStatsTab(
-                                    wrapped: _data.wrapped,
-                                    milestones: _data.milestones,
-                                    milestonesLoading: _data.milestonesLoading,
-                                    milestonesFailed: _data.milestonesFailed,
-                                    onRetryMilestones: () => _data
-                                        .loadMilestones(forceRefresh: true),
-                                    failed: _data.statsFailed,
-                                    onRetry: _data.loadStats,
-                                    ratings: _data.ratings,
-                                    reviewCount: _data.reviewCount,
-                                    directorPeople: _data.directorPeople,
-                                    user: dbUser)
-                                : ProfileLibraryTab(
-                                    userId: userId,
-                                    featuredPeople: dbUser.featuredPeople,
-                                    onChoosePerson: _people.choose,
-                                    savingPeople: _people.saving,
-                                    diaryPreview: ProfileDiaryPreview(
-                                        controller: _diary,
-                                        onOpen: () =>
-                                            _data.selectTab(ProfileTab.diary)),
-                                    libraryTotals:
-                                        ProfileLibraryTotals(user: dbUser),
-                                    favoriteMovies: favoriteMovies,
-                                    favoritePeople: favoritePeople,
-                                    favoriteShows: favoriteShows,
-                                    activity: _data.recentActivity,
-                                    continueWatching: _data.continueWatching,
-                                    watchProviders: _data.watchProviders,
-                                    loadingExtras: _data.profileExtrasLoading,
-                                    failedExtras: _data.profileExtrasFailed,
-                                    loadingActivity:
-                                        _data.recentActivityLoading,
-                                    onRemoveShow: _flow.removeContinueWatching,
-                                    onManageProviders: _flow.openWatchProviders,
-                                    onRatings: _flow.openRatings,
-                                    onRetryExtras: _data.loadProfileExtras))),
+                            child: LibraryReadinessGate(
+                                requiredForRoute: true,
+                                embedded: true,
+                                onHome: () => context.go('/'),
+                                child: _data.selectedTab == ProfileTab.stats
+                                    ? ProfileStatsTab(
+                                        wrapped: _data.wrapped,
+                                        milestones: _data.milestones,
+                                        milestonesLoading:
+                                            _data.milestonesLoading,
+                                        milestonesFailed:
+                                            _data.milestonesFailed,
+                                        onRetryMilestones: () => _data
+                                            .loadMilestones(forceRefresh: true),
+                                        failed: _data.statsFailed,
+                                        onRetry: _data.loadStats,
+                                        ratings: _data.ratings,
+                                        reviewCount: _data.reviewCount,
+                                        directorPeople: _data.directorPeople,
+                                        user: dbUser)
+                                    : ProfileLibraryTab(
+                                        userId: userId,
+                                        featuredPeople: dbUser.featuredPeople,
+                                        onChoosePerson: _people.choose,
+                                        savingPeople: _people.saving,
+                                        diaryPreview: ProfileDiaryPreview(
+                                            controller: _diary,
+                                            onOpen: () => _data
+                                                .selectTab(ProfileTab.diary)),
+                                        libraryTotals:
+                                            ProfileLibraryTotals(user: dbUser),
+                                        favoriteMovies: favoriteMovies,
+                                        favoritePeople: favoritePeople,
+                                        favoriteShows: favoriteShows,
+                                        activity: _data.recentActivity,
+                                        continueWatching:
+                                            _data.continueWatching,
+                                        watchProviders: _data.watchProviders,
+                                        loadingExtras:
+                                            _data.profileExtrasLoading,
+                                        failedExtras: _data.profileExtrasFailed,
+                                        loadingActivity:
+                                            _data.recentActivityLoading,
+                                        onRemoveShow:
+                                            _flow.removeContinueWatching,
+                                        onManageProviders:
+                                            _flow.openWatchProviders,
+                                        onRatings: _flow.openRatings,
+                                        onRetryExtras:
+                                            _data.loadProfileExtras)))),
+            SliverToBoxAdapter(
+                child: SizedBox(height: MediaQuery.paddingOf(context).bottom)),
           ],
         ),
       ),

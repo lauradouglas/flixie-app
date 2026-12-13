@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'featured_person_sheet.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
@@ -86,24 +87,25 @@ class ProfileFavouritePeople extends StatelessWidget {
     if (onChoose == null) {
       if (items.isNotEmpty) {
         return FavouritePosterRail(
-            title: 'Favourite people',
+            title: context.l10n.favouritePeople,
             items: items.map(display).toList(),
             circular: true);
       }
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const FlixieSectionHeader(title: 'Favourite people'),
+        FlixieSectionHeader(title: context.l10n.favouritePeople),
         TextButton.icon(
             onPressed: () => context.push('/search'),
             icon: const Icon(Icons.add),
-            label: const Text('Add favourite people'))
+            label: Text(context.l10n.addFavouritePeople))
       ]);
     }
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        const Expanded(child: FlixieSectionHeader(title: 'Favourite people')),
+        Expanded(
+            child: FlixieSectionHeader(title: context.l10n.favouritePeople)),
         TextButton(
             onPressed: () => FavouritePosterRail(
-                    title: 'Favourite people',
+                    title: context.l10n.favouritePeople,
                     items: items.map(display).toList(),
                     circular: true)
                 .showAll(context),
@@ -139,7 +141,8 @@ class ProfileFavouritePeople extends StatelessWidget {
                                   right: 0,
                                   bottom: 0,
                                   child: IconButton.filled(
-                                      tooltip: 'Edit favourite $role',
+                                      tooltip: context.l10n
+                                          .editFavourite((role).toString()),
                                       onPressed: saving
                                           ? null
                                           : () => choose(context, role),

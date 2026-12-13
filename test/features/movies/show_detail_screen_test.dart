@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,19 +19,31 @@ import 'movie_detail_action_flow_test.dart' show ActionAnalytics;
 class TvDetailFixture {
   final auth = ShowAuth();
   int seasonCount = 1;
+  Completer<http.Response>? progressGate;
+  bool failProgress = false;
   final watched = <int, bool>{1: false, 2: false, 3: false};
   final writes = <http.Request>[];
+  Iterable<http.Request> get progressWrites =>
+      writes.where((request) => request.url.path.endsWith('/progress'));
+  final reads = <http.Request>[];
   late final http.Client client = MockClient((request) async {
     if (request.method != 'GET') {
       writes.add(request);
       final match =
           RegExp(r'/episodes/(\d+)/progress').firstMatch(request.url.path);
       if (match != null) {
+        final response = progressGate == null
+            ? http.Response('{}', failProgress ? 503 : 200)
+            : await progressGate!.future;
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          return response;
+        }
         watched[int.parse(match[1]!)] =
             jsonDecode(request.body)['watched'] as bool;
       }
       return http.Response('{}', 200);
     }
+    reads.add(request);
     if (request.url.path == '/shows/id/101') {
       return http.Response(
           jsonEncode({
@@ -71,9 +84,10 @@ class TvDetailFixture {
     if (request.url.path.contains('friend')) return http.Response('{}', 200);
     return http.Response('[]', 200);
   });
-  void install() {
-    SharedPreferences.setMockInitialValues(
-        {EpisodeSpoilerPreference.storageKey: true});
+  void install({bool hideSpoilers = true}) {
+    SharedPreferences.setMockInitialValues({
+      if (hideSpoilers) EpisodeSpoilerPreference.storageKey: true,
+    });
     auth.account = auth.account!.copyWith(
         favoriteShows: List.generate(
             10,
@@ -189,12 +203,7 @@ void main() {
     await tester.pumpWidget(tvDetailApp(fixture));
     await tester.pumpAndSettle();
     expect(find.text('Watchlist'), findsOneWidget);
-    final watchlistRow = find
-        .ancestor(of: find.text('Watchlist'), matching: find.byType(Row))
-        .first;
-    expect(find.descendant(of: watchlistRow, matching: find.text('Share')),
-        findsOneWidget);
-    expect(find.text('Share'), findsOneWidget);
+    expect(find.byTooltip('Share show'), findsOneWidget);
     expect(find.text('Rate'), findsOneWidget);
     for (final label in ['Favourite', 'List']) {
       expect(find.text(label), findsNothing);

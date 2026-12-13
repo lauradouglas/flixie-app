@@ -38,7 +38,7 @@ class WatchPlanMovieOptions extends StatelessWidget {
                                           _fallback(context))
                                   : _fallback(context))),
                       const SizedBox(height: 8),
-                      Text(candidate.title ?? 'Movie option',
+                      Text(candidate.title ?? 'Film option',
                           style: TextStyle(
                               color: context.colors.textPrimary,
                               fontSize: 14,

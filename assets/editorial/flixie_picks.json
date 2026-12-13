@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "posts": [
+    {
+      "slug": "films-that-hit-differently-the-second-time",
+      "title": "Films that hit differently the second time",
+      "deck": "Eight films worth coming back to, and a few things to keep an eye on when you do.",
+      "byline": "Flixie",
+      "readMinutes": 4,
+      "spoilerFree": true,
+      "coverFilmIds": [
+        "arrival",
+        "shutter-island",
+        "get-out",
+        "aftersun"
+      ],
+      "intro": [
+        "You know that feeling when a film ends and you immediately want to see the beginning again? Suddenly a throwaway line seems suspicious, or a tiny gesture feels much sadder than it did an hour ago.",
+        "A second watch gives you room to look around. You can follow someone in the background, listen more closely to a conversation, or let a familiar scene catch you off guard. These eight films all reward that return visit. We’ve kept the reasons spoiler-free, so you can use this list for a first watch too."
+      ],
+      "films": [
+        {
+          "id": "arrival",
+          "title": "Arrival",
+          "year": 2016,
+          "poster": "arrival.jpg",
+          "paragraphs": [
+            "The enormous spacecraft are quite good at taking up your attention the first time round. On a rewatch, give some of it back to Louise. Amy Adams makes a pause or a look feel worth sitting with, even when the world outside is panicking. Once you know where the story goes, its opening has a different weight. It’s a lovely film to return to slowly, with your phone well out of reach."
+          ],
+          "cue": "Let the opening play out. Then keep an eye on Louise.",
+          "source": "https://www.paramount.com/movies/arrival",
+          "movieId": 329865
+        },
+        {
+          "id": "shutter-island",
+          "title": "Shutter Island",
+          "year": 2010,
+          "poster": "shutter-island.jpg",
+          "paragraphs": [
+            "Teddy Daniels arrives on the island with plenty of questions, and it’s easy to spend the whole film chasing answers alongside him. Go back and pay attention to the people answering. A hesitation, a glance between colleagues or an oddly careful response can draw your attention somewhere new. Scorsese gives you plenty to watch around the edges of the investigation. There’s still a thoroughly unpleasant island to spend an evening on, too."
+          ],
+          "cue": "Watch the faces around Teddy while he’s doing the talking.",
+          "source": "https://www.paramount.com/movies/shutter-island",
+          "movieId": 11324
+        },
+        {
+          "id": "get-out",
+          "title": "Get Out",
+          "year": 2017,
+          "poster": "get-out.jpg",
+          "paragraphs": [
+            "Meeting your partner’s family can be awkward. Chris has a particularly convincing case for never doing it again. Jordan Peele packs the visit with uncomfortable small talk, and knowing what’s coming makes those conversations worth hearing closely. Notice how people speak to Chris, what they assume about him and when he chooses to be polite. The jokes deserve another listen as well; the film’s tension leaves surprisingly little breathing room for them."
+          ],
+          "cue": "Listen to the small talk, especially the supposedly friendly bits.",
+          "source": "https://www.universalpicturesathome.com/movies/get-out",
+          "movieId": 419430
+        },
+        {
+          "id": "memento",
+          "title": "Memento",
+          "year": 2000,
+          "poster": "memento.jpg",
+          "paragraphs": [
+            "Keeping up with Leonard’s notes, photographs and conversations is a fairly demanding first viewing. Coming back gives you a little more room to question them. Watch who offers him information and how quickly he decides what to believe. The film’s structure still makes you work, even when you remember the destination. A second watch is a good excuse to compare your own certainty with Leonard’s, which can be an uncomfortable exercise."
+          ],
+          "cue": "Follow who Leonard trusts, and what he accepts as proof.",
+          "source": "https://www.bfi.org.uk/film/6e9da010-7145-59ea-98f9-3c6fcb142b1f/memento",
+          "movieId": 77
+        },
+        {
+          "id": "eternal-sunshine",
+          "title": "Eternal Sunshine of the Spotless Mind",
+          "year": 2004,
+          "poster": "eternal-sunshine.jpg",
+          "paragraphs": [
+            "There’s a lot to take in as Joel’s memories start slipping away. Give the small, ordinary moments with Clementine some attention when you return: the teasing, the irritation, the ease of being beside someone you know. Those scenes give the film so much of its ache. Your feelings about the relationship might shift between viewings, too. It’s a good one to revisit after a few years and see which moments stay with you this time."
+          ],
+          "cue": "Notice the everyday moments Joel wants to hold on to.",
+          "source": "https://www.focusfeatures.com/eternal_sunshine_of_the_spotless_mind",
+          "movieId": 38
+        },
+        {
+          "id": "perfect-blue",
+          "title": "Perfect Blue",
+          "year": 1997,
+          "poster": "perfect-blue.jpg",
+          "paragraphs": [
+            "Satoshi Kon can move you into another scene before you’ve quite got your bearings in the last one. On a return visit, watch the cuts themselves. A repeated movement or a familiar image can make the next moment feel briefly safe, right up until it doesn’t. There’s plenty to untangle around Mima’s changing public image, but the editing alone is a reason to go back. This is an intense watch, so pick your evening accordingly."
+          ],
+          "cue": "Watch exactly where one scene becomes the next.",
+          "source": "https://gkids.com/films/perfect-blue/",
+          "yearSource": "https://jfdb.jp/en/title/7568",
+          "yearNote": "Perfect Blue uses its 1997 production year; the Japanese theatrical release was in 1998.",
+          "movieId": 10494
+        },
+        {
+          "id": "handmaiden",
+          "title": "The Handmaiden",
+          "year": 2016,
+          "poster": "handmaiden.jpg",
+          "paragraphs": [
+            "Park Chan-wook gives you a very good reason to reconsider a scene you thought you understood. Once you’ve seen the whole film, try following a different person through the early encounters. The timing of a look, a choice of words or a small act of care can pull your attention in another direction. The house rewards looking around, too. Give yourself time to notice its rooms and the distance between the people inside them."
+          ],
+          "cue": "Choose a different character to follow through familiar scenes.",
+          "source": "https://www.festival-cannes.com/en/f/mademoiselle/",
+          "movieId": 290098
+        },
+        {
+          "id": "aftersun",
+          "title": "Aftersun",
+          "year": 2022,
+          "poster": "aftersun.jpg",
+          "paragraphs": [
+            "The pool, the camcorder, a slightly awkward holiday conversation: Aftersun gives you ordinary moments that can linger for days. Returning to them lets you spend more time watching Calum when Sophie’s attention is elsewhere. Paul Mescal leaves so much in a change of expression or a stretch of silence. Knowing the film’s shape can make the happy moments feel especially tender. You may want a quiet evening for this one, and a little time afterwards."
+          ],
+          "cue": "Watch Calum in the moments Sophie might miss.",
+          "source": "https://a24films.com/films/aftersun",
+          "movieId": 965150
+        }
+      ],
+      "closingTitle": "Which film changed for you on a rewatch?",
+      "closing": "Pick one you haven’t seen for a while. Give it your evening, then see whether you’d give it the same rating. There’s a decent chance you’ll have something new to say about it.",
+      "titleAccent": "the second time"
+    }
+  ]
+}

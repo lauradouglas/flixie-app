@@ -8,6 +8,7 @@ import 'package:flixie_app/models/show_list.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import '../../data/show_detail_service.dart';
+import '../../models/title_video.dart';
 
 enum ShowDetailAction { watchlist, favorite }
 
@@ -29,6 +30,7 @@ class ShowDetailController extends ChangeNotifier {
   final _retries = <String, Future<void> Function()>{};
   final _sectionVersions = <String, int>{};
   TvShow? show;
+  List<TitleVideo> extras = const [];
   List<WatchProvider> watchProviders = [];
   List<TvShowCredit> cast = [];
   List<TvShowCredit> crew = [];
@@ -74,6 +76,7 @@ class ShowDetailController extends ChangeNotifier {
     _generation++;
     _listsGeneration++;
     show = null;
+    extras = const [];
     isLoading = true;
     error = null;
     cast = [];
@@ -123,6 +126,7 @@ class ShowDetailController extends ChangeNotifier {
     bool current() => owns(generation, user?.id);
     change(() {
       error = null;
+      extras = const [];
       isRatingLoading = false;
       updatingAction = null;
       updatingEpisodeIds.clear();
@@ -197,8 +201,18 @@ class ShowDetailController extends ChangeNotifier {
     }
 
     Future<void>? reviewsTask;
+    Future<void>? extrasTask;
     void warmReviews() {
       if (!current()) return;
+      extrasTask ??= () async {
+        try {
+          final videos =
+              await service.extras(id, user?.watchProviderRegion ?? 'GB');
+          if (current()) change(() => extras = videos);
+        } catch (_) {
+          if (current()) change(() => extras = const []);
+        }
+      }();
       if (user == null) {
         reviewsLoading = false;
         return;
@@ -262,6 +276,7 @@ class ShowDetailController extends ChangeNotifier {
     }
     await Future.wait(optional);
     if (reviewsTask != null) await reviewsTask;
+    if (extrasTask != null) await extrasTask;
   }
 
   Future<void> loadListsContainingShow(String viewer, int id) async {

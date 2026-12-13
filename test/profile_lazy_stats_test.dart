@@ -6,10 +6,20 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/features/profile/presentation/pages/profile_screen.dart';
 import 'support/watchlist_auth.dart';
 
 class _Auth extends TestAuth {
+  @override
+  User get dbUser => super.dbUser.copyWith(
+      watchedMovies: [],
+      watchedShows: [],
+      showWatchlist: [],
+      favoriteMovies: [],
+      favoriteShows: [],
+      favoritePeople: [],
+      favoriteGenres: []);
   @override
   int get unreadNotificationCount => 0;
 }

@@ -1,0 +1,156 @@
+{
+  "inputs": {
+    "fastlane/ScreenshotPresentation.en-US.json": "e27086e50e9664dc020858f3d7dd78ae7d2bc7672bceef3c80af2662425c0d31",
+    "scripts/render-store-screenshots.swift": "7d18c1597a87ca8bb07b3ced35e3292f82ca264f749bea89565d32766a05c2bb",
+    "assets/fonts/Manrope-VariableFont_wght.ttf": "d0639be45d0af36e798172419d7bd173c4bd4f29e2b76cbb69db1d11bf8b0a40",
+    "design/merch/pip/future-variants/pip-flixie-hoodie.png": "f01a902d64d8636a4cadeb3656f009c92915a206ebcb52f6fba0da85f2c12a8d",
+    "design/merch/pip/future-variants/pip-flixie-hoodie-perched-looking-down.png": "d8002ce828ad6d24294a744724b3dbbb636337c6defcbeb5c2c474b9a590a3c6",
+    "design/merch/pip/future-variants/pip-flixie-hoodie-rear-view.png": "930d875e890a7418382634e328c86767f578a764caaba30589a563e428ef2d08"
+  },
+  "images": [
+    {
+      "source": "fastlane/screenshots/en-US/iPad-Pro-13-inch-M5-16GB-01-home.png",
+      "source_sha256": "513c8d4e460115b6c2f9c2ada2f3107349134dc993ff96f05029ff92f0e83efd",
+      "file": "iPad-Pro-13-inch-M5-16GB-01-home.png",
+      "headline": "Find tonight\u2019s\nfilm.",
+      "device": "iPad-Pro-13-inch-M5-16GB",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "34642185dbf5181c05cdaca1000e3df29ed1c83e92ec90a951ee94282778e8f8"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPad-Pro-13-inch-M5-16GB-02-diary.png",
+      "source_sha256": "1d9a5af3fe25280be4a5511e4a4ba4881e9a87eb6ef05cbb9e04d29bae600db9",
+      "file": "iPad-Pro-13-inch-M5-16GB-02-diary.png",
+      "headline": "Your logs.\nSmarter film picks.",
+      "device": "iPad-Pro-13-inch-M5-16GB",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "8b0850632edf22179c49fc2d18da1e69b96d71a293823873ef4217971c089daa"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPad-Pro-13-inch-M5-16GB-07-the-newsroom.png",
+      "source_sha256": "a9f48288ff78db0039481343eed38dd222e9523bc710d040311f6e7393dbf09b",
+      "file": "iPad-Pro-13-inch-M5-16GB-03-the-newsroom.png",
+      "headline": "Keep up with\nyour shows.",
+      "device": "iPad-Pro-13-inch-M5-16GB",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "db6b32cb5dda8e362d732c12e03c772e59b6ed7642c9638a19528648644d3014"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPad-Pro-13-inch-M5-16GB-06-interstellar.png",
+      "source_sha256": "d9ce0065ffb0f8c42a0ad6261060b88d127147ad0973eb7a31e016dd8d440221",
+      "file": "iPad-Pro-13-inch-M5-16GB-04-interstellar.png",
+      "headline": "Find a film.\nSee where to watch.",
+      "device": "iPad-Pro-13-inch-M5-16GB",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "a4f983d01d4d824e396563dcb51f3cadde45438f6c45a522aa40a2ac57c10d40"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPad-Pro-13-inch-M5-16GB-03-watchlist.png",
+      "source_sha256": "3399c4ecfb9245239cf279228ab208d1d412e26a9c0a33f99a4cf5b671964026",
+      "file": "iPad-Pro-13-inch-M5-16GB-05-watchlist.png",
+      "headline": "Your watchlist.\nTonight\u2019s film.",
+      "device": "iPad-Pro-13-inch-M5-16GB",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "78e43eb747cbc8633aaab20fd0029cbf0b053fec5f946cc589dc64daba2f5061"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPad-Pro-13-inch-M5-16GB-08-rating.png",
+      "source_sha256": "f159e35cc4cb53701fa20a9d13b3b2a77c2d93f498db94cabf8fb849e1d53879",
+      "file": "iPad-Pro-13-inch-M5-16GB-06-rating.png",
+      "headline": "Your rating.\nYour recommendation.",
+      "device": "iPad-Pro-13-inch-M5-16GB",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "d8d9b3ddbef2f45f794975b83ce612c61ef83d2667367ae6b8f2f6dcf5f9152f"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPad-Pro-13-inch-M5-16GB-04-watch-plan.png",
+      "source_sha256": "dfce3a1f5855a643c54bdc75b11e41a51ff59cfbc9d686d4af5208c99b8ad74a",
+      "file": "iPad-Pro-13-inch-M5-16GB-07-watch-plan.png",
+      "headline": "Pick a film.\nPlan your film night.",
+      "device": "iPad-Pro-13-inch-M5-16GB",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "fecac10fd047bcb8d03ee8e93a4a72cbdef106c07dbd76e6f1c7b2af828e9561"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPad-Pro-13-inch-M5-16GB-05-community.png",
+      "source_sha256": "c26d16fe0ca377ed3c015692dec1d750004d8f0bb879eef80c434bfb43acf567",
+      "file": "iPad-Pro-13-inch-M5-16GB-08-community.png",
+      "headline": "Find your\nfilm people.",
+      "device": "iPad-Pro-13-inch-M5-16GB",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "1f0ec34fb82c46cec58f3cbd6fe74c359dce4c2b5f2adc4e4835891c0832434e"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPhone-17-Pro-Max-01-home.png",
+      "source_sha256": "185d37a92b4bc4e7f41cd93ce925e6d9630df077685fd38945395d5f0eb5bae7",
+      "file": "iPhone-17-Pro-Max-01-home.png",
+      "headline": "Find tonight\u2019s\nfilm.",
+      "device": "iPhone-17-Pro-Max",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "a63d5096479d562ab72f5422fe3288c62492ba82851c250f8d339a07f58fb4ec"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPhone-17-Pro-Max-02-diary.png",
+      "source_sha256": "9dc6430651c0de665f55b473e2ec13d91dddefe5a200d667dc3a92be08f956c7",
+      "file": "iPhone-17-Pro-Max-02-diary.png",
+      "headline": "Your logs.\nSmarter film picks.",
+      "device": "iPhone-17-Pro-Max",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "0f8b25cd54b52f56929934853eee1caae584926c34a6f3a09c145b95f242e95a"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPhone-17-Pro-Max-07-the-newsroom.png",
+      "source_sha256": "5313cdf68e33ac8f0786512f2af704adc64d1b812e7ace1ccd7b3acc29718adc",
+      "file": "iPhone-17-Pro-Max-03-the-newsroom.png",
+      "headline": "Keep up with\nyour shows.",
+      "device": "iPhone-17-Pro-Max",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "fc4936398cf691a2a88c0ba5223ac8bf76b0cec7ab5a221b45cda42d54ce4fe7"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPhone-17-Pro-Max-06-interstellar.png",
+      "source_sha256": "4c72e756ffdeea6976435042ddd9d850f44ad450059aea097255aa2ac6116c3c",
+      "file": "iPhone-17-Pro-Max-04-interstellar.png",
+      "headline": "Find a film.\nSee where to watch.",
+      "device": "iPhone-17-Pro-Max",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "e2fff703c7572caf44f7430f30ba04ff300efcc8b3d5f095e89c4e63030a29ed"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPhone-17-Pro-Max-03-watchlist.png",
+      "source_sha256": "31235559a6c41e59a65ad1af129eb05e8541c46b61769b21255a38689aaf7614",
+      "file": "iPhone-17-Pro-Max-05-watchlist.png",
+      "headline": "Your watchlist.\nTonight\u2019s film.",
+      "device": "iPhone-17-Pro-Max",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "e1fa0a74bbd91507638f9b5ce27382532544e78981489605cfeef4faf8692b50"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPhone-17-Pro-Max-08-rating.png",
+      "source_sha256": "39b183f226cc94e2875a401c8d4a1d0d63b02c0d4525f4d27aabcba5aab69ab0",
+      "file": "iPhone-17-Pro-Max-06-rating.png",
+      "headline": "Your rating.\nYour recommendation.",
+      "device": "iPhone-17-Pro-Max",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "c069aadc4d3a89e599a2caf700c0303a050630533af2764764397e8299425e12"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPhone-17-Pro-Max-04-watch-plan.png",
+      "source_sha256": "e29f8261e693be998665fdd21afafbf36a8223e6cfc9ed2303f883d81458bb19",
+      "file": "iPhone-17-Pro-Max-07-watch-plan.png",
+      "headline": "Pick a film.\nPlan your film night.",
+      "device": "iPhone-17-Pro-Max",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "dbeaf851b6fadcced972c83e9ad0e29d932e0a312f5fd06e9c1bf7e34bd9f888"
+    },
+    {
+      "source": "fastlane/screenshots/en-US/iPhone-17-Pro-Max-05-community.png",
+      "source_sha256": "71c021fc4732fc2a5b11c22e98902a8e3f773e423fe0c42e58c9cd148b976812",
+      "file": "iPhone-17-Pro-Max-08-community.png",
+      "headline": "Find your\nfilm people.",
+      "device": "iPhone-17-Pro-Max",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "b9c6dfc58f53c2dd22f3a9b29e2783f0a27e15ed3db29d5ee61556d4b76a7eaa"
+    }
+  ]
+}

@@ -1,9 +1,24 @@
+import 'package:uuid/uuid.dart';
+import 'package:flixie_app/features/watch_plans/presentation/widgets/home_watch_plans_carousel.dart';
+import 'package:flixie_app/features/watchlist/presentation/watchlist_save_feedback.dart';
+import 'package:flixie_app/features/movies/presentation/watch_log_feedback.dart';
+import '../widgets/home_personal_section.dart';
+import '../widgets/home_diary_card.dart';
+import '../home_personal_selection.dart';
+import '../widgets/home_discovery_section.dart';
+import '../widgets/home_for_you_carousel.dart';
+import '../widgets/home_friends_section.dart';
+import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
+import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
+import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:flixie_app/features/curated_lists/presentation/widgets/curated_lists_home_section.dart';
+import 'package:flixie_app/features/flixie_picks/presentation/widgets/flixie_picks_home_section.dart';
 import '../widgets/home_cinema_country_action.dart';
 import 'package:flixie_app/features/pip/presentation/widgets/pip_companion.dart';
 import 'package:flixie_app/core/reviews/app_review_service.dart';
 import '../../../taste/presentation/widgets/taste_home_card.dart';
 import '../widgets/home_startup_gate.dart';
+import '../home_startup_preparation.dart';
 import 'package:flixie_app/features/movies/models/watch_log_details.dart';
 import '../widgets/cinema_list.dart';
 import 'package:flixie_app/features/movies/presentation/trailers/trailer_player_sheet.dart';
@@ -12,16 +27,15 @@ import '../models/home_watch_plan_layout.dart';
 import '../widgets/home_watch_plan_column.dart';
 import '../widgets/home_tablet_layout.dart';
 import 'package:flixie_app/features/guest/presentation/guest_home_screen.dart';
-import '../widgets/trending_carousel_skeleton.dart';
 import '../widgets/in_cinemas_section.dart';
 import '../models/home_image_urls.dart';
 import '../widgets/trending_carousel.dart';
+import '../widgets/compact_trending_carousel.dart';
 import '../controllers/home_controller.dart';
 import '../controllers/home_watch_plans_controller.dart';
 import '../widgets/home_session_updates.dart';
 import 'package:flixie_app/core/widgets/flixie_refresh.dart';
 import 'package:flixie_app/core/storage/library_image_warmup.dart';
-import 'package:flixie_app/features/home/presentation/widgets/home_watchlist_action.dart';
 import 'package:flixie_app/core/widgets/flixie_section_header.dart';
 import 'package:flixie_app/features/home/presentation/widgets/find_tonights_film_section.dart';
 import 'package:flixie_app/core/auth/startup_trace.dart';
@@ -29,10 +43,12 @@ import 'package:flixie_app/features/social/data/watch_request_cache.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 
 import 'dart:async';
+import 'package:flixie_app/features/taste/models/taste_interest_changes.dart';
 import 'package:flixie_app/features/pip_games/presentation/widgets/pip_games_home_entry.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderOffstage;
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -53,7 +69,9 @@ import 'package:flixie_app/core/utils/app_logger.dart';
 import 'package:flixie_app/core/navigation/tab_refresh_controller.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flixie_app/core/widgets/flixie_page.dart';
-import 'package:flixie_app/core/widgets/flixie_wordmark.dart';
+import 'package:flixie_app/core/widgets/startup_wordmark.dart';
+import 'package:flixie_app/core/widgets/startup_projection.dart';
+import 'package:flixie_app/features/movies/presentation/widgets/home_season_rating_reminder.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
 import 'package:flixie_app/core/analytics/recommendation_attribution.dart';
@@ -67,8 +85,6 @@ import 'package:flixie_app/features/movies/presentation/widgets/write_review_she
 import 'package:flixie_app/features/movies/presentation/widgets/watch_request_sheet.dart';
 import 'package:flixie_app/features/home/presentation/models/home_watch_plan_state.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_watch_plan_card.dart';
-import 'package:flixie_app/features/sharing/models/share_card_data.dart';
-import 'package:flixie_app/features/sharing/presentation/share_card_sheet.dart';
 
 class HomeScreen extends StatefulWidget {
   /// Starts an independent screen session in native benchmark fixtures.
@@ -93,6 +109,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   final _curatedListsKey = GlobalKey<CuratedListsHomeSectionState>();
   final _cinemasKey = GlobalKey<InCinemasSectionState>();
   final _communityKey = GlobalKey<HomeCommunitySectionState>();
+  final _friendsKey = GlobalKey<HomeFriendsSectionState>();
+  final _savedFilmsKey = GlobalKey<HomeSavedFilmRailState>();
+  // Reparent the same cards when a late Watch soon priority takes the top slot.
+  // Their in-flight saves and catch-up controller must survive that move.
+  final _continueWatchingKey = GlobalKey();
+  final _seasonRatingReminderKey = GlobalKey();
   List<MovieShort> get _featuredMovies => _home.trending.value.data;
   List<MovieShort> get _forYouMovies => _home.recommendations.value.data;
   List<ContinueWatchingShow> get _continueWatchingShows =>
@@ -100,10 +122,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Set<int> get _watchlistUpdatesInFlight => _home.watchlist.value.data.pending;
   Set<int> get _watchlistMovieIds => _home.watchlist.value.data.ids;
   List<WatchRequest> get _watchPlansToShow => _home.watchPlans.plans;
-  bool _startupImagesReady = false;
+  final _startupWordmarkKey = GlobalKey();
+  bool _handoffCompleted = false;
   final _initialHomeReveal = Completer<void>();
+  final _startupPreparationCancelled = Completer<void>();
+  void Function(Future<bool>)? _prepareStartup;
   bool _initialHomeRevealed = false;
-  int _visibleTrendingPage = 0;
   bool get _isLoadingWatchPlans => _home.watchPlans.loading;
   bool get _isLoading => _home.trending.value.loading;
   bool get _isLoadingRecommendations => _home.recommendations.value.loading;
@@ -119,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       PageController(viewportFraction: .5);
   final ScrollController _watchPlansScrollController = ScrollController();
   final ScrollController _homeScrollController = ScrollController();
-  final GlobalKey _forYouSectionKey = GlobalKey();
+  final _forYouPreviewKeys = List.generate(3, (_) => GlobalKey());
   bool _recommendationVisibilityCheckScheduled = false;
   final ValueNotifier<int> _forYouPage = ValueNotifier(0);
   final ValueNotifier<int> _watchPlansPage = ValueNotifier(0);
@@ -134,8 +158,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_didCreateController) return;
+    final startup = StartupProjectionScope.maybeOf(context);
+    if (_didCreateController) {
+      _scheduleRecommendationVisibilityCheck();
+      return;
+    }
     _didCreateController = true;
+    _prepareStartup =
+        startup != null && startup.covering ? startup.onHomePreparation : null;
     StartupTrace.mark('home.mounted');
     _home = HomeController(
       auth: context.read<AuthProvider>(),
@@ -143,7 +173,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       firstHomeReveal: _initialHomeReveal.future,
       onTrendingReady: (movies, user) {
         if (!mounted) return;
-        unawaited(_warmStartupImages(movies));
+        unawaited(_precacheInitialHomeImages(movies));
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
           StartupTrace.mark('usable-home-frame');
@@ -152,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       },
     );
     if (_home.trending.value.data.isNotEmpty) {
-      unawaited(_warmStartupImages(_home.trending.value.data));
+      unawaited(_precacheInitialHomeImages(_home.trending.value.data));
     }
     _home.recommendations.addListener(_scheduleRecommendationVisibilityCheck);
   }
@@ -168,11 +198,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       TabRefreshController.home.addListener(_onHomeTabRefresh);
       _homeScrollController.addListener(_scheduleRecommendationVisibilityCheck);
       _home.start();
+      _prepareStartup?.call(_prepareInitialHome());
     });
   }
 
   @override
   void dispose() {
+    _startupPreparationCancelled.complete();
     WidgetsBinding.instance.removeObserver(this);
     TabRefreshController.watchPlans.removeListener(_refreshWatchPlanReminders);
     _home.recommendations
@@ -194,6 +226,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_home.refreshContinueWatching());
       unawaited(_preloadInitialWatchPlans(context.read<AuthProvider>().dbUser,
           force: false));
     }
@@ -219,12 +252,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _refreshAll() async {
     await Future.wait([
+      if (_savedFilmsKey.currentState != null)
+        _savedFilmsKey.currentState!.refresh(),
+      if (context.read<WatchSoonController?>() case final controller?)
+        controller.refresh(),
       if (_curatedListsKey.currentState != null)
         _curatedListsKey.currentState!.refresh(),
       if (_cinemasKey.currentState != null) _cinemasKey.currentState!.refresh(),
       _loadAll(refreshRecommendations: true, showFullLoading: false),
       if (_communityKey.currentState != null)
         _communityKey.currentState!.refresh(),
+      if (_friendsKey.currentState != null) _friendsKey.currentState!.refresh(),
     ]);
   }
 
@@ -259,13 +297,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _warmStartupImages(List<MovieShort> movies) async {
-    await _precacheInitialHomeImages(movies);
-    if (mounted && !_startupImagesReady) {
-      setState(() => _startupImagesReady = true);
-    }
-  }
-
   Future<void> _precacheInitialHomeImages(
     List<MovieShort> trendingMovies,
   ) async {
@@ -286,26 +317,93 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ).timeout(const Duration(seconds: 4), onTimeout: () => []);
   }
 
+  Future<bool> _prepareInitialHome() {
+    final auth = context.read<AuthProvider>();
+    final owner = auth.dbUser?.id;
+    if (owner == null) return Future.value(true);
+    final soon = context.read<WatchSoonController?>();
+    return prepareHomeStartup(
+      signals: [
+        _home.trending,
+        _home.recommendations,
+        _home.latestDiary,
+        _home.watchlist,
+        _home.continueWatching,
+        _home.watchPlans,
+        if (soon != null) soon,
+      ],
+      isCurrent: () =>
+          mounted &&
+          !_startupPreparationCancelled.isCompleted &&
+          auth.dbUser?.id == owner,
+      dataReady: () =>
+          (!_home.trending.value.loading || _featuredMovies.isNotEmpty) &&
+          (!_home.recommendations.value.loading || _forYouMovies.isNotEmpty) &&
+          (!_home.latestDiary.value.loading ||
+              _home.latestDiary.value.data != null) &&
+          !_home.watchlist.value.loading &&
+          (!_home.continueWatching.value.loading ||
+              _continueWatchingShows.isNotEmpty) &&
+          (!_home.watchPlans.loading || _home.watchPlans.plans.isNotEmpty) &&
+          (soon == null ||
+              soon.loaded ||
+              soon.items.isNotEmpty ||
+              soon.error != null),
+      cancelled: _startupPreparationCancelled.future,
+      warmArtwork: () async {
+        final urls = <String>{
+          ...homeImageWarmupUrls(
+              trending: _featuredMovies,
+              recommendations: _forYouMovies,
+              continueWatching: _continueWatchingShows),
+          if (soon?.items.firstOrNull?.posterPath case final String poster)
+            if (homeImageUrl(poster, 'w342') case final String url) url,
+          if (_home.latestDiary.value.data?.movie?.posterPath
+              case final String poster)
+            if (homeImageUrl(poster, 'w185') case final String url) url,
+        };
+        await Future.wait(urls.map((url) =>
+            precacheImage(CachedNetworkImageProvider(url), context)
+                .catchError((Object _) {})));
+      },
+    );
+  }
+
   void _scheduleRecommendationVisibilityCheck() {
     if (_recommendationVisibilityCheckScheduled || !mounted) return;
     _recommendationVisibilityCheckScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _recommendationVisibilityCheckScheduled = false;
-      if (!mounted || _forYouMovies.isEmpty) return;
-
-      final sectionContext = _forYouSectionKey.currentContext;
-      final renderObject = sectionContext?.findRenderObject();
-      if (renderObject is! RenderBox || !renderObject.attached) return;
-
-      final top = renderObject.localToGlobal(Offset.zero).dy;
-      final bottom = top + renderObject.size.height;
+      if (!mounted ||
+          StartupProjectionScope.maybeOf(context)?.covering == true ||
+          _forYouMovies.isEmpty ||
+          ModalRoute.of(context)?.isCurrent == false ||
+          !TickerMode.valuesOf(context).enabled) {
+        return;
+      }
       final viewportHeight = MediaQuery.sizeOf(context).height;
-      final visibleHeight =
-          (bottom.clamp(0.0, viewportHeight) - top.clamp(0.0, viewportHeight))
-              .clamp(0.0, renderObject.size.height);
-      final requiredHeight = renderObject.size.height.clamp(0.0, 160.0) * 0.25;
-      if (visibleHeight >= requiredHeight) {
-        unawaited(_trackRecommendationImpression(_forYouPage.value));
+      for (var i = 0; i < _forYouPreviewKeys.length; i++) {
+        final renderObject =
+            _forYouPreviewKeys[i].currentContext?.findRenderObject();
+        if (renderObject is! RenderBox || !renderObject.attached) continue;
+        RenderObject? ancestor = renderObject;
+        var offstage = false;
+        while (ancestor != null) {
+          if (ancestor is RenderOffstage && ancestor.offstage) {
+            offstage = true;
+            break;
+          }
+          ancestor = ancestor.parent;
+        }
+        if (offstage) continue;
+        final top = renderObject.localToGlobal(Offset.zero).dy;
+        final bottom = top + renderObject.size.height;
+        final visibleHeight =
+            (bottom.clamp(0.0, viewportHeight) - top.clamp(0.0, viewportHeight))
+                .clamp(0.0, renderObject.size.height);
+        if (visibleHeight >= renderObject.size.height.clamp(0.0, 160.0) * .25) {
+          unawaited(_trackRecommendationImpression(i));
+        }
       }
     });
   }
@@ -313,30 +411,44 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _trackRecommendationImpression(int position) async {
     if (position < 0 || position >= _forYouMovies.length) return;
     await context.read<AnalyticsController>().recommendationImpression(
-          attribution: RecommendationAttribution.forPersonalisedMovie(
-            _forYouMovies[position],
-            position: position,
-          ),
+          attribution:
+              _recommendationAttribution(_forYouMovies[position], position),
         );
   }
 
   Future<void> _openRecommendation(MovieShort movie, int position) async {
-    final attribution = RecommendationAttribution.forPersonalisedMovie(
-      movie,
-      position: position,
-    );
+    final attribution = _recommendationAttribution(movie, position);
     await context.read<AnalyticsController>().recommendationOpened(
           attribution: attribution,
         );
     if (mounted) {
       context.push(
-        movieDetailPath(
-          movie.id,
-          source: DetailSource.justForYou,
-          recommendation: attribution,
-        ),
+        movie.isShow
+            ? showDetailPath(movie.id,
+                source: DetailSource.justForYou, recommendation: attribution)
+            : movieDetailPath(movie.id,
+                source: DetailSource.justForYou, recommendation: attribution),
       );
     }
+  }
+
+  RecommendationAttribution _recommendationAttribution(
+      MovieShort movie, int position) {
+    final hideRatings = !movie.isShow &&
+        (context.read<MovieRatingPrivacy?>()?.hides(movie.id) ?? false);
+    return RecommendationAttribution.forPersonalisedMovie(movie,
+        position: position, hideFriendRatings: hideRatings);
+  }
+
+  bool _hasWatchedRecommendation(MovieShort movie) {
+    if (movie.previouslyWatched) return true;
+    final user = context.read<AuthProvider>().dbUser;
+    if (!movie.isShow) return user?.isMovieWatched(movie.id) ?? false;
+    return user?.watchedShows?.any((row) =>
+            row is Map &&
+            row['removed'] != true &&
+            int.tryParse('${row['showId']}') == movie.id) ??
+        false;
   }
 
   Future<void> _markMovieNotInterested(MovieShort movie) async {
@@ -347,13 +459,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     bool current() => mounted && _home.ownsSession(session);
 
     final originalIndex = _forYouMovies.indexWhere(
-      (item) => item.id == movie.id,
+      (item) => item.homeKey == movie.homeKey,
     );
     if (originalIndex < 0) return;
-    _home.removeRecommendation(movie.id);
+    _home.removeRecommendation(movie.homeKey);
 
     try {
-      await RecommendationService.markMovieNotInterested(user.id, movie.id);
+      await RecommendationService.markMovieNotInterested(user.id, movie.id,
+          isShow: movie.isShow);
       if (!current()) return;
       messenger
         ..hideCurrentSnackBar()
@@ -371,9 +484,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   await RecommendationService.removeMovieNotInterested(
                     user.id,
                     movie.id,
+                    isShow: movie.isShow,
                   );
                   if (current() &&
-                      !_forYouMovies.any((item) => item.id == movie.id)) {
+                      !_forYouMovies
+                          .any((item) => item.homeKey == movie.homeKey)) {
                     _home.restoreRecommendation(movie, originalIndex);
                   }
                 } catch (error) {
@@ -386,7 +501,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } catch (error) {
       logger.e('[HomeScreen] not-interested error: $error');
       if (!current()) return;
-      if (current() && !_forYouMovies.any((item) => item.id == movie.id)) {
+      if (current() &&
+          !_forYouMovies.any((item) => item.homeKey == movie.homeKey)) {
         _home.restoreRecommendation(movie, originalIndex);
       }
       messenger.showFlixieToast(
@@ -536,6 +652,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (!current()) return;
       authProvider.updateUserList(movieWatchlist: currentWatchlist);
       if (current() && context.mounted) {
+        if (!inWatchlist) {
+          await showWatchlistSaveFeedback(context,
+              owner: user.id,
+              movie: WatchlistMovieDetails(
+                  id: movie.id,
+                  title: movie.name,
+                  posterPath: movie.poster,
+                  releaseDate: movie.releaseDate),
+              isCurrent: current);
+          return;
+        }
         final messenger = ScaffoldMessenger.of(context);
         messenger
           ..hideCurrentSnackBar()
@@ -631,15 +758,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         actionsIconTheme: IconThemeData(color: context.colors.light),
         title: Row(mainAxisSize: MainAxisSize.min, children: [
           Flexible(
-              child: MediaQuery.sizeOf(context).width >= 1000
-                  ? const Text('Home')
-                  : const FlixieWordmark()),
+              child: SizedBox(
+                  key: _startupWordmarkKey,
+                  width: 84,
+                  height: 84 / StartupWordmark.aspectRatio,
+                  child: Opacity(
+                      opacity: _handoffCompleted ? 1 : 0,
+                      child: const StartupWordmark(width: 84)))),
           if (MediaQuery.sizeOf(context).width < 1000)
             const PipHeaderCompanion(),
         ]),
-        actions: [
-          HomeWatchlistAction(onPressed: () => context.push('/watchlist')),
-          const HomeNotificationAction(),
+        actions: const [
+          HomeNotificationAction(),
         ],
       ),
       body: FlixieRefresh(
@@ -649,7 +779,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         child: SingleChildScrollView(
           controller: _homeScrollController,
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(0, 0, 0, 16),
+          padding: EdgeInsets.only(
+              bottom: 16 + MediaQuery.paddingOf(context).bottom),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -659,12 +790,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     await context.read<AuthProvider>().retrySession();
                     if (mounted) await _refreshAll();
                   }),
-              const TasteHomeCard(),
               HomeTabletLayout(
-                greeting: Builder(
-                    builder: (context) => _buildGreetingAndPlans(
-                        showPlans: !HomeTabletLayout.active(context))),
-                discovery: _buildTrendingSection(),
+                greeting: _buildGreetingAndPlans(showPlans: false),
+                personal: _initialHomeRevealed
+                    ? _buildPersonalCue()
+                    : const SizedBox.shrink(),
+                pickActions: HomePickActions(
+                    onPickForMe: () => context.push('/pick-for-us'),
+                    onPickTogether: () =>
+                        context.push('/pick-for-us?company=friend')),
+                discovery: _buildDiscoverySection(),
+                continuation: _initialHomeRevealed
+                    ? _buildContinuation()
+                    : const SizedBox.shrink(),
                 curatedLists: _initialHomeRevealed
                     ? Builder(
                         builder: (context) => CuratedListsHomeSection(
@@ -676,52 +814,51 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     ? _buildInCinemasSection()
                     : const SizedBox.shrink(),
                 plans: _buildTabletPlans(),
-                picker: FindTonightsFilmSection(onPick: () async {
-                  await context.push('/pick-for-us');
-                  if (mounted) await _refreshAll();
-                }),
+                flixiePicks: Builder(
+                    builder: (context) => FlixiePicksHomeSection(
+                        horizontalPadding:
+                            HomeTabletLayout.active(context) ? 0 : 16)),
+                picker: HomeJournalShortcuts(
+                    onDiary: () => context.push('/profile/diary')),
+                footer: const TasteHomeCard(),
                 community: _initialHomeRevealed
-                    ? Builder(
-                        builder: (context) => HomeCommunitySection(
-                            key: _communityKey,
-                            userId: userId,
-                            previewLimit: HomeTabletLayout.portrait(context)
-                                ? 6
-                                : HomeTabletLayout.active(context)
-                                    ? 5
-                                    : 3))
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                            HomeFriendsSection(
+                                key: _friendsKey, userId: userId),
+                            HomeCommunitySection(
+                                key: _communityKey,
+                                userId: userId,
+                                previewLimit: 2),
+                          ])
                     : const SizedBox.shrink(),
                 games: Builder(
-                    builder: (context) => PipGamesHomeEntry(
-                        compact: HomeTabletLayout.active(context),
-                        padding: HomeTabletLayout.active(context)
-                            ? EdgeInsets.zero
-                            : const EdgeInsets.fromLTRB(20, 12, 20, 24))),
+                    builder: (context) => HomeTabletLayout.active(context)
+                        ? const PipGamesHomeEntry(
+                            compact: true, padding: EdgeInsets.zero)
+                        : const PipGamesHomeEntry()),
               ),
             ],
           ),
         ),
       ),
     );
-    return ListenableBuilder(
-      listenable: Listenable.merge([_home.trending, _home.watchPlans]),
+    return HomeStartupGate(
+      wordmarkKey: _startupWordmarkKey,
+      onRevealed: () {
+        if (!_initialHomeReveal.isCompleted) _initialHomeReveal.complete();
+        if (!_initialHomeRevealed) {
+          setState(() => _initialHomeRevealed = true);
+        }
+        context.read<AuthProvider>().releaseStartupWarmup(userId);
+      },
+      onCompleted: () {
+        if (mounted && !_handoffCompleted) {
+          setState(() => _handoffCompleted = true);
+        }
+      },
       child: page,
-      builder: (context, child) => HomeStartupGate(
-        key: ValueKey(userId),
-        onRevealed: () {
-          if (!_initialHomeReveal.isCompleted) _initialHomeReveal.complete();
-          if (!_initialHomeRevealed) {
-            setState(() => _initialHomeRevealed = true);
-          }
-          context.read<AuthProvider>().releaseStartupWarmup(userId);
-          unawaited(_home.showHeroPage(_visibleTrendingPage));
-        },
-        ready: (!_home.trending.value.loading ||
-                _home.trending.value.data.isNotEmpty) &&
-            !_home.watchPlans.loading &&
-            (_startupImagesReady || _home.trending.value.error != null),
-        child: child!,
-      ),
     );
   }
 
@@ -788,10 +925,20 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                         profileBadges: user?.profileBadges ?? const [],
                         requestCount: attention,
                         onSearch: () => context.push('/search'),
-                        onWatchlist: () => context.push('/watchlist'),
+                        onWatchlist: () => context.go('/watchlist'),
                         onInvite: () => context.go('/social'),
                         onRequests: () => context.push('/plans'),
                       )),
+                  if (!showPlans && attention > 0)
+                    Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.event_available_outlined),
+                            title: Text(
+                                '$attention ${attention == 1 ? 'plan needs' : 'plans need'} your attention'),
+                            trailing: const Icon(Icons.chevron_right),
+                            onTap: () => context.push('/plans'))),
                   if (showPlans)
                     _buildUpcomingWatchPlanSection(context, user,
                         selectedState: selected, suppressEmptyState: false),
@@ -804,10 +951,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       listenable: _home.watchPlans,
       builder: (context, _) {
         final user = context.watch<AuthProvider>().dbUser;
-        if (HomeTabletLayout.portrait(context)) {
-          final state = user == null
-              ? null
-              : selectHomeWatchPlanState(_watchPlansToShow, user.id);
+        final cache = context.watch<WatchRequestCache?>();
+        if (user != null && cache != null) {
+          return HomeWatchPlansCarousel(
+              key: ValueKey(user.id),
+              onCreate: _openWatchPlanCreation,
+              horizontalPadding: HomeTabletLayout.active(context) ? 0 : 16);
+        }
+        final selected = user == null
+            ? null
+            : selectHomeWatchPlanState(_watchPlansToShow, user.id);
+        if (user != null && selected == null && !_isLoadingWatchPlans) {
+          return Padding(
+              padding: EdgeInsets.fromLTRB(
+                  HomeTabletLayout.active(context) ? 0 : 16,
+                  12,
+                  HomeTabletLayout.active(context) ? 0 : 16,
+                  20),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    HomeWatchPlansHeading(onCreate: _openWatchPlanCreation),
+                    Text('Choose a film to watch with friends.',
+                        style: Theme.of(context)
+                            .textTheme
+                            .bodyMedium
+                            ?.copyWith(color: context.colors.light)),
+                  ]));
+        }
+        if (HomeTabletLayout.portrait(context) &&
+            (user == null || cache == null)) {
           return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -815,126 +988,388 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     title: 'Watch together',
                     tabletPadding: EdgeInsets.zero,
                     onSeeAll: () => context.push('/plans')),
-                if (state != null && user != null)
-                  Expanded(
-                      child: PortraitHomeWatchPlanCard(
-                          state: state,
-                          onOpen: () => _openHomeWatchPlan(state, user),
-                          onCreate: _openWatchPlanCreation))
-                else
-                  Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: OutlinedButton.icon(
-                          onPressed: _openWatchPlanCreation,
-                          icon: const Icon(Icons.group_add_outlined),
-                          label: const Text('Make a Watch Plan'))),
+                if (selected != null && user != null)
+                  PortraitHomeWatchPlanCard(
+                      state: selected,
+                      onOpen: () => _openHomeWatchPlan(selected, user),
+                      onCreate: _openWatchPlanCreation),
               ]);
         }
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _buildUpcomingWatchPlanSection(context, user,
-                  selectedState: user == null
-                      ? null
-                      : selectHomeWatchPlanState(_watchPlansToShow, user.id),
-                  suppressEmptyState: false),
-              Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 44),
-                          textStyle: const TextStyle(fontSize: 13)),
-                      onPressed: _openWatchPlanCreation,
-                      icon: const Icon(Icons.group_add_outlined),
-                      label: const Text('Make a Watch Plan'))),
+                  selectedState: selected, suppressEmptyState: false),
+              if (selected != null)
+                Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton.icon(
+                            onPressed: _openWatchPlanCreation,
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('New plan')))),
             ]);
       });
 
-  Widget _buildTrendingSection() => ListenableBuilder(
-        listenable: _home.trending,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Builder(builder: (context) {
-            final recommendations = ListenableBuilder(
-                listenable:
-                    Listenable.merge([_home.recommendations, _home.watchlist]),
-                builder: (context, _) => _buildBecauseYouRatedSection(context));
-            final watching = ListenableBuilder(
-                listenable: _home.continueWatching,
-                builder: (context, _) =>
-                    _buildContinueWatchingSection(context));
-            return Column(
-                children: HomeTabletLayout.active(context)
-                    ? [watching, recommendations]
-                    : [recommendations, watching]);
-          }),
-        ]),
-        builder: (context, secondarySections) {
-          final movies = _heroMovies;
-          final compact = HomeTabletLayout.trendingActive(context);
-          final feature =
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            HomeSectionHeader(
-                title: 'Trending now',
-                compact: compact,
-                onSeeAll: compact ? () => context.go('/search') : null),
-            const SizedBox(height: 4),
-            _buildHeroCarousel(context, movies),
-          ]);
-          return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (_isLoading && movies.isEmpty)
-                  const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        HomeSectionHeader(title: 'Trending now'),
-                        SizedBox(height: 4),
-                        TrendingCarouselSkeleton()
-                      ]),
-                if (_error != null)
-                  ErrorRetryWidget(message: _error!, onRetry: _loadAll),
-                if (movies.isNotEmpty) ...[
-                  if (compact)
-                    Material(
-                        color: context.colors.surface,
-                        borderRadius: BorderRadius.circular(14),
-                        child: Padding(
-                            padding: const EdgeInsets.only(top: 10, bottom: 10),
-                            child: feature))
-                  else
-                    feature,
-                  SizedBox(height: compact ? 12 : 20),
-                  secondarySections!,
-                ],
-              ]);
-        },
-      );
+  Widget _buildSeasonRatingReminder(BuildContext context) =>
+      HomeSeasonRatingReminder(
+          key: _seasonRatingReminderKey,
+          padding: EdgeInsets.fromLTRB(
+              HomeTabletLayout.active(context) ? 0 : 16,
+              8,
+              HomeTabletLayout.active(context) ? 0 : 16,
+              20));
+
+  Widget _buildPersonalCue() => ListenableBuilder(
+      listenable: Listenable.merge([_home.latestDiary, _home.continueWatching]),
+      builder: (context, _) {
+        final lowerContinue =
+            context.watch<WatchSoonController?>()?.items.isNotEmpty == true;
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!lowerContinue) _buildSeasonRatingReminder(context),
+              HomePersonalSection(
+                  loading: _home.latestDiary.value.loading ||
+                      _home.continueWatching.value.loading,
+                  latestDiary: switch (_home.latestDiary.value.data) {
+                    final diary? when homeRecentDiaryDay(diary) != null =>
+                      diary,
+                    _ => null,
+                  },
+                  continueWatching: _continueWatchingShows,
+                  continueWatchingKey: _continueWatchingKey,
+                  onRemoveContinue: _removeContinueWatchingShow,
+                  onContinue: (show) =>
+                      context.push(showDetailPath(show.showId)),
+                  onLog: (movie) => _openQuickMarkWatchedSheet(context,
+                      movieId: movie.id,
+                      movieTitle: movie.title,
+                      posterPath: movie.posterPath,
+                      isInWatchlist: true,
+                      isRewatch: context
+                              .read<AuthProvider>()
+                              .dbUser
+                              ?.isMovieWatched(movie.id) ??
+                          false)),
+            ]);
+      });
+
+  Widget _buildContinuation() => ListenableBuilder(
+      listenable: Listenable.merge([_home.latestDiary, _home.continueWatching]),
+      builder: (context, _) {
+        final userId = context.watch<AuthProvider>().dbUser?.id;
+        final soon = context.watch<WatchSoonController?>();
+        final diary = _home.latestDiary.value.data;
+        final diaryIsLower =
+            soon?.items.isNotEmpty == true || _continueWatchingShows.isNotEmpty;
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (soon?.items.isNotEmpty == true)
+                _buildSeasonRatingReminder(context),
+              _buildContinueWatchingSection(context),
+              if (diaryIsLower &&
+                  diary?.userId == userId &&
+                  diary?.removed == false &&
+                  homeRecentDiaryDay(diary!) != null)
+                Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                    child: HomeDiaryCard(
+                        entry: diary,
+                        onOpen: () => context.push('/profile/diary'))),
+            ]);
+      });
+
+  Widget _buildDiscoverySection() => ListenableBuilder(
+      listenable: Listenable.merge([
+        _home.trending,
+        _home.recommendations,
+        _home.watchlist,
+        TasteInterestChanges.instance
+      ]),
+      builder: (context, _) {
+        _scheduleRecommendationVisibilityCheck();
+        final preloadActive = TickerMode.valuesOf(context).enabled;
+        return HomeDiscoverySection(
+            key: ValueKey('discovery:${_home.userId}'),
+            hasPersonalPicks: _forYouMovies.isNotEmpty,
+            onTune: () => context.push('/tune-your-picks'),
+            forYouRequest:
+                TasteInterestChanges.instance.viewerId == _home.userId
+                    ? TasteInterestChanges.instance.forYouRequest
+                    : 0,
+            onChanged: (_) => _scheduleRecommendationVisibilityCheck(),
+            onBrowse: _browseDiscovery,
+            forYou: (context) => _forYouMovies.isEmpty &&
+                    _home.recommendations.value.error != null
+                ? ErrorRetryWidget(
+                    message: _home.recommendations.value.error!,
+                    onRetry: _refreshRecommendations)
+                : _forYouMovies.isEmpty && !_isLoadingRecommendations
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                            const Text(
+                                'Log and rate films and shows to help us find more you’ll love.'),
+                            TextButton(
+                                onPressed: _refreshRecommendations,
+                                child: const Text('Refresh picks'))
+                          ])
+                    : HomeForYouCarousel(
+                        key: ValueKey('for-you:${_home.userId}'),
+                        movies: _forYouMovies,
+                        loading: _isLoadingRecommendations,
+                        cardKeys: _forYouPreviewKeys,
+                        savedIds: _watchlistMovieIds,
+                        pendingIds: _watchlistUpdatesInFlight,
+                        watchedIds: {
+                          for (final movie in _forYouMovies)
+                            if (_hasWatchedRecommendation(movie)) movie.homeKey
+                        },
+                        onSave: (movie) => _saveRecommendation(movie),
+                        onOpen: _openRecommendation,
+                        onSeen: _logRecommendation,
+                        onNotInterested: _markMovieNotInterested,
+                        onPageChanged: (_) =>
+                            _scheduleRecommendationVisibilityCheck(),
+                        onMore: (movie, index) =>
+                            _previewOptions(movie, index, personalised: true)),
+            trending: (context) => _heroMovies.isEmpty && _error != null
+                ? ErrorRetryWidget(message: _error!, onRetry: _loadAll)
+                : _buildCompactTrending(),
+            watchlist: (tabContext) => ListenableBuilder(
+                listenable: _home.latestDiary,
+                builder: (context, child) => HomeSavedFilmRail(
+                    key: _savedFilmsKey,
+                    embedded: true,
+                    active: preloadActive,
+                    loading: _home.latestDiary.value.loading)));
+      });
+
+  Widget _buildCompactTrending() {
+    final session = _home.session;
+    return ListenableBuilder(
+        listenable: _home.watchlist,
+        builder: (context, _) => CompactTrendingCarousel(
+            key: ValueKey('compact-trending:${_home.userId}'),
+            movies: _heroMovies,
+            loading: _isLoading,
+            savedIds: _watchlistMovieIds,
+            pendingIds: _watchlistUpdatesInFlight,
+            friendActivity: _home.userId == null ? null : _home.friendActivity,
+            isCurrent: () => _home.ownsSession(session),
+            onPageChanged: (index) {
+              unawaited(_initialHomeReveal.future.then((_) {
+                if (mounted && _home.ownsSession(session)) {
+                  return _home.showHeroPage(index);
+                }
+              }));
+            },
+            onFriendsRetry: (movie) =>
+                unawaited(_home.retryFriendActivity(movie)),
+            onDetails: _openTrending,
+            onSave: (movie) => _toggleHeroWatchlist(context, movie),
+            onTrailer: (movie) => _openHeroTrailer(context, movie)));
+  }
+
+  void _openTrending(MovieShort movie) => context.push(
+      movie.isShow
+          ? showDetailPath(movie.id, source: DetailSource.trending)
+          : movieDetailPath(movie.id, source: DetailSource.trending),
+      extra: {'title': movie.name, 'poster': movie.poster});
+
+  Future<void> _saveRecommendation(MovieShort movie) async {
+    final position =
+        _forYouMovies.indexWhere((m) => m.homeKey == movie.homeKey);
+    if (position < 0) return;
+    final session = _home.session;
+    final saved = _watchlistMovieIds.contains(movie.homeKey);
+    if (movie.isShow) {
+      await _toggleHeroWatchlist(context, movie);
+    } else {
+      await _toggleWatchlistState(context,
+          movieId: movie.id,
+          movieTitle: movie.name,
+          posterPath: movie.poster,
+          currentlyInWatchlist: saved);
+    }
+    if (mounted &&
+        _home.ownsSession(session) &&
+        !saved &&
+        _watchlistMovieIds.contains(movie.homeKey)) {
+      await context.read<AnalyticsController>().recommendationSaved(
+          attribution: _recommendationAttribution(movie, position));
+    }
+  }
+
+  Future<void> _logRecommendation(MovieShort movie, int position) async {
+    if (movie.isShow) {
+      await _openRecommendation(movie, position);
+      return;
+    }
+    await _openQuickMarkWatchedSheet(context,
+        movieId: movie.id,
+        movieTitle: movie.name,
+        posterPath: movie.poster,
+        isInWatchlist: _watchlistMovieIds.contains(movie.id),
+        isRewatch: movie.previouslyWatched ||
+            (context.read<AuthProvider>().dbUser?.isMovieWatched(movie.id) ??
+                false),
+        recommendation: _recommendationAttribution(movie, position));
+  }
+
+  Future<void> _previewOptions(MovieShort movie, int position,
+      {bool personalised = false}) async {
+    final session = _home.session;
+    final saved =
+        _watchlistMovieIds.contains(movie.isShow ? -movie.id : movie.id);
+    final action = await showFlixiePromptSheet<String>(
+        context: context,
+        builder: (sheetContext) =>
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(movie.name, style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 12),
+              for (final choice in <(String, String, IconData)>[
+                (
+                  'details',
+                  movie.isShow ? 'Show details' : 'Film details',
+                  Icons.info_outline
+                ),
+                (
+                  'save',
+                  saved ? 'Remove from watchlist' : 'Save to watchlist',
+                  Icons.bookmark_outline
+                ),
+                if (!movie.isShow)
+                  (
+                    'log',
+                    personalised ? 'Already seen' : 'Log watch',
+                    Icons.check
+                  ),
+                ('trailer', 'Watch trailer', Icons.play_arrow_outlined),
+                if (personalised)
+                  ('hide', 'Not interested', Icons.visibility_off_outlined),
+              ])
+                ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(choice.$3),
+                    title: Text(choice.$2),
+                    onTap: () => Navigator.pop(sheetContext, choice.$1)),
+            ]));
+    if (!mounted || !_home.ownsSession(session)) return;
+    switch (action) {
+      case 'details':
+        if (personalised) {
+          await _openRecommendation(movie, position);
+        } else {
+          _openTrending(movie);
+        }
+      case 'save':
+        if (personalised) {
+          await _saveRecommendation(movie);
+        } else if (movie.isShow) {
+          await _toggleHeroWatchlist(context, movie);
+        } else {
+          await _toggleWatchlistState(context,
+              movieId: movie.id,
+              movieTitle: movie.name,
+              posterPath: movie.poster,
+              currentlyInWatchlist: saved);
+          if (mounted &&
+              personalised &&
+              !saved &&
+              _watchlistMovieIds.contains(movie.id)) {
+            await context.read<AnalyticsController>().recommendationSaved(
+                attribution: _recommendationAttribution(movie, position));
+          }
+        }
+      case 'log':
+        await _openQuickMarkWatchedSheet(context,
+            movieId: movie.id,
+            movieTitle: movie.name,
+            posterPath: movie.poster,
+            isInWatchlist: saved,
+            isRewatch: movie.previouslyWatched ||
+                (context
+                        .read<AuthProvider>()
+                        .dbUser
+                        ?.isMovieWatched(movie.id) ??
+                    false),
+            recommendation: personalised
+                ? _recommendationAttribution(movie, position)
+                : null);
+      case 'trailer':
+        await _openHeroTrailer(context, movie);
+      case 'hide':
+        await _markMovieNotInterested(movie);
+    }
+  }
+
+  Future<void> _browseDiscovery(HomeDiscoveryTab tab) async {
+    if (tab == HomeDiscoveryTab.watchlist) {
+      context.go('/watchlist');
+      return;
+    }
+    final session = _home.session;
+    if (tab == HomeDiscoveryTab.trending) unawaited(_home.showHeroPage(0));
+    // Keep the rich cards and their existing reasons, social evidence and actions.
+    // The sheet closes before an action opens another flow on Home's navigator.
+    await showFlixiePromptSheet<void>(
+        context: context,
+        maxHeightFraction: .9,
+        builder: (sheetContext) {
+          void close() => Navigator.of(sheetContext).pop();
+          return ListenableBuilder(
+              listenable: Listenable.merge([
+                _home.trending,
+                _home.recommendations,
+                _home.watchlist,
+                TasteInterestChanges.instance
+              ]),
+              builder: (browseContext, child) => !_home.ownsSession(session)
+                  ? TextButton(
+                      onPressed: close, child: const Text('Return to Home'))
+                  : tab == HomeDiscoveryTab.forYou
+                      ? _buildBecauseYouRatedSection(context,
+                          beforeAction: close)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                              Text('Trending now',
+                                  style:
+                                      Theme.of(context).textTheme.titleLarge),
+                              const SizedBox(height: 16),
+                              _buildHeroCarousel(context, _heroMovies,
+                                  beforeAction: close),
+                            ]));
+        });
+  }
 
   Widget _buildContinueWatchingSection(BuildContext context) {
+    final soon = context.watch<WatchSoonController?>();
+    // The personal cue owns all progress access when TV leads Home.
+    if (soon?.items.isNotEmpty != true) return const SizedBox.shrink();
+    final shows = _continueWatchingShows;
     if (_home.continueWatching.value.loading &&
         _continueWatchingShows.isEmpty) {
       return _buildPosterRailLoadingState('Continue Watching');
     }
-    if (_continueWatchingShows.isEmpty) return const SizedBox.shrink();
+    if (shows.isEmpty) return const SizedBox.shrink();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const HomeSectionHeader(
-          title: 'Continue Watching',
-          tabletPadding: EdgeInsets.zero,
-        ),
-        SizedBox(height: HomeTabletLayout.active(context) ? 6 : 12),
-        ContinueWatchingCarousel(
-          contentPadding: HomeTabletLayout.active(context)
-              ? EdgeInsets.zero
-              : const EdgeInsets.symmetric(horizontal: 16),
-          shows: _continueWatchingShows,
-          onTap: (show) => context.push(showDetailPath(show.showId)),
-          onRemove: _removeContinueWatchingShow,
-        ),
-        SizedBox(height: HomeTabletLayout.active(context) ? 12 : 20),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: ContinueWatchingCarousel(
+        key: _continueWatchingKey,
+        heading: 'Continue Watching',
+        contentPadding: HomeTabletLayout.active(context)
+            ? EdgeInsets.zero
+            : const EdgeInsets.symmetric(horizontal: 16),
+        shows: shows,
+        onTap: (show) => context.push(showDetailPath(show.showId)),
+        onRemove: _removeContinueWatchingShow,
+      ),
     );
   }
 
@@ -952,6 +1387,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       await ShowService.dismissContinueWatching(userId, show.showId);
       if (!mounted || !current()) return;
+      _home.confirmContinueWatchingRemoval(show.showId);
       ScaffoldMessenger.of(context).showFlixieToast(
         FlixieToast(
             type: FlixieToastType.success,
@@ -970,7 +1406,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   // ── Hero carousel ──────────────────────────────────────────────────────────
 
-  Widget _buildHeroCarousel(BuildContext context, List<MovieShort> movies) =>
+  Widget _buildHeroCarousel(BuildContext context, List<MovieShort> movies,
+          {VoidCallback? beforeAction}) =>
       ListenableBuilder(
           listenable: _home.watchlist,
           builder: (context, _) => TrendingCarousel(
@@ -979,23 +1416,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               friendActivity:
                   _home.userId == null ? null : _home.friendActivity,
               onPageChanged: (index) {
-                _visibleTrendingPage = index;
                 if (_initialHomeRevealed) unawaited(_home.showHeroPage(index));
               },
               onFriendsRetry: (movie) =>
                   unawaited(_home.retryFriendActivity(movie)),
               savedIds: _watchlistMovieIds,
               pendingIds: _watchlistUpdatesInFlight,
-              onDetails: (movie) => context.push(
-                  (movie.isShow
-                      ? showDetailPath(movie.id, source: DetailSource.trending)
-                      : movieDetailPath(movie.id,
-                          source: DetailSource.trending)),
-                  extra: {'title': movie.name, 'poster': movie.poster}),
-              onSave: (movie) => _toggleHeroWatchlist(context, movie),
-              onTrailer: (movie) => _openHeroTrailer(context, movie)));
+              onDetails: (movie) {
+                beforeAction?.call();
+                context.push(
+                    (movie.isShow
+                        ? showDetailPath(movie.id,
+                            source: DetailSource.trending)
+                        : movieDetailPath(movie.id,
+                            source: DetailSource.trending)),
+                    extra: {'title': movie.name, 'poster': movie.poster});
+              },
+              onSave: (movie) {
+                beforeAction?.call();
+                _toggleHeroWatchlist(context, movie);
+              },
+              onTrailer: (movie) {
+                beforeAction?.call();
+                _openHeroTrailer(context, movie);
+              }));
 
-  Widget _buildBecauseYouRatedSection(BuildContext context) {
+  Widget _buildBecauseYouRatedSection(BuildContext context,
+      {VoidCallback? beforeAction}) {
     if (_isLoadingRecommendations && _forYouMovies.isEmpty) {
       return _buildRecommendationsLoadingState();
     }
@@ -1004,7 +1451,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final movies = _forYouMovies.take(10).toList(growable: false);
 
     return Column(
-      key: _forYouSectionKey,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
@@ -1081,14 +1527,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 itemBuilder: (context, index) {
                   final movie = movies[index];
                   final isBookmarked = _watchlistMovieIds.contains(
-                    movie.id,
+                    movie.homeKey,
                   );
-                  final isPreviouslyWatched = movie.previouslyWatched ||
-                      (context
-                              .read<AuthProvider>()
-                              .dbUser
-                              ?.isMovieWatched(movie.id) ??
-                          false);
+                  final isPreviouslyWatched = _hasWatchedRecommendation(movie);
                   final reasons = isPreviouslyWatched &&
                           !movie.recommendationReasons.any(
                             (reason) =>
@@ -1106,44 +1547,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       reasons: reasons,
                       isBookmarked: isBookmarked,
                       isBookmarkUpdating:
-                          _watchlistUpdatesInFlight.contains(movie.id),
+                          _watchlistUpdatesInFlight.contains(movie.homeKey),
                       isPreviouslyWatched: isPreviouslyWatched,
-                      onTap: () => _openRecommendation(movie, index),
-                      onBookmarkTap: () async {
-                        final analytics = context.read<AnalyticsController>();
-                        await _toggleWatchlistState(
-                          context,
-                          movieId: movie.id,
-                          movieTitle: movie.name,
-                          posterPath: movie.poster,
-                          currentlyInWatchlist: isBookmarked,
-                        );
-                        if (!isBookmarked &&
-                            _watchlistMovieIds.contains(movie.id) &&
-                            mounted) {
-                          await analytics.recommendationSaved(
-                            attribution:
-                                RecommendationAttribution.forPersonalisedMovie(
-                              movie,
-                              position: index,
-                            ),
-                          );
-                        }
+                      onTap: () {
+                        beforeAction?.call();
+                        _openRecommendation(movie, index);
                       },
-                      onMarkWatched: () => _openQuickMarkWatchedSheet(
-                        context,
-                        movieId: movie.id,
-                        movieTitle: movie.name,
-                        posterPath: movie.poster,
-                        isInWatchlist: isBookmarked,
-                        isRewatch: isPreviouslyWatched,
-                        recommendation:
-                            RecommendationAttribution.forPersonalisedMovie(
-                          movie,
-                          position: index,
-                        ),
-                      ),
-                      onNotInterested: () => _markMovieNotInterested(movie),
+                      onBookmarkTap: () async {
+                        beforeAction?.call();
+                        await _saveRecommendation(movie);
+                      },
+                      onMarkWatched: () {
+                        beforeAction?.call();
+                        _logRecommendation(movie, index);
+                      },
+                      onNotInterested: () {
+                        beforeAction?.call();
+                        _markMovieNotInterested(movie);
+                      },
                     ),
                   );
                 },
@@ -1188,7 +1609,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
       );
 
-  Widget _buildUpcomingWatchPlanSection(
+  Widget _buildUpcomingWatchPlanSection(BuildContext context, models.User? user,
+          {required HomeWatchPlanState? selectedState,
+          required bool suppressEmptyState}) =>
+      user != null && context.watch<WatchRequestCache?>() != null
+          ? HomeWatchPlansCarousel(key: ValueKey(user.id))
+          : _buildEarlierUpcomingWatchPlanSection(context, user,
+              selectedState: selectedState,
+              suppressEmptyState: suppressEmptyState);
+
+  Widget _buildEarlierUpcomingWatchPlanSection(
     BuildContext context,
     models.User? user, {
     required HomeWatchPlanState? selectedState,
@@ -1310,7 +1740,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             if (index > 0) const SizedBox(width: 12),
                             SizedBox(
                               width: cardWidth,
-                              height: tallestCardHeight,
                               child: _WatchPlanCardHeightReporter(
                                 onHeightChanged: (height) {
                                   final current = _watchPlansCardHeight.value;
@@ -1462,34 +1891,58 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ],
         );
       }
-      if (current()) {
-        messenger.showFlixieToast(
-          FlixieToast(
-            type: FlixieToastType.success,
-            content: Text(
-              currentlyInWatchlist
-                  ? '$movieTitle removed from watchlist'
-                  : '$movieTitle added to watchlist',
+      if (context.mounted && current()) {
+        auth.markActivityChanged();
+        if (!currentlyInWatchlist) {
+          await showWatchlistSaveFeedback(context,
+              owner: userId,
+              movie: WatchlistMovieDetails(
+                  id: movieId, title: movieTitle, posterPath: posterPath),
+              isCurrent: current,
+              quietAction: offerUndo
+                  ? SnackBarAction(
+                      label: 'Undo',
+                      onPressed: () {
+                        if (current() &&
+                            !_watchlistUpdatesInFlight.contains(movieId)) {
+                          _toggleWatchlistState(context,
+                              movieId: movieId,
+                              movieTitle: movieTitle,
+                              posterPath: posterPath,
+                              currentlyInWatchlist: true,
+                              offerUndo: false);
+                        }
+                      })
+                  : null);
+        } else {
+          messenger.showFlixieToast(
+            FlixieToast(
+              type: FlixieToastType.success,
+              content: Text(
+                currentlyInWatchlist
+                    ? '$movieTitle removed from watchlist'
+                    : '$movieTitle added to watchlist',
+              ),
+              action: offerUndo
+                  ? SnackBarAction(
+                      label: 'Undo',
+                      onPressed: () {
+                        if (current() &&
+                            !_watchlistUpdatesInFlight.contains(movieId) &&
+                            _watchlistMovieIds.contains(movieId) ==
+                                !currentlyInWatchlist) {
+                          _toggleWatchlistState(context,
+                              movieId: movieId,
+                              movieTitle: movieTitle,
+                              posterPath: posterPath,
+                              currentlyInWatchlist: !currentlyInWatchlist,
+                              offerUndo: false);
+                        }
+                      })
+                  : null,
             ),
-            action: offerUndo
-                ? SnackBarAction(
-                    label: 'Undo',
-                    onPressed: () {
-                      if (current() &&
-                          !_watchlistUpdatesInFlight.contains(movieId) &&
-                          _watchlistMovieIds.contains(movieId) ==
-                              !currentlyInWatchlist) {
-                        _toggleWatchlistState(context,
-                            movieId: movieId,
-                            movieTitle: movieTitle,
-                            posterPath: posterPath,
-                            currentlyInWatchlist: !currentlyInWatchlist,
-                            offerUndo: false);
-                      }
-                    })
-                : null,
-          ),
-        );
+          );
+        }
       }
     } catch (e) {
       logger.w('[HomeScreen] watchlist toggle failed: $e');
@@ -1521,14 +1974,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final analytics = context.read<AnalyticsController>();
     final userId = auth.dbUser?.id;
     if (userId == null) return;
-    final messenger = ScaffoldMessenger.of(context);
     var writeReview = false;
     var watchSaved = false;
+    MovieWatchEntry? committedWatch;
     var details = const WatchLogDetails();
     String? reviewWatchEntryId, reviewWatchedAt;
     double? reviewRating;
     bool? reviewRecommended;
-    String? shareNote;
+    final draftId = const Uuid().v4();
 
     await showMovieWatchLogSheet<void>(
       context: context,
@@ -1547,10 +2000,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }) async {
           reviewRating = rating;
           reviewRecommended = recommended;
-          shareNote = notes;
+
+          if (!mounted || auth.dbUser?.id != userId) {
+            throw StateError('Your account changed.');
+          }
           final savedWatch = await _watchlistActions.logMovieWatch(
             userId,
             LogMovieWatchRequest(
+              draftId: draftId,
               watchedAtCinema: details.watchedAtCinema,
               movieId: movieId,
               watchedAt: watchedAt,
@@ -1559,41 +2016,54 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               notes: notes,
             ),
           );
+          committedWatch = savedWatch;
+          watchSaved = true;
+          if (!mounted || !context.mounted || auth.dbUser?.id != userId) return;
+          context.read<WatchSoonController?>()?.watchLogged(movieId);
           reviewWatchEntryId = savedWatch.id;
           reviewWatchedAt = savedWatch.watchedAt;
-          await analytics.watchLogged(
-            contentType: 'movie',
-            contentId: movieId,
-            source: recommendation?.source ?? 'home',
-          );
-          if (recommendation != null) {
-            await analytics.recommendationWatched(
-              attribution: recommendation,
-            );
-          }
-          if (rating != null) {
-            await analytics.ratingAdded(
+          try {
+            await analytics.watchLogged(
               contentType: 'movie',
               contentId: movieId,
               source: recommendation?.source ?? 'home',
+              recommended: recommended,
               recommendation: recommendation,
             );
+            if (recommendation != null) {
+              await analytics.recommendationWatched(
+                attribution: recommendation,
+              );
+            }
+            if (rating != null) {
+              await analytics.ratingAdded(
+                contentType: 'movie',
+                contentId: movieId,
+                source: recommendation?.source ?? 'home',
+                recommendation: recommendation,
+              );
+            }
+            if (isInWatchlist) {
+              await _watchlistActions.removeFromWatchlist(userId, movieId);
+              await analytics.watchlistRemoved(
+                contentType: 'movie',
+                contentId: movieId,
+                source: 'home',
+              );
+              await analytics.movieRemovedFromWatchlist();
+              if (!mounted || auth.dbUser?.id != userId) return;
+              final currentWatchlist = auth.dbUser?.movieWatchlist ?? [];
+              auth.updateUserList(
+                movieWatchlist: currentWatchlist
+                    .where((entry) => entry.movieId != movieId)
+                    .toList(),
+              );
+            }
+          } catch (error, stackTrace) {
+            logger.w('Watch saved; follow-up update unavailable.',
+                error: error, stackTrace: stackTrace);
           }
-          if (isInWatchlist) {
-            await _watchlistActions.removeFromWatchlist(userId, movieId);
-            await analytics.watchlistRemoved(
-              contentType: 'movie',
-              contentId: movieId,
-              source: 'home',
-            );
-            await analytics.movieRemovedFromWatchlist();
-            final currentWatchlist = auth.dbUser?.movieWatchlist ?? [];
-            auth.updateUserList(
-              movieWatchlist: currentWatchlist
-                  .where((entry) => entry.movieId != movieId)
-                  .toList(),
-            );
-          }
+          if (!mounted || !context.mounted || auth.dbUser?.id != userId) return;
           watchSaved = true;
           RecommendationService.invalidateCache(userId: userId);
           auth.markActivityChanged();
@@ -1608,17 +2078,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 _forYouMovies.length - 1,
               );
             }
-            messenger.showFlixieToast(
-              FlixieToast(
-                  type: FlixieToastType.success,
-                  content: Text('$movieTitle marked as watched')),
-            );
           }
         },
       ),
     );
 
-    if (!mounted || !context.mounted || !watchSaved) return;
+    if (!mounted ||
+        !context.mounted ||
+        !watchSaved ||
+        auth.dbUser?.id != userId) {
+      return;
+    }
     if (writeReview) {
       await showModalBottomSheet<Review>(
         context: this.context,
@@ -1629,6 +2099,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (_) => WriteReviewSheet(
           movieId: movieId,
           mediaTitle: movieTitle,
+          mediaPoster: posterPath,
           initialWatchedAt: reviewWatchedAt,
           watchEntryId: reviewWatchEntryId,
           userId: userId,
@@ -1641,23 +2112,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       );
     }
-    if (!mounted) return;
-    if (reviewRating != null) {
-      final user = auth.dbUser;
-      if (user == null) return;
-      promptShareCard(
-        this.context,
-        ShareCardData.rating(
-          mediaType: ShareCardMediaType.movie,
-          mediaId: movieId,
+    if (!mounted || !context.mounted || auth.dbUser?.id != userId) return;
+    if (committedWatch != null) {
+      await showWatchLogFeedback(context,
+          entry: committedWatch!,
           title: movieTitle,
           posterPath: posterPath,
-          user: user,
-          rating: reviewRating!.round(),
-          recommended: reviewRecommended,
-          note: shareNote,
-        ),
-      );
+          isCurrent: () => mounted && auth.dbUser?.id == userId,
+          allowGuidance: !writeReview);
     }
   }
 }

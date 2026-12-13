@@ -86,11 +86,12 @@ void main() {
               child: RepaintBoundary(key: boundary, child: child!))));
       await tester.pumpAndSettle();
       expect(find.byType(GuestHomeWelcome), findsOneWidget);
-      final homeList = tester
-          .widgetList<ListView>(find.byType(ListView))
-          .firstWhere(
-              (list) => list.childrenDelegate is SliverChildListDelegate);
-      final sections = (homeList.childrenDelegate as SliverChildListDelegate)
+      final sections = tester
+          .widget<Column>(find
+              .ancestor(
+                  of: find.byType(GuestHomeWelcome),
+                  matching: find.byType(Column))
+              .first)
           .children
           .map((widget) => widget.runtimeType.toString())
           .toList();

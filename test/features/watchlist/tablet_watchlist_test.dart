@@ -1,3 +1,4 @@
+import '../../support/watchlist_opportunity_fixture.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,8 @@ void main() {
     addTearDown(auth.dispose);
     final requested = <int>{};
     final client = MockClient((request) async {
+      final opportunity = watchlistOpportunityFixtureResponse(request);
+      if (opportunity != null) return opportunity;
       Object body = {'watchProviders': []};
       if (request.url.path.endsWith('friend-recommendations')) {
         final ids = (jsonDecode(request.body)['movieIds'] as List).cast<int>();

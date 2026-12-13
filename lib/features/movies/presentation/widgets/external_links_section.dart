@@ -28,133 +28,77 @@ class ExternalLinksSection extends StatelessWidget {
       }
     }
 
-    Widget linkCard({
-      required Widget leading,
-      required String label,
-      required VoidCallback onTap,
-      bool fullWidth = false,
-    }) {
-      return GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: context.colors.surface,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: context.colors.tabBarBorder),
-          ),
-          child: Row(
-            mainAxisAlignment: fullWidth
-                ? MainAxisAlignment.spaceBetween
-                : MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    leading,
-                    const SizedBox(width: 12),
-                    Flexible(
-                      child: Text(
-                        label,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: context.colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (fullWidth)
-                Icon(Icons.open_in_new, color: context.colors.medium, size: 18),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final hasSocials = hasInstagram || hasTwitter;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'External Links',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: context.colors.white,
-                fontWeight: FontWeight.bold,
-              ),
-        ),
-        const SizedBox(height: 12),
-        if (hasImdb)
-          linkCard(
-            fullWidth: true,
-            leading: Container(
-              width: 36,
-              height: 28,
-              decoration: BoxDecoration(
-                color: const Color(0xFFF5C518),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                'IMDb',
-                style: TextStyle(
-                  color: Color(0xFF000000),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: -0.5,
-                ),
-              ),
-            ),
-            label: 'View on IMDb',
-            onTap: () => launch('https://www.imdb.com/title/${movie.imdbId}'),
-          ),
-        if (hasImdb && (hasHomepage || hasSocials)) const SizedBox(height: 10),
-        if (hasHomepage)
-          linkCard(
-            fullWidth: true,
-            leading:
-                Icon(Icons.language, color: context.colors.medium, size: 20),
-            label: 'Official Website',
-            onTap: () => launch(movie.homepage!),
-          ),
-        if (hasHomepage && hasSocials) const SizedBox(height: 10),
-        if (hasSocials)
-          Row(
-            children: [
-              if (hasInstagram)
-                Expanded(
-                  child: linkCard(
-                    leading: Icon(Icons.language,
-                        color: context.colors.medium, size: 20),
-                    label: 'INSTAGRAM',
-                    onTap: () => launch(
-                        'https://www.instagram.com/${movie.instagramId}'),
-                  ),
-                ),
-              if (hasInstagram && hasTwitter) const SizedBox(width: 10),
-              if (hasTwitter)
-                Expanded(
-                  child: linkCard(
-                    leading: Text(
-                      '@',
+    Widget link(Widget icon, String label, String url) => InkWell(
+        onTap: () => launch(url),
+        child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            child: Row(children: [
+              SizedBox(width: 32, height: 28, child: Center(child: icon)),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Text(label,
                       style: TextStyle(
-                          color: context.colors.medium,
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold),
-                    ),
-                    label: 'TWITTER',
-                    onTap: () =>
-                        launch('https://twitter.com/${movie.twitterId}'),
-                  ),
-                ),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: context.colors.white))),
+              const SizedBox(width: 12),
+              Icon(Icons.open_in_new_rounded,
+                  size: 18, color: context.colors.primaryText),
+            ])));
+    final links = <Widget>[
+      if (hasImdb)
+        link(
+            Container(
+                width: 32,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: const Color(0xFFF5C518),
+                    borderRadius: BorderRadius.circular(4)),
+                child: const Text('IMDb',
+                    style: TextStyle(
+                        color: Colors.black,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900))),
+            'View on IMDb',
+            'https://www.imdb.com/title/${movie.imdbId}'),
+      if (hasHomepage)
+        link(Icon(Icons.language, color: context.colors.primaryText, size: 22),
+            'Official website', movie.homepage!),
+      if (hasInstagram)
+        link(
+            Icon(Icons.camera_alt_outlined,
+                color: context.colors.primaryText, size: 22),
+            'Instagram',
+            'https://www.instagram.com/${movie.instagramId}'),
+      if (hasTwitter)
+        link(
+            Icon(Icons.alternate_email,
+                color: context.colors.primaryText, size: 22),
+            'Twitter',
+            'https://twitter.com/${movie.twitterId}'),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('External Links',
+          style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              color: context.colors.white)),
+      const SizedBox(height: 12),
+      Material(
+          color: context.colors.surface,
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            for (var i = 0; i < links.length; i++) ...[
+              if (i > 0)
+                Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child:
+                        Divider(height: 1, color: context.colors.tabBarBorder)),
+              links[i],
             ],
-          ),
-      ],
-    );
+          ])),
+    ]);
   }
 }

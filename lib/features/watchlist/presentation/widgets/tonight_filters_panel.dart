@@ -94,7 +94,7 @@ class TonightFiltersPanel extends StatelessWidget {
               _ChoiceSheet(
                   title: 'How much time?',
                   note:
-                      'Movie runtime or estimated episode length. Unknown lengths are excluded with a time limit.',
+                      'Film runtime or estimated episode length. Unknown lengths are excluded with a time limit.',
                   children: [
                     for (final value in <int?>[30, 60, 90, 120, 150, null])
                       Builder(

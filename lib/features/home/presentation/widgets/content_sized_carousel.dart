@@ -82,15 +82,21 @@ class _RenderContentSizedCarousel extends RenderBox
 class _Measurement extends Offstage {
   const _Measurement({required super.child}) : super(offstage: true);
   @override
-  RenderOffstage createRenderObject(BuildContext context) => _RenderMeasurement();
+  RenderOffstage createRenderObject(BuildContext context) =>
+      _RenderMeasurement();
 }
 
 class _RenderMeasurement extends RenderOffstage {
   _RenderMeasurement() : super(offstage: true);
   double measuredHeight = 0;
+  // Height depends on the child even though this offstage slot reports zero.
+  // Propagate late content layout changes to the carousel's measurement pass.
+  @override
+  bool get sizedByParent => false;
   @override
   void performLayout() {
     child!.layout(constraints, parentUsesSize: true);
     measuredHeight = child!.size.height;
+    size = constraints.smallest;
   }
 }

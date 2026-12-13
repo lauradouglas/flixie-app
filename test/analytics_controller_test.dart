@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flixie_app/app/router/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:flixie_app/core/analytics/analytics_backend.dart';
 import 'package:flixie_app/core/analytics/analytics_consent.dart';
@@ -60,6 +61,205 @@ AnalyticsController _controller(
     AnalyticsController(backend: backend, consentStore: store);
 
 void main() {
+  test('signup platform is automatic, consent-gated and cannot be overridden',
+      () async {
+    final backend = _FakeBackend();
+    final controller = _controller(backend, _FakeConsentStore());
+    addTearDown(controller.dispose);
+    await controller.initialize();
+
+    await controller.signupViewed({});
+    await controller.signupStarted();
+    await controller.signupCompleted();
+    await controller.decline();
+    await controller.signupCompleted();
+    expect(backend.events, isEmpty);
+
+    await controller.allow();
+    expect(backend.events, isEmpty); // No replay of earlier sign-ups.
+    await controller.signupViewed({
+      'signup_platform': 'private@example.invalid',
+      'email': 'private@example.invalid',
+      'signup_entry_point': 'home',
+    });
+    await controller.signupStarted();
+    await controller.signupCompleted();
+    await controller.signupCompleted();
+    expect(backend.events.map((event) => event.name),
+        ['signup_viewed', 'signup_started', 'signup_completed']);
+    expect(backend.events.first.parameters,
+        {'signup_platform': 'app', 'signup_entry_point': 'home'});
+    for (final event in backend.events.skip(1)) {
+      expect(event.parameters, {'signup_platform': 'app'});
+    }
+
+    await controller.decline();
+    await controller.signupViewed({});
+    expect(backend.events, hasLength(3));
+  });
+
+  test(
+      'picker outcomes honour consent and contain only controlled, anonymous dimensions',
+      () async {
+    final backend = _FakeBackend();
+    final controller =
+        _controller(backend, _FakeConsentStore(AnalyticsConsent.declined));
+    addTearDown(controller.dispose);
+    await controller.initialize();
+    await controller.pickerOpened();
+    await controller.pickerResultsReturned(
+        company: 'solo', venue: 'streaming', resultCount: 3);
+    await controller.pickerChoiceMade(
+        company: 'solo', venue: 'streaming', action: 'view_film');
+    expect(backend.events, isEmpty);
+    await controller.allow();
+    await controller.pickerResultsReturned(
+        company: 'group', venue: 'cinema', resultCount: 3);
+    await controller.pickerChoiceMade(
+        company: 'group', venue: 'cinema', action: 'plan_created');
+    await controller.watchLogged(
+        contentType: 'movie', contentId: 348, source: 'pick');
+    expect(backend.events.map((e) => e.name),
+        ['picker_results_returned', 'picker_choice_made', 'watch_logged']);
+    expect(backend.events[0].parameters,
+        {'company': 'group', 'venue': 'cinema', 'result_count': 3});
+    expect(backend.events[1].parameters, {
+      'company': 'group',
+      'venue': 'cinema',
+      'choice_action': 'plan_created'
+    });
+    expect(backend.events.last.parameters!['source'], 'pick');
+    expect(backend.events.last.parameters!.containsKey('content_id'), isFalse);
+  });
+  test('recommendation choices are consent-gated, controlled and not replayed',
+      () async {
+    final backend = _FakeBackend();
+    final controller = _controller(backend, _FakeConsentStore());
+    await controller.initialize();
+    await controller.ratingAdded(
+        contentType: 'movie',
+        contentId: 348,
+        source: 'movie_detail',
+        recommendationChoice: 'recommend');
+    expect(backend.events, isEmpty);
+    await controller.allow();
+    expect(backend.events, isEmpty);
+    for (final choice in ['recommend', 'not-recommend', 'neutral']) {
+      await controller.ratingAdded(
+          contentType: 'movie',
+          contentId: 348,
+          source: 'movie_detail',
+          recommendationChoice: choice);
+    }
+    final preferences =
+        backend.events.where((e) => e.name == 'recommendation_given').toList();
+    expect(preferences.map((e) => e.parameters!['recommendation_choice']),
+        ['recommend', 'avoid', 'neutral']);
+    for (final event in preferences) {
+      expect(event.parameters, {
+        'content_type': 'movie',
+        'source': 'movie_detail',
+        'recommendation_choice': event.parameters!['recommendation_choice']!
+      });
+    }
+    await controller.recommendationGiven(
+        contentType: 'movie', contentId: 348, choice: 'private film opinion');
+    expect(backend.events.where((e) => e.name == 'recommendation_given'),
+        hasLength(3));
+    await controller.decline();
+    await controller.watchLogged(
+        contentType: 'movie', contentId: 348, recommended: false);
+    expect(backend.events.where((e) => e.name == 'recommendation_given'),
+        hasLength(3));
+    controller.dispose();
+  });
+
+  test('watch and review decisions reuse the completed preference event',
+      () async {
+    final backend = _FakeBackend();
+    final controller =
+        _controller(backend, _FakeConsentStore(AnalyticsConsent.accepted));
+    await controller.initialize();
+    await controller.watchLogged(
+        contentType: 'movie',
+        contentId: 348,
+        source: 'watchlist',
+        recommended: false);
+    await controller.reviewCreated(
+        contentType: 'show',
+        contentId: 1,
+        source: 'show_detail',
+        recommended: true);
+    await controller.ratingAdded(
+        contentType: 'movie', contentId: 348, source: 'movie_detail');
+    expect(backend.events.map((e) => e.name), [
+      'watch_logged',
+      'recommendation_given',
+      'review_created',
+      'recommendation_given',
+      'rating_added'
+    ]);
+    expect(backend.events[1].parameters!['recommendation_choice'], 'avoid');
+    expect(backend.events[3].parameters!['recommendation_choice'], 'recommend');
+    controller.dispose();
+  });
+
+  test(
+      'recommendation context survives consent and retains safe revision flags',
+      () async {
+    final backend = _FakeBackend();
+    final controller = _controller(backend, _FakeConsentStore());
+    await controller.initialize();
+    const withFriend = RecommendationAttribution(
+        contentId: 348,
+        contentType: 'movie',
+        source: 'just_for_you',
+        position: 0,
+        algorithm: 'weighted_taste_profile',
+        version: 'v1',
+        friendContextShown: true);
+    await controller.recommendationImpression(attribution: withFriend);
+    await controller.allow();
+    await controller.recommendationImpression(attribution: withFriend);
+    await controller.recommendationImpression(attribution: withFriend);
+    await controller.recommendationOpened(attribution: withFriend);
+    await controller.recommendationSaved(attribution: withFriend);
+    await controller.recommendationWatched(attribution: withFriend);
+    await controller.ratingAdded(
+        contentType: 'movie',
+        contentId: 348,
+        recommendation: withFriend,
+        recommendationChoice: 'recommend');
+    await controller.movieFavourited(
+        source: 'movie_detail', recommendation: withFriend);
+    await controller.movieUnfavourited(
+        source: 'movie_detail', recommendation: withFriend);
+    expect(backend.events.map((e) => e.name), [
+      'recommendation_impression',
+      'recommendation_opened',
+      'recommendation_saved',
+      'recommendation_watched',
+      'rating_added',
+      'recommendation_given',
+      'content_favourited',
+      'content_unfavourited'
+    ]);
+    for (final event in backend.events) {
+      expect(event.parameters!['recommendation_experience_version'],
+          'friend_context_v1');
+      expect(event.parameters!['friend_context_shown'], 1);
+      expect(event.parameters, isNot(contains('content_id')));
+      expect(event.parameters, isNot(contains('friend_id')));
+    }
+    await controller.logEvent('recommendation_opened', {
+      'friend_context_shown': 'private friend',
+      'recommendation_experience_version': 'private label'
+    });
+    expect(backend.events.last.parameters,
+        {'recommendation_experience_version': 'unknown'});
+    controller.dispose();
+  });
+
   test('usage tracking respects consent and rejects arbitrary action text',
       () async {
     final backend = _FakeBackend();
@@ -443,37 +643,106 @@ void main() {
     expect(backend.events, isEmpty);
   });
 
-  testWidgets('unknown consent shows explicit equal choices once',
+  testWidgets('first-open and sign-in stay free of optional consent sheets',
       (tester) async {
     final store = _FakeConsentStore();
     final controller = _controller(_FakeBackend(), store);
     await controller.initialize();
-
-    await tester.pumpWidget(
-      ChangeNotifierProvider<AnalyticsController>.value(
+    final router = GoRouter(
+        navigatorKey: rootNavigatorKey,
+        initialLocation: '/welcome',
+        routes: [
+          for (final path in ['/welcome', '/auth/signup', '/'])
+            GoRoute(
+                path: path,
+                builder: (context, _) => Scaffold(
+                    body: TextButton(
+                        onPressed: () => context.go('/'),
+                        child: const Text('Continue exploring'))))
+        ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ChangeNotifierProvider<AnalyticsController>.value(
         value: controller,
-        child: MaterialApp(
-          navigatorKey: rootNavigatorKey,
-          home: const AnalyticsConsentPrompt(child: Scaffold()),
-        ),
-      ),
-    );
+        child: MaterialApp.router(
+            routerConfig: router,
+            builder: (_, child) =>
+                RoutedAnalyticsConsentPrompt(router: router, child: child!))));
     await tester.pumpAndSettle();
-
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Help make Flixie better'), findsNothing);
+    router.go('/auth/signup');
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Help make Flixie better'), findsNothing);
+    expect(controller.consent, AnalyticsConsent.unknown);
+    await tester.tap(find.text('Continue exploring'));
+    await tester.pumpAndSettle();
     await tester.pump(const Duration(milliseconds: 350));
     await tester.pumpAndSettle();
-    expect(find.text('Decline'), findsOneWidget);
-    expect(find.text('Allow analytics'), findsOneWidget);
-    final declineSize =
-        tester.getSize(find.widgetWithText(OutlinedButton, 'Decline'));
-    final allowSize =
-        tester.getSize(find.widgetWithText(FilledButton, 'Allow analytics'));
-    expect(declineSize.width, allowSize.width);
-
+    expect(find.text('Help make Flixie better'), findsOneWidget);
     await tester.ensureVisible(find.text('Decline'));
     await tester.tap(find.text('Decline'));
     await tester.pumpAndSettle();
-    expect(store.value, AnalyticsConsent.declined);
-    expect(find.text('Allow analytics'), findsNothing);
+    expect(controller.consent, AnalyticsConsent.declined);
   });
+
+  for (final allow in [false, true]) {
+    testWidgets('consent disclosure expands and saves allow=$allow',
+        (tester) async {
+      tester.view.physicalSize =
+          allow ? const Size(320, 568) : const Size(844, 390);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final store = _FakeConsentStore();
+      final controller = _controller(_FakeBackend(), store);
+      await controller.initialize();
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider<AnalyticsController>.value(
+          value: controller,
+          child: MaterialApp(
+            navigatorKey: rootNavigatorKey,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: const TextScaler.linear(1.8)),
+              child: child!,
+            ),
+            home: const AnalyticsConsentPrompt(child: Scaffold()),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+      expect(find.text('Help make Flixie better'), findsOneWidget);
+      final disclosure =
+          find.textContaining('If you choose to allow analytics');
+      expect(disclosure.hitTestable(), findsNothing);
+      await tester.ensureVisible(find.text('What’s collected & how it’s used'));
+      await tester.tap(find.text('What’s collected & how it’s used'));
+      await tester.pumpAndSettle();
+      expect(disclosure, findsOneWidget);
+      expect(controller.consent, AnalyticsConsent.unknown);
+      await tester.tap(find.text('What’s collected & how it’s used'));
+      await tester.pumpAndSettle();
+      expect(find.text('Decline'), findsOneWidget);
+      expect(find.text('Allow analytics'), findsOneWidget);
+      final declineSize =
+          tester.getSize(find.widgetWithText(OutlinedButton, 'Decline'));
+      final allowSize =
+          tester.getSize(find.widgetWithText(FilledButton, 'Allow analytics'));
+      expect(declineSize.width, allowSize.width);
+
+      await tester
+          .ensureVisible(find.text(allow ? 'Allow analytics' : 'Decline'));
+      await tester.tap(find.text(allow ? 'Allow analytics' : 'Decline'));
+      await tester.pumpAndSettle();
+      expect(store.value,
+          allow ? AnalyticsConsent.accepted : AnalyticsConsent.declined);
+      expect(find.text('Allow analytics'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

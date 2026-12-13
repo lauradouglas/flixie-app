@@ -53,7 +53,7 @@ void main() {
               child: CommunityPollPreview(poll: const {
         'totalVotes': 0,
         'closedAt': 'closed',
-        'options': const [
+        'options': [
           {'id': 'a', 'title': 'Nausicaä of the Valley of the Wind', 'votes': 0}
         ]
       }, onOpen: () {}))),

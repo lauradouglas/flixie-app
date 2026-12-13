@@ -1,4 +1,5 @@
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
+import 'package:flixie_app/features/movies/presentation/widgets/review/review_reactions.dart';
+import 'package:flixie_app/core/widgets/pip_reaction.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -47,34 +48,39 @@ Future<void> reactionJourney(WidgetTester tester) async {
   await tester.tap(find.text('The Odyssey'));
   await tester.pumpAndSettle();
   expect(find.byType(ReviewDetailSheet), findsOneWidget);
-  await tester.ensureVisible(find.text('❤️'));
-  await tester.tap(
-      find.ancestor(of: find.text('❤️'), matching: find.byType(FlixiePill)));
+  await tester.ensureVisible(find.byTooltip('Love'));
+  await tester.tap(find.byTooltip('Love'));
   await tester.pumpAndSettle();
   expect(calls, ['love']);
   expect(
       find.text('1'), findsNothing); // Failed optimistic reaction rolled back.
-  await tester.tap(
-      find.ancestor(of: find.text('❤️'), matching: find.byType(FlixiePill)));
+  await tester.tap(find.byTooltip('Love'));
   await tester.pumpAndSettle();
   expect(calls, ['love', 'love']);
-  expect(find.text('1'), findsOneWidget);
+  expect(
+      find.descendant(
+          of: find.byType(ReviewReactionStrip), matching: find.text('1')),
+      findsOneWidget);
   await tester.ensureVisible(find.byTooltip('Close review'));
   await tester.tap(find.byTooltip('Close review'));
   await tester.pumpAndSettle();
   expect(
-      find.text('❤️ 1'), findsOneWidget); // Sheet updates the collapsed card.
+      find.byWidgetPredicate(
+          (w) => w is PipReactionCount && w.value == 'love' && w.count == 1),
+      findsOneWidget); // Sheet updates the collapsed card.
   await tester.tap(find.text('The Odyssey'));
   await tester.pumpAndSettle();
-  await tester.ensureVisible(find.text('❤️'));
-  await tester.tap(
-      find.ancestor(of: find.text('❤️'), matching: find.byType(FlixiePill)));
+  await tester.ensureVisible(find.byTooltip('Love'));
+  await tester.tap(find.byTooltip('Love'));
   await tester.pumpAndSettle();
   expect(calls, ['love', 'love', null]);
   await tester.ensureVisible(find.byTooltip('Close review'));
   await tester.tap(find.byTooltip('Close review'));
   await tester.pumpAndSettle();
-  expect(find.text('❤️ 1'), findsNothing);
+  expect(
+      find.byWidgetPredicate(
+          (w) => w is PipReactionCount && w.value == 'love' && w.count == 1),
+      findsNothing);
   expect(tester.takeException(), isNull);
   await tester.pumpWidget(const SizedBox());
 }

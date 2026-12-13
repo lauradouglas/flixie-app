@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -476,7 +477,7 @@ class _MyPipSheetState extends State<MyPipSheet> {
               ),
             ),
             const SizedBox(height: 16),
-            Text('Find My Pip in Settings under Personalisation.',
+            Text(context.l10n.findMyPipInSettingsUnderPersonalisation,
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant)),
             const SizedBox(height: 16),

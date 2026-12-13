@@ -67,6 +67,49 @@ in [the dated validation record](performance/2026-10-06-validation.md).
 
 ## Runtime ledger
 
+### iPhone signup and navigation source triage — 7 November 2026
+
+User reports a sluggish signup → purpose transition in TestFlight; exact build
+unknown. Local chooser previously rendered a loading indicator for its first
+frame despite needing no network data. It now renders its choices immediately;
+a first-frame widget regression taps Watchlist and verifies suggested titles.
+Shared `InstantSwipePage` now uses zero reverse/settling duration with Reduce
+Motion; normal 180ms returns and completed/cancelled gestures remain covered.
+
+113 focused tests passed: `core/navigation/instant_swipe_page_test`,
+`features/authentication/{signup_journey,cinema_auth_navigation}_test`,
+`movie_detail_loading_test`, `show_progressive_loading_test`,
+`features/home/home_controller_test`, `features/movies/search/controller_test`,
+`watchlist_large_library_test`, `features/discovery/first_open_intro_test`, and
+`features/pick_for_us/picker_scroll_paint_test`. Targeted analysis clean.
+Initial compilation was blocked by duplicate underscore callback parameters in
+Watch Soon; that unrelated file changed concurrently and the final rerun passed.
+
+Screen/page filename inventory: 68 feature files; searched shared routes and
+feature animation/list/layout candidates. This is source triage and deterministic
+correctness evidence, not measured frame-time improvement or every-page review.
+No active Flutter session or booted simulator; connected physical iPhone has the
+reported TestFlight app. No install, hot reload, deployment, account writes or
+full regression/Patrol run. Device profiling and wider native journey coverage
+remain outstanding, tracked in `product-ideas.md`.
+
+### Signup handoff follow-up — 7 November 2026
+
+User still reports a slow removal of signup content as the content wizard opens.
+`/signup-journey` used a default platform route, separate from the earlier
+first-frame chooser fix. Switched it to the existing `_calmPage` immediate
+replacement. Before the change, the router regression reached a mounted wizard
+with route animation value 0 in all four iOS/Android and Reduce Motion variants.
+The new form-submission regression verifies animation value 1, zero transition
+duration and removal of SignupScreen without advancing animation time.
+
+46 focused checks pass across `app/router/{signup_handoff,bookmark_signup}_test`
+and `features/authentication/{signup_journey,cinema_auth_navigation}_test`.
+Targeted analysis is clean. Identity and username checks use fictional fixtures;
+no database seed or real account write is needed. DTD reports no running app,
+so hot reload is unavailable. This is route/behavior evidence, not a hardware
+frame-rate measurement. No full regression suite, Patrol run or release.
+
 ### Group Detail cleanup — 9 October 2026
 
 [Report and evidence](performance/2026-10-09-group-detail/README.md): header waits

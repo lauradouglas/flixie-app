@@ -46,7 +46,7 @@ void main() {
         recipientId: 'fixture-friend',
         group: false,
         movies: [1368337, 348],
-        message: 'Movie night',
+        message: 'Film night',
         proposedDate: '2099-07-10T12:00:00.000Z',
         dateOnly: true,
         location: 'Cinema');
@@ -57,7 +57,7 @@ void main() {
       'recipientId': 'fixture-friend',
       'movieId': 1368337,
       'candidateMovieIds': [1368337, 348],
-      'message': 'Movie night',
+      'message': 'Film night',
       'type': 'MOVIE_WATCH_REQUEST',
       'proposedDate': '2099-07-10T12:00:00.000Z',
       'proposedDateOnly': true,

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -83,8 +84,8 @@ Future<bool> showFavouriteManagerSheet(
       type: FlixieToastType.success,
       content: Text(
         removedIds.length == 1
-            ? '1 favourite removed'
-            : '${removedIds.length} favourites removed',
+            ? context.l10n.step1FavouriteRemoved
+            : context.l10n.favouritesRemoved((removedIds.length).toString()),
       ),
       duration: const Duration(seconds: 3),
     ),
@@ -136,13 +137,13 @@ class _FavouriteManagerSheetState extends State<_FavouriteManagerSheet> {
     }
     setState(() {
       _saving = false;
-      _error = 'Could not remove those favourites. Please try again.';
+      _error = context.l10n.couldNotRemoveThoseFavouritesPleaseTryAgain;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final label = widget.type == FavouriteLimitType.movie ? 'movies' : 'shows';
+    final label = widget.type == FavouriteLimitType.movie ? 'films' : 'shows';
     return DraggableScrollableSheet(
       initialChildSize: .82,
       minChildSize: .55,
@@ -175,8 +176,9 @@ class _FavouriteManagerSheetState extends State<_FavouriteManagerSheet> {
                         children: [
                           Text(
                             widget.replacing
-                                ? 'Which favourite should make room?'
-                                : 'Manage favourite $label',
+                                ? context.l10n.whichFavouriteShouldMakeRoom
+                                : context.l10n
+                                    .manageFavourite((label).toString()),
                             style: TextStyle(
                               color: context.colors.white,
                               fontSize: 22,
@@ -268,7 +270,7 @@ class _FavouriteManagerSheetState extends State<_FavouriteManagerSheet> {
                         : const Icon(Icons.remove_circle_outline_rounded),
                     label: Text(
                       _markedForRemoval.isEmpty
-                          ? 'Select favourites to remove'
+                          ? context.l10n.selectFavouritesToRemove
                           : widget.replacing
                               ? 'Remove selected and continue'
                               : 'Remove ${_markedForRemoval.length} selected',
@@ -393,7 +395,7 @@ class _FavouriteManagerItem {
     final movie = favorite.movie ?? const <String, dynamic>{};
     return _FavouriteManagerItem(
       id: favorite.movieId,
-      title: movie['title']?.toString() ?? 'Movie',
+      title: movie['title']?.toString() ?? 'Film',
       posterUrl: _posterUrl(movie['posterPath']),
     );
   }

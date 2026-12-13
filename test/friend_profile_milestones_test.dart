@@ -17,6 +17,8 @@ import 'package:flixie_app/features/profile/presentation/pages/milestones_screen
 
 class _Auth extends ChangeNotifier implements AuthProvider {
   @override
+  int get activityVersion => 0;
+  @override
   User get dbUser => const User(
       id: 'me',
       username: 'Me',
@@ -122,7 +124,10 @@ void main() {
             image.dispose();
           });
         }
-        expect(find.text('Profile'), hasCover ? findsNothing : findsOneWidget);
+        expect(
+            find.descendant(
+                of: find.byType(AppBar), matching: find.text('LauraD')),
+            hasCover ? findsNothing : findsOneWidget);
         if (hasCover) {
           final rect =
               tester.getRect(find.byKey(const ValueKey('profile-cover')));
@@ -197,7 +202,7 @@ void main() {
           await tester.tap(link);
           await tester.pumpAndSettle();
           expect(find.byType(MilestonesScreen), findsOneWidget);
-          expect(find.text('LauraD’s movie moments'), findsOneWidget);
+          expect(find.text('LauraD’s film moments'), findsOneWidget);
           expect(
               requests.any((path) => path.endsWith('/users/friend/milestones')),
               isTrue);

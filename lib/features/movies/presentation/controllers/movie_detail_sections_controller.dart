@@ -53,7 +53,7 @@ class MovieDetailSectionsController extends ChangeNotifier {
       notifyListeners();
     } catch (error) {
       if (!current()) return;
-      apiLogger.w('Movie detail section $key failed: $error');
+      apiLogger.w('Film detail section $key failed: $error');
       _states[key] = 'error';
       notifyListeners();
     }

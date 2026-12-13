@@ -1,0 +1,9 @@
+Generated with the built-in image_gen tool on 12 November 2026.
+Reference: assets/splash/pip/popcorn.png (official Flixie Pip).
+
+Generation brief: Preserve official Pip's purple popcorn character, face, popcorn hair, cream/gold colours, shading and dark purple outline. Standing three-quarter facing right, happy and concentrating, reaching at chest height holding one popcorn kernel, left arm at side, full body and feet visible. No bucket, popcorn tower, loose kernels, background, shadow or text; true transparent alpha. Intended as a small Home illustration beside code-drawn animated popcorn stacks.
+
+Final targeted edit prompt: Precise edit of the supplied Pip builder illustration. Change ONLY his two hands to FOUR-DIGIT CARTOON HANDS: exactly four digits total on each hand (three rounded fingers plus one thumb). On his raised hand, the index finger and thumb hold the existing single popcorn kernel; the other two rounded fingers curl below and must remain visibly distinct. His lowered hand must also have exactly four rounded visible digits. Preserve his exact pose, face, popcorn hair, purple colours, shading, outline, proportions, feet, kernel and composition. Do not change anything else. Keep a genuinely transparent background.
+
+Selected source: exec-033e1ce7-2b7e-4b00-a4dd-7b04f017438e.png.
+Project PNG downscaled to 320px maximum dimension with sips; alpha retained.

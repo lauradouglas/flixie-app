@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import '../widgets/private_community_manage_sheet.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
@@ -371,7 +372,7 @@ class _SpaceCollectionState extends State<SpaceCollection>
                           : widget.communityId < -1
                               ? 'Talk films and series together'
                               : 'Talk films together',
-                  'discover' => 'Find your next favourite',
+                  'discover' => context.l10n.findYourNextFavourite,
                   _ => 'Find a voice you trust'
                 },
                 style: Theme.of(context).textTheme.headlineSmall),
@@ -382,7 +383,7 @@ class _SpaceCollectionState extends State<SpaceCollection>
                     'Ask for a recommendation or talk through a title. Respect the spoiler boundary.',
                   'discover' => widget.communityId == -4
                       ? 'Popular Korean drama series, boosted by recent high ratings from this community. Member scores and sample sizes are shown.'
-                      : 'Popular movies and shows, boosted by recent high ratings from this community. Member scores and sample sizes are shown.',
+                      : 'Popular films and shows, boosted by recent high ratings from this community. Member scores and sample sizes are shown.',
                   _ =>
                     'Read their reviews before deciding to follow. Joining never follows anyone for you.'
                 },
@@ -392,7 +393,7 @@ class _SpaceCollectionState extends State<SpaceCollection>
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final filter in {
                   'all': 'All',
-                  'movie': 'Movies',
+                  'movie': 'Films',
                   'show': 'Shows'
                 }.entries)
                   FlixiePill.choice(
@@ -550,7 +551,8 @@ class _SpaceCollectionState extends State<SpaceCollection>
           foregroundColor: context.colors.primaryText,
           padding: const EdgeInsets.symmetric(horizontal: 8)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('${row['replyCount'] ?? 0} replies${(row['unreadReplyCount'] as num? ?? 0) > 0 ? ' · ${row['unreadReplyCount']} new' : ''}',
+        Text(
+            '${row['replyCount'] ?? 0} replies${(row['unreadReplyCount'] as num? ?? 0) > 0 ? ' · ${row['unreadReplyCount']} new' : ''}',
             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         const SizedBox(width: 8),
         const Icon(Icons.chat_bubble_outline, size: 19),

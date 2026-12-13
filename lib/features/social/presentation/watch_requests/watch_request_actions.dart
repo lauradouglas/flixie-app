@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import '../widgets/social_account_sheet.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
@@ -46,7 +47,7 @@ class WatchRequestActions extends WatchRequestActionContext {
       builder: (_) => SocialAccountSheet(
           viewer: controller.viewer,
           child: MovieSearchSheet(
-            title: 'Choose a movie',
+            title: 'Choose a film',
             searchMovies: (query) async {
               final search = await SearchService.search(query, type: 'movie');
               return search.results
@@ -313,7 +314,7 @@ class WatchRequestActions extends WatchRequestActionContext {
           ScaffoldMessenger.of(context).showFlixieToast(
             FlixieToast(
                 type: FlixieToastType.success,
-                content: const Text('Watch plan cancelled for everyone')),
+                content: Text(context.l10n.watchPlanCancelledForEveryone)),
           );
           if (controller.focusedId?.isNotEmpty == true) {
             if (context.canPop()) {

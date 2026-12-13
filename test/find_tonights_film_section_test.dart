@@ -45,9 +45,9 @@ void main() {
                                               'Picker destination')))))))))));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Find tonight’s film, solo or with friends.'),
+      expect(find.text('Find something to watch'),
           findsOneWidget);
-      expect(find.text('Start with your mood'), findsOneWidget);
+      expect(find.text('Pick for me, or pick together.'), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
       if (const bool.fromEnvironment('UX_CAPTURE')) {
         await tester.runAsync(() async {
@@ -60,13 +60,13 @@ void main() {
           image.dispose();
         });
       }
-      await tester.ensureVisible(find.text('Pick for me'));
-      await tester.tap(find.text('Pick for me'));
+      await tester.ensureVisible(find.text('Find something to watch'));
+      await tester.tap(find.text('Find something to watch'));
       await tester.pumpAndSettle();
       expect(find.text('Picker destination'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('What are you in the mood for?'), findsOneWidget);
+      expect(find.text('Find something to watch'), findsOneWidget);
     });
   }
 }

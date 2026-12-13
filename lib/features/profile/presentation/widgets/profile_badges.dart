@@ -1,3 +1,4 @@
+import '../../models/avatar_border.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
@@ -20,19 +21,27 @@ class SpecialAvatarFrame extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final badges = effectiveAvatarBorder(this.badges);
+    if (this.badges.contains('${avatarBorderPrefix}NONE')) return child;
     if (badges.contains('BORDER_CHRISTMAS_LIGHTS')) {
       return LayoutBuilder(builder: (context, constraints) {
         final padding = frameWidth ??
             (constraints.hasBoundedWidth ? constraints.maxWidth * .09 : 4.0);
         return Stack(
+          clipBehavior: Clip.none,
           children: [
             Padding(padding: EdgeInsets.all(padding), child: child),
-            Positioned.fill(
+            Positioned(
+              left: -constraints.maxWidth * .07,
+              right: -constraints.maxWidth * .07,
+              top: -constraints.maxWidth * .07,
+              bottom: -constraints.maxWidth * .07,
               child: IgnorePointer(
                 child: SvgPicture.asset(
                   'assets/icon/christmas_lights_border.svg',
                   key: const ValueKey('christmas-lights-avatar-border'),
                   excludeFromSemantics: true,
+                  allowDrawingOutsideViewBox: true,
                 ),
               ),
             ),
@@ -91,11 +100,13 @@ class ProfileBadgePills extends StatelessWidget {
     required this.badges,
     this.compact = false,
     this.featuredOnly = false,
+    this.additionalBadges = const [],
   });
 
   final List<String> badges;
   final bool compact;
   final bool featuredOnly;
+  final List<Widget> additionalBadges;
 
   static const _details = <String,
       ({String label, String description, IconData icon, Color color})>{
@@ -217,7 +228,9 @@ class ProfileBadgePills extends StatelessWidget {
             ),
           ]
         : allVisible;
-    if (visible.isEmpty) return const SizedBox.shrink();
+    if (visible.isEmpty && additionalBadges.isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     return Wrap(
       spacing: 6,
@@ -226,18 +239,18 @@ class ProfileBadgePills extends StatelessWidget {
       children: [
         for (final badge in visible)
           FlixiePill.action(
-              label: badge.id == 'PEACH_USER'
-                  ? Semantics(
-                      label: badge.label,
-                      child: _badgeIcon(
-                          badge.icon, badge.color, compact ? 18 : 22,
-                          peach: true),
-                    )
-                  : Text(badge.label),
-              avatar: badge.id == 'PEACH_USER'
-                  ? null
-                  : _badgeIcon(badge.icon, badge.color, compact ? 18 : 22),
+              tooltip: badge.label,
+              label: Semantics(
+                label: badge.label,
+                child: _badgeIcon(
+                  badge.icon,
+                  badge.color,
+                  compact ? 18 : 22,
+                  peach: badge.id == 'PEACH_USER',
+                ),
+              ),
               onPressed: () => _showBadgeContext(context, badge)),
+        ...additionalBadges,
       ],
     );
   }

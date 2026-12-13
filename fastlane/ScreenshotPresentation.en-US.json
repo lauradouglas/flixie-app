@@ -1,0 +1,65 @@
+{
+  "locale": "en-US",
+  "background": "151522",
+  "accent": "B9A0FF",
+  "font": "assets/fonts/Manrope-VariableFont_wght.ttf",
+  "screens": [
+    {
+      "scene": "01-home",
+      "headline": "Find tonight’s\nfilm.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-perched-looking-down.png",
+      "pip_position": "bottom-left",
+      "supporting_text": "Personal film picks for your night.\nWatch through your chosen service."
+    },
+    {
+      "scene": "02-diary",
+      "headline": "Your logs.\nSmarter film picks.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie.png",
+      "pip_position": "bottom-left",
+      "supporting_text": "Rate, recommend and save your favorites.\nHelp Flixie get to know your taste."
+    },
+    {
+      "scene": "07-the-newsroom",
+      "headline": "Keep up with\nyour shows.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-perched-looking-down.png",
+      "pip_position": "top-right",
+      "supporting_text": "Follow your shows, season by season.\nKeep your progress in one place."
+    },
+    {
+      "scene": "06-interstellar",
+      "headline": "Find a film.\nSee where to watch.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-rear-view.png",
+      "pip_position": "bottom-left",
+      "supporting_text": "Check where to stream, rent or buy.\nChoose a film for your next night in."
+    },
+    {
+      "scene": "03-watchlist",
+      "headline": "Your watchlist.\nTonight’s film.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie.png",
+      "pip_position": "bottom-left",
+      "supporting_text": "Filter saved films by genre and runtime.\nFind options on your streaming services."
+    },
+    {
+      "scene": "08-rating",
+      "headline": "Your rating.\nYour recommendation.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie.png",
+      "pip_position": "bottom-left",
+      "supporting_text": "Rate each viewing and share your thoughts.\nSee what your friends recommend."
+    },
+    {
+      "scene": "04-watch-plan",
+      "headline": "Pick a film.\nPlan your film night.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-rear-view.png",
+      "pip_position": "bottom-left",
+      "supporting_text": "Suggest a film. Choose a time and place.\nKeep your friends’ responses together."
+    },
+    {
+      "scene": "05-community",
+      "headline": "Find your\nfilm people.",
+      "pip": "design/merch/pip/future-variants/pip-flixie-hoodie-rear-view.png",
+      "pip_position": "bottom-left",
+      "supporting_text": "Join communities. Swap recommendations.\nKeep the plot twists spoiler-protected."
+    }
+  ],
+  "pip": "design/merch/pip/future-variants/pip-flixie-hoodie.png"
+}

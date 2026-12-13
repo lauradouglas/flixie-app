@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/auth/firebase_environment.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -18,12 +19,16 @@ void main() {
     await tester.pumpWidget(MaterialApp.router(routerConfig: router));
     // Firebase transport is intentionally unavailable in this widget test.
     // Account setup must still use the database identity before transport setup.
+    // Fail before transport if a fixture accidentally initializes Firebase.
+    expect(Firebase.apps, isEmpty);
     await expectLater(
         PushNotificationService.initialize(
             userId: 'firebase-auth-uid',
             databaseUserId: 'flixie-database-id',
             navigatorKey: key),
-        throwsA(isA<FirebaseException>()));
+        FirebaseEnvironment.useEmulators
+            ? completes
+            : throwsA(isA<FirebaseException>()));
     PushNotificationService.observeInbox('flixie-database-id', []);
     final inboxItem = FlixieNotification.fromJson({
       'id': 'friend-invitation',
@@ -61,6 +66,16 @@ void main() {
         notification: RemoteNotification(title: 'Wrong account')));
     await tester.pump();
     expect(find.text('Wrong account'), findsNothing);
+    await PushNotificationService.removeToken('firebase-auth-uid',
+        removeFromBackend: false);
+    PushNotificationService.handleForegroundMessage(const RemoteMessage(
+        messageId: 'after-signout',
+        data: {'type': 'FRIEND_REQUEST', 'recipientId': 'flixie-database-id'},
+        notification: RemoteNotification(title: 'Old account update')));
+    await tester.pump();
+    expect(find.text('Old account update'), findsNothing);
+    expect(Firebase.apps, isEmpty,
+        reason: 'local inbox setup must never initialize FCM');
     await tester.pump(const Duration(seconds: 9));
   });
 }

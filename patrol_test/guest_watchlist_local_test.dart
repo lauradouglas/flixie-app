@@ -125,7 +125,7 @@ void main() {
     await h.tap(find.descendant(
         of: find.byType(SignupJourneyPage), matching: find.text('Continue')));
     await h.until(
-        () => find.text('Save services & open watchlist').evaluate().isNotEmpty,
+        () => find.text('Save and go back').evaluate().isNotEmpty,
         'optional provider screen');
     await capture('04-optional-providers');
     await h.tap(find.text('Select country'));

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/show.dart';
@@ -36,7 +37,10 @@ class ShowStatusBadge extends StatelessWidget {
       decoration: BoxDecoration(
           color: color.withValues(alpha: .12),
           borderRadius: BorderRadius.circular(99)),
-      child: Text(status,
+      child: Text(
+          const ['cancelled', 'canceled'].contains(status.toLowerCase())
+              ? context.l10n.cancelled
+              : status,
           style: TextStyle(
               color: color, fontSize: 13, fontWeight: FontWeight.w600)),
     );

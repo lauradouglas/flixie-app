@@ -7,6 +7,7 @@ Future<T?> showFlixiePromptSheet<T>({
   bool isDismissible = true,
   double maxHeightFraction = 0.75,
   Color? backgroundColor,
+  double? maxWidth,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -17,7 +18,8 @@ Future<T?> showFlixiePromptSheet<T>({
     enableDrag: isDismissible,
     showDragHandle: isDismissible,
     backgroundColor: backgroundColor ?? context.colors.surface,
-    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width),
+    constraints:
+        BoxConstraints(maxWidth: maxWidth ?? MediaQuery.sizeOf(context).width),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),

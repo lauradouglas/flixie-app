@@ -2,9 +2,9 @@
   "locale": "en-GB",
   "ios": [
     {
-      "name": "Flixie Screenshots iPhone",
+      "name": "Flixie Screenshots Review iPhone",
       "device_type": "com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max",
-      "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-26-5"
+      "runtime": "com.apple.CoreSimulator.SimRuntime.iOS-27-0"
     },
     {
       "name": "Flixie Screenshots iPad",

@@ -13,7 +13,7 @@ WatchRequest fixture([Map<String, dynamic> changes = const {}]) =>
       'recipientId': 'me',
       'status': 'ACCEPTED',
       'type': 'MOVIE_WATCH_REQUEST',
-      'message': 'Fancy a movie night?',
+      'message': 'Fancy a film night?',
       'requester': {'id': 'laura', 'username': 'Laura'},
       'recipient': {'id': 'me', 'username': 'You'},
       'candidates': [
@@ -339,7 +339,7 @@ void main() {
     await tester.ensureVisible(find.text('Save my picks'));
     await tester.tap(find.text('Save my picks'));
     await tester.pumpAndSettle();
-    expect(find.text('PICK MOVIES'), findsOneWidget);
+    expect(find.text('PICK FILMS'), findsOneWidget);
     succeeds = true;
     await tester.tap(find.text('Save my picks'));
     await tester.pumpAndSettle();

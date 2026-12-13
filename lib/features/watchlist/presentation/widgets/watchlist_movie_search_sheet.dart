@@ -126,7 +126,7 @@ class _WatchlistMovieSearchSheetState extends State<WatchlistMovieSearchSheet> {
                   style: TextStyle(color: context.colors.textPrimary),
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
-                    hintText: 'Search movies',
+                    hintText: 'Search films',
                     hintStyle: TextStyle(color: context.colors.medium),
                     prefixIcon: Icon(Icons.search_rounded,
                         color: context.colors.medium),
@@ -174,7 +174,7 @@ class _WatchlistMovieSearchSheetState extends State<WatchlistMovieSearchSheet> {
     if (_query.length < 3) {
       return Center(
         child: Text(
-          'Search for a movie to add',
+          'Search for a film to add',
           style: TextStyle(color: context.colors.medium),
         ),
       );
@@ -189,7 +189,7 @@ class _WatchlistMovieSearchSheetState extends State<WatchlistMovieSearchSheet> {
     if (_results.isEmpty) {
       return Center(
         child: Text(
-          'No movies found for "$_query"',
+          'No films found for "$_query"',
           style: TextStyle(color: context.colors.medium),
         ),
       );

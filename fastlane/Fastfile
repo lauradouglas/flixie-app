@@ -33,7 +33,9 @@ def flutter_release(kind, number)
           "--dart-define=API_BASE_URL=#{PRODUCTION_API}"]
   args << "--build-name=#{ENV["RELEASE_VERSION"]}" if ENV["RELEASE_VERSION"].to_s.match?(/\A[0-9]+(?:\.[0-9]+){1,2}\z/)
   args << "--export-method=app-store" if kind == "ipa"
-  Dir.chdir(ROOT) { sh(Shellwords.join(args)) }
+  Bundler.with_unbundled_env do
+    Dir.chdir(ROOT) { sh(Shellwords.join(args)) }
+  end
 end
 
 def apple_key
@@ -66,6 +68,17 @@ def capture_store_screenshots(platform, options)
   end
 end
 
+def screenshot_locale(options)
+  locale = (options[:locale] || "en-GB").to_s
+  UI.user_error!("Screenshot locale must be en-GB or en-US") unless ["en-GB", "en-US"].include?(locale)
+  locale
+end
+
+def screenshot_presentation_path(platform, locale)
+  base = platform == "ios" ? "fastlane/store-presentation" : "fastlane/store-presentation-android"
+  File.join(ROOT, locale == "en-GB" ? base : "#{base}-#{locale}")
+end
+
 def validate_store_screenshots(platform)
   Dir.chdir(ROOT) do
     sh(Shellwords.join(["python3", File.join(ROOT, "scripts/store-screenshots.py"), platform, "--validate"]))
@@ -79,20 +92,22 @@ platform :ios do
   end
 
   desc "Add headlines and Flixie framing to captured iOS screenshots (no upload)"
-  lane :prepare_screenshots do
+  lane :prepare_screenshots do |options|
+    locale = screenshot_locale(options)
     Dir.chdir(ROOT) do
-      sh(Shellwords.join(["python3", File.join(ROOT, "scripts/prepare-store-screenshots.py")]))
+      sh(Shellwords.join(["python3", File.join(ROOT, "scripts/prepare-store-screenshots.py")] + (locale == "en-GB" ? [] : ["--locale", locale])))
     end
   end
 
   desc "Upload the validated iOS presentation without a build or review submission"
-  lane :upload_screenshots do
+  lane :upload_screenshots do |options|
+    locale = screenshot_locale(options)
     Dir.chdir(ROOT) do
-      sh(Shellwords.join(["python3", File.join(ROOT, "scripts/prepare-store-screenshots.py"), "--validate"]))
+      sh(Shellwords.join(["python3", File.join(ROOT, "scripts/prepare-store-screenshots.py"), "--validate"] + (locale == "en-GB" ? [] : ["--locale", locale])))
     end
     upload_to_app_store(
       api_key: apple_key, app_identifier: "com.flixie.flixieApp",
-      screenshots_path: File.join(ROOT, "fastlane/store-presentation"),
+      screenshots_path: screenshot_presentation_path("ios", locale),
       skip_binary_upload: true, skip_metadata: true,
       submit_for_review: false, automatic_release: false,
       overwrite_screenshots: true, skip_app_version_update: true,
@@ -150,21 +165,23 @@ platform :android do
   end
 
   desc "Add headlines and Flixie framing to Android captures (no upload)"
-  lane :prepare_screenshots do
+  lane :prepare_screenshots do |options|
+    locale = screenshot_locale(options)
     Dir.chdir(ROOT) do
-      sh(Shellwords.join(["python3", File.join(ROOT, "scripts/prepare-store-screenshots.py"), "android"]))
+      sh(Shellwords.join(["python3", File.join(ROOT, "scripts/prepare-store-screenshots.py"), "android"] + (locale == "en-GB" ? [] : ["--locale", locale])))
     end
   end
 
   desc "Upload validated Play presentation without a new app bundle"
-  lane :upload_screenshots do
+  lane :upload_screenshots do |options|
+    locale = screenshot_locale(options)
     Dir.chdir(ROOT) do
-      sh(Shellwords.join(["python3", File.join(ROOT, "scripts/prepare-store-screenshots.py"), "android", "--validate"]))
+      sh(Shellwords.join(["python3", File.join(ROOT, "scripts/prepare-store-screenshots.py"), "android", "--validate"] + (locale == "en-GB" ? [] : ["--locale", locale])))
     end
     upload_to_play_store(
       package_name: "com.flixie.app",
       json_key: release_file(required_env("PLAY_STORE_KEY_FILE")),
-      metadata_path: File.join(ROOT, "fastlane/store-presentation-android"),
+      metadata_path: screenshot_presentation_path("android", locale),
       skip_upload_aab: true, skip_upload_apk: true,
       skip_upload_metadata: true, skip_upload_images: true,
       skip_upload_changelogs: true, skip_upload_screenshots: false

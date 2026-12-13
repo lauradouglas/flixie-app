@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/person.dart';
@@ -53,7 +54,9 @@ class PersonDetailHero extends StatelessWidget {
                   icon: isFavorite
                       ? Icons.favorite_rounded
                       : Icons.favorite_border_rounded,
-                  label: isFavorite ? 'Remove favourite' : 'Add favourite',
+                  label: isFavorite
+                      ? context.l10n.removeFavourite
+                      : context.l10n.addFavourite,
                   color:
                       isFavorite ? context.colors.danger : context.colors.light,
                   onPressed: onFavorite)),

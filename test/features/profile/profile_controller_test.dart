@@ -1,4 +1,5 @@
 import 'package:flixie_app/models/profile_milestone.dart';
+import 'package:flixie_app/models/user.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
@@ -17,6 +18,24 @@ import '../movies/show_detail_controller_test.dart' show ShowAuth;
 typedef ActivityPage = ({List<ActivityListItem> items, String? nextCursor});
 
 class ProfileAuth extends ShowAuth {
+  // These existing Profile fixtures represent an already hydrated account.
+  User? _source, _ready;
+  @override
+  User? get dbUser {
+    final user = super.dbUser;
+    if (identical(user, _source)) return _ready;
+    _source = user;
+    return _ready = user?.copyWith(
+        watchedMovies: user.watchedMovies ?? [],
+        watchedShows: user.watchedShows ?? [],
+        movieWatchlist: user.movieWatchlist ?? [],
+        showWatchlist: user.showWatchlist ?? [],
+        favoriteMovies: user.favoriteMovies ?? [],
+        favoriteShows: user.favoriteShows ?? [],
+        favoritePeople: user.favoritePeople ?? [],
+        favoriteGenres: user.favoriteGenres ?? []);
+  }
+
   @override
   int activityVersion = 0;
   @override

@@ -58,6 +58,41 @@ class FriendScreenFixture {
         'iconColorId': 0,
         'completedSetup': true,
         'profileBadges': ['EARLY_ADOPTER'],
+        'featuredPeople': {'director': 525, 'actor': 500, 'actress': 10205},
+        'favoritePeople': [
+          {
+            'person': {
+              'id': 525,
+              'name': 'Christopher Nolan',
+              'department': 'Directing'
+            }
+          },
+          {
+            'person': {'id': 500, 'name': 'Tom Cruise', 'department': 'Acting'}
+          },
+          {
+            'person': {
+              'id': 10205,
+              'name': 'Sigourney Weaver',
+              'department': 'Acting'
+            }
+          },
+          {
+            'person': {'id': 139, 'name': 'Uma Thurman', 'department': 'Acting'}
+          },
+        ],
+        'favoriteShows': [
+          {
+            'showId': 1399,
+            'rank': 2,
+            'show': {'id': 1399, 'name': 'Game of Thrones'}
+          },
+          {
+            'showId': 1434,
+            'rank': 1,
+            'show': {'id': 1434, 'name': 'Family Guy'}
+          },
+        ],
         'favoriteMovies': List.generate(
             10,
             (i) => {
@@ -164,6 +199,27 @@ Future<void> openFriendTab(WidgetTester tester, String label) async {
 }
 
 void main() {
+  testWidgets(
+      'Friends opens relationship choices and keeps watch planning reachable',
+      (tester) async {
+    final fixture = FriendScreenFixture();
+    fixture.install();
+    addTearDown(fixture.dispose);
+    await tester.pumpWidget(fixture.app(1));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Friends'));
+    await tester.tap(find.text('Friends'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Plan a watch'), findsOneWidget);
+    expect(find.text('Remove friend'), findsOneWidget);
+    await tester.tapAt(const Offset(10, 10));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Message'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('shared favourites displays the numeric count', (tester) async {
     final fixture = FriendScreenFixture();
     fixture.install();
@@ -332,7 +388,7 @@ void main() {
           expect(totals.top, lessThan(header.bottom));
         }
         expect(find.text('Message'), findsOneWidget);
-        expect(find.text('Plan a watch'), findsOneWidget);
+        expect(find.text('Friends'), findsOneWidget);
         for (final tab in ['Activity', 'Reviews', 'Overview']) {
           await openFriendTab(tester, tab);
         }

@@ -36,10 +36,10 @@ class FlixieToast extends SnackBar {
           elevation: 0,
           persist: persist ?? false,
           behavior: SnackBarBehavior.floating,
-          margin: const EdgeInsets.all(8),
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 4),
           padding: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
           ),
           duration: duration ??
               Duration(
@@ -90,7 +90,9 @@ class _ToastBodyState extends State<_ToastBody> {
             : TextButton(
                 style: TextButton.styleFrom(
                   foregroundColor: accent,
-                  minimumSize: const Size(48, 48),
+                  minimumSize: const Size(44, 44),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
                   textStyle: const TextStyle(
                       fontFamily: 'Manrope',
                       fontSize: 14,
@@ -109,29 +111,32 @@ class _ToastBodyState extends State<_ToastBody> {
         final stackAction = constraints.maxWidth < 300 ||
             MediaQuery.textScalerOf(context).scale(1) > 1.3;
         return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            constraints: const BoxConstraints(minHeight: 52),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             decoration: BoxDecoration(
-              color: light ? context.colors.surface : const Color(0xFF261B40),
-              borderRadius: BorderRadius.circular(14),
-              border:
-                  Border.all(color: accent.withValues(alpha: light ? .3 : .65)),
+              color: context.colors.surfaceElevated,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: context.colors.tabBarBorder),
             ),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-                ExcludeSemantics(
-                    child: Icon(widget.type.icon, color: accent, size: 24)),
-                const SizedBox(width: 12),
-                Expanded(child: message),
-                if (actionButton != null && !stackAction) ...[
-                  const SizedBox(width: 8),
-                  actionButton,
-                ],
-              ]),
-              if (actionButton != null && stackAction)
-                Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: actionButton),
-            ]));
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                    ExcludeSemantics(
+                        child: Icon(widget.type.icon, color: accent, size: 24)),
+                    const SizedBox(width: 12),
+                    Expanded(child: message),
+                    if (actionButton != null && !stackAction) ...[
+                      const SizedBox(width: 8),
+                      actionButton,
+                    ],
+                  ]),
+                  if (actionButton != null && stackAction)
+                    Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: actionButton),
+                ]));
       });
 }
 

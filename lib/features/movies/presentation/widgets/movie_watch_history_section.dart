@@ -12,19 +12,26 @@ class MovieWatchHistorySection extends StatelessWidget {
       required this.formatDate,
       required this.onAdd,
       required this.onEdit,
-      required this.onDelete});
+      required this.onDelete,
+      this.onCompare});
   final List<MovieWatchEntry> entries;
   final bool loading;
   final String Function(String?) formatDate;
   final VoidCallback onAdd;
   final ValueChanged<MovieWatchEntry> onEdit;
   final ValueChanged<MovieWatchEntry> onDelete;
+  final VoidCallback? onCompare;
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const FlixieSectionHeader(title: 'Watch History'),
+        if (entries.isNotEmpty && onCompare != null)
+          TextButton.icon(
+              onPressed: onCompare,
+              icon: const Icon(Icons.history),
+              label: const Text('Then & now')),
         const SizedBox(height: 10),
         if (loading)
           const Center(child: CircularProgressIndicator())
@@ -44,7 +51,7 @@ class MovieWatchHistorySection extends StatelessWidget {
               TextButton.icon(
                   onPressed: onAdd,
                   icon: const Icon(Icons.add),
-                  label: const Text('Log watch')),
+                  label: const Text('Rate & log')),
             ]),
           )
         else

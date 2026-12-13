@@ -76,6 +76,7 @@ User personFixtureViewer(String id, {List<dynamic> favorites = const []}) =>
       'watchedMovies': [
         {'id': 'watched', 'userId': id, 'movieId': 1}
       ],
+      'watchedShows': <dynamic>[],
       'movieWatchlist': [
         {'id': 'saved', 'userId': id, 'movieId': 2}
       ],

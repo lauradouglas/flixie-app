@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
@@ -62,6 +63,8 @@ class ReviewDetailSheet extends StatefulWidget {
   const ReviewDetailSheet({
     super.key,
     required this.review,
+    this.mediaTitle,
+    this.mediaPoster,
     required this.currentUserId,
     required this.initialReactions,
     required this.initialMyReaction,
@@ -72,6 +75,7 @@ class ReviewDetailSheet extends StatefulWidget {
   });
 
   final Review review;
+  final String? mediaTitle, mediaPoster;
   final String? currentUserId;
   final Map<String, int> initialReactions;
   final String? initialMyReaction;
@@ -129,20 +133,19 @@ class _ReviewDetailSheetState extends State<ReviewDetailSheet> {
 
   bool _deleting = false;
   Future<void> _deleteReview() async {
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showFlixiePromptSheet<bool>(
         context: context,
-        useRootNavigator: true,
-        builder: (context) => AlertDialog(
+        builder: (sheet) => FlixiePromptSheetContent(
                 title: const Text('Delete this review?'),
                 content: const Text(
                     'Your review and its reactions will be permanently removed.'),
                 actions: [
                   TextButton(
-                      onPressed: () => Navigator.pop(context, false),
+                      onPressed: () => Navigator.pop(sheet, false),
                       child: const Text('Keep review')),
                   TextButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Delete review'))
+                      onPressed: () => Navigator.pop(sheet, true),
+                      child: const Text('Delete review')),
                 ]));
     if (confirmed != true || !mounted) return;
     setState(() => _deleting = true);
@@ -248,7 +251,7 @@ class _ReviewDetailSheetState extends State<ReviewDetailSheet> {
       constraints:
           BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .88),
       decoration: BoxDecoration(
-        color: context.colors.background,
+        color: context.colors.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
@@ -256,19 +259,24 @@ class _ReviewDetailSheetState extends State<ReviewDetailSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                          color: context.colors.medium,
+                          borderRadius: BorderRadius.circular(2)))),
               SizedBox(
-                  height: 48,
+                  height: 52,
                   child: Stack(children: [
-                    Center(
-                        child: Container(
-                            width: 42,
-                            height: 4,
-                            decoration: BoxDecoration(
-                                color: context.colors.medium,
-                                borderRadius: BorderRadius.circular(2)))),
+                    const Center(
+                        child: Text('Review',
+                            style: TextStyle(
+                                fontSize: 20, fontWeight: FontWeight.w700))),
                     Positioned(
                         right: 8,
-                        top: 0,
+                        top: 2,
                         child: IconButton(
                             tooltip: 'Close review',
                             onPressed: () => Navigator.pop(context),
@@ -280,6 +288,39 @@ class _ReviewDetailSheetState extends State<ReviewDetailSheet> {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if ((widget.mediaTitle ?? review.movieTitle)
+                              ?.isNotEmpty ==
+                          true) ...[
+                        Row(children: [
+                          if ((widget.mediaPoster ?? review.moviePosterPath)
+                                  ?.isNotEmpty ==
+                              true) ...[
+                            SizedBox(
+                                width: 44,
+                                height: 66,
+                                child: Image.network(
+                                    (widget.mediaPoster ??
+                                                review.moviePosterPath!)
+                                            .startsWith('http')
+                                        ? (widget.mediaPoster ??
+                                            review.moviePosterPath!)
+                                        : 'https://image.tmdb.org/t/p/w154${widget.mediaPoster ?? review.moviePosterPath}',
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, __, ___) =>
+                                        const Icon(Icons.movie_outlined))),
+                            const SizedBox(width: 12),
+                          ],
+                          Expanded(
+                              child: Text(
+                                  widget.mediaTitle ?? review.movieTitle!,
+                                  style: const TextStyle(
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700))),
+                        ]),
+                        const SizedBox(height: 16),
+                        Divider(height: 1, color: context.colors.tabBarBorder),
+                        const SizedBox(height: 16),
+                      ],
                       LayoutBuilder(builder: (context, constraints) {
                         final stacked = constraints.maxWidth < 300 ||
                             MediaQuery.textScalerOf(context).scale(15) > 21;
@@ -296,7 +337,7 @@ class _ReviewDetailSheetState extends State<ReviewDetailSheet> {
                                   : '${review.rating}/10',
                               style: TextStyle(
                                   color: context.colors.white,
-                                  fontSize: 18,
+                                  fontSize: 14,
                                   fontWeight: FontWeight.w700)),
                         ]);
                         return Column(
@@ -325,9 +366,27 @@ class _ReviewDetailSheetState extends State<ReviewDetailSheet> {
                                       Text(widget.formattedDate,
                                           style: TextStyle(
                                               color: context.colors.medium,
-                                              fontSize: 13)),
+                                              fontSize: 12)),
                                     ])),
                                 if (!stacked) rating,
+                                if (widget.currentUserId != null &&
+                                    widget.currentUserId != review.userId)
+                                  PopupMenuButton<String>(
+                                      tooltip: 'Review actions',
+                                      enabled: !_safetyActionRunning,
+                                      onSelected: (value) => value == 'report'
+                                          ? _reportReview()
+                                          : _blockAuthor(),
+                                      itemBuilder: (_) => const [
+                                            PopupMenuItem(
+                                                value: 'report',
+                                                child: Text('Report review')),
+                                            PopupMenuItem(
+                                                value: 'block',
+                                                child: Text('Block user')),
+                                          ],
+                                      icon: const Icon(Icons.more_horiz,
+                                          size: 20)),
                               ]),
                               if (stacked)
                                 Padding(
@@ -335,36 +394,13 @@ class _ReviewDetailSheetState extends State<ReviewDetailSheet> {
                                     child: rating),
                             ]);
                       }),
-                      if (widget.currentUserId != null &&
-                          widget.currentUserId != review.userId)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Wrap(
-                            spacing: 12,
-                            runSpacing: 4,
-                            children: [
-                              TextButton.icon(
-                                onPressed:
-                                    _safetyActionRunning ? null : _reportReview,
-                                icon: const Icon(Icons.flag_outlined),
-                                label: const Text('Report review'),
-                              ),
-                              TextButton.icon(
-                                onPressed:
-                                    _safetyActionRunning ? null : _blockAuthor,
-                                icon: const Icon(Icons.block),
-                                label: const Text('Block user'),
-                              ),
-                            ],
-                          ),
-                        ),
                       if (review.title.isNotEmpty) ...[
-                        const SizedBox(height: 20),
+                        const SizedBox(height: 16),
                         Text(review.title,
                             style: TextStyle(
                                 color: context.colors.white,
                                 fontWeight: FontWeight.w800,
-                                fontSize: 24)),
+                                fontSize: 18)),
                       ],
                       if (review.recommended) ...[
                         const SizedBox(height: 8),
@@ -410,6 +446,7 @@ class _ReviewDetailSheetState extends State<ReviewDetailSheet> {
                                 _deleting ? 'Deleting…' : 'Delete review',
                                 style:
                                     TextStyle(color: context.colors.danger))),
+                      Divider(height: 24, color: context.colors.tabBarBorder),
                       ReviewReactionStrip(
                           reactions: _reactions,
                           myReaction: _myReaction,

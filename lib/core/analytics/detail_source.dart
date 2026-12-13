@@ -2,6 +2,7 @@ import 'recommendation_attribution.dart';
 
 enum DetailSource {
   search('search'),
+  pick('pick'),
   trending('trending'),
   justForYou('just_for_you'),
   friendsWatching('friends_watching'),
@@ -44,8 +45,9 @@ String movieDetailPath(
 String showDetailPath(
   Object showId, {
   DetailSource source = DetailSource.unknown,
+  RecommendationAttribution? recommendation,
 }) =>
-    _detailPath('shows', showId, source);
+    _detailPath('shows', showId, source, recommendation: recommendation);
 
 String personDetailPath(
   Object personId, {

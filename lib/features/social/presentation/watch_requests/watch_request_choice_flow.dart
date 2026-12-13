@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import '../widgets/social_account_sheet.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'package:flutter/material.dart';
@@ -28,7 +29,7 @@ class WatchRequestChoiceFlow extends WatchRequestActionContext {
       ScaffoldMessenger.of(context).showFlixieToast(
         FlixieToast(
           type: FlixieToastType.warning,
-          content: const Text('Accept this Watch Plan before choosing movies.'),
+          content: const Text('Accept this Watch Plan before choosing films.'),
           backgroundColor: context.colors.warning,
         ),
       );
@@ -52,7 +53,7 @@ class WatchRequestChoiceFlow extends WatchRequestActionContext {
           ScaffoldMessenger.of(context).showFlixieToast(
             FlixieToast(
               type: FlixieToastType.success,
-              content: const Text('Movie choices saved'),
+              content: const Text('Film choices saved'),
               backgroundColor: context.colors.surfaceElevated,
             ),
           );
@@ -147,14 +148,14 @@ class WatchRequestChoiceFlow extends WatchRequestActionContext {
         if (!context.mounted || !controller.owns) return;
         ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
           type: FlixieToastType.success,
-          content: const Text('Movie option removed'),
+          content: const Text('Film option removed'),
           backgroundColor: context.colors.surfaceElevated,
         ));
       } catch (_) {
         if (!context.mounted || !controller.owns) return;
         ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
           type: FlixieToastType.error,
-          content: const Text('Could not remove that movie option.'),
+          content: const Text('Could not remove that film option.'),
           backgroundColor: context.colors.danger,
         ));
       }
@@ -184,8 +185,8 @@ class WatchRequestChoiceFlow extends WatchRequestActionContext {
           FlixieToast(
             type: FlixieToastType.success,
             content: Text(state.request.selectedCandidateId != null
-                ? '${candidate.title ?? 'Movie'} finalised'
-                : 'Suggested ${candidate.title ?? 'movie'} - waiting for your friend'),
+                ? context.l10n.filmFinalised(candidate.title ?? 'Film')
+                : 'Suggested ${candidate.title ?? 'film'} - waiting for your friend'),
             backgroundColor: context.colors.surfaceElevated,
           ),
         );
@@ -195,7 +196,7 @@ class WatchRequestChoiceFlow extends WatchRequestActionContext {
           FlixieToast(
             type: FlixieToastType.error,
             content:
-                const Text('Could not choose this movie. Please try again.'),
+                const Text('Could not choose this film. Please try again.'),
             backgroundColor: context.colors.danger,
           ),
         );
@@ -216,7 +217,7 @@ class WatchRequestChoiceFlow extends WatchRequestActionContext {
           ScaffoldMessenger.of(context).showFlixieToast(
             FlixieToast(
                 type: FlixieToastType.success,
-                content: const Text('Movie choices reopened')),
+                content: const Text('Film choices reopened')),
           );
         }
       } catch (_) {
@@ -224,7 +225,7 @@ class WatchRequestChoiceFlow extends WatchRequestActionContext {
           ScaffoldMessenger.of(context).showFlixieToast(
             FlixieToast(
               type: FlixieToastType.error,
-              content: const Text('Could not reopen movie choices.'),
+              content: const Text('Could not reopen film choices.'),
               backgroundColor: context.colors.danger,
             ),
           );

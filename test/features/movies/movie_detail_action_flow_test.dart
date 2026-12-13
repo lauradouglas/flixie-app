@@ -1,9 +1,17 @@
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:flixie_app/core/api/api_client.dart';
+import 'package:flixie_app/core/analytics/analytics_consent.dart';
+import '../../core/analytics/acquisition_attribution_test.dart'
+    show Backend, Consent;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flixie_app/core/storage/account_guidance_store.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/movies/presentation/controllers/movie_detail_controller.dart';
@@ -33,6 +41,7 @@ class ActionAuth extends ChangeNotifier implements AuthProvider {
       List<dynamic>? favoritePeople}) {
     account = account!.copyWith(
         movieWatchlist: movieWatchlist ?? account!.movieWatchlist,
+        showWatchlist: showWatchlist ?? account!.showWatchlist,
         favoriteMovies: favoriteMovies ?? account!.favoriteMovies);
     notifyListeners();
   }
@@ -42,6 +51,14 @@ class ActionAuth extends ChangeNotifier implements AuthProvider {
 }
 
 class ActionAnalytics extends ChangeNotifier implements AnalyticsController {
+  @override
+  bool get isEnabled => false;
+  @override
+  Map<String, Object> signupAttribution({String? entryPoint, String? action}) =>
+      {
+        'signup_entry_point': entryPoint ?? 'unknown',
+        'signup_action': action ?? 'unknown',
+      };
   @override
   dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
 }
@@ -66,7 +83,10 @@ class ActionData extends WatchlistActionsController {
 }
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    AccountGuidanceStore.resetSession();
+  });
   Future<(ActionAuth, MovieDetailController, ActionData)> fixture() async {
     final auth = ActionAuth();
     final service = DelayedMovies();
@@ -94,11 +114,17 @@ void main() {
     return (auth, controller, actions);
   }
 
-  Widget app(ActionAuth auth, MovieDetailController data) => MultiProvider(
+  Widget app(ActionAuth auth, MovieDetailController data,
+          {AnalyticsController? analytics}) =>
+      MultiProvider(
           providers: [
             ChangeNotifierProvider<AuthProvider>.value(value: auth),
-            ChangeNotifierProvider<AnalyticsController>(
-                create: (_) => ActionAnalytics()),
+            if (analytics != null)
+              ChangeNotifierProvider<AnalyticsController>.value(
+                  value: analytics)
+            else
+              ChangeNotifierProvider<AnalyticsController>(
+                  create: (_) => ActionAnalytics()),
           ],
           child: MaterialApp(
               home: Scaffold(
@@ -115,6 +141,11 @@ void main() {
                                 TextButton(
                                     onPressed: () => MovieDetailActionFlow(
                                             context: context, data: data)
+                                        .showRatingSheet(),
+                                    child: const Text('Rate title')),
+                                TextButton(
+                                    onPressed: () => MovieDetailActionFlow(
+                                            context: context, data: data)
                                         .toggleWatchlist(offerUndo: false),
                                     child: const Text('Save title')),
                                 TextButton(
@@ -124,6 +155,52 @@ void main() {
                                     child: const Text('Toggle favourite')),
                               ]))))));
 
+  testWidgets(
+      'rating preference reports only a successful save, including retry',
+      (tester) async {
+    final (auth, data, _) = await fixture();
+    final backend = Backend();
+    final analytics = AnalyticsController(
+        backend: backend, consentStore: Consent(AnalyticsConsent.accepted));
+    await analytics.initialize();
+    addTearDown(analytics.dispose);
+    var fail = true;
+    final bodies = <Map<String, dynamic>>[];
+    ApiClient.useClientForTesting(MockClient((request) async {
+      if (request.url.path == '/movies/1/add/rating') {
+        bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+        return http.Response(
+            fail ? '{}' : '{"rating":8,"recommended":false}', fail ? 500 : 200,
+            headers: {'content-type': 'application/json'});
+      }
+      return http.Response('{}', 200,
+          headers: {'content-type': 'application/json'});
+    }));
+    addTearDown(() => ApiClient.useClientForTesting(null));
+    await tester.pumpWidget(app(auth, data, analytics: analytics));
+    await tester.tap(find.text('Rate title'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('8'));
+    await tester.tap(find.text('No'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save rating'));
+    await tester.tap(find.text('Save rating'));
+    await tester.pumpAndSettle();
+    expect(
+        find.text('Your rating couldn’t be saved. Try again.'), findsOneWidget);
+    expect(backend.events, isEmpty);
+    fail = false;
+    await tester.tap(find.text('Save rating'));
+    await tester.pumpAndSettle();
+    expect(bodies, hasLength(2));
+    expect(bodies.last['recommended'], false);
+    expect(backend.events.map((e) => e.name),
+        ['rating_added', 'recommendation_given']);
+    expect(backend.events.last.properties!['recommendation_choice'], 'avoid');
+    expect(backend.events.last.properties, isNot(contains('content_id')));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets(
       'new bookmark saves before setup and only confirms after persistence',
       (tester) async {
@@ -174,6 +251,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(data.isFavorite, false);
     expect(auth.dbUser!.favoriteMovies, isEmpty);
+  });
+  testWidgets(
+      'first-save guidance is claimed only after a successful retry commits',
+      (tester) async {
+    final (auth, data, actions) = await fixture();
+    auth.account = auth.account!.copyWith(completedSetup: true);
+    actions.fail = true;
+    await tester.pumpWidget(app(auth, data));
+    await tester.tap(find.text('Save title'));
+    await tester.pumpAndSettle();
+    expect(find.text('The Odyssey is in your watchlist'), findsNothing);
+    actions.fail = false;
+    actions.gate = Completer<WatchlistMovie>();
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(find.text('The Odyssey is in your watchlist'), findsNothing);
+    expect(auth.dbUser!.movieWatchlist, isEmpty);
+    actions.gate!.complete(
+        WatchlistMovie(id: 'confirmed', userId: auth.dbUser!.id, movieId: 1));
+    await tester.pumpAndSettle();
+    expect(auth.dbUser!.movieWatchlist!.single.movieId, 1);
+    expect(find.text('The Odyssey is in your watchlist'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(actions.watchlistSaves, 2);
   });
   testWidgets('late previous viewer save cannot publish into the new viewer',
       (tester) async {

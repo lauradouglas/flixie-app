@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/home/presentation/models/home_image_urls.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_hero_card.dart';
-import 'package:flixie_app/features/home/presentation/widgets/continue_watching_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_continue_watching_cue.dart';
+import 'package:provider/provider.dart';
+import 'package:flixie_app/core/auth/auth_provider.dart';
+import '../../support/film_guidance_fixture.dart';
+import 'support/home_episode_fixture.dart';
 import 'package:flixie_app/features/home/presentation/widgets/personalized_recommendation_card.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/continue_watching_show.dart';
@@ -35,7 +39,7 @@ void main() {
     expect(urls, [
       'https://image.tmdb.org/t/p/w780/alien.jpg',
       'https://image.tmdb.org/t/p/w500/alien.jpg',
-      'https://image.tmdb.org/t/p/w780/earth-backdrop.jpg',
+      'https://image.tmdb.org/t/p/w185/earth-poster.jpg',
     ]);
   });
   test('missing and absolute images preserve fallbacks and custom hosts', () {
@@ -51,10 +55,12 @@ void main() {
             totalEpisodes: 2,
             completionPercent: 50,
             posterPath: '/poster.jpg')),
-        'https://image.tmdb.org/t/p/w780/poster.jpg');
+        'https://image.tmdb.org/t/p/w185/poster.jpg');
   });
   testWidgets('preloaded URLs match the images the actual cards display',
       (tester) async {
+    final auth = GuidanceAuth();
+    addTearDown(auth.dispose);
     final cards = <Widget>[
       const SizedBox(
           width: 360,
@@ -84,12 +90,14 @@ void main() {
               onBookmarkTap: noop,
               onMarkWatched: noop,
               onNotInterested: noop)),
-      const ContinueWatchingCard(show: show, onTap: noop),
+      HomeContinueWatchingCue(
+          show: show, onOpen: noop, service: HomeEpisodeServiceFixture()),
     ];
     final displayed = <String>{};
     for (final card in cards) {
-      await tester
-          .pumpWidget(MaterialApp(home: Scaffold(body: Center(child: card))));
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+          value: auth,
+          child: MaterialApp(home: Scaffold(body: Center(child: card)))));
       displayed.addAll(tester
           .widgetList<CachedNetworkImage>(find.byType(CachedNetworkImage))
           .map((w) => w.imageUrl));

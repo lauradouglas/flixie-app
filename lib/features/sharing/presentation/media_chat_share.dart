@@ -1,13 +1,14 @@
+import 'widgets/share_destination_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import '../models/chat_share_media.dart';
 import 'media_share_session.dart';
 import 'widgets/friend_share_composer.dart';
 import 'widgets/group_share_composer.dart';
+import 'widgets/media_share_sheet.dart';
 
 export '../models/chat_share_media.dart' show ChatShareMedia;
 
@@ -16,17 +17,8 @@ class MediaChatShare {
   MediaChatShare(this.context);
   final BuildContext context;
 
-  Future<T?> _sheet<T>(WidgetBuilder builder) => showModalBottomSheet<T>(
-      context: context,
-      useRootNavigator: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => ConstrainedBox(
-          constraints:
-              BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
-          child: SingleChildScrollView(child: builder(context))));
+  Future<T?> _sheet<T>(WidgetBuilder builder) =>
+      showMediaShareSheet<T>(context: context, builder: builder);
 
   Future<void> show(ChatShareMedia movie) async {
     if (context.read<AuthProvider>().dbUser == null) {
@@ -42,37 +34,7 @@ class MediaChatShare {
               ? const Padding(
                   padding: EdgeInsets.all(24),
                   child: Text('Account changed. Close this sheet to continue.'))
-              : Column(mainAxisSize: MainAxisSize.min, children: [
-                  const SizedBox(height: 8),
-                  Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                          color: ctx.colors.medium.withValues(alpha: .4),
-                          borderRadius: BorderRadius.circular(2))),
-                  const SizedBox(height: 8),
-                  ListTile(
-                      leading:
-                          Icon(Icons.person_rounded, color: ctx.colors.light),
-                      title: const Text('Share to friend'),
-                      subtitle: const Text('Send directly to one friend'),
-                      onTap: () => Navigator.pop(ctx, 'friend')),
-                  ListTile(
-                      leading: const Icon(Icons.groups_2_outlined,
-                          color: FlixieColors.primary),
-                      title: const Text('Share to group chat'),
-                      subtitle: const Text(
-                          'Post in one of your groups with a message'),
-                      onTap: () => Navigator.pop(ctx, 'group')),
-                  ListTile(
-                      leading: Icon(Icons.ios_share_rounded,
-                          color: ctx.colors.light),
-                      title: const Text('Share externally'),
-                      subtitle: const Text(
-                          'Send a link through Messages, WhatsApp or another app'),
-                      onTap: () => Navigator.pop(ctx, 'external')),
-                  const SizedBox(height: 8),
-                ])));
+              : ShareDestinationPicker(media: movie)));
       if (destination == null || !context.mounted || !session.isCurrent) return;
       if (destination == 'external') {
         await _external(movie);

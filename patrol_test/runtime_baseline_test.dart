@@ -441,7 +441,7 @@ void main() {
               expect(button.hitTestable(), findsOneWidget);
               await $.tester.tap(button);
             });
-            await stage('movies', () => mode('Movies'));
+            await stage('movies', () => mode('Films'));
             await stage('shows', () => mode('Shows'));
             await stage('people', () => mode('People'));
             expect(
@@ -463,7 +463,7 @@ void main() {
             expect(find.textContaining('No results for'), findsOneWidget);
             await stage(
                 'clear', () => $.tester.tap(find.byTooltip('Clear search')));
-            expect(find.text('Trending movies'), findsOneWidget);
+            expect(find.text('Trending films'), findsOneWidget);
           }
           final insightsStages = <String, Object?>{};
           if (scenario == 'group_insights') {

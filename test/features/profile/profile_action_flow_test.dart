@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/models/movie_rating.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -115,8 +114,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(service.calls.where((c) => c == 'ratings:viewer'), hasLength(1));
     expect(
-        find.byWidgetPredicate((widget) =>
-            widget is ContentPlaceholder && widget.label == 'Loading ratings'),
+        find.byWidgetPredicate((widget) => widget is LinearProgressIndicator),
         findsOneWidget);
     pending.complete([]);
     await tester.pumpAndSettle();

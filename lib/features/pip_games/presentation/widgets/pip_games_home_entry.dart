@@ -5,7 +5,7 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 class PipGamesHomeEntry extends StatelessWidget {
   const PipGamesHomeEntry(
       {super.key,
-      this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      this.padding = const EdgeInsets.fromLTRB(20, 0, 20, 24),
       this.compact = false});
   final EdgeInsetsGeometry padding;
   final bool compact;

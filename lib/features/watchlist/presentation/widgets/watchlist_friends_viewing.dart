@@ -133,7 +133,7 @@ class WatchlistFriendsViewing extends StatelessWidget {
                                   child: LayoutBuilder(
                                       builder: (context, constraints) {
                                     final scope = friend.ratingScope.isEmpty
-                                        ? (isShow ? 'show' : 'movie')
+                                        ? (isShow ? 'show' : 'film')
                                         : friend.ratingScope;
                                     final scopeLabel =
                                         '${scope[0].toUpperCase()}${scope.substring(1)} rating';

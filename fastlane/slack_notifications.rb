@@ -5,6 +5,7 @@ require 'uri'
 # Notification failure never changes the result of a store upload/submission.
 module FlixieSlack
   def self.notify(text, env: ENV, post: nil, warn: ->(message) { $stderr.puts(message) })
+    return unless env['SLACK_RELEASE_NOTIFICATIONS_ENABLED'] == 'true'
     raw = env['SLACK_RELEASES_WEBHOOK_URL'].to_s
     return if raw.empty?
     uri = URI(raw)

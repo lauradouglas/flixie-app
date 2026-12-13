@@ -35,10 +35,9 @@ class ReviewReactionStrip extends StatelessWidget {
             color: context.colors.medium,
             fontSize: 14,
             fontWeight: FontWeight.w600,
-            letterSpacing: 0.5,
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -61,7 +60,7 @@ class ReviewReactionStrip extends StatelessWidget {
             }).toList(),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
         Center(
           child: Text(
             'Tap again to remove your reaction',

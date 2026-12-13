@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/recommendations/presentation/friend_endorsement_row.dart';
 import 'home_tablet_layout.dart';
 import '../models/home_image_urls.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
@@ -42,12 +43,67 @@ class PersonalizedRecommendationCard extends StatelessWidget {
         .take(3)
         .toList(growable: false);
     final primaryReason = visibleReasons.isEmpty
-        ? 'Picked for you based on your movie taste'
+        ? 'Picked for you based on your taste'
         : visibleReasons.first;
     final supportingReasons = visibleReasons.skip(1);
     final actionButtons = _recommendationActions(context,
         tablet: HomeTabletLayout.active(context));
 
+    if (movie.friendEndorsements.isNotEmpty) {
+      return Material(
+        color: context.colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+            onTap: onTap,
+            child: LayoutBuilder(builder: (context, box) {
+              final narrow = box.maxWidth < 360 ||
+                  MediaQuery.textScalerOf(context).scale(14) > 21;
+              final artwork = SizedBox(
+                  width: narrow ? 90 : 120,
+                  child: AspectRatio(
+                      aspectRatio: 2 / 3,
+                      child: _poster(context, fit: BoxFit.contain)));
+              final detail = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(movie.name,
+                        style: const TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    Text(primaryReason,
+                        style: TextStyle(
+                            fontSize: 14,
+                            height: 1.5,
+                            color: context.colors.warningTint)),
+                    for (final evidence in movie.friendEndorsements)
+                      FriendEndorsementRow(
+                          evidence: evidence,
+                          movieId: movie.id,
+                          isShow: movie.isShow),
+                    Wrap(spacing: 8, runSpacing: 8, children: actionButtons),
+                  ]);
+              return SingleChildScrollView(
+                  child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: narrow
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                  artwork,
+                                  const SizedBox(height: 12),
+                                  detail
+                                ])
+                          : Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                  artwork,
+                                  const SizedBox(width: 12),
+                                  Expanded(child: detail)
+                                ])));
+            })),
+      );
+    }
     if (HomeTabletLayout.active(context)) {
       final year = DateTime.tryParse(movie.releaseDate ?? '')?.year;
       return Material(
@@ -91,14 +147,15 @@ class PersonalizedRecommendationCard extends StatelessWidget {
                                                             height: 1.2)),
                                                     const SizedBox(height: 5),
                                                     Text(
-                                                        'Movie${year == null ? '' : ' · $year'}',
+                                                        '${movie.isShow ? 'TV' : 'Film'}${year == null ? '' : ' · $year'}',
                                                         style: TextStyle(
                                                             color: context
                                                                 .colors.light,
                                                             fontSize: 12)),
                                                     if (!hideMovieRatings(
-                                                            context,
-                                                            movie.id) &&
+                                                            context, movie.id,
+                                                            isShow:
+                                                                movie.isShow) &&
                                                         (movie.voteAverage ??
                                                                 0) >
                                                             0) ...[
@@ -220,7 +277,8 @@ class PersonalizedRecommendationCard extends StatelessWidget {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      if (!hideMovieRatings(context, movie.id) &&
+                      if (!hideMovieRatings(context, movie.id,
+                              isShow: movie.isShow) &&
                           movie.voteAverage != null &&
                           movie.voteAverage! > 0) ...[
                         const SizedBox(height: 8),
@@ -323,12 +381,24 @@ class PersonalizedRecommendationCard extends StatelessWidget {
           {required bool tablet}) =>
       [
         _ActionButton(
-          label: tablet ? (isPreviouslyWatched ? 'Rewatch' : 'Watched') : null,
+          label: tablet
+              ? (movie.isShow
+                  ? 'Episodes'
+                  : isPreviouslyWatched
+                      ? 'Rewatch'
+                      : 'Watched')
+              : null,
           size: tablet ? 44 : 32,
-          tooltip: isPreviouslyWatched ? 'Log another watch' : 'Mark watched',
-          icon: isPreviouslyWatched
-              ? Icons.replay_circle_filled_rounded
-              : Icons.check_circle_outline_rounded,
+          tooltip: movie.isShow
+              ? 'View show'
+              : isPreviouslyWatched
+                  ? 'Log another watch'
+                  : 'Mark watched',
+          icon: movie.isShow
+              ? Icons.format_list_bulleted
+              : isPreviouslyWatched
+                  ? Icons.replay_circle_filled_rounded
+                  : Icons.check_circle_outline_rounded,
           color: context.colors.success,
           borderColor: context.colors.success.withValues(alpha: 0.38),
           backgroundColor: context.colors.success.withValues(alpha: 0.10),
@@ -361,7 +431,7 @@ class PersonalizedRecommendationCard extends StatelessWidget {
         _ActionButton(
           label: tablet ? 'Details' : null,
           size: tablet ? 44 : 32,
-          tooltip: 'Movie details',
+          tooltip: 'Film details',
           icon: Icons.info_outline_rounded,
           color: const Color(0xFF64B5F6),
           borderColor: const Color(0xFF64B5F6).withValues(alpha: 0.38),
@@ -372,7 +442,7 @@ class PersonalizedRecommendationCard extends StatelessWidget {
 
   String get _metadata {
     final year = DateTime.tryParse(movie.releaseDate ?? '')?.year;
-    return [if (year != null) '$year', 'Movie'].join(' · ');
+    return [if (year != null) '$year', 'Film'].join(' · ');
   }
 
   Widget _poster(BuildContext context, {BoxFit fit = BoxFit.cover}) {

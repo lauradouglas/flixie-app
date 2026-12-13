@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/flixie_picks/presentation/widgets/pick_collection_signup_context.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'package:flutter/material.dart';
@@ -90,6 +91,7 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const PickCollectionSignupContext(),
               const SocialAuthButtons(),
               const SizedBox(height: 20),
               const Text('Or sign in with email', textAlign: TextAlign.center),
@@ -167,7 +169,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ],
               ),
-              TextButton(onPressed: () { GuestAccess.clear(); context.go('/'); }, child: const Text('Explore without an account')),
+              TextButton(
+                  onPressed: () {
+                    GuestAccess.clear();
+                    context.go('/');
+                  },
+                  child: const Text('Explore without an account')),
               const SizedBox(height: 20),
               PrimaryButton(
                 label: 'Sign In',
@@ -187,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     textAlign: TextAlign.center,
                   ),
                   TextButton(
-                    onPressed: () => context.push('/auth/signup'),
+                    onPressed: () => context.push('/auth/signup?entry=login'),
                     style: TextButton.styleFrom(
                       foregroundColor: context.colors.primaryTint,
                       padding: const EdgeInsets.symmetric(horizontal: 8),

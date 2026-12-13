@@ -1,7 +1,5 @@
 import 'package:flixie_app/core/auth/pending_watch_invite_store.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
-import 'package:flixie_app/features/profile/presentation/diary/diary_calendar_sheet.dart'
-    show diaryPaper, diaryInk;
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +8,8 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import '../data/guest_diary_store.dart';
 import '../models/guest_diary_draft.dart';
 import 'widgets/guest_diary_editor.dart';
+import 'widgets/guest_diary_drafts.dart';
+import 'widgets/guest_diary_preview.dart';
 import 'guest_access.dart';
 
 class GuestDiaryPage extends StatefulWidget {
@@ -77,7 +77,7 @@ class _GuestDiaryPageState extends State<GuestDiaryPage> {
             ? '/watch-invites/${draft.watchInviteToken}'
             : signIn
                 ? '/auth/login'
-                : '/auth/signup');
+                : '/auth/signup?entry=guest_diary');
         return;
       }
       GuestAccess.destination = '/movies/${draft.movieId}';
@@ -89,7 +89,7 @@ class _GuestDiaryPageState extends State<GuestDiaryPage> {
           ? '/signup-journey'
           : signIn
               ? '/auth/login'
-              : '/auth/signup');
+              : '/auth/signup?entry=guest_diary');
     } catch (_) {
       if (mounted) {
         setState(
@@ -171,7 +171,10 @@ class _GuestDiaryPageState extends State<GuestDiaryPage> {
   Widget build(BuildContext context) => Scaffold(
       backgroundColor: context.colors.background,
       appBar: AppBar(
-          title: const Text('Your film diary'),
+          centerTitle: true,
+          title: Text(_selected != null && _preview
+              ? 'Preview your entry'
+              : 'Your film diary'),
           leading: BackButton(
               onPressed: () =>
                   context.canPop() ? context.pop() : context.go('/'))),
@@ -205,53 +208,29 @@ class _GuestDiaryPageState extends State<GuestDiaryPage> {
                               }
                             }),
                       if (_preview) ...[
-                        Container(
-                            padding: const EdgeInsets.all(20),
-                            decoration: BoxDecoration(
-                                color: diaryPaper,
-                                borderRadius: BorderRadius.circular(14)),
-                            child: DefaultTextStyle(
-                                style: const TextStyle(
-                                    color: diaryInk,
-                                    fontFamily: 'Manrope',
-                                    fontSize: 14,
-                                    height: 1.4),
-                                child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text('Dear film diary,',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .headlineMedium
-                                              ?.copyWith(color: diaryInk)),
-                                      const SizedBox(height: 24),
-                                      Text(draft.title,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .headlineSmall
-                                              ?.copyWith(color: diaryInk)),
-                                      const SizedBox(height: 12),
-                                      Text(draft.logWatch
-                                          ? (draft.date.isEmpty
-                                              ? 'Watched · date unknown'
-                                              : 'Watched ${draft.date}')
-                                          : 'Rating'),
-                                      if (draft.rating != null)
-                                        Text('${draft.rating}/10'),
-                                      if (draft.recommended != null)
-                                        Text(draft.recommended!
-                                            ? 'Recommended'
-                                            : 'Not recommended'),
-                                      if (draft.note.isNotEmpty)
-                                        Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                vertical: 16),
-                                            child: Text(draft.note)),
-                                    ]))),
-                        const SizedBox(height: 24),
-                        const Text(
-                            'Your entry is kept on this device. Create an account to keep it in your diary across devices. You’ll check it before saving.'),
+                        GuestDiaryPreview(
+                            draft: draft,
+                            onEdit: _busy
+                                ? null
+                                : () => setState(() => _preview = false)),
+                        const SizedBox(height: 20),
+                        Row(children: [
+                          Icon(Icons.phone_iphone_outlined,
+                              size: 18, color: context.colors.light),
+                          const SizedBox(width: 8),
+                          const Expanded(
+                              child: Text('Draft saved on this device.',
+                                  style: TextStyle(fontSize: 14))),
+                        ]),
+                        const SizedBox(height: 8),
+                        Text(
+                            _viewer == null
+                                ? 'Create an account to keep your diary across devices. You’ll review this entry before saving.'
+                                : 'Continue to review this entry before saving it to your account.',
+                            style: TextStyle(
+                                fontSize: 14,
+                                height: 1.45,
+                                color: context.colors.light)),
                         if (draft.watchInviteToken != null &&
                             draft.referralCode != null &&
                             _viewer == null)
@@ -289,54 +268,55 @@ class _GuestDiaryPageState extends State<GuestDiaryPage> {
                                 _busy ? null : () => _account(draft, false),
                             child: Text(
                                 context.read<AuthProvider>().dbUser == null
-                                    ? 'Create account & keep my entry'
-                                    : 'Continue & save my entry')),
+                                    ? 'Create account & keep entry'
+                                    : 'Continue & save my entry',
+                                style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700))),
                         if (context.watch<AuthProvider>().dbUser == null)
                           TextButton(
                               onPressed:
                                   _busy ? null : () => _account(draft, true),
-                              child: const Text(
-                                  'Already have an account? Sign in')),
-                        TextButton(
-                            onPressed: _busy
-                                ? null
-                                : () => setState(() => _preview = false),
-                            child: const Text('Edit my entry')),
+                              child: const Text('Already a member? Sign in',
+                                  style: TextStyle(fontSize: 14))),
                         if (draft.watchInviteToken != null && !draft.submitted)
                           TextButton(
                               onPressed:
                                   _busy ? null : () => _keepSeparate(draft),
                               child:
                                   const Text('Keep as a separate diary entry')),
-                        if (!draft.submitted)
-                          TextButton(
-                              onPressed: _busy ? null : () => _discard(draft),
-                              child: const Text('Discard draft')),
-                        TextButton(
-                            onPressed: _busy ? null : () => context.go('/'),
-                            child: const Text('Keep browsing')),
+                        const SizedBox(height: 12),
+                        Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              TextButton(
+                                  onPressed:
+                                      _busy ? null : () => context.go('/'),
+                                  style: TextButton.styleFrom(
+                                      foregroundColor: context.colors.light),
+                                  child: const Text('Keep browsing',
+                                      style: TextStyle(fontSize: 14))),
+                              if (!draft.submitted)
+                                TextButton(
+                                    onPressed:
+                                        _busy ? null : () => _discard(draft),
+                                    style: TextButton.styleFrom(
+                                        foregroundColor:
+                                            context.colors.dangerTint),
+                                    child: const Text('Discard draft',
+                                        style: TextStyle(fontSize: 14))),
+                            ]),
                       ],
                     ] else if (_drafts != null) ...[
-                      const Text(
-                          'Your drafts stay on this device. Pick one to carry on.'),
-                      if (_drafts!.isEmpty)
-                        const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 24),
-                            child: Text(
-                                'Find a film you’ve watched to start your diary.')),
-                      for (final draft in _drafts!)
-                        ListTile(
-                            title: Text(draft.title),
-                            subtitle: Text(
-                                '${draft.rating == null ? 'No score yet' : '${draft.rating}/10'} · ${!draft.logWatch ? 'Rating draft' : draft.date.isEmpty ? 'Date unknown' : draft.date}'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => setState(() {
-                                  _selected = draft;
-                                  _preview = true;
-                                })),
-                      TextButton(
-                          onPressed: () => context.go('/search?focus=1'),
-                          child: const Text('Find a film to rate or log')),
+                      GuestDiaryDrafts(
+                        drafts: _drafts!,
+                        onFindFilm: () => context.go('/search?focus=1'),
+                        onOpen: (draft) => setState(() {
+                          _selected = draft;
+                          _preview = true;
+                        }),
+                      ),
                     ],
                   ])))));
 }

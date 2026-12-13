@@ -1,8 +1,9 @@
+import 'package:flixie_app/features/flixie_picks/presentation/widgets/pick_collection_signup_context.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import '../widgets/signup_sharing_choice.dart';
 import 'package:flixie_app/features/guest/presentation/widgets/bookmark_signup_context.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/watch_invite_signup_context.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
-import 'package:flixie_app/features/authentication/data/setup_service.dart';
 import 'package:flixie_app/features/settings/data/reference_data_service.dart';
 import 'package:flixie_app/core/legal/terms_agreement_field.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
@@ -37,8 +38,10 @@ class SignupScreen extends StatefulWidget {
     super.key,
     this.referralCode,
     required this.referralStore,
+    this.entryPoint,
   });
 
+  final String? entryPoint;
   final String? referralCode;
   final ReferralAttributionStore referralStore;
 
@@ -65,6 +68,9 @@ class _SignupScreenState extends State<SignupScreen> {
   bool _checkingUsername = false;
   bool? _usernameAvailable;
   String? _usernameCheckError;
+  late final Map<String, Object> _attribution;
+  late final AnalyticsController _analytics;
+  bool _signupViewLogged = false;
   bool _signupStartedLogged = false;
   bool _signupCompletedLogged = false;
   bool _checkingReferral = false;
@@ -76,6 +82,17 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   void initState() {
     super.initState();
+    final analytics = context.read<AnalyticsController>();
+    _analytics = analytics;
+    analytics.addListener(_recordSignupView);
+    _attribution = analytics.signupAttribution(
+      entryPoint: widget.entryPoint ??
+          (widget.referralCode != null ? 'referral_link' : 'unknown'),
+      action: GuestAccess.action,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _recordSignupView();
+    });
     final auth = context.read<AuthProvider>();
     if (auth.needsSocialProfile) {
       _displayNameController.text = auth.firebaseUser?.displayName ?? '';
@@ -91,8 +108,15 @@ class _SignupScreenState extends State<SignupScreen> {
     }
   }
 
+  void _recordSignupView() {
+    if (!mounted || _signupViewLogged || !_analytics.isEnabled) return;
+    _signupViewLogged = true;
+    unawaited(_analytics.signupViewed(_attribution));
+  }
+
   @override
   void dispose() {
+    _analytics.removeListener(_recordSignupView);
     _usernameDebounce?.cancel();
     _referralDebounce?.cancel();
     _displayNameController.dispose();
@@ -271,7 +295,7 @@ class _SignupScreenState extends State<SignupScreen> {
     if (!mounted) return;
     if (!_signupStartedLogged) {
       _signupStartedLogged = true;
-      unawaited(analytics.signupStarted());
+      unawaited(analytics.signupStarted(_attribution));
     }
     final success = await auth.beginAvatarSignUp(
       termsAccepted: _termsAccepted,
@@ -331,15 +355,10 @@ class _SignupScreenState extends State<SignupScreen> {
   Future<void> _completeSignup() async {
     final auth = context.read<AuthProvider>();
     final analytics = context.read<AnalyticsController>();
-    if (_referrerUsername != null && auth.dbUser != null) {
-      try {
-        await SetupService.rememberInviter(auth.dbUser!.id, _referrerUsername!);
-      } catch (_) {}
-    }
     final success = await auth.completeSignupWithDefaultAvatar();
     if (success && !_signupCompletedLogged) {
       _signupCompletedLogged = true;
-      await analytics.signupCompleted();
+      await analytics.signupCompleted(_attribution);
       if (_referralCodeController.text.trim().isNotEmpty) {
         await analytics.sharedLinkSignup(shareType: 'profile');
         await analytics.friendInviteConverted(
@@ -411,23 +430,15 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
           children: [
             const TextSpan(text: 'Join '),
-            if (Theme.of(context).brightness == Brightness.light)
-              WidgetSpan(
-                  alignment: PlaceholderAlignment.middle,
-                  child: FlixieWordmark(
-                      fontSize: textTheme.displaySmall?.fontSize ?? 36))
-            else
-              flixieWordmarkSpan(
-                foregroundColor: context.colors.textPrimary,
-                fontSize: textTheme.displaySmall?.fontSize ?? 36,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.4,
-              ),
+            flixieWordmarkSpan(
+              foregroundColor: context.colors.textPrimary,
+              fontSize: textTheme.displaySmall?.fontSize ?? 36,
+            ),
           ],
         ),
         textAlign: TextAlign.center,
       ),
-      subtitle: 'Your next favourite. Your kind of people.',
+      subtitle: context.l10n.yourNextFavouriteYourKindOfPeople,
       onBack: _leaveSignup,
       cardPadding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
       cardChild: AutofillGroup(
@@ -437,6 +448,7 @@ class _SignupScreenState extends State<SignupScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const BookmarkSignupContext(),
+              const PickCollectionSignupContext(),
               const WatchInviteSignupContext(),
               if (!socialProfile) ...[
                 SocialAuthButtons(onSignedIn: _socialSignedIn),

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flixie_app/app/theme/app_theme.dart';
 
 /// Home's tablet reading columns share one scroll surface. Narrow windows and
 /// large text retain the phone reading order and full-width controls.
@@ -13,7 +12,13 @@ class HomeTabletLayout extends StatelessWidget {
       required this.picker,
       required this.community,
       required this.games,
-      this.curatedLists = const SizedBox.shrink()});
+      this.curatedLists = const SizedBox.shrink(),
+      this.flixiePicks = const SizedBox.shrink(),
+      this.personal = const SizedBox.shrink(),
+      this.pickActions = const SizedBox.shrink(),
+      this.continuation = const SizedBox.shrink(),
+      this.footer = const SizedBox.shrink()});
+  final Widget personal, pickActions, continuation, footer, flixiePicks;
   final Widget greeting,
       discovery,
       cinemas,
@@ -56,38 +61,24 @@ class HomeTabletLayout extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     greeting,
+                    personal,
                     Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
+                              pickActions,
                               discovery,
+                              picker,
+                              continuation,
                               curatedLists,
                               cinemas,
+                              flixiePicks,
                               const SizedBox(height: 16),
-                              IntrinsicHeight(
-                                  child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                    Expanded(
-                                        flex: 3,
-                                        child: Padding(
-                                            padding: const EdgeInsets.only(
-                                                bottom: 12),
-                                            child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.stretch,
-                                                children: [
-                                                  Expanded(child: plans),
-                                                  games,
-                                                ]))),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                        flex: 2,
-                                        child: _panel(context, picker)),
-                                  ])),
+                              plans,
                               community,
+                              games,
+                              footer,
                             ])),
                   ]));
         }
@@ -96,12 +87,18 @@ class HomeTabletLayout extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 greeting,
+                personal,
+                pickActions,
                 discovery,
+                picker,
+                continuation,
                 curatedLists,
                 cinemas,
-                picker,
+                flixiePicks,
+                plans,
                 community,
-                games
+                games,
+                footer,
               ]);
         }
         return HomeTabletScope(
@@ -120,7 +117,16 @@ class HomeTabletLayout extends StatelessWidget {
                             flex: 13,
                             child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [discovery, curatedLists, cinemas])),
+                                children: [
+                                  personal,
+                                  pickActions,
+                                  discovery,
+                                  picker,
+                                  continuation,
+                                  curatedLists,
+                                  cinemas,
+                                  flixiePicks
+                                ])),
                         const SizedBox(width: 16),
                         Expanded(
                             flex: 7,
@@ -129,20 +135,14 @@ class HomeTabletLayout extends StatelessWidget {
                                 children: [
                                   plans,
                                   const SizedBox(height: 12),
-                                  _panel(context, picker),
                                   community,
                                   const SizedBox(height: 12),
-                                  games
+                                  games,
+                                  footer,
                                 ]))
                       ]))
             ]));
       });
-  Widget _panel(BuildContext context, Widget child) => Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-          color: context.colors.surface,
-          borderRadius: BorderRadius.circular(16),
-          child: child));
 }
 
 class HomeTabletScope extends InheritedWidget {

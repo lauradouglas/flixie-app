@@ -94,7 +94,8 @@ void main() {
         expect(tester.takeException(), isNull);
         await tester.tap(find.byTooltip('Clear search'));
         await tester.pumpAndSettle();
-        expect(find.text('Trending movies'), findsOneWidget);
+        expect(find.text('Trending films'), findsNothing);
+        expect(find.text('Recent searches'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

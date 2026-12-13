@@ -146,7 +146,7 @@ class _GroupWatchPlanRecapState extends State<GroupWatchPlanRecap> {
                           ? 'Rate to see'
                           : average?.toStringAsFixed(1) ?? '-',
                       semanticsLabel: scoresHidden
-                          ? 'Rate the movie to see group scores'
+                          ? 'Rate the film to see group scores'
                           : average == null
                               ? 'No ratings yet'
                               : 'Average ${average.toStringAsFixed(1)} out of 5',
@@ -157,7 +157,7 @@ class _GroupWatchPlanRecapState extends State<GroupWatchPlanRecap> {
                           height: 1.1)),
                   Text(
                       scoresHidden
-                          ? 'Movie scores hidden'
+                          ? 'Film scores hidden'
                           : average == null
                               ? 'No ratings yet'
                               : 'Average rating · /5',

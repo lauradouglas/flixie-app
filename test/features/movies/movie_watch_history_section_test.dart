@@ -51,7 +51,7 @@ void main() {
                 onAdd: () => added = true,
                 onEdit: (_) {},
                 onDelete: (_) {}))));
-    await tester.tap(find.text('Log watch'));
+    await tester.tap(find.text('Rate & log'));
     expect(added, true);
   });
 }

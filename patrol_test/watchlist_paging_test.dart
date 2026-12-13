@@ -1,3 +1,4 @@
+import '../test/support/watchlist_opportunity_fixture.dart';
 import 'package:flixie_app/features/watchlist/presentation/widgets/watchlist_movie_row.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -18,6 +19,8 @@ void main() {
     addTearDown(auth.dispose);
     final requested = <int>{};
     final client = MockClient((request) async {
+      final opportunity = watchlistOpportunityFixtureResponse(request);
+      if (opportunity != null) return opportunity;
       if (request.url.path == '/movies/friend-recommendations') {
         final ids = (jsonDecode(request.body)['movieIds'] as List).cast<int>();
         requested.addAll(ids);

@@ -35,9 +35,9 @@ void main() {
                 builder: (_) => WatchlistMovieSearchSheet(
                     existingMovieIds: const {1}, service: data));
           },
-          child: const Text('Add movie')),
+          child: const Text('Add film')),
     ))));
-    await tester.tap(find.text('Add movie'));
+    await tester.tap(find.text('Add film'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Ali');
     await tester.pump(const Duration(milliseconds: 349));

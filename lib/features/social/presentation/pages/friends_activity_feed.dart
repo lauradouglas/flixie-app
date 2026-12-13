@@ -128,7 +128,8 @@ class _FriendsActivityFeedState extends State<FriendsActivityFeed> {
                       ],
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                      padding: EdgeInsets.fromLTRB(
+                          16, 8, 16, 28 + MediaQuery.paddingOf(context).bottom),
                       itemCount: ranked.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 10),
                       itemBuilder: (_, index) {

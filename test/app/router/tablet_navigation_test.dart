@@ -27,7 +27,7 @@ void main() {
         value: auth, child: MaterialApp.router(routerConfig: router)));
     await t.pumpAndSettle();
     expect(find.byType(FlixieTabletNavigation), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('tablet-nav-discover')));
+    await t.tap(find.byKey(const ValueKey('tablet-nav-search')));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), 'Alien');
     t.testTextInput.hide();
@@ -37,9 +37,9 @@ void main() {
         t.state<ScrollableState>(find.byType(Scrollable).last).position;
     final offset = position.pixels;
     expect(offset, greaterThan(0));
-    await t.tap(find.byKey(const ValueKey('tablet-nav-plans')));
+    await t.tap(find.byKey(const ValueKey('tablet-nav-watchlist')));
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('tablet-nav-discover')));
+    await t.tap(find.byKey(const ValueKey('tablet-nav-search')));
     await t.pumpAndSettle();
     expect(find.text('Alien'), findsOneWidget);
     expect(position.pixels, offset);
@@ -50,7 +50,7 @@ void main() {
     expect(position.pixels, offset);
     t.view.physicalSize = const Size(1194, 834);
     await t.pumpAndSettle();
-    await t.tap(find.byKey(const ValueKey('tablet-nav-discover')));
+    await t.tap(find.byKey(const ValueKey('tablet-nav-search')));
     await t.pumpAndSettle();
     expect(refreshed, ['/search']);
     expect(
@@ -72,7 +72,9 @@ void main() {
                     onWatchlist: () => watchlist = true)))));
     await t.scrollUntilVisible(find.text('Watchlist'), 200,
         scrollable: find.byType(Scrollable));
-    await t.tap(find.text('Watchlist'));
+    await t.ensureVisible(find.byKey(const ValueKey('tablet-nav-watchlist')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('tablet-nav-watchlist')));
     expect(watchlist, true);
     expect(t.takeException(), isNull);
   });

@@ -69,7 +69,7 @@ class RecentMilestones extends StatelessWidget {
               child: const LinearProgressIndicator())
         else if (!failed && data != null)
           Text(
-              'Your first milestone is still to come. Every movie moment counts.',
+              'Your first milestone is still to come. Every film moment counts.',
               style: TextStyle(color: context.colors.light)),
         if (failed) ...[
           const SizedBox(height: 8),

@@ -780,7 +780,7 @@ class MovieSearchSheet extends StatefulWidget {
   const MovieSearchSheet({
     super.key,
     required this.searchMovies,
-    this.title = 'Search for movies',
+    this.title = 'Search for films',
     this.initialMovies,
     this.initialResultsLabel,
   });
@@ -840,55 +840,82 @@ class _MovieSearchSheetState extends State<MovieSearchSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 22),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              widget.title,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    color: context.colors.textPrimary,
-                    fontWeight: FontWeight.w700,
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * .72,
+          child: CustomScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    children: [
+                      Row(children: [
+                        Expanded(
+                          child: Text(
+                            widget.title,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(
+                                  color: context.colors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          onPressed: () => Navigator.pop(context),
+                          icon: const Icon(Icons.close),
+                        ),
+                      ]),
+                      if (widget.initialResultsLabel != null) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          widget.initialResultsLabel!,
+                          style: TextStyle(
+                            color: context.colors.medium,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        controller: _controller,
+                        label: 'Search for films...',
+                        prefixIcon: Icons.search_rounded,
+                        onChanged: _search,
+                      ),
+                    ],
                   ),
-            ),
-            if (widget.initialResultsLabel != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                widget.initialResultsLabel!,
-                style: TextStyle(
-                  color: context.colors.medium,
-                  fontSize: 13,
                 ),
               ),
-            ],
-            const SizedBox(height: 14),
-            AppTextField(
-              controller: _controller,
-              label: 'Search for movies...',
-              prefixIcon: Icons.search_rounded,
-              onChanged: _search,
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 320,
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView.separated(
-                      padding: EdgeInsets.zero,
-                      itemCount: _results.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (context, index) {
-                        final movie = _results[index];
-                        return MovieSearchResultTile(
-                          movie: movie,
-                          onTap: () => Navigator.of(context).pop(movie),
-                        );
-                      },
+              if (_loading)
+                const SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: CircularProgressIndicator()))
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 22),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => Padding(
+                        padding: EdgeInsets.only(top: index == 0 ? 0 : 8),
+                        child: MovieSearchResultTile(
+                          movie: _results[index],
+                          onTap: () => Navigator.pop(context, _results[index]),
+                        ),
+                      ),
+                      childCount: _results.length,
                     ),
-            ),
-          ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

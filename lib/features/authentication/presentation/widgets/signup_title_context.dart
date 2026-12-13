@@ -26,7 +26,7 @@ class SignupTitleContext extends StatelessWidget {
                         poster!.startsWith('http')
                             ? poster!
                             : 'https://image.tmdb.org/t/p/w154$poster',
-                        fit: BoxFit.cover,
+                        fit: BoxFit.contain,
                         excludeFromSemantics: true,
                         errorBuilder: (_, __, ___) =>
                             Icon(isShow ? Icons.tv : Icons.movie_outlined),

@@ -33,6 +33,10 @@ class PersonDetailController extends ChangeNotifier {
   List<PersonFilmCredit> get allCredits => _allCredits;
   List<PersonImage> get images => _images;
   PersonLibraryStatus get library => _library;
+  List<PersonFilmCredit> get previouslyWatched =>
+      _viewer?.watchedMovies == null || _viewer?.watchedShows == null
+          ? const []
+          : selectPreviouslyWatchedCast(_allCredits, _library);
   String? get viewerId => _viewer?.id;
   bool get loading => _loading;
   bool get imagesLoading => _imagesLoading;

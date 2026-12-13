@@ -16,12 +16,24 @@ import 'package:flixie_app/features/movies/presentation/show_detail_action_flow.
 import 'show_detail_controller_test.dart';
 import 'movie_detail_action_flow_test.dart' show ActionAnalytics;
 
+class EpisodeAnalytics extends ActionAnalytics {
+  final watched = <int>[];
+  @override
+  Future<void> episodeWatched(
+      {required int showId,
+      required int episodeId,
+      required int seasonNumber}) async {
+    watched.add(episodeId);
+  }
+}
+
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   late ShowAuth auth;
   late ShowData service;
   late ShowDetailController data;
   late ShowDetailActionFlow flow;
+  late EpisodeAnalytics analytics;
   final requests = <http.Request>[];
   Completer<http.Response>? gate;
   bool failSecond = false;
@@ -30,6 +42,7 @@ void main() {
     requests.clear();
     gate = null;
     failSecond = false;
+    analytics = EpisodeAnalytics();
     auth = ShowAuth();
     service = ShowData();
     data = ShowDetailController(auth: auth, service: service);
@@ -58,8 +71,7 @@ void main() {
     await tester.pumpWidget(MultiProvider(
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: auth),
-          ChangeNotifierProvider<AnalyticsController>(
-              create: (_) => ActionAnalytics())
+          ChangeNotifierProvider<AnalyticsController>(create: (_) => analytics)
         ],
         child: MaterialApp(home: Scaffold(body: Builder(builder: (context) {
           flow = ShowDetailActionFlow(context: context, data: data);
@@ -149,6 +161,8 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     expect(data.show!.episodes.single.watched, true);
     expect(data.show!.episodes.single.watchedAt, oldDate);
+    expect(analytics.watched,
+        isEmpty); // Unwatch and its Undo are not new watches.
     expect(
         jsonDecode(requests.last.body)['watchedAt'], oldDate.toIso8601String());
   });
@@ -166,12 +180,14 @@ void main() {
     await tester.pump();
     expect(data.show!.episodes.first.watched, true);
     expect(data.show!.episodes.last.watched, false);
+    expect(analytics.watched, [1]); // Failed episode 2 must not convert.
     final before = requests.length;
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.text('Undo'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(requests.length, before + 1);
+    expect(analytics.watched, [1]); // Undo must not emit another watch.
     expect(data.show!.episodes.first.watched, false);
     expect(data.show!.episodes.last.watched, false);
   });
@@ -218,6 +234,26 @@ void main() {
     await pending;
     expect(data.updatingEpisodeIds, isEmpty);
   });
+  testWidgets('successful new episode emits once after persistence',
+      (tester) async {
+    const episode =
+        TvEpisode(id: 10, seasonNumber: 1, episodeNumber: 1, name: 'Pilot');
+    data.show = const TvShow(id: 1, name: 'Alien: Earth', episodes: [episode]);
+    await mount(tester);
+    gate = Completer<http.Response>();
+    final pending = flow.setEpisodeWatched(episode, true);
+    await tester.pump();
+    expect(analytics.watched, isEmpty);
+    gate!.complete(http.Response('{}', 200));
+    await pending;
+    expect(analytics.watched, [10]);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(analytics.watched, [10]);
+  });
+
   testWidgets('rating response preserves episode runtime and progress metadata',
       (tester) async {
     const episode = TvEpisode(

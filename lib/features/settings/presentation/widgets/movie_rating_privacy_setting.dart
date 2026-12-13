@@ -33,9 +33,9 @@ class MovieRatingPrivacySetting extends StatelessWidget {
       if (showIcon)
         SettingsTile(
           icon: Icons.visibility_off_outlined,
-          label: 'Rate movies first',
+          label: 'Rate films first',
           description:
-              'Hide other people’s movie scores until you’ve rated the movie. TV ratings stay visible.',
+              'Hide other people’s film scores until you’ve rated the film. TV ratings stay visible.',
           onTap: () {
             if (canChange) change(!privacy.enabled);
           },
@@ -48,9 +48,9 @@ class MovieRatingPrivacySetting extends StatelessWidget {
       else
         ListTile(
           contentPadding: contentPadding,
-          title: const Text('Rate movies first'),
+          title: const Text('Rate films first'),
           subtitle: const Text(
-              'Hide other people’s movie scores until you’ve rated the movie. TV ratings stay visible.'),
+              'Hide other people’s film scores until you’ve rated the film. TV ratings stay visible.'),
           trailing: PreferenceSwitch(
               loading: !privacy.ratingsFailed,
               value: privacy.loaded ? privacy.enabled : null,

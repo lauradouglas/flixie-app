@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/utils/original_language.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flixie_app/models/movie.dart';
@@ -19,6 +20,7 @@ class FilmInfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final language = originalLanguageLabel(movie.originalLanguage);
     final hasProducers = producers.isNotEmpty;
     final hasDirector = director != null;
     final hasWriters = writers.isNotEmpty;
@@ -30,7 +32,8 @@ class FilmInfoCard extends StatelessWidget {
         !hasDirector &&
         !hasWriters &&
         !hasBudget &&
-        !hasCollection) {
+        !hasCollection &&
+        language == null) {
       return const SizedBox.shrink();
     }
 
@@ -39,21 +42,20 @@ class FilmInfoCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label.toUpperCase(),
+            label,
             style: TextStyle(
               color: context.colors.medium,
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
-              letterSpacing: 1.1,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             value,
             style: TextStyle(
-              color: context.colors.light,
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
+              color: context.colors.white,
+              fontSize: label == 'Budget' ? 22 : 14,
+              fontWeight: label == 'Budget' ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
         ],
@@ -62,9 +64,9 @@ class FilmInfoCard extends StatelessWidget {
 
     final divider = Column(
       children: [
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         Divider(color: context.colors.tabBarBorder, thickness: 1, height: 1),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
       ],
     );
 
@@ -80,6 +82,8 @@ class FilmInfoCard extends StatelessWidget {
     }
 
     final rows = <Widget>[];
+    if (language != null) rows.add(row('Original language', language));
+    if (hasDirector && rows.isNotEmpty) rows.add(divider);
     if (hasDirector) rows.add(row('Director', director!));
     if (hasWriters) {
       if (rows.isNotEmpty) rows.add(divider);
@@ -100,14 +104,8 @@ class FilmInfoCard extends StatelessWidget {
       rows.add(row('Collection', movie.collection!['name'] as String));
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.colors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: context.colors.tabBarBorder),
-      ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: rows,

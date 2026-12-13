@@ -1,0 +1,251 @@
+{
+  "date": "2026-11-03",
+  "project": 311417,
+  "timezone": "Europe/London",
+  "caveat": "Anonymous tracked identities, explicit consent only; configured internal cohort 283713 has zero members. No account-level interpretation.",
+  "retention": {
+    "query": "WITH journeys AS (\n SELECT person_id,\n minIf(timestamp, event = 'signup_completed') AS signup_at,\n countIf(event = 'signup_completed') AS signups,\n groupArrayIf(timestamp, event IN ('watch_logged','watchlist_added','rating_added','review_created')) AS actions,\n groupArrayIf(timestamp, event = '$screen') AS screens\n FROM events\n WHERE timestamp >= '2026-10-18 23:00:00' AND timestamp < '2026-11-03 00:00:00'\n GROUP BY person_id\n)\nSELECT count() AS signups_mature_24h,\n countIf(arrayExists(t -> t >= signup_at AND t < signup_at + INTERVAL 24 HOUR, actions)) AS action_within_24h,\n countIf(signup_at < toDateTime('2026-10-27 00:00:00')) AS mature_day7,\n countIf(signup_at < toDateTime('2026-10-27 00:00:00') AND arrayExists(t -> dateDiff('day', toStartOfDay(toTimeZone(signup_at,'Europe/London')), toStartOfDay(toTimeZone(t,'Europe/London'))) = 7, screens)) AS day7_screen,\n countIf(signup_at < toDateTime('2026-10-27 00:00:00') AND arrayExists(t -> dateDiff('day', toStartOfDay(toTimeZone(signup_at,'Europe/London')), toStartOfDay(toTimeZone(t,'Europe/London'))) BETWEEN 1 AND 7, actions)) AS useful_return_days1_7,\n countIf(signup_at < toDateTime('2026-10-27 00:00:00') AND arrayExists(t -> t >= signup_at AND t < signup_at + INTERVAL 24 HOUR, actions)) AS mature_day7_initial_action,\n countIf(signup_at < toDateTime('2026-10-27 00:00:00') AND arrayExists(t -> t >= signup_at AND t < signup_at + INTERVAL 24 HOUR, actions) AND arrayExists(t -> dateDiff('day', toStartOfDay(toTimeZone(signup_at,'Europe/London')), toStartOfDay(toTimeZone(t,'Europe/London'))) BETWEEN 1 AND 7, actions)) AS initial_action_and_useful_return\nFROM journeys\nWHERE signups > 0 AND signup_at < toDateTime('2026-11-02 00:00:00')",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "signups_mature_24h|action_within_24h|mature_day7|day7_screen|useful_return_days1_7|mature_day7_initial_action|initial_action_and_useful_return\n30|20|16|3|3|9|2"
+        },
+        {
+          "type": "text",
+          "text": "{\"conversation_id\":\"01a1a2b7-9a7c-7976-96e6-f36bb5da2836\"}"
+        }
+      ],
+      "structuredContent": null,
+      "isError": false
+    }
+  },
+  "screenDays": {
+    "query": "SELECT active_days, count() AS tracked_people FROM (SELECT person_id, uniq(toStartOfDay(toTimeZone(timestamp, 'Europe/London'))) AS active_days FROM events WHERE event = '$screen' AND timestamp >= '2026-10-18 23:00:00' AND timestamp < '2026-11-03 00:00:00' GROUP BY person_id) GROUP BY active_days ORDER BY active_days",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "active_days|tracked_people\n1|74\n2|9\n3|1\n4|1\n6|2\n7|1\n8|1\n9|1\n15|1"
+        },
+        {
+          "type": "text",
+          "text": "{\"conversation_id\":\"01a1a2b7-de80-716d-a3c4-af57d5ed39ad\"}"
+        }
+      ],
+      "structuredContent": null,
+      "isError": false
+    }
+  },
+  "funnels": {
+    "watch_logged": {
+      "input": {
+        "series": [
+          {
+            "kind": "EventsNode",
+            "event": "signup_completed"
+          },
+          {
+            "kind": "EventsNode",
+            "event": "watch_logged"
+          }
+        ],
+        "dateRange": {
+          "date_from": "2026-10-19",
+          "date_to": "2026-11-02"
+        },
+        "filterTestAccounts": true,
+        "funnelsFilter": {
+          "funnelOrderType": "ordered",
+          "funnelWindowInterval": 24,
+          "funnelWindowIntervalUnit": "hour"
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Date range: 2026-10-19 00:00:00 to 2026-11-02 23:59:59 (Europe/London)\n\nMetric|signup_completed|watch_logged\nTotal person count|31|17\nConversion rate|100%|54.84%\nDropoff rate|0%|45.16%\nAverage conversion time|-|1m 43s\nMedian conversion time|-|57s\n\nConversion and drop-off rates are calculated in overall. For example, \"Conversion rate: 9%\" means that 9% of users from the first step completed the funnel."
+          },
+          {
+            "type": "text",
+            "text": "{\"conversation_id\":\"01a1a2b6-cdf8-7182-8407-a74cee3983cd\"}"
+          }
+        ],
+        "structuredContent": null,
+        "isError": false
+      }
+    },
+    "watchlist_added": {
+      "input": {
+        "series": [
+          {
+            "kind": "EventsNode",
+            "event": "signup_completed"
+          },
+          {
+            "kind": "EventsNode",
+            "event": "watchlist_added"
+          }
+        ],
+        "dateRange": {
+          "date_from": "2026-10-19",
+          "date_to": "2026-11-02"
+        },
+        "filterTestAccounts": true,
+        "funnelsFilter": {
+          "funnelOrderType": "ordered",
+          "funnelWindowInterval": 24,
+          "funnelWindowIntervalUnit": "hour"
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Date range: 2026-10-19 00:00:00 to 2026-11-02 23:59:59 (Europe/London)\n\nMetric|signup_completed|watchlist_added\nTotal person count|31|10\nConversion rate|100%|32.26%\nDropoff rate|0%|67.74%\nAverage conversion time|-|1m 51s\nMedian conversion time|-|60s\n\nConversion and drop-off rates are calculated in overall. For example, \"Conversion rate: 9%\" means that 9% of users from the first step completed the funnel."
+          },
+          {
+            "type": "text",
+            "text": "{\"conversation_id\":\"01a1a2b6-dc69-7503-8189-5c66b8036df3\"}"
+          }
+        ],
+        "structuredContent": null,
+        "isError": false
+      }
+    },
+    "rating_added": {
+      "input": {
+        "series": [
+          {
+            "kind": "EventsNode",
+            "event": "signup_completed"
+          },
+          {
+            "kind": "EventsNode",
+            "event": "rating_added"
+          }
+        ],
+        "dateRange": {
+          "date_from": "2026-10-19",
+          "date_to": "2026-11-02"
+        },
+        "filterTestAccounts": true,
+        "funnelsFilter": {
+          "funnelOrderType": "ordered",
+          "funnelWindowInterval": 24,
+          "funnelWindowIntervalUnit": "hour"
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Date range: 2026-10-19 00:00:00 to 2026-11-02 23:59:59 (Europe/London)\n\nMetric|signup_completed|rating_added\nTotal person count|31|4\nConversion rate|100%|12.9%\nDropoff rate|0%|87.1%\nAverage conversion time|-|4h 10m 29s\nMedian conversion time|-|4m 43s\n\nConversion and drop-off rates are calculated in overall. For example, \"Conversion rate: 9%\" means that 9% of users from the first step completed the funnel."
+          },
+          {
+            "type": "text",
+            "text": "{\"conversation_id\":\"01a1a2b6-e64f-7924-a622-a4d4c36640ba\"}"
+          }
+        ],
+        "structuredContent": null,
+        "isError": false
+      }
+    },
+    "combined_funnel": {
+      "input": {
+        "series": [
+          {
+            "kind": "EventsNode",
+            "event": "signup_completed"
+          },
+          {
+            "kind": "GroupNode",
+            "operator": "OR",
+            "name": "Useful saved action",
+            "nodes": [
+              {
+                "kind": "EventsNode",
+                "event": "watch_logged"
+              },
+              {
+                "kind": "EventsNode",
+                "event": "watchlist_added"
+              },
+              {
+                "kind": "EventsNode",
+                "event": "rating_added"
+              },
+              {
+                "kind": "EventsNode",
+                "event": "review_created"
+              }
+            ]
+          }
+        ],
+        "dateRange": {
+          "date_from": "2026-10-19",
+          "date_to": "2026-11-01"
+        },
+        "filterTestAccounts": true,
+        "funnelsFilter": {
+          "funnelOrderType": "ordered",
+          "funnelWindowInterval": 24,
+          "funnelWindowIntervalUnit": "hour"
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Date range: 2026-10-19 00:00:00 to 2026-11-01 23:59:59 (Europe/London)\n\nMetric|signup_completed|watch_logged, watchlist_added, rating_added, review_created\nTotal person count|30|20\nConversion rate|100%|66.67%\nDropoff rate|0%|33.33%\nAverage conversion time|-|1m 26s\nMedian conversion time|-|47s\n\nConversion and drop-off rates are calculated in overall. For example, \"Conversion rate: 9%\" means that 9% of users from the first step completed the funnel."
+          },
+          {
+            "type": "text",
+            "text": "{\"conversation_id\":\"01a1a2b7-1b31-757a-bbe6-bbfcf5160516\"}"
+          }
+        ],
+        "structuredContent": null,
+        "isError": false
+      }
+    },
+    "website_funnel": {
+      "input": {
+        "series": [
+          {
+            "kind": "EventsNode",
+            "event": "website_page_viewed"
+          },
+          {
+            "kind": "EventsNode",
+            "event": "website_store_clicked"
+          }
+        ],
+        "dateRange": {
+          "date_from": "2026-10-31",
+          "date_to": "2026-11-02"
+        },
+        "filterTestAccounts": true,
+        "funnelsFilter": {
+          "funnelOrderType": "ordered",
+          "funnelWindowInterval": 1,
+          "funnelWindowIntervalUnit": "hour"
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Date range: 2026-10-31 00:00:00 to 2026-11-02 23:59:59 (Europe/London)\n\nMetric|website_page_viewed|website_store_clicked\nTotal person count|1|1\nConversion rate|100%|100%\nDropoff rate|0%|0%\nAverage conversion time|-|1m 5s\nMedian conversion time|-|1m 5s\n\nConversion and drop-off rates are calculated in overall. For example, \"Conversion rate: 9%\" means that 9% of users from the first step completed the funnel."
+          },
+          {
+            "type": "text",
+            "text": "{\"conversation_id\":\"01a1a2b7-ed01-7d23-b0d6-835d8f548ae8\"}"
+          }
+        ],
+        "structuredContent": null,
+        "isError": false
+      }
+    }
+  }
+}

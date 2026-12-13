@@ -17,6 +17,7 @@ class RecipientOptionTile extends StatelessWidget {
     this.avatarColor = FlixieColors.primary,
     this.groupModel,
     this.profileBadges = const [],
+    this.trailing,
   });
 
   final String title;
@@ -28,6 +29,7 @@ class RecipientOptionTile extends StatelessWidget {
   final Group? groupModel;
   final List<String> profileBadges;
   final VoidCallback onTap;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -98,18 +100,19 @@ class RecipientOptionTile extends StatelessWidget {
                   ],
                 ),
               ),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 160),
-                child: selected
-                    ? const Icon(Icons.check_circle_rounded,
-                        key: ValueKey('selected'),
-                        color: FlixieColors.primary,
-                        size: 22)
-                    : Icon(Icons.circle_outlined,
-                        key: const ValueKey('unselected'),
-                        color: context.colors.medium,
-                        size: 20),
-              ),
+              trailing ??
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 160),
+                    child: selected
+                        ? const Icon(Icons.check_circle_rounded,
+                            key: ValueKey('selected'),
+                            color: FlixieColors.primary,
+                            size: 22)
+                        : Icon(Icons.circle_outlined,
+                            key: const ValueKey('unselected'),
+                            color: context.colors.medium,
+                            size: 20),
+                  ),
             ],
           ),
         ),

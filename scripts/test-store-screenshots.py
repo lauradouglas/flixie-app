@@ -179,6 +179,9 @@ class ScreenshotRunnerTest(unittest.TestCase):
                     self.assertEqual(environment[key], 'com.flixie.app.MainActivityTest')
                 else:
                     self.assertNotIn(key, environment)
+                    runner.cleanup.assert_any_call(
+                        'xcrun', 'simctl', 'terminate', 'dedicated-device',
+                        'com.flixie.flixieApp')
                 self.assertNotIn(key, runner.os.environ)
 
     def test_transparent_capture_is_rejected_instead_of_changing_its_pixels(self):

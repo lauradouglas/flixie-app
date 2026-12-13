@@ -306,6 +306,8 @@ void main() {
     test('parses direct scheduling lifecycle fields', () {
       final request = WatchRequest.fromJson({
         'id': 'wr-7',
+        'requesterId': 'u-1',
+        'recipientId': 'u-2',
         'type': 'SHOW_WATCH_REQUEST',
         'status': 'ACCEPTED',
         'scheduleStatus': 'PROPOSED',
@@ -352,6 +354,8 @@ void main() {
         'needsWatchConfirmation': true,
         'request': {
           'id': 'wr-state',
+          'requesterId': 'u-1',
+          'recipientId': 'u-2',
           'type': 'MOVIE_WATCH_REQUEST',
           'status': 'ACCEPTED',
         },
@@ -360,6 +364,7 @@ void main() {
       expect(state.needsWatchConfirmation, isTrue);
       expect(state.request.needsWatchConfirmation, isTrue);
       expect(state.request.canConfirmWatchedFor('u-1'), isTrue);
+      expect(state.request.canConfirmWatchedFor('unrelated-user'), isFalse);
     });
   });
 

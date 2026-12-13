@@ -25,8 +25,11 @@ def image_directory(platform, locale, screenshot_type='phoneScreenshots'):
     return (ROOT / 'fastlane/screenshots' / locale if platform == 'ios'
             else ROOT / 'fastlane/metadata/android' / locale / 'images' / screenshot_type)
 
-def manifest_directory(platform, screenshot_type='phoneScreenshots'):
-    base = ROOT / 'fastlane/screenshot-manifests' / platform
+def manifest_directory(platform, screenshot_type='phoneScreenshots', locale='en-GB'):
+    base = ROOT / 'fastlane/screenshot-manifests'
+    if locale != 'en-GB':
+        base = base / locale
+    base = base / platform
     return base if screenshot_type == 'phoneScreenshots' else base / screenshot_type
 
 SCENES = ('01-home', '02-diary', '03-watchlist', '04-watch-plan',
@@ -274,6 +277,8 @@ def capture_set(platform, device, label, locale, staging, scenes=SCENES):
     finally:
         server.shutdown()
         server.server_close()
+        if platform == 'ios':
+            cleanup('xcrun', 'simctl', 'terminate', device, 'com.flixie.flixieApp')
         if platform == 'android':
             cleanup('adb', '-s', device, 'reverse', '--remove', f'tcp:{port}')
 
@@ -286,7 +291,7 @@ def publish(staging, destination, manifest):
         old.unlink()
     for entry in manifest['screenshots']:
         shutil.copy2(staging / entry['file'], destination / entry['file'])
-    manifest_dir = manifest_directory(manifest['platform'], manifest.get('screenshot_type', 'phoneScreenshots'))
+    manifest_dir = manifest_directory(manifest['platform'], manifest.get('screenshot_type', 'phoneScreenshots'), manifest['locale'])
     manifest_dir.mkdir(parents=True, exist_ok=True)
     (manifest_dir / f'{label}.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
@@ -294,7 +299,7 @@ def publish(staging, destination, manifest):
 def publish_selected(staging, destination, manifest):
     # Require a valid existing set before replacing only requested images.
     validate(manifest['platform'], manifest['locale'])
-    manifest_path = manifest_directory(manifest['platform'], manifest.get('screenshot_type', 'phoneScreenshots')) / f"{manifest['device']}.json"
+    manifest_path = manifest_directory(manifest['platform'], manifest.get('screenshot_type', 'phoneScreenshots'), manifest['locale']) / f"{manifest['device']}.json"
     existing = json.loads(manifest_path.read_text())
     replacements = {entry['scene']: entry for entry in manifest['screenshots']}
     for entry in manifest['screenshots']:
@@ -305,7 +310,7 @@ def publish_selected(staging, destination, manifest):
 
 
 def validate(platform, locale):
-    manifests = list((ROOT / 'fastlane/screenshot-manifests' / platform).rglob('*.json'))
+    manifests = list(manifest_directory(platform, locale=locale).rglob('*.json'))
     if not manifests:
         raise ValueError(f'Capture screenshots first: bundle exec fastlane {platform} screenshots')
     expected_by_type = {}
@@ -399,6 +404,7 @@ def main():
             finally:
                 if args.platform == 'ios':
                     cleanup('xcrun', 'simctl', 'status_bar', device, 'clear')
+                    cleanup('xcrun', 'simctl', 'shutdown', device)
                 elif display is not None:
                     cleanup('adb', '-s', device, 'shell', 'wm', 'size', display)
                     if density is not None:

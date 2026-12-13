@@ -77,7 +77,7 @@ class GuestCommunitiesSection extends StatelessWidget {
                             fontSize: 14, fontWeight: FontWeight.w600)),
                     subtitle: Padding(
                         padding: const EdgeInsets.only(top: 4),
-                        child: Text(CommunityIdentity.forId(community.id).blurb,
+                        child: Text(CommunityIdentity.localizedBlurb(context, community.id),
                             style: TextStyle(
                                 color: context.colors.light,
                                 fontSize: 14,

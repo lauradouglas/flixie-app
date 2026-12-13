@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/pip_reaction.dart';
 import 'activity_post_detail.dart';
 import 'compact_activity_post.dart';
@@ -86,7 +87,7 @@ class _ActivityFeedCardState extends State<ActivityFeedCard> {
           ActivityListType.favoriteMovie ||
           ActivityListType.favoriteShow ||
           ActivityListType.favoritePerson =>
-            'Added to favourites',
+            context.l10n.addedToFavourites,
           ActivityListType.watchRequest ||
           ActivityListType.watchRequestSent =>
             'Shared a ${widget.item.showId != null ? 'show' : 'film'}',

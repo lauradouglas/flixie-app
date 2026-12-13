@@ -9,6 +9,8 @@ import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 
 class ShowService {
+  static int _continueRevision = 0;
+  static void invalidateContinueWatching() => _continueRevision++;
   static Future<List<TvShow>> getTopRatedShows() async {
     final data = await ApiClient.get('/shows/top_rated');
     return (data as List<dynamic>)
@@ -23,6 +25,7 @@ class ShowService {
     final data = await ApiClient.get(
       '/users/$userId/shows/continue-watching',
       queryParams: {'limit': '$limit'},
+      requestScope: 'continue-watching:$_continueRevision',
     );
     return (data as List<dynamic>)
         .map((item) => ContinueWatchingShow.fromJson(
@@ -36,6 +39,7 @@ class ShowService {
     int showId,
   ) async {
     await ApiClient.delete('/users/$userId/shows/$showId/continue-watching');
+    invalidateContinueWatching();
   }
 
   static Future<TvShow> getShowSummary(int id) async {

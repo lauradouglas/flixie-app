@@ -12,6 +12,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+LOCALE = 'en-GB'
 spec = importlib.util.spec_from_file_location('capture', Path(__file__).with_name('store-screenshots.py'))
 capture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(capture)
@@ -21,14 +22,17 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def config_path():
+    return ROOT / ('fastlane/ScreenshotPresentation.json' if LOCALE == 'en-GB' else f'fastlane/ScreenshotPresentation.{LOCALE}.json')
+
 def configuration():
-    path = ROOT / 'fastlane/ScreenshotPresentation.json'
+    path = config_path()
     config = json.loads(path.read_text())
     scenes = [entry['scene'] for entry in config['screens']]
     if len(scenes) != 8 or set(scenes) != set(capture.SCENES):
         raise ValueError('Presentation must contain each of the eight captured scenes exactly once')
-    if config['locale'] != 'en-GB':
-        raise ValueError('Only the English UK copy has been prepared')
+    if config['locale'] != LOCALE:
+        raise ValueError('Presentation locale does not match the requested locale')
     for entry in config['screens']:
         if any(len(value.splitlines()) != 2 for key, value in entry.items() if key in ('headline', 'android_headline')):
             raise ValueError('Each headline must have two lines')
@@ -40,7 +44,7 @@ def headline(screen, platform):
 
 
 def inputs(config):
-    paths = [ROOT / 'fastlane/ScreenshotPresentation.json',
+    paths = [config_path(),
              ROOT / 'scripts/render-store-screenshots.swift', ROOT / config['font']]
     if config.get('pip'):
         paths.append(ROOT / config['pip'])
@@ -49,11 +53,12 @@ def inputs(config):
 
 
 def capture_manifests(platform="ios"):
-    return sorted((ROOT / 'fastlane/screenshot-manifests' / platform).rglob('*.json'))
+    return sorted(capture.manifest_directory(platform, locale=LOCALE).rglob('*.json'))
 
 
 def output_directory(platform):
-    return ROOT / ('fastlane/store-presentation' if platform == 'ios' else 'fastlane/store-presentation-android')
+    base = 'fastlane/store-presentation' if platform == 'ios' else 'fastlane/store-presentation-android'
+    return ROOT / (base if LOCALE == 'en-GB' else base + '-' + LOCALE)
 
 
 def image_directory(base, platform, locale, screenshot_type='phoneScreenshots'):
@@ -162,7 +167,7 @@ def write_review(destination, config, entries, platform):
             caption = html.escape(entry['headline'].replace('\n', ' '))
             figures.append(f'<figure><a href="{image}"><img src="{image}" alt="{caption}"></a><figcaption>{caption}</figcaption></figure>')
         sections.append(f'<h2>{html.escape(device + " · " + screenshot_type if platform == "android" else device)}</h2><div class="grid">{"".join(figures)}</div>')
-    (destination / 'review.html').write_text('''<!doctype html><html lang="en-GB"><meta charset="utf-8">
+    (destination / 'review.html').write_text('<!doctype html><html lang="' + html.escape(config['locale']) + '"><meta charset="utf-8">' + '''
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Flixie store presentation</title>
 <style>body{margin:32px;background:#120a24;color:#fff;font-family:system-ui}h1 span{color:#7c4dff}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:24px}figure{margin:0}img{width:100%;display:block}figcaption{padding:12px 0;color:#c8bce0}a:focus-visible{outline:3px solid #b9a0ff}p{max-width:65ch;line-height:1.6}</style>
 <h1>flix<span>ie</span> · Store screenshots</h1><p>Final upload order. Real app captures with fictional accounts and example activity. Click an image to inspect it at full resolution.</p>
@@ -173,5 +178,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('platform', choices=('ios', 'android'), nargs='?', default='ios')
     parser.add_argument('--validate', action='store_true')
+    parser.add_argument('--locale', choices=['en-GB', 'en-US'], default='en-GB')
     args = parser.parse_args()
+    LOCALE = args.locale
     validate(args.platform) if args.validate else prepare(args.platform)

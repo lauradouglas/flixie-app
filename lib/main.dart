@@ -1,3 +1,11 @@
+import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
+import 'package:flixie_app/features/offline_library/presentation/controllers/offline_library_controller.dart';
+import 'package:flixie_app/core/widgets/startup_wordmark.dart';
+import 'package:flixie_app/core/widgets/startup_projection.dart';
+import 'package:flixie_app/features/return_reminders/data/return_reminder_service.dart';
+import 'package:flixie_app/l10n/localization.dart';
+import 'package:flixie_app/core/analytics/campaign_attribution_store.dart';
+import 'package:flixie_app/core/analytics/first_open_analytics_store.dart';
 import 'package:flixie_app/features/pip/presentation/controllers/pip_collection_controller.dart';
 import 'package:flixie_app/core/auth/firebase_environment.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
@@ -17,6 +25,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'features/home/data/continue_watching_store.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -70,6 +79,14 @@ Future<void> _activateFirebaseAppCheck() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  final firstOpenAnalytics = FirstOpenAnalyticsStore(
+    enabled: kReleaseMode &&
+        !kIsWeb &&
+        !FirebaseEnvironment.useEmulators &&
+        (defaultTargetPlatform == TargetPlatform.iOS ||
+            defaultTargetPlatform == TargetPlatform.android),
+  );
+  await firstOpenAnalytics.prepareLaunch();
   ApiClient.initializeTransport();
 
   FirebaseEnvironment.validate(
@@ -132,6 +149,8 @@ Future<void> main() async {
       if (!FirebaseEnvironment.useEmulators) PostHogAnalyticsBackend(),
     ]),
     consentStore: SharedPreferencesAnalyticsConsentStore(),
+    campaignStore: CampaignAttributionStore(),
+    firstOpenStore: firstOpenAnalytics,
   );
   await analyticsController.initialize();
 
@@ -155,6 +174,9 @@ Future<void> main() async {
 
   final appearance =
       AppearanceController(await SharedPreferences.getInstance());
+  await warmStartupWordmarks().catchError((Object error) {
+    logger.w('Could not prepare startup branding: $error');
+  });
 
   runApp(
     MultiProvider(
@@ -169,6 +191,30 @@ Future<void> main() async {
             AuthService(),
             context.read<MovieService>(),
           ),
+        ),
+        ChangeNotifierProxyProvider<AuthProvider, OfflineLibraryController>(
+          lazy: false,
+          create: (context) => OfflineLibraryController(
+              currentIdentity: () =>
+                  context.read<AuthProvider>().firebaseUser?.uid),
+          update: (_, auth, controller) => controller!..sync(auth),
+        ),
+        ChangeNotifierProxyProvider<AuthProvider, WatchSoonController>(
+          lazy: false,
+          create: (_) => WatchSoonController(),
+          update: (_, auth, controller) => controller!
+            ..syncUser(auth.dbUser?.id, auth.activityVersion,
+                savedFilmIds: auth.dbUser?.hasLibrarySnapshot == true
+                    ? auth.dbUser!.movieWatchlist
+                        ?.where((item) => item.removed != true)
+                        .map((item) => item.movieId)
+                        .toSet()
+                    : null),
+        ),
+        ProxyProvider<AuthProvider, ContinueWatchingStore>(
+          lazy: false,
+          update: (_, auth, __) => ContinueWatchingStore.shared
+            ..syncOwner(auth.dbUser?.id, activity: auth.activityVersion),
         ),
         ChangeNotifierProxyProvider<AuthProvider, PipCollectionController>(
           lazy: false,
@@ -235,11 +281,16 @@ class FlixieApp extends StatefulWidget {
 }
 
 class _FlixieAppState extends State<FlixieApp> with WidgetsBindingObserver {
+  final _returnPresence = ReturnReminderPresence();
   late final GoRouter _router;
   late final AuthProvider _iconAuth;
   void _syncAppIcon() {
     if (_iconAuth.status == AuthStatus.unknown) return;
+    context
+        .read<AnalyticsController>()
+        .bindAvailabilityAccount(_iconAuth.dbUser?.id);
     AppIconService.instance.updateUser(_iconAuth.dbUser);
+    _returnPresence.bind(_iconAuth.dbUser?.id);
   }
 
   final ReferralAttributionStore _referralStore =
@@ -259,7 +310,8 @@ class _FlixieAppState extends State<FlixieApp> with WidgetsBindingObserver {
       context.read<AnalyticsController>(),
       _referralStore,
     );
-    PushNotificationService.attachRouter(_router);
+    PushNotificationService.attachRouter(_router,
+        analytics: context.read<AnalyticsController>());
     // Give the navigator key to AuthProvider so push notifications can navigate.
     authProvider.setNavigatorKey(rootNavigatorKey);
   }
@@ -268,6 +320,7 @@ class _FlixieAppState extends State<FlixieApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _syncAppIcon();
+      _returnPresence.resumed();
       final unread = context.read<AuthProvider>().unreadNotificationCount;
       AppIconBadgeService.setCount(unread);
     }
@@ -276,6 +329,7 @@ class _FlixieAppState extends State<FlixieApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _returnPresence.dispose();
     _iconAuth.removeListener(_syncAppIcon);
     PushNotificationService.detachRouter(_router);
     _router.dispose();
@@ -287,6 +341,9 @@ class _FlixieAppState extends State<FlixieApp> with WidgetsBindingObserver {
     final mode = context.watch<AppearanceController>().mode;
     return MaterialApp.router(
       title: 'Flixie',
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localeListResolutionCallback: resolveEnglishLocale,
       scaffoldMessengerKey: _importMessenger,
       debugShowCheckedModeBanner: false,
       color: FlixieColors.background,
@@ -308,15 +365,23 @@ class _FlixieAppState extends State<FlixieApp> with WidgetsBindingObserver {
               final focus = FocusManager.instance.primaryFocus;
               focus?.unfocus();
             },
-            child: AnalyticsConsentPrompt(
-              child: ColoredBox(
-                color: context.colors.background,
-                child: FirebaseEnvironment.useEmulators
-                    ? Banner(
-                        message: 'LOCAL',
-                        location: BannerLocation.topEnd,
-                        child: child ?? const SizedBox.shrink())
-                    : child ?? const SizedBox.shrink(),
+            child: Selector<AuthProvider, bool>(
+              selector: (_, auth) => auth.recoveryError != null,
+              builder: (_, recovery, __) => StartupProjectionGate(
+                router: _router,
+                interrupt: recovery,
+                child: RoutedAnalyticsConsentPrompt(
+                  router: _router,
+                  child: ColoredBox(
+                    color: context.colors.background,
+                    child: FirebaseEnvironment.useEmulators
+                        ? Banner(
+                            message: 'LOCAL',
+                            location: BannerLocation.topEnd,
+                            child: child ?? const SizedBox.shrink())
+                        : child ?? const SizedBox.shrink(),
+                  ),
+                ),
               ),
             ),
           )),

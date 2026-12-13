@@ -56,8 +56,13 @@ void main() {
     final appearance =
         AppearanceController(await SharedPreferences.getInstance());
     addTearDown(appearance.dispose);
-    await tester.pumpWidget(ChangeNotifierProvider.value(
-        value: appearance,
+    final auth = ScreenAuth();
+    addTearDown(auth.dispose);
+    await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: appearance),
+          ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ],
         child: ListenableBuilder(
             listenable: appearance,
             builder: (_, __) => MaterialApp(
@@ -118,11 +123,18 @@ void main() {
                           child: WatchlistScreen())))));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
+          final heading = tester.widget<Text>(find.text('Watchlist').first);
+          expect(heading.style?.color, const Color(0xFF261735));
+          final watchlistScroll = find
+              .descendant(
+                  of: find.byType(WatchlistScreen),
+                  matching: find.byType(Scrollable))
+              .first;
+          await tester.scrollUntilVisible(find.text('All'), 120,
+              scrollable: watchlistScroll);
           expect(
               DefaultTextStyle.of(tester.element(find.text('All'))).style.color,
               const Color(0xFF261735));
-          final heading = tester.widget<Text>(find.text('Watchlist').first);
-          expect(heading.style?.color, const Color(0xFF261735));
           if (Platform.environment['LIGHT_CAPTURE'] == '1' && scale == 1) {
             await tester.runAsync(() async {
               final image = await (key.currentContext!.findRenderObject()
@@ -135,7 +147,8 @@ void main() {
               image.dispose();
             });
           }
-          await tester.ensureVisible(find.text('Genre'));
+          await tester.scrollUntilVisible(find.text('Genre'), 120,
+              scrollable: watchlistScroll);
           await tester.tap(find.text('Genre'));
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.text('Rom com'));

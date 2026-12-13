@@ -18,6 +18,8 @@ void main() {
 
   testWidgets('cinema retry, refresh and catalogue actions work independently',
       (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final key = GlobalKey<InCinemasSectionState>();
     final regions = <String>[];
     var fail = true;
@@ -40,7 +42,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('UK cinema releases'), findsOneWidget);
     final synopsis = tester.widget<Text>(find.text(alien.overview!));
-    expect(synopsis.maxLines, 3);
+    expect(synopsis.maxLines, 4);
+    expect(synopsis.style?.fontSize, 12);
     expect(synopsis.data, contains('The story continues'));
     await tester.tap(find.byTooltip('Watchlist'));
     await tester.ensureVisible(find.byTooltip('Details'));

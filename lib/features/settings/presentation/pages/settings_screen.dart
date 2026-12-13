@@ -1,3 +1,5 @@
+import 'package:flixie_app/features/return_reminders/presentation/widgets/return_reminder_setting.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/preference_switch.dart';
 import 'package:flixie_app/features/pip/presentation/widgets/my_pip_sheet.dart';
 import '../widgets/availability_alert_setting.dart';
@@ -26,6 +28,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/widgets/flixie_page.dart';
+import 'package:flixie_app/core/widgets/library_readiness_gate.dart';
 import 'package:flixie_app/features/settings/presentation/widgets/change_password_sheet.dart';
 import 'package:flixie_app/features/settings/presentation/widgets/favorite_genres_sheet.dart';
 import 'package:flixie_app/features/settings/presentation/widgets/settings_tile.dart';
@@ -34,6 +37,7 @@ import 'package:flixie_app/features/profile/presentation/widgets/change_avatar_s
 import 'package:flixie_app/core/analytics/analytics_consent.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/reviews/app_review_service.dart';
+import 'package:flixie_app/features/offline_library/presentation/offline_library_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -54,7 +58,7 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
-          _sectionLabel(context, 'Personalisation'),
+          _sectionLabel(context, context.l10n.personalisation),
           _SettingsGroup(children: [
             SettingsTile(
               icon: Icons.auto_awesome_outlined,
@@ -68,6 +72,14 @@ class SettingsScreen extends StatelessWidget {
           _sectionLabel(context, 'Account'),
           _SettingsGroup(
             children: [
+              SettingsTile(
+                icon: Icons.offline_pin_outlined,
+                label: 'Offline library',
+                description: 'Browse your saved watchlist and film diary',
+                onTap: () => Navigator.of(context, rootNavigator: true)
+                    .push<void>(MaterialPageRoute(
+                        builder: (_) => const OfflineLibraryScreen())),
+              ),
               SettingsTile(
                 icon: Icons.file_upload_outlined,
                 label: 'Import ratings & watchlist',
@@ -212,6 +224,15 @@ class SettingsScreen extends StatelessWidget {
                     userId: userId,
                     isCurrentUser: () => auth.dbUser?.id == userId);
               }),
+              Consumer<AuthProvider>(builder: (context, auth, _) {
+                final userId = auth.dbUser?.id;
+                return userId == null
+                    ? const SizedBox.shrink()
+                    : ReturnReminderSetting(
+                        key: ValueKey('return-$userId'),
+                        userId: userId,
+                        isCurrentUser: () => auth.dbUser?.id == userId);
+              }),
               SettingsTile(
                 icon: Icons.live_tv_outlined,
                 label: 'Watch Providers',
@@ -238,6 +259,11 @@ class SettingsScreen extends StatelessWidget {
           _sectionLabel(context, 'Support'),
           _SettingsGroup(
             children: [
+              SettingsTile(
+                icon: Icons.explore_outlined,
+                label: 'Explore Flixie',
+                onTap: () => context.push('/explore-flixie'),
+              ),
               SettingsTile(
                 icon: Icons.explore_outlined,
                 label: 'Flixie guide',
@@ -351,8 +377,44 @@ class SettingsScreen extends StatelessWidget {
       useSafeArea: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => FavoriteGenresSheet(
-          userId: dbUser.id, currentGenres: dbUser.favoriteGenres ?? []),
+      builder: (context) => Material(
+        color: context.colors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * .85),
+          child: SingleChildScrollView(
+            child: LibraryReadinessGate(
+              requiredForRoute: true,
+              embedded: true,
+              onHome: () => Navigator.of(context).pop(),
+              loadingPlaceholder: Semantics(
+                liveRegion: true,
+                child: const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Row(children: [
+                    SizedBox.square(
+                        dimension: 24, child: CircularProgressIndicator()),
+                    SizedBox(width: 16),
+                    Expanded(child: Text('Loading your genre preferences…')),
+                  ]),
+                ),
+              ),
+              child: Builder(builder: (context) {
+                final user = context.watch<AuthProvider>().dbUser;
+                if (user?.id != dbUser.id) {
+                  return const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                          'Your account has changed. Close this sheet to continue.'));
+                }
+                return FavoriteGenresSheet(
+                    userId: user!.id, currentGenres: user.favoriteGenres ?? []);
+              }),
+            ),
+          ),
+        ),
+      ),
     );
   }
 

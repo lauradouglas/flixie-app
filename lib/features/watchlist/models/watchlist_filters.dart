@@ -26,6 +26,18 @@ class WatchlistFilters {
     availableMovieIds = source.availableMovieIds == null
         ? null
         : Set.of(source.availableMovieIds!);
+    opportunityMovieIds = source.opportunityMovieIds == null
+        ? null
+        : Set.of(source.opportunityMovieIds!);
+  }
+
+  /// Copies only the five fields edited by the Sort & filter sheet.
+  void applySortAndFilter(WatchlistFilters draft) {
+    genre = draft.genre;
+    minRating = draft.minRating;
+    year = draft.year;
+    maxRuntime = draft.maxRuntime;
+    sort = draft.sort;
   }
 
   int media = 0;
@@ -45,4 +57,5 @@ class WatchlistFilters {
   ReleaseStatus? release;
   bool friendsOnly = false;
   Set<int>? availableMovieIds;
+  Set<int>? opportunityMovieIds;
 }

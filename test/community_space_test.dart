@@ -259,7 +259,7 @@ void main() {
                 section: 'discover',
                 joined: true)));
     expect(find.textContaining('Popular Korean drama series'), findsOneWidget);
-    expect(find.text('Movies'), findsNothing);
+    expect(find.text('Films'), findsNothing);
     expect(find.text('All'), findsNothing);
     expect(
         find.text(
@@ -523,15 +523,36 @@ void main() {
               ..spoiler = false
               ..includeChild = true,
             joined: true));
-    await tapSpace(t, 'Replying to @Ellis');
+    final parentLink = find.ancestor(
+        of: find.text('Replying to @Ellis'), matching: find.byType(TextButton));
+    await Scrollable.ensureVisible(t.element(parentLink), alignment: .5);
+    await t.pumpAndSettle();
+    expect(parentLink.hitTestable(), findsOneWidget);
+    await t.tap(parentLink);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 240));
+    await t.pump();
     final target = find.byKey(const ValueKey('reply-highlight-parent'));
     Color? color() =>
         (t.widget<AnimatedContainer>(target).decoration as BoxDecoration).color;
+    for (var frame = 0; frame < 20 && color() == Colors.transparent; frame++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
     expect(color(), isNot(Colors.transparent));
     await t.pump(const Duration(seconds: 2));
     await t.pumpAndSettle();
     expect(color(), Colors.transparent);
-    await tapSpace(t, 'Replying to @Ellis');
+
+    await Scrollable.ensureVisible(t.element(parentLink), alignment: .5);
+    await t.pumpAndSettle();
+    expect(parentLink.hitTestable(), findsOneWidget);
+    await t.tap(parentLink);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 240));
+    await t.pump();
+    for (var frame = 0; frame < 20 && color() == Colors.transparent; frame++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
     expect(color(), isNot(Colors.transparent));
     await t.pump(const Duration(seconds: 3));
     await t.pumpAndSettle();
@@ -579,7 +600,7 @@ void main() {
     expect(find.text('Attack on Titan'), findsOneWidget);
     expect(find.text('Spirited Away'), findsNothing);
     expect(find.text('No community ratings yet'), findsOneWidget);
-    await tapSpace(t, 'Movies');
+    await tapSpace(t, 'Films');
     expect(fixture.calls.last, contains('filter: movie'));
     expect(find.text('Spirited Away'), findsOneWidget);
     expect(find.text('Attack on Titan'), findsNothing);

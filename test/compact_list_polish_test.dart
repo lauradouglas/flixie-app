@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/pip_reaction.dart';
 import 'package:flutter/services.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'dart:io';
@@ -76,7 +77,8 @@ void main() {
           ))));
       await tester.pump();
       expect(find.byType(WatchPlanPoster), findsNWidgets(3));
-      final emoji = tester.getCenter(find.text('❤️'));
+      final emoji = tester.getCenter(find.byWidgetPredicate(
+          (widget) => widget is PipReaction && widget.value == '❤️'));
       final count = tester.getCenter(find.text('1'));
       expect((emoji.dy - count.dy).abs(), lessThan(1));
       await tester.ensureVisible(find.text('View post'));

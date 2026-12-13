@@ -2,6 +2,25 @@ import 'package:flixie_app/models/group_watch_request.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+      'group completion preserves the explicit saved watch ID and old responses remain optional',
+      () {
+    final saved = GroupRequestMemberStatus.fromJson({
+      'responderId': 'fixture-casey',
+      'status': 'WATCHED',
+      'watchEntryId': 'fixture-watch',
+      'responder': {
+        'username': 'Casey',
+        'profileBadges': ['FOUNDER']
+      }
+    });
+    expect(saved.watchEntryId, 'fixture-watch');
+    expect(saved.profileBadges, ['FOUNDER']);
+    expect(
+        GroupRequestMemberStatus.fromJson(
+            {'responderId': 'fixture-casey', 'status': 'WATCHED'}).watchEntryId,
+        isNull);
+  });
   test('backdrop uses selected movie and stays hidden while choosing', () {
     final data = <String, dynamic>{
       'id': 'plan',

@@ -1,3 +1,5 @@
+import 'package:flixie_app/core/analytics/flixie_analytics.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import 'dart:async';
 import '../../../settings/presentation/widgets/watch_providers_sheet.dart';
 import '../../../../app/theme/app_theme.dart';
@@ -41,6 +43,7 @@ class _BuildTastePageState extends State<BuildTastePage> {
           userId: id,
           service: widget.service,
           store: widget.store,
+          analytics: context.read<AnalyticsController?>(),
           isCurrent: () => mounted && auth.dbUser?.id == id,
           onSaved: () {
             if (auth.dbUser?.id != id) return;
@@ -100,15 +103,17 @@ class _BuildTastePageState extends State<BuildTastePage> {
       ]);
   Widget _picker({required bool rating}) =>
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(rating ? '2 of 2 · Optional' : '1 of 2 · Favourites · Optional'),
+        Text(rating
+            ? '2 of 2 · Optional'
+            : context.l10n.step1Of2FavouritesOptional),
         const SizedBox(height: 16),
         _heading(
             rating
                 ? 'Seen it? Give us your take.'
-                : 'Which films are your favourites?',
+                : context.l10n.whichFilmsAreYourFavourites,
             rating
                 ? 'Choose a film you’ve watched. Rate honestly - low scores help shape your taste too.'
-                : 'Tap a heart for an all-time favourite. One is a good start; add more whenever you like.'),
+                : context.l10n.tapAHeartForAnAllTimeFavouriteOneIsAGood),
         TextField(
             controller: _search,
             onChanged: (query) {
@@ -121,7 +126,7 @@ class _BuildTastePageState extends State<BuildTastePage> {
                 prefixIcon: const Icon(Icons.search),
                 labelText: rating
                     ? 'Find a film you’ve seen'
-                    : 'Find a favourite film')),
+                    : context.l10n.findAFavouriteFilm)),
         const SizedBox(height: 20),
         if (data.searching) const Center(child: CircularProgressIndicator()),
         if (data.searchError != null) ...[
@@ -152,10 +157,10 @@ class _BuildTastePageState extends State<BuildTastePage> {
             }),
         const SizedBox(height: 20),
         if (!rating) ...[
-          Text(
-              '${data.favourites.length} favourite films · Saved as you choose'),
+          Text(context.l10n.favouriteFilmsSavedAsYouChoose(
+              (data.favourites.length).toString())),
           const SizedBox(height: 8),
-          const Text('Favourites appear on your profile.'),
+          Text(context.l10n.favouritesAppearOnYourProfile),
           const SizedBox(height: 16),
         ],
       ]);
@@ -174,7 +179,11 @@ class _BuildTastePageState extends State<BuildTastePage> {
       body = const Center(child: CircularProgressIndicator());
     } else if (data.error != null && data.titles.isEmpty) {
       body = Column(children: [
-        Text(data.error!),
+        Text(switch (data.error!) {
+          favouriteLimitError => context.l10n.favouriteLimitError,
+          favouriteSaveError => context.l10n.favouriteSaveError,
+          final message => message
+        }),
         TextButton(onPressed: data.load, child: const Text('Try again'))
       ]);
     } else if (data.step == 'summary') {
@@ -186,11 +195,13 @@ class _BuildTastePageState extends State<BuildTastePage> {
         _heading(
             hasTaste ? 'A little more you.' : 'Good films are still waiting.',
             hasTaste
-                ? 'Your film ratings and favourites give Flixie more to go on. Keep rating as you watch - your taste can change with you.'
+                ? context
+                    .l10n.yourFilmRatingsAndFavouritesGiveFlixieMoreToGoOnKeep
                 : 'Browse first. You can build your taste any time from your profile.'),
         if (hasTaste)
-          Text(
-              '${data.favourites.length} favourite films · ${data.ratings.length} ratings saved this visit'),
+          Text(context.l10n.favouriteFilmsRatingsSavedThisVisit(
+              (data.favourites.length).toString(),
+              (data.ratings.length).toString())),
         for (final entry in data.ratings.values) ...[
           const SizedBox(height: 16),
           SignupTitleContext(
@@ -220,8 +231,8 @@ class _BuildTastePageState extends State<BuildTastePage> {
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 14)),
             onPressed: _exiting ? null : () => _move('favourites'),
             icon: const Icon(Icons.favorite_border_rounded),
-            label:
-                const Text('Add more favourites', textAlign: TextAlign.center)),
+            label: Text(context.l10n.addMoreFavourites,
+                textAlign: TextAlign.center)),
         const SizedBox(height: 28),
         Text('Your streaming services',
             style: Theme.of(context).textTheme.titleLarge),
@@ -336,7 +347,13 @@ class _BuildTastePageState extends State<BuildTastePage> {
                                 if (active &&
                                     data.error != null &&
                                     data.titles.isNotEmpty) ...[
-                                  Text(data.error!),
+                                  Text(switch (data.error!) {
+                                    favouriteLimitError =>
+                                      context.l10n.favouriteLimitError,
+                                    favouriteSaveError =>
+                                      context.l10n.favouriteSaveError,
+                                    final message => message
+                                  }),
                                   const SizedBox(height: 12)
                                 ],
                                 body,

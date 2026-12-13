@@ -174,4 +174,13 @@ GoRouter movieListFixtureRouter({String? ownerId, bool? canEdit}) =>
       GoRoute(
           path: '/show/:id',
           builder: (_, __) => const Scaffold(body: Text('Show destination'))),
+      GoRoute(
+          path: '/friends/:id',
+          builder: (_, state) => Scaffold(
+              appBar: AppBar(),
+              body: Text('Profile ${state.pathParameters['id']}'))),
+      GoRoute(
+          path: '/profile',
+          builder: (_, __) =>
+              Scaffold(appBar: AppBar(), body: const Text('My profile'))),
     ]);

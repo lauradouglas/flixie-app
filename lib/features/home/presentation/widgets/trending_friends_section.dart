@@ -76,7 +76,7 @@ class FriendsWatchingSection extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                         Text(
-                            '${item.username} ${item.mediaRating != null ? 'rated' : 'watched'} ${item.mediaTitle ?? 'a movie'}',
+                            '${item.username} ${item.mediaRating != null ? 'rated' : 'watched'} ${item.mediaTitle ?? 'a film'}',
                             style: TextStyle(
                                 color: context.colors.white,
                                 fontSize: 14,

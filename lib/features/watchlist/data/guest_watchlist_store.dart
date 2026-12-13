@@ -42,8 +42,11 @@ class GuestWatchlistStore extends ChangeNotifier {
   Future<void> _write(List<SetupTitle> picks) async {
     final prefs = await SharedPreferences.getInstance();
     try {
-      if (!await prefs.setString(
-          storageKey, jsonEncode(picks.map((e) => e.toJson()).toList()))) {
+      final written = picks.isEmpty
+          ? await prefs.remove(storageKey)
+          : await prefs.setString(
+              storageKey, jsonEncode(picks.map((e) => e.toJson()).toList()));
+      if (!written) {
         throw StateError('Could not keep your picks on this device');
       }
     } catch (_) {

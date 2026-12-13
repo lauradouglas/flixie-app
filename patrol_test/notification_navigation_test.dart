@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/auth/firebase_environment.dart';
 import 'dart:convert';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -82,7 +83,9 @@ void main() {
               userId: 'fixture-patrol-$coldStart',
               databaseUserId: 'store-viewer',
               navigatorKey: key),
-          throwsA(isA<FirebaseException>()));
+          FirebaseEnvironment.useEmulators
+              ? completes
+              : throwsA(isA<FirebaseException>()));
       PushNotificationService.attachRouter(router);
       if (coldStart) {
         PushNotificationService.handleNotificationTap({

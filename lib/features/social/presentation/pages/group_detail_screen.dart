@@ -218,55 +218,74 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
                         message: _loadError!,
                         onRetry: _loadGroup,
                       )
-                    : TabBarView(
-                        key: ObjectKey(owner),
-                        controller: _tabController,
-                        children: [
-                          ListenableBuilder(
-                            listenable: _tabController,
-                            builder: (context, child) => GroupChatTab(
-                              groupId: widget.groupId,
-                              active: _tabController.index == 0 &&
-                                  !_tabController.indexIsChanging,
+                    : Column(children: [
+                        Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 4),
+                            child: Align(
+                                alignment: Alignment.centerRight,
+                                child: OutlinedButton.icon(
+                                    onPressed: _group == null || !owner.current
+                                        ? null
+                                        : () => context.push(Uri(
+                                                path: '/pick-for-us',
+                                                queryParameters: {
+                                                  'company': 'group',
+                                                  'groupId': widget.groupId
+                                                }).toString()),
+                                    icon: const Icon(Icons.shuffle, size: 20),
+                                    label: const Text('Pick together')))),
+                        Expanded(
+                            child: TabBarView(
+                          key: ObjectKey(owner),
+                          controller: _tabController,
+                          children: [
+                            ListenableBuilder(
+                              listenable: _tabController,
+                              builder: (context, child) => GroupChatTab(
+                                groupId: widget.groupId,
+                                active: _tabController.index == 0 &&
+                                    !_tabController.indexIsChanging,
+                              ),
                             ),
-                          ),
-                          GroupActivityTab(
-                            active: _tabController.index == 1 &&
-                                !_tabController.indexIsChanging,
-                            group: _group,
-                            memberCount: _memberCount,
-                            groupId: widget.groupId,
-                            initialRequests: _watchRequests,
-                            initialActivity: const [],
-                            groupLists: _detail.lists,
-                            listsLoading: _detail.listsLoading,
-                            listsFailed: _detail.listsFailed,
-                            onRefresh: _loadGroup,
-                          ),
-                          GroupWatchPlanV2Screen(
-                            groupId: widget.groupId,
-                            groupName: _group?.name,
-                            initialRequestId: widget.initialRequestId,
-                            embedded: true,
-                            onBackdropChanged: (path) {
-                              if (mounted &&
-                                  identical(owner, _detail) &&
-                                  owner.current &&
-                                  path != _planBackdrop) {
-                                setState(() => _planBackdrop = path);
-                              }
-                            },
-                            onCountChanged: (count) {
-                              if (mounted &&
-                                  identical(owner, _detail) &&
-                                  owner.current) {
-                                setState(() => _pendingCountOverride = count);
-                              }
-                            },
-                          ),
-                          GroupInsightsTab(groupId: widget.groupId),
-                        ],
-                      ),
+                            GroupActivityTab(
+                              active: _tabController.index == 1 &&
+                                  !_tabController.indexIsChanging,
+                              group: _group,
+                              memberCount: _memberCount,
+                              groupId: widget.groupId,
+                              initialRequests: _watchRequests,
+                              initialActivity: const [],
+                              groupLists: _detail.lists,
+                              listsLoading: _detail.listsLoading,
+                              listsFailed: _detail.listsFailed,
+                              onRefresh: _loadGroup,
+                            ),
+                            GroupWatchPlanV2Screen(
+                              groupId: widget.groupId,
+                              groupName: _group?.name,
+                              initialRequestId: widget.initialRequestId,
+                              embedded: true,
+                              onBackdropChanged: (path) {
+                                if (mounted &&
+                                    identical(owner, _detail) &&
+                                    owner.current &&
+                                    path != _planBackdrop) {
+                                  setState(() => _planBackdrop = path);
+                                }
+                              },
+                              onCountChanged: (count) {
+                                if (mounted &&
+                                    identical(owner, _detail) &&
+                                    owner.current) {
+                                  setState(() => _pendingCountOverride = count);
+                                }
+                              },
+                            ),
+                            GroupInsightsTab(groupId: widget.groupId),
+                          ],
+                        )),
+                      ]),
           ),
           if (_deletingGroup)
             const Positioned.fill(child: GroupDeletionOverlay()),

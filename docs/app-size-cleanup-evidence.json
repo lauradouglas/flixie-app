@@ -1,0 +1,271 @@
+{
+  "date": "2026-10-31",
+  "png_compression": "zlib level 6; filtered pixel stream and all non-IDAT chunks unchanged",
+  "bundled_png_bytes_saved": 1737532,
+  "unbundled_legacy_splash_bytes": 118814,
+  "removed_direct_dependencies": [
+    "flutter_secure_storage",
+    "home_widget",
+    "flutter_launcher_icons (development only)"
+  ],
+  "assets": [
+    {
+      "path": "assets/icon/flixie_f_transparent.png",
+      "before": 10462,
+      "after": 8870,
+      "filtered_pixels_sha256": "204e24a3fa11bc6bd6780bda490ca26d7c3e6d30fd13439eb752f38a7c5f5d45"
+    },
+    {
+      "path": "assets/icon/flixie_icon_1024.png",
+      "before": 24833,
+      "after": 13094,
+      "filtered_pixels_sha256": "d4cf50ae04090fc75771cec223a70bc34aaa0f95cb67d71ce0d068d364628e13"
+    },
+    {
+      "path": "assets/icon/flixie_text_1024.png",
+      "before": 155192,
+      "after": 118974,
+      "filtered_pixels_sha256": "6c784d1ad0cab291c7c334f46edda8c578f916a0f0443920e67e7a62e82caa15"
+    },
+    {
+      "path": "assets/icon/pip_cosmetics/cinema_club.png",
+      "before": 1179859,
+      "after": 1159319,
+      "filtered_pixels_sha256": "e6aa4acfbc1b912066641d57a7c32952e6db84f11b56a67d55ab66f2c504f346"
+    },
+    {
+      "path": "assets/icon/pip_cosmetics/og.png",
+      "before": 1042093,
+      "after": 1032417,
+      "filtered_pixels_sha256": "955b49e923d7826ef2226b3a80c14c7a555ac36c9255ffde1cb7aeba7c49923b"
+    },
+    {
+      "path": "assets/icon/pip_cosmetics/pip_peeks_in.png",
+      "before": 1310241,
+      "after": 1114359,
+      "filtered_pixels_sha256": "f8d12b7e24104eeed196c4ca6350ad81469daf0d0da545dca3b36d660f267ee4"
+    },
+    {
+      "path": "assets/icon/pip_emote_100_percent.png",
+      "before": 87928,
+      "after": 77789,
+      "filtered_pixels_sha256": "24fedbd1215713142b5ffee0680ff06c857b03fb5332a292e2df073fb6ec00ff"
+    },
+    {
+      "path": "assets/icon/pip_emote_angry.png",
+      "before": 79369,
+      "after": 69018,
+      "filtered_pixels_sha256": "065d6d0bea79f6c88c7713620d22eaf629d08536e1708fa7aac11695d2159c41"
+    },
+    {
+      "path": "assets/icon/pip_emote_crying.png",
+      "before": 79070,
+      "after": 69655,
+      "filtered_pixels_sha256": "6cc9460aacdeae550806181cb0c48c149152c757d5fd1c6050cac2e3adea28b1"
+    },
+    {
+      "path": "assets/icon/pip_emote_flames.png",
+      "before": 91878,
+      "after": 81866,
+      "filtered_pixels_sha256": "4ff68baf155a96549b9e21e1b387fab3f2a219b2b6b3ad81045a696095fad6a8"
+    },
+    {
+      "path": "assets/icon/pip_emote_hand_heart.png",
+      "before": 85131,
+      "after": 75474,
+      "filtered_pixels_sha256": "48d3c6576f7c352bd7de7f1217eb94861c19e9910c5a70b9b6071daf6d2c26f8"
+    },
+    {
+      "path": "assets/icon/pip_emote_hot_take.png",
+      "before": 77953,
+      "after": 68224,
+      "filtered_pixels_sha256": "2119e4a86e37a64cbee626a93e15dad0e9d607fff05530387a0505e9b905a0fe"
+    },
+    {
+      "path": "assets/icon/pip_emote_interested.png",
+      "before": 79066,
+      "after": 68919,
+      "filtered_pixels_sha256": "8fd7f15cdff24b84234cd82031de09780a116b003a0aa22fd4e6c14f71d8de6c"
+    },
+    {
+      "path": "assets/icon/pip_emote_laughing.png",
+      "before": 79744,
+      "after": 70085,
+      "filtered_pixels_sha256": "1381466898268a3dc35e687b22c2ac87ea8e276415f1af002101417523b31b4b"
+    },
+    {
+      "path": "assets/icon/pip_emote_surprised.png",
+      "before": 81666,
+      "after": 70837,
+      "filtered_pixels_sha256": "9564289f4ef32d1c7166262a57d9fd33eaaf3f49aae120d408941f3e062527cb"
+    },
+    {
+      "path": "assets/icon/pip_emote_sus.png",
+      "before": 68610,
+      "after": 58882,
+      "filtered_pixels_sha256": "bf963e8ac82cebf3544420d8fe9db4554aa02c192449b769d291cb7e5b32a2d4"
+    },
+    {
+      "path": "assets/icon/pip_emote_thumbs_down.png",
+      "before": 70649,
+      "after": 60746,
+      "filtered_pixels_sha256": "48c170505595eade1b285957b50e8e363fc18382a14b29558d976b521c00068e"
+    },
+    {
+      "path": "assets/icon/pip_emote_thumbs_up.png",
+      "before": 75927,
+      "after": 65667,
+      "filtered_pixels_sha256": "ae54a552b3948b119284395a3e49b69cd56c5c1f19906f2f44b796f71bc2fda6"
+    },
+    {
+      "path": "assets/icon/pip_glasses.png",
+      "before": 1386039,
+      "after": 1208706,
+      "filtered_pixels_sha256": "1843172048041e7c8b7f498500353dd7f7b696205a128f78a35eec0fa5b05096"
+    },
+    {
+      "path": "assets/icon/pip_hoodie.png",
+      "before": 876288,
+      "after": 700415,
+      "filtered_pixels_sha256": "0aa33934c2ef2493c2ada48d3aa6a2b2541784a9cabd29d9befa9c2f382e2741"
+    },
+    {
+      "path": "assets/icon/pip_pairs/pip-basketball-player.png",
+      "before": 225474,
+      "after": 200556,
+      "filtered_pixels_sha256": "62ff06e22c976d0cda332d333185e437bf4929bf77a602151d9b1d9847956607"
+    },
+    {
+      "path": "assets/icon/pip_pairs/pip-dune.png",
+      "before": 262770,
+      "after": 242949,
+      "filtered_pixels_sha256": "8ba675a95f6f60209a867ea4473f1ee8ad9a1ff2d99fe2a166f325a084609c5b"
+    },
+    {
+      "path": "assets/icon/pip_pairs/pip-pokemon-trainer.png",
+      "before": 214086,
+      "after": 188006,
+      "filtered_pixels_sha256": "d87ddaf2bd28de306da22cace58e3b0b83302e929e7a20a5d18d97884d204910"
+    },
+    {
+      "path": "assets/icon/pip_pairs/pip-settings-lanyard.png",
+      "before": 211991,
+      "after": 185324,
+      "filtered_pixels_sha256": "f23cb66304c70d41ce3023b3da0a8e01b2e8286f87d9878bdec943896413260f"
+    },
+    {
+      "path": "assets/icon/pip_pairs/pip-sleepy.png",
+      "before": 202898,
+      "after": 175431,
+      "filtered_pixels_sha256": "65ff94a2dadc390f64b93fe1638237cbdcb8f72e19429a07988b8f13c15d4210"
+    },
+    {
+      "path": "assets/icon/pip_popcorn_blink.png",
+      "before": 812216,
+      "after": 778272,
+      "filtered_pixels_sha256": "f8b61af4fe4c2154771db1c51d810433b3a4c89fa7f59c6dcbc6e755ae65084a"
+    },
+    {
+      "path": "assets/icon/pip_popcorn_catch.png",
+      "before": 823742,
+      "after": 796762,
+      "filtered_pixels_sha256": "d980630fe00330766e84196522b93f929df8a26bb026338c6a5ecbebd9697c22"
+    },
+    {
+      "path": "assets/icon/pip_popcorn_crouch.png",
+      "before": 807975,
+      "after": 793536,
+      "filtered_pixels_sha256": "6798d8dbf1ac89d8eae82e75e54a9083547258e950552a20e0b0ddaf9aa6a522"
+    },
+    {
+      "path": "assets/icon/pip_popcorn_dance.png",
+      "before": 787355,
+      "after": 765177,
+      "filtered_pixels_sha256": "1c47a53bf74f41d278583e6bf930439e56836bb0ab0436521957588df3c33418"
+    },
+    {
+      "path": "assets/icon/pip_popcorn_frantic.png",
+      "before": 837057,
+      "after": 810814,
+      "filtered_pixels_sha256": "27fdc80edce69fa5738087c877046bfbf8062e22e3c17247f5b9e0599cd75e2a"
+    },
+    {
+      "path": "assets/icon/pip_popcorn_land.png",
+      "before": 843142,
+      "after": 818163,
+      "filtered_pixels_sha256": "547b5a7b2237b8c36cc5ce1938f43325f6ecf7b6b7b481264f9991f36e01a5af"
+    },
+    {
+      "path": "assets/icon/pip_popcorn_leap.png",
+      "before": 704733,
+      "after": 686225,
+      "filtered_pixels_sha256": "d3a82ea4192c830f84d7ffa1d50ef3b92946fa4bce41ab74590dc23c487200ad"
+    },
+    {
+      "path": "assets/icon/pip_popcorn_sad.png",
+      "before": 763202,
+      "after": 730156,
+      "filtered_pixels_sha256": "2def910ae61c603c868c40eec45cf636bc817512bdc6fd8279c3d28423b243d6"
+    },
+    {
+      "path": "assets/icon/pip_popcorn_worried.png",
+      "before": 831497,
+      "after": 805708,
+      "filtered_pixels_sha256": "17ce73b208e4a092b94d536cda7039f3e20c48ecd203a5c2416160b8d664b79a"
+    },
+    {
+      "path": "assets/icon/popcorn_cinema_stage.png",
+      "before": 1727352,
+      "after": 1558809,
+      "filtered_pixels_sha256": "6544841a92f95231a5ad0ca082b77a382f0cc984f264322570c7dacfb51dbe79"
+    },
+    {
+      "path": "assets/images/pip_arcade/pairs-scene.png",
+      "before": 1905217,
+      "after": 1826828,
+      "filtered_pixels_sha256": "99b2a700539b15884874b43fd313b7215abffaff9cf0b6e22c43c32a7adfe2eb"
+    },
+    {
+      "path": "assets/images/pip_arcade/popcorn-scene.png",
+      "before": 1635632,
+      "after": 1501158,
+      "filtered_pixels_sha256": "249d00be605c98d984a9f5af05e9c6099830c1b0579a44518fae9c193b15aed0"
+    },
+    {
+      "path": "assets/splash/pip/confused-phone.png",
+      "before": 245840,
+      "after": 206848,
+      "filtered_pixels_sha256": "ad0ab2550fa0591fd71fa1678b91ab862ef5b8bb9a78bb42f548690c6f1996f7"
+    },
+    {
+      "path": "assets/splash/pip/drink.png",
+      "before": 283412,
+      "after": 240269,
+      "filtered_pixels_sha256": "d538944a7fb25311a8ecfdad805819211580dbe112a59b38a2987c378cfee429"
+    },
+    {
+      "path": "assets/splash/pip/glasses-clean-face.png",
+      "before": 313232,
+      "after": 267966,
+      "filtered_pixels_sha256": "3dc92ceb6316332545180f37177a3310c56409314a95ad0f5f529a5feee57971"
+    },
+    {
+      "path": "assets/splash/pip/glasses.png",
+      "before": 315361,
+      "after": 269889,
+      "filtered_pixels_sha256": "6d5a97be8c7ebbf33745bc2b807dfed2abb313c164ded131027c5d62cb1f5ee5"
+    },
+    {
+      "path": "assets/splash/pip/popcorn.png",
+      "before": 251850,
+      "after": 212870,
+      "filtered_pixels_sha256": "0d2e7bc0bd081936266fec37abd93c624a2557e2ae0597e955550ed77919525f"
+    },
+    {
+      "path": "assets/splash/pip/ticket.png",
+      "before": 284496,
+      "after": 239964,
+      "filtered_pixels_sha256": "53298aed2f487af6e47036b42521c31c7883e7606e1a92eb8b6c27bc6721ef90"
+    }
+  ]
+}

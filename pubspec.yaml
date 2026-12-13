@@ -12,6 +12,9 @@ dependencies:
   flutter:
     sdk: flutter
 
+  flutter_localizations:
+    sdk: flutter
+
   # HTTP client for API requests
   http: ^1.2.0
   file_picker: ^10.3.10
@@ -24,11 +27,12 @@ dependencies:
   # State management
   provider: ^6.1.2
 
-  # Secure storage for tokens
-  flutter_secure_storage: ^9.0.0
-
   # Cached network images
   cached_network_image: ^3.3.1
+  flutter_cache_manager: ^3.4.1
+  path_provider: ^2.1.5
+  path: ^1.9.1
+  crypto: ^3.0.7
 
   # Firebase
   firebase_core: ^3.6.0
@@ -55,8 +59,6 @@ dependencies:
   # Native calendar event editor
   add_2_calendar: ^3.0.1
 
-  # iOS home screen widgets (WidgetKit bridge)
-  home_widget: ^0.7.0
   firebase_analytics: ^11.6.0
   shared_preferences: ^2.3.3
   in_app_review: ^2.0.12
@@ -66,22 +68,21 @@ dependencies:
   google_sign_in: ^7.2.0
   youtube_player_iframe: ^6.0.2
   audioplayers: ^6.8.1
-  posthog_flutter: ^5.55.0
+  posthog_flutter: ^5.57.1
   intl: ^0.20.2
 
 dev_dependencies:
   shared_preferences_platform_interface: ^2.4.2
   file: ^7.0.1
-  flutter_cache_manager: ^3.4.1
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
-  flutter_launcher_icons: ^0.13.1
   url_launcher_platform_interface: ^2.3.2
   patrol: 4.10.0
   patrol_finders: 3.6.0
 
 flutter:
+  generate: true
   # RunnerUITests imports Patrol through the checked-in CocoaPods integration.
   # Keep clean CI runners from silently migrating plugins to SwiftPM.
   config:
@@ -97,10 +98,13 @@ flutter:
         - asset: assets/fonts/Manrope-VariableFont_wght.ttf
 
   assets:
+    - assets/editorial/flixie_picks.json
+    - assets/editorial/posters/
     - assets/audio/pip_games/
     - assets/fonts/PressStart2P-OFL.txt
     - assets/images/
     - assets/images/guest-favourites/
+    - assets/images/welcome/
     - assets/images/pip_arcade/
     - assets/images/space_premiere/
     - assets/icon/
@@ -108,7 +112,6 @@ flutter:
     - assets/icon/pip_pairs/
     - assets/icon/pip_cosmetics/
     - assets/icon/communities/
-    - assets/splash/
     - assets/splash/pip/
 
 # Native icons are maintained directly, including Apple appearances and Android

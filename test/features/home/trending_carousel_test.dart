@@ -9,7 +9,7 @@ import 'package:flixie_app/models/movie_short.dart';
 
 void main() {
   for (final width in [320.0, 1024.0]) {
-    testWidgets('can browse the twentieth trending title at width $width',
+    testWidgets('trending stops at twelve browsable titles at width $width',
         (tester) async {
       await tester.binding.setSurfaceSize(Size(width, 1000));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -28,16 +28,16 @@ void main() {
       await tester.pumpAndSettle();
       if (width < 560) {
         final pages = tester.widget<PageView>(find.byType(PageView));
-        expect(pages.childrenDelegate.estimatedChildCount, 20);
-        pages.controller!.jumpToPage(19);
+        expect(pages.childrenDelegate.estimatedChildCount, 12);
+        pages.controller!.jumpToPage(11);
         await tester.pumpAndSettle();
-        expect(find.text('Trending 20'), findsOneWidget);
+        expect(find.text('Trending 12'), findsOneWidget);
         await tester.tap(find.byTooltip('Details').last);
-        expect(opened?.id, 20);
+        expect(opened?.id, 12);
       } else {
         final list = tester.widget<ListView>(find.byType(ListView));
-        expect(list.childrenDelegate.estimatedChildCount, 39);
-        final poster = find.byKey(const ValueKey('trending-poster-20'));
+        expect(list.childrenDelegate.estimatedChildCount, 23);
+        final poster = find.byKey(const ValueKey('trending-poster-12'));
         await tester.scrollUntilVisible(poster, 600,
             scrollable: find.descendant(
                 of: find.byType(ListView), matching: find.byType(Scrollable)));
@@ -45,11 +45,73 @@ void main() {
             .tap(find.descendant(of: poster, matching: find.byType(InkWell)));
         await tester.pumpAndSettle();
         await tester
-            .ensureVisible(find.widgetWithText(TextButton, 'Trending 20'));
-        await tester.tap(find.widgetWithText(TextButton, 'Trending 20'));
-        expect(opened?.id, 20);
+            .ensureVisible(find.widgetWithText(TextButton, 'Trending 12'));
+        await tester.tap(find.widgetWithText(TextButton, 'Trending 12'));
+        expect(opened?.id, 12);
       }
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final size in [
+    const Size(390, 900),
+    const Size(820, 1180),
+    const Size(844, 390)
+  ]) {
+    testWidgets('Trending hides the synopsis and still opens details at $size',
+        (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      var opened = 0;
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: SingleChildScrollView(
+                  child: TrendingCarousel(movies: const [
+        MovieShort(
+            id: 348,
+            name: 'Alien',
+            overview: 'A crew answers a mysterious signal in deep space.')
+      ], onDetails: (_) => opened++, onSave: (_) {}, onTrailer: (_) {})))));
+      await t.pumpAndSettle();
+      expect(find.text('A crew answers a mysterious signal in deep space.'),
+          findsNothing);
+      await t.ensureVisible(find.text('Alien').first);
+      await t.tap(find.text('Alien').first);
+      expect(opened, 1);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  for (final size in [
+    const Size(390, 900),
+    const Size(820, 1180),
+    const Size(844, 390)
+  ]) {
+    testWidgets('cinema reuse keeps its description at $size', (t) async {
+      t.view.physicalSize = size;
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+              body: SingleChildScrollView(
+                  child: TrendingCarousel(
+                      showDescription: true,
+                      movies: const [
+                        MovieShort(
+                            id: 348,
+                            name: 'Alien',
+                            overview: 'A cinema description stays available.')
+                      ],
+                      onDetails: (_) {},
+                      onSave: (_) {},
+                      onTrailer: (_) {})))));
+      await t.pumpAndSettle();
+      expect(
+          find.text('A cinema description stays available.'), findsOneWidget);
+      expect(t.takeException(), isNull);
     });
   }
 
@@ -104,7 +166,7 @@ void main() {
           findsOneWidget);
       final synopsis = find.text(
           'A journey across the seas with a synopsis long enough to fill all three lines on a small phone.');
-      expect(tester.widget<Text>(synopsis).maxLines, 4);
+      expect(synopsis, findsNothing);
       final detailsTop = tester
           .getTopLeft(find
               .ancestor(
@@ -112,7 +174,12 @@ void main() {
                   matching: find.byType(Wrap))
               .first)
           .dy;
-      expect(detailsTop - tester.getBottomLeft(synopsis).dy, closeTo(8, .01));
+      final titleRow = find
+          .ancestor(
+              of: find.text('The Odyssey and a very long fictional subtitle'),
+              matching: find.byType(Row))
+          .first;
+      expect(detailsTop - tester.getBottomLeft(titleRow).dy, closeTo(8, .01));
       expect(tester.takeException(), isNull);
     });
   }

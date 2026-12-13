@@ -154,7 +154,7 @@ class _ExternalWatchInviteScreenState extends State<ExternalWatchInviteScreen> {
     final leave = await showFlixiePromptSheet<bool>(
         context: context,
         builder: (sheet) => FlixiePromptSheetContent(
-                title: const Text('Not your movie night?'),
+                title: const Text('Not your film night?'),
                 content: const Text(
                     'You won’t confirm a watch. Your inviter’s own diary entry stays as it is.'),
                 actions: [

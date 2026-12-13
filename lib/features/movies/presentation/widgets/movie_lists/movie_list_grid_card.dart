@@ -229,10 +229,10 @@ String _compactListCountLabel(MovieList list) {
   final shows = list.showCount ?? 0;
   final total = list.itemCount ?? movies + shows;
   if (movies > 0 && shows > 0) {
-    return '$movies ${movies == 1 ? 'movie' : 'movies'} & '
+    return '$movies ${movies == 1 ? 'film' : 'films'} & '
         '$shows ${shows == 1 ? 'show' : 'shows'}';
   }
-  if (movies > 0) return '$movies ${movies == 1 ? 'movie' : 'movies'}';
+  if (movies > 0) return '$movies ${movies == 1 ? 'film' : 'films'}';
   if (shows > 0) return '$shows ${shows == 1 ? 'show' : 'shows'}';
   return '$total ${total == 1 ? 'title' : 'titles'}';
 }

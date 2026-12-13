@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/features/offline_library/presentation/offline_library_screen.dart';
+import 'package:flixie_app/features/offline_library/presentation/controllers/offline_library_controller.dart';
 
 /// Notification polling updates this action, not the Home carousels.
 class HomeNotificationAction extends StatelessWidget {
@@ -41,6 +43,8 @@ class HomeRefreshStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final recoveryError =
         context.select<AuthProvider, String?>((auth) => auth.recoveryError);
+    final savedCopy =
+        context.watch<OfflineLibraryController?>()?.snapshot != null;
     return ValueListenableBuilder<String?>(
       valueListenable: secondaryError,
       builder: (context, sectionError, _) {
@@ -48,6 +52,11 @@ class HomeRefreshStatus extends StatelessWidget {
         if (error == null) return const SizedBox.shrink();
         return ListTile(
             title: Text(error),
+            subtitle: savedCopy
+                ? const Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OfflineLibraryButton())
+                : null,
             trailing:
                 TextButton(onPressed: onRetry, child: const Text('Retry')));
       },

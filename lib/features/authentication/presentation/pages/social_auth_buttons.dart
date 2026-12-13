@@ -30,7 +30,8 @@ class SocialAuthButtons extends StatelessWidget {
       } else if (onSignedIn != null) {
         onSignedIn!();
       } else {
-        context.go(auth.needsSocialProfile ? '/auth/signup' : '/');
+        context.go(
+            auth.needsSocialProfile ? '/auth/signup?entry=social_auth' : '/');
       }
     } else if (auth.errorMessage != null) {
       ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(

@@ -1,3 +1,6 @@
+import 'package:flixie_app/core/navigation/current_route.dart';
+import 'package:flixie_app/l10n/localization.dart';
+import 'package:flixie_app/core/analytics/acquisition_attribution.dart';
 import 'package:uuid/uuid.dart';
 import '../data/guest_diary_store.dart';
 import '../models/guest_diary_draft.dart';
@@ -96,11 +99,14 @@ class GuestAccess {
         '/',
         '/search',
         '/flixie-lists',
+        '/picks',
         '/guest-watchlist',
         '/guest-diary',
         '/profile',
         '/welcome',
+        '/start-exploring',
         '/why-flixie',
+        '/explore-flixie',
         '/around-flixie',
         '/help-support',
         '/about-credits',
@@ -110,14 +116,15 @@ class GuestAccess {
         '/play/popcorn-catch'
       ].contains(path) ||
       RegExp(r'^/flixie-lists/[a-zA-Z0-9-]+$').hasMatch(path) ||
+      RegExp(r'^/picks/[a-z0-9]+(?:-[a-z0-9]+)*(?:/choose)?$').hasMatch(path) ||
       RegExp(r'^/(movies|shows|people|collections)/[0-9]+$').hasMatch(path) ||
+      RegExp(r'^/(movies|shows)/[0-9]+/cast$').hasMatch(path) ||
       RegExp(r'^/watch-invites/[A-Za-z0-9_-]{43}$').hasMatch(path);
 
   static Future<bool> require(
     BuildContext context, {
     String title = 'Make Flixie yours',
-    String message =
-        'Create an account to save your favourites and connect with others.',
+    String? message,
     String? path,
     String? intent,
     String? mediaTitle,
@@ -128,7 +135,12 @@ class GuestAccess {
     String? selectedEpisodeTitle,
   }) async {
     if (context.read<AuthProvider>().dbUser != null) return true;
-    final target = path ?? GoRouterState.of(context).uri.toString();
+    // Root sheets and imperative MaterialPageRoutes do not own a GoRouterState.
+    final router = GoRouter.maybeOf(context);
+    final location =
+        router == null ? Uri.parse(path ?? '/') : currentRouterUri(router);
+    final entry = AcquisitionAttribution.entryForPath(location.path);
+    final target = path ?? location.toString();
     if ((intent == 'rate' || intent == 'log') &&
         RegExp(r'^/movies/[0-9]+$').hasMatch(target)) {
       try {
@@ -188,7 +200,7 @@ class GuestAccess {
             await preferences.setBool(explainedKey, true);
             if (!context.mounted) return false;
             ModalRoute<dynamic>? confirmationRoute;
-            final viewWatchlist = await showFlixiePromptSheet<bool>(
+            final nextStep = await showFlixiePromptSheet<String>(
               context: context,
               builder: (sheetContext) {
                 confirmationRoute = ModalRoute.of(sheetContext);
@@ -199,11 +211,15 @@ class GuestAccess {
                   ),
                   actions: [
                     TextButton(
-                      onPressed: () => Navigator.pop(sheetContext, false),
+                      onPressed: () => Navigator.pop(sheetContext),
                       child: const Text('Keep browsing'),
                     ),
+                    TextButton(
+                      onPressed: () => Navigator.pop(sheetContext, 'providers'),
+                      child: const Text('See where to watch'),
+                    ),
                     FilledButton(
-                      onPressed: () => Navigator.pop(sheetContext, true),
+                      onPressed: () => Navigator.pop(sheetContext, 'watchlist'),
                       child: const Text('View watchlist'),
                     ),
                   ],
@@ -213,8 +229,11 @@ class GuestAccess {
             // A pop result arrives before the sheet's reverse animation ends.
             // Finish that transition before starting the next page transition.
             await confirmationRoute?.completed;
-            if (viewWatchlist == true && context.mounted) {
-              context.push('/guest-watchlist');
+            if (context.mounted) {
+              if (nextStep == 'watchlist') context.push('/guest-watchlist');
+              if (nextStep == 'providers') {
+                context.push('/explore-flixie?topic=streaming');
+              }
             }
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -235,7 +254,8 @@ class GuestAccess {
       'rate' => 'Your take on ${mediaTitle ?? 'this title'}',
       'review' => 'Review ${mediaTitle ?? 'this title'}',
       'log' => 'Log your watch of ${mediaTitle ?? 'this title'}',
-      'favorite' => 'Keep ${mediaTitle ?? 'your favourite'} on your profile',
+      'favorite' =>
+        'Keep ${mediaTitle ?? context.l10n.yourFavouriteLower} on your profile',
       'season' => 'Keep your progress in ${mediaTitle ?? 'this show'}',
       'episode' => 'Keep your place in ${mediaTitle ?? 'this show'}',
       _ => title,
@@ -247,13 +267,12 @@ class GuestAccess {
         'Create an account, then write your review. Your thoughts, in your own words.',
       'log' =>
         'Create an account, then add this watch to your diary - with a date, rating and who you watched with.',
-      'favorite' =>
-        'Create an account and we’ll add it to your favourites. Add a few more afterwards if you like.',
+      'favorite' => context.l10n.createAnAccountAndWeLlAddItToYourFavouritesAdd,
       'season' =>
         'Create an account, then confirm which released episodes you’ve watched.',
       'episode' =>
         'Create an account and we’ll mark this episode watched, so you know where to pick up.',
-      _ => message,
+      _ => message ?? context.l10n.createAccountSaveFavourites,
     };
     final isBookmark = intent == 'watchlist';
     final choice = await showModalBottomSheet<String>(
@@ -297,7 +316,8 @@ class GuestAccess {
               ? 'discussion'
               : null);
       awaitingAccount = true;
-      context.go('/auth/$choice');
+      context
+          .go(choice == 'signup' ? '/auth/signup?entry=$entry' : '/auth/login');
     }
     return false;
   }

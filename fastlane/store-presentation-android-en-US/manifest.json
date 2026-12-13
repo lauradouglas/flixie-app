@@ -1,0 +1,228 @@
+{
+  "inputs": {
+    "fastlane/ScreenshotPresentation.en-US.json": "9fda61ca74eea3c9070512f5ceb03f0ab94738ac2912db9533b139243521e870",
+    "scripts/render-store-screenshots.swift": "7d18c1597a87ca8bb07b3ced35e3292f82ca264f749bea89565d32766a05c2bb",
+    "assets/fonts/Manrope-VariableFont_wght.ttf": "d0639be45d0af36e798172419d7bd173c4bd4f29e2b76cbb69db1d11bf8b0a40",
+    "design/merch/pip/future-variants/pip-flixie-hoodie.png": "f01a902d64d8636a4cadeb3656f009c92915a206ebcb52f6fba0da85f2c12a8d",
+    "design/merch/pip/future-variants/pip-flixie-hoodie-perched-looking-down.png": "d8002ce828ad6d24294a744724b3dbbb636337c6defcbeb5c2c474b9a590a3c6",
+    "design/merch/pip/future-variants/pip-flixie-hoodie-rear-view.png": "930d875e890a7418382634e328c86767f578a764caaba30589a563e428ef2d08"
+  },
+  "images": [
+    {
+      "source": "fastlane/metadata/android/en-US/images/phoneScreenshots/Flixie_Patrol-01-home.png",
+      "source_sha256": "c4bfe8c64f229fdf2fa4d6971deff48ebe034f704243c897e6a0e13a22f9945a",
+      "file": "Flixie_Patrol-01-home.png",
+      "headline": "Find your next film.\nPlan with friends.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "8fee66416311ebb5e28fe8f6d3bf155a7a16d0531095f1bab7f88f3f9a153ac3"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/phoneScreenshots/Flixie_Patrol-02-diary.png",
+      "source_sha256": "41abbfb521cae5209171bc6052d8e713af404b4f4428edbbba97ce582d3cdfdc",
+      "file": "Flixie_Patrol-02-diary.png",
+      "headline": "Every film.\nYour own diary.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "ea94710d507842c7bac41194b4f09ef814a9e602eb322541546e35cf75c752df"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/phoneScreenshots/Flixie_Patrol-07-the-newsroom.png",
+      "source_sha256": "0ee14bfd9b51999014754d6a72341fd65ce17eaffc6b1d5c783d324776e03e85",
+      "file": "Flixie_Patrol-03-the-newsroom.png",
+      "headline": "Every episode.\nYour progress saved.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "6ec85e62ab7f47acf6fc00f1456f7030714e883ed6c05a9abd554e2a2167f8fd"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/phoneScreenshots/Flixie_Patrol-06-interstellar.png",
+      "source_sha256": "03dca28cb821919176869011ad696b2728a4d40b838d000f35aaa429efb3d168",
+      "file": "Flixie_Patrol-04-interstellar.png",
+      "headline": "Find a film.\nSee where to watch.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "1bb1a3007bc9ed64c8e7f7f5f4b6b1c950430da6983105bf2ddeeeac46130b03"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/phoneScreenshots/Flixie_Patrol-03-watchlist.png",
+      "source_sha256": "eb1770a135dcc487938dfe46304a89d6b31a27227eabf482a42daa2b48aae2b5",
+      "file": "Flixie_Patrol-05-watchlist.png",
+      "headline": "Your watchlist.\nTonight\u2019s film.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "15a224d84562a62a2217f1aa5f6df297f43b59aadd4ce30387a32b140015c78f"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/phoneScreenshots/Flixie_Patrol-08-rating.png",
+      "source_sha256": "ba9c922080f908745c282c544648518d3a5499725752c907bfd1828da35e4a69",
+      "file": "Flixie_Patrol-06-rating.png",
+      "headline": "Your rating.\nYour recommendation.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "251eba2f95f3f322d377128cb1b799911f9b4ea3af53f62df53383bb86d2dead"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/phoneScreenshots/Flixie_Patrol-04-watch-plan.png",
+      "source_sha256": "a4ea923665b556bb78740db2178a30d2625b74e79e002206b03563f101327c3c",
+      "file": "Flixie_Patrol-07-watch-plan.png",
+      "headline": "Pick a film.\nPlan your film night.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "66dc0729efc5847569fb60dbf9bdad95573be1184b51db5d99617227dac4ea7c"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/phoneScreenshots/Flixie_Patrol-05-community.png",
+      "source_sha256": "d76f8973d80e8d1a66246541c0280424411d55e89fe2812fd029cb188b029b65",
+      "file": "Flixie_Patrol-08-community.png",
+      "headline": "Find your\nfilm people.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "phoneScreenshots",
+      "sha256": "04555749548b5f027faff2a1be76f2a70901a65ddbe630bbbc3d6e90873ca24a"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/sevenInchScreenshots/Flixie_Patrol-01-home.png",
+      "source_sha256": "c60075f082e7f24c0c49b1c5d4c58ee1435b696a182f0fb5d26d624cb7b30d87",
+      "file": "Flixie_Patrol-01-home.png",
+      "headline": "Find your next film.\nPlan with friends.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "sevenInchScreenshots",
+      "sha256": "12fd63f609a020a9bf6481c26adf7caa39314031723806f3f2d07220467be783"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/sevenInchScreenshots/Flixie_Patrol-02-diary.png",
+      "source_sha256": "eee7817f75c2c2d02d4a091d158dc63f8c9a0a6069703211b37447c378bb1fd7",
+      "file": "Flixie_Patrol-02-diary.png",
+      "headline": "Every film.\nYour own diary.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "sevenInchScreenshots",
+      "sha256": "dd419d09198b47946540cee79af1c9c98e9cd3b3963d06d9c4f29e42a74897d8"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/sevenInchScreenshots/Flixie_Patrol-07-the-newsroom.png",
+      "source_sha256": "5ff25e45a12b04ce45ac38b2a5d4783dad8f6899700b7f149c547fddcf2f3a6b",
+      "file": "Flixie_Patrol-03-the-newsroom.png",
+      "headline": "Every episode.\nYour progress saved.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "sevenInchScreenshots",
+      "sha256": "868d329f8c79c08e61901e5e1b561890194b9bc9b871425c08eeb36181015212"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/sevenInchScreenshots/Flixie_Patrol-06-interstellar.png",
+      "source_sha256": "9fef5dad88f2b9fe4380c3df1b27d250628909a8d1e9c446745635d163cbab7e",
+      "file": "Flixie_Patrol-04-interstellar.png",
+      "headline": "Find a film.\nSee where to watch.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "sevenInchScreenshots",
+      "sha256": "c4bb7c0b63f7dc92ff833141542c0a8860d8f0f00c6569d184e333cf993d913a"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/sevenInchScreenshots/Flixie_Patrol-03-watchlist.png",
+      "source_sha256": "623c8ea36038f25b84456fd51e7496cd63f8bb69f34b54484e866c9ba6b4d03c",
+      "file": "Flixie_Patrol-05-watchlist.png",
+      "headline": "Your watchlist.\nTonight\u2019s film.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "sevenInchScreenshots",
+      "sha256": "b9b412f0c0e38b93d643fc8d02e3e3f6868fae1ab2a4a70c54397e4dd7b18e32"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/sevenInchScreenshots/Flixie_Patrol-08-rating.png",
+      "source_sha256": "c9bc1ab9023524dac2b6597a9ab8428efbc579eccf6ef8ba791ba9888f83f5b9",
+      "file": "Flixie_Patrol-06-rating.png",
+      "headline": "Your rating.\nYour recommendation.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "sevenInchScreenshots",
+      "sha256": "99480cf679a0af862ff79c64a654b9d247ea819f89358f06e8a5b9afd8e755eb"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/sevenInchScreenshots/Flixie_Patrol-04-watch-plan.png",
+      "source_sha256": "503dab6b03b54e8c5c7bc028324e2b6010be299fd4cd1186afa8c8d0184ccffa",
+      "file": "Flixie_Patrol-07-watch-plan.png",
+      "headline": "Pick a film.\nPlan your film night.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "sevenInchScreenshots",
+      "sha256": "e51f12cc5f7c58cc60b9ba28f26c31b6ecc9321f969bbc93cab4f9a6bdb639ba"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/sevenInchScreenshots/Flixie_Patrol-05-community.png",
+      "source_sha256": "e4a2dd195a54740f3ad8229417bc2db48fb3b7aa07979677cbaff8fa3445c1ae",
+      "file": "Flixie_Patrol-08-community.png",
+      "headline": "Find your\nfilm people.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "sevenInchScreenshots",
+      "sha256": "8b7de624dfcf94f205a1b0d68a46a8a225f1e10f77bc9531f9541423d3045066"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/tenInchScreenshots/Flixie_Patrol-01-home.png",
+      "source_sha256": "469d4a88c10fd5808b7febf738efe34d67a5cfbfabe5004a071c612513890512",
+      "file": "Flixie_Patrol-01-home.png",
+      "headline": "Find your next film.\nPlan with friends.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "tenInchScreenshots",
+      "sha256": "18da85c90cfbcbc48efb8eb549f9d4e88c2560280a49e031ed4f1ab8b9e252c7"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/tenInchScreenshots/Flixie_Patrol-02-diary.png",
+      "source_sha256": "0258f42f023cfddb98ea573e5b38a3bda8d7a5ab9ef92fb4e584830ae715d82c",
+      "file": "Flixie_Patrol-02-diary.png",
+      "headline": "Every film.\nYour own diary.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "tenInchScreenshots",
+      "sha256": "9cc98312193565254474261d955e1e6528ccf17cc0203117ddca40b4ac002918"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/tenInchScreenshots/Flixie_Patrol-07-the-newsroom.png",
+      "source_sha256": "c6c8cda832b3f6d8977535a41595964cf921557c7deb1d9e756a11708322e674",
+      "file": "Flixie_Patrol-03-the-newsroom.png",
+      "headline": "Every episode.\nYour progress saved.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "tenInchScreenshots",
+      "sha256": "48a7e2c92a2e2069a4f67f3ba336b6147eea555473c07187d5e7ef93d77dca93"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/tenInchScreenshots/Flixie_Patrol-06-interstellar.png",
+      "source_sha256": "a06ec57fef6c1e1b6d93945d28c11d1406a15556d6cdc6dc3b4aa0d9a600465c",
+      "file": "Flixie_Patrol-04-interstellar.png",
+      "headline": "Find a film.\nSee where to watch.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "tenInchScreenshots",
+      "sha256": "0ecd92af2b1c581bbe67e2c01476a8c6ec680a2bd69f032fad54fff3cd90a880"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/tenInchScreenshots/Flixie_Patrol-03-watchlist.png",
+      "source_sha256": "330283084db7ae1bb99f4f2812d826526249be0fbba413da5518b71c1cd39ee1",
+      "file": "Flixie_Patrol-05-watchlist.png",
+      "headline": "Your watchlist.\nTonight\u2019s film.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "tenInchScreenshots",
+      "sha256": "125b8fb5eb52c04a5a1b448d10b9bc24a8e8fb4805632f7ce5cbc06d54ed62ca"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/tenInchScreenshots/Flixie_Patrol-08-rating.png",
+      "source_sha256": "a636ab376e081899846ed0041d3c41c9bc3b30977a3c1034984ac5fe4617ac2f",
+      "file": "Flixie_Patrol-06-rating.png",
+      "headline": "Your rating.\nYour recommendation.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "tenInchScreenshots",
+      "sha256": "156cb5fad50ac17214a2a842ef6b1f7bc044278c9bb28c0c113724afffe1e05d"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/tenInchScreenshots/Flixie_Patrol-04-watch-plan.png",
+      "source_sha256": "2572e22de6570fe272ce74b9d5194a570a123924ae308274620f068a8b92c6a0",
+      "file": "Flixie_Patrol-07-watch-plan.png",
+      "headline": "Pick a film.\nPlan your film night.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "tenInchScreenshots",
+      "sha256": "53223b133317c29c071a3332c33ca3f97cc438a560e3f0ab8036a5dcf0febb11"
+    },
+    {
+      "source": "fastlane/metadata/android/en-US/images/tenInchScreenshots/Flixie_Patrol-05-community.png",
+      "source_sha256": "35c54f2f36ab103a0fc22819a95638bb678724bf4421390297eee6006f819d4d",
+      "file": "Flixie_Patrol-08-community.png",
+      "headline": "Find your\nfilm people.",
+      "device": "Flixie_Patrol",
+      "screenshot_type": "tenInchScreenshots",
+      "sha256": "2452692570249479b77cdb079dda1f5b6a5328bbeecbdbd703bcbb95fb678955"
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -50,7 +51,7 @@ class FavoriteMoviesSection extends StatelessWidget {
             children: [
               Expanded(
                   child: Text(
-                'Favourite movies',
+                context.l10n.favouriteMovies,
                 style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
@@ -63,7 +64,7 @@ class FavoriteMoviesSection extends StatelessWidget {
                     color: FlixieColors.primary,
                     size: 20,
                   ),
-                  tooltip: 'See all favourite movies',
+                  tooltip: context.l10n.seeAllFavouriteMovies,
                   onPressed: () => _showAllMoviesSheet(context),
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(),
@@ -75,7 +76,7 @@ class FavoriteMoviesSection extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
             child: Text(
-              'No favourite movies yet.',
+              context.l10n.noFavouriteMoviesYet,
               style:
                   textTheme.bodySmall?.copyWith(color: context.colors.medium),
             ),
@@ -213,7 +214,7 @@ class _AllFavoriteMoviesSheet extends StatelessWidget {
             child: Row(
               children: [
                 Text(
-                  'Favourite Movies',
+                  context.l10n.favouriteMovies2,
                   style: textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),

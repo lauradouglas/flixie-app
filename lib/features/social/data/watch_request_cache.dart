@@ -1,4 +1,7 @@
 import 'package:flutter/scheduler.dart';
+import 'package:flixie_app/features/watch_plans/data/unified_watch_plan_service.dart';
+import 'package:flixie_app/features/watch_plans/models/unified_watch_plan.dart';
+import 'package:flixie_app/features/watch_plans/data/unified_plan_reminders.dart';
 import 'package:flixie_app/features/social/data/request_service.dart';
 import 'package:flixie_app/models/watch_request.dart';
 import 'package:flutter/foundation.dart';
@@ -14,7 +17,64 @@ import 'package:flixie_app/models/group_watch_request.dart';
 /// requests load when the group/plan opens and are never seeded from Home data.
 /// Both paths coalesce in-flight reads; explicit refreshes fetch fresh data.
 class WatchRequestCache extends ChangeNotifier {
-  WatchRequestCache({DateTime Function()? now}) : _now = now ?? DateTime.now;
+  WatchRequestCache(
+      {DateTime Function()? now,
+      this.planService = const UnifiedWatchPlanService()})
+      : _now = now ?? DateTime.now;
+  final UnifiedWatchPlanService planService;
+  List<UnifiedWatchPlan> _unified = const [];
+  Future<List<UnifiedWatchPlan>>? _unifiedPending;
+  DateTime? _unifiedAt;
+  int _unifiedVersion = 0;
+  List<UnifiedWatchPlan> get unified => List.unmodifiable(_unified);
+  bool get hasUnifiedSnapshot => _unifiedAt != null;
+
+  void rememberUnified(UnifiedWatchPlan plan) {
+    if (_disposed || _userId == null || plan.person(_userId!) == null) return;
+    _unifiedVersion++;
+    _unifiedPending = null;
+    _unified = List.unmodifiable([plan, ..._unified.where((p) => p.id != plan.id)]);
+    _unifiedAt = _now();
+    notifyListeners();
+  }
+
+  Future<List<UnifiedWatchPlan>> refreshUnified({bool force = true}) {
+    if (_disposed || _userId == null) return Future.value(const []);
+    if (_unifiedPending != null) return _unifiedPending!;
+    if (!force && _fresh(_unifiedAt)) return Future.value(unified);
+    final generation = _generation;
+    final version = _unifiedVersion;
+    final request = planService.plans().then((rows) async {
+      if (_disposed || generation != _generation || version != _unifiedVersion) return unified;
+      _unified = List.unmodifiable(rows);
+      _unifiedAt = _now();
+      notifyListeners();
+      for (final p in rows) {
+        if (_disposed || generation != _generation) return <UnifiedWatchPlan>[];
+        await syncUnifiedPlanReminders(p, _userId!);
+      }
+      return unified;
+    }).catchError((Object error) {
+      if (!_disposed &&
+          generation == _generation &&
+          error is ApiException &&
+          (error.statusCode == 401 || error.statusCode == 403)) {
+        _unified = const [];
+        _unifiedAt = null;
+        notifyListeners();
+      }
+      throw error;
+    });
+    _unifiedPending = request;
+    void clear() {
+      if (identical(_unifiedPending, request)) _unifiedPending = null;
+    }
+
+    request.then<void>((_) => clear(),
+        onError: (Object _, StackTrace __) => clear());
+    return request;
+  }
+
   final DateTime Function() _now;
   final Map<String, List<GroupWatchRequest>> _byGroup = {};
   List<WatchRequest> _direct = const [];
@@ -28,6 +88,7 @@ class WatchRequestCache extends ChangeNotifier {
 
   final Map<String, Future<List<GroupWatchRequest>>> _inFlight = {};
   String? _userId;
+  String? get userId => _userId;
   int _generation = 0;
   bool _disposed = false;
   List<HomeGroupWatchPlan> _home = const [];
@@ -49,6 +110,9 @@ class WatchRequestCache extends ChangeNotifier {
     _userId = userId;
     _generation++;
     _home = const [];
+    _unified = const [];
+    _unifiedPending = null;
+    _unifiedAt = null;
     _direct = const [];
     _directInFlight = null;
     _directFetchedAt = _homeFetchedAt = null;

@@ -38,7 +38,7 @@ void main() {
       for (final label in [
         'Add a date',
         'We watched it',
-        'Change movie',
+        'Change film',
         'Message dev_watch_casey_with_a_long_username'
       ]) {
         await tester.ensureVisible(find.text(label));

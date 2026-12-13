@@ -39,6 +39,9 @@ class _CuratedListPageState extends State<CuratedListPage>
   late final AuthProvider _auth;
   late final CuratedListController _c;
   String? _owner;
+  Timer? _startTimer;
+  bool get _canLog =>
+      !_c.busy && (_c.list?.hasStartedAt(DateTime.now()) ?? false);
   bool _toWatch = false, _rewardSheetOpen = false, _logging = false;
   @override
   void initState() {
@@ -46,6 +49,7 @@ class _CuratedListPageState extends State<CuratedListPage>
     WidgetsBinding.instance.addObserver(this);
     _auth = context.read<AuthProvider>();
     _owner = _auth.dbUser?.id;
+    if (_owner != null) GuestAccess.takeAction('/flixie-lists/${widget.id}');
     _c = CuratedListController(
         id: widget.id,
         currentUserId: () => _auth.dbUser?.id,
@@ -59,11 +63,20 @@ class _CuratedListPageState extends State<CuratedListPage>
     final owner = _auth.dbUser?.id;
     if (owner == _owner) return;
     _owner = owner;
+    if (owner != null) GuestAccess.takeAction('/flixie-lists/${widget.id}');
     _c.resetOwner();
     unawaited(_c.load());
   }
 
   void _changed() {
+    _startTimer?.cancel();
+    final start = _c.list?.startsAt;
+    if (start != null && start.isAfter(DateTime.now())) {
+      _startTimer = Timer(start.difference(DateTime.now()), () {
+        if (mounted) setState(() {});
+      });
+    }
+
     if (!_c.newCompletion || _rewardSheetOpen) return;
     _rewardSheetOpen = true;
     final owner = _owner;
@@ -87,6 +100,15 @@ class _CuratedListPageState extends State<CuratedListPage>
           'Sign in to track your progress and collect this list’s rewards.',
       path: '/flixie-lists/${widget.id}',
       intent: 'curated-list');
+  void _guestAccount(String route) {
+    GuestAccess.clear();
+    GuestAccess.destination = '/flixie-lists/${widget.id}';
+    GuestAccess.action = 'curated-list';
+    GuestAccess.awaitingAccount = true;
+    context.go(
+        route == 'signup' ? '/auth/signup?entry=curated_list' : '/auth/login');
+  }
+
   Future<void> _join() async {
     if (!await _signedIn() || !mounted) return;
     await _c.join();
@@ -174,7 +196,7 @@ class _CuratedListPageState extends State<CuratedListPage>
   }
 
   Future<void> _log(CuratedFilm film) async {
-    if (_logging) return;
+    if (_logging || !_canLog) return;
     if (!await GuestAccess.require(context,
             path: '/movies/${film.id}',
             intent: 'log',
@@ -326,7 +348,107 @@ class _CuratedListPageState extends State<CuratedListPage>
                                                   child: const Text(
                                                       'View rules'))),
                                         const SizedBox(height: 14),
-                                        if (progress?.completedAt != null)
+                                        if (_auth.dbUser == null &&
+                                            (list.openAt(DateTime.now()) ||
+                                                (list.startsAt?.isAfter(
+                                                        DateTime.now()) ??
+                                                    false))) ...[
+                                          Container(
+                                            padding: const EdgeInsets.fromLTRB(
+                                                16, 18, 16, 8),
+                                            decoration: BoxDecoration(
+                                              color: context.colors.surface,
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                            ),
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                Row(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  children: [
+                                                    Container(
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                              10),
+                                                      decoration: BoxDecoration(
+                                                        color: context
+                                                            .colors.primaryText
+                                                            .withValues(
+                                                                alpha: .10),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(12),
+                                                      ),
+                                                      child: Icon(
+                                                          Icons
+                                                              .card_giftcard_rounded,
+                                                          color: context.colors
+                                                              .primaryText,
+                                                          size: 24),
+                                                    ),
+                                                    const SizedBox(width: 12),
+                                                    Expanded(
+                                                        child: Column(
+                                                      crossAxisAlignment:
+                                                          CrossAxisAlignment
+                                                              .start,
+                                                      children: [
+                                                        Text(
+                                                          list.joinHeading,
+                                                          style: TextStyle(
+                                                              fontSize: 16,
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                              color: context
+                                                                  .colors
+                                                                  .white),
+                                                        ),
+                                                        const SizedBox(
+                                                            height: 6),
+                                                        Text(
+                                                          list.guestJoinDescription,
+                                                          style: TextStyle(
+                                                              fontSize: 14,
+                                                              height: 1.4,
+                                                              color: context
+                                                                  .colors
+                                                                  .light),
+                                                        ),
+                                                      ],
+                                                    )),
+                                                  ],
+                                                ),
+                                                const SizedBox(height: 18),
+                                                FilledButton(
+                                                  style: FilledButton.styleFrom(
+                                                    backgroundColor:
+                                                        FlixieColors.primary,
+                                                    foregroundColor:
+                                                        Colors.white,
+                                                    minimumSize:
+                                                        const Size(0, 48),
+                                                  ),
+                                                  onPressed: () =>
+                                                      _guestAccount('signup'),
+                                                  child: const Text(
+                                                      'Join free to take part'),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Center(
+                                                    child: TextButton(
+                                                  onPressed: () =>
+                                                      _guestAccount('login'),
+                                                  child: const Text('Sign in'),
+                                                )),
+                                              ],
+                                            ),
+                                          ),
+                                        ] else if (progress?.completedAt !=
+                                            null)
                                           OutlinedButton(
                                               onPressed: _rewards,
                                               child: const Text(
@@ -386,6 +508,13 @@ class _CuratedListPageState extends State<CuratedListPage>
     final height = (painter.height + 24).clamp(kToolbarHeight, double.infinity);
     painter.dispose();
     return AppBar(
+        leading: BackButton(onPressed: () {
+          if (context.canPop()) {
+            context.pop();
+          } else {
+            context.go('/');
+          }
+        }),
         title: Text(title, softWrap: true),
         titleTextStyle: style,
         centerTitle: false,
@@ -524,13 +653,13 @@ class _CuratedListPageState extends State<CuratedListPage>
                   ]))
               : Semantics(
                   button: true,
-                  enabled: !_c.busy,
+                  enabled: _canLog,
                   label: 'Log and rate ${film.title}',
                   excludeSemantics: true,
                   child: Material(
                       color: Colors.transparent,
                       child: InkWell(
-                        onTap: _c.busy ? null : () => _log(film),
+                        onTap: _canLog ? () => _log(film) : null,
                         borderRadius: BorderRadius.circular(10),
                         child: Padding(
                             padding: const EdgeInsets.symmetric(
@@ -543,7 +672,10 @@ class _CuratedListPageState extends State<CuratedListPage>
                                       height: 36,
                                       decoration: BoxDecoration(
                                           shape: BoxShape.circle,
-                                          color: context.colors.primary),
+                                          color: _canLog
+                                              ? context.colors.primary
+                                              : context.colors.light
+                                                  .withValues(alpha: .25)),
                                       child: const Icon(Icons.add,
                                           size: 20, color: Colors.white)),
                                   const SizedBox(height: 4),
@@ -609,6 +741,7 @@ class _CuratedListPageState extends State<CuratedListPage>
       ]));
   @override
   void dispose() {
+    _startTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _auth.removeListener(_authChanged);
     _c.removeListener(_changed);

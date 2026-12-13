@@ -1,3 +1,4 @@
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/watch_request.dart';
@@ -36,7 +37,7 @@ class FriendPlanChoices extends StatelessWidget {
   Widget build(BuildContext context) {
     if (showFinalChoices && !isCreator) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Your picks are saved. $friend will finalise the movie.',
+        Text(context.l10n.friendWillFinaliseFilm(friend),
             style: friendPlanBody.copyWith(color: context.colors.light)),
         _button(
             'Edit my picks', Icons.edit_outlined, () => onReviewChanged(false),
@@ -53,7 +54,7 @@ class FriendPlanChoices extends StatelessWidget {
       ],
       Text(
           showFinalChoices
-              ? 'Choose the final movie for your plan.'
+              ? 'Choose the final film for your plan.'
               : 'Select every title you would happily watch.',
           style: friendPlanBody.copyWith(color: context.colors.light)),
       const SizedBox(height: 16),
@@ -126,7 +127,7 @@ class FriendPlanChoices extends StatelessWidget {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                    Text(candidate.title ?? 'Movie option',
+                    Text(candidate.title ?? 'Film option',
                         style: TextStyle(
                             color: context.colors.textPrimary,
                             fontSize: 16,

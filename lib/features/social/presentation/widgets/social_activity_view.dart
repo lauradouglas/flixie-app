@@ -28,31 +28,41 @@ class _SocialActivityViewState extends State<SocialActivityView> {
               showAudienceSelector: false,
               active: widget.active && _selected == 2),
         ];
-    return Column(children: [
-      Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Wrap(spacing: 8, children: [
-              for (final (index, label)
-                  in ['Following', 'Friends', 'Around Flixie'].indexed)
-                FlixiePill.choice(
-                    label: Text(label),
-                    selected: _selected == index,
-                    onSelected: (_) => setState(() {
-                          _selected = index;
-                          _visited.add(index);
-                        })),
-            ]),
-          )),
-      Expanded(
-          child: IndexedStack(index: _selected, children: [
-        for (var i = 0; i < feeds.length; i++)
-          _visited.contains(i)
-              ? KeyedSubtree(
-                  key: ValueKey('activity-scope-$i'), child: feeds[i])
-              : const SizedBox.shrink(),
-      ])),
-    ]);
+    return LayoutBuilder(builder: (context, constraints) {
+      final choices = [
+        for (final (index, label)
+            in ['Following', 'Friends', 'Around Flixie'].indexed)
+          FlixiePill.choice(
+              label: Text(label),
+              selected: _selected == index,
+              onSelected: (_) => setState(() {
+                    _selected = index;
+                    _visited.add(index);
+                  })),
+      ];
+      // Keep a useful feed viewport when large text would wrap every audience
+      // onto its own row. Full labels stay reachable by horizontal scrolling.
+      final short = constraints.maxHeight < 220;
+      return Column(children: [
+        Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: short
+                  ? SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(spacing: 8, children: choices))
+                  : Wrap(spacing: 8, children: choices),
+            )),
+        Expanded(
+            child: IndexedStack(index: _selected, children: [
+          for (var i = 0; i < feeds.length; i++)
+            _visited.contains(i)
+                ? KeyedSubtree(
+                    key: ValueKey('activity-scope-$i'), child: feeds[i])
+                : const SizedBox.shrink(),
+        ])),
+      ]);
+    });
   }
 }

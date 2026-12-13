@@ -1,3 +1,4 @@
+import 'package:shared_preferences/shared_preferences.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -9,6 +10,7 @@ import 'package:flixie_app/models/movie.dart';
 import '../../movie_detail_loading_test.dart' as fixture;
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   test('personal rating still posts to Flixie independently of TMDB score',
       () async {
     Map<String, dynamic>? saved;
@@ -57,20 +59,16 @@ void main() {
       expect(t.getSize(info), const Size(48, 48));
       await t.tap(find.text('8.2/10'));
       await t.pumpAndSettle();
-      expect(find.text('TMDB movie ratings'), findsNothing,
+      expect(find.text('About this score'), findsNothing,
           reason: 'Only the separate info button opens the explanation');
       await t.tap(find.byIcon(Icons.info_outline_rounded).first);
       await t.pumpAndSettle();
-      expect(find.text('TMDB movie ratings'), findsOneWidget);
-      expect(
-          find.text(
-              'Scores come from TMDB. Ratings submitted through Flixie also '
-              'contribute to TMDB, while being saved separately in Flixie.'),
-          findsOneWidget);
+      expect(find.text('About this score'), findsOneWidget);
+      expect(find.text('The wider film community’s rating.'), findsOneWidget);
       expect(t.takeException(), isNull);
       await t.tap(find.text('Got it'));
       await t.pumpAndSettle();
-      expect(find.text('TMDB movie ratings'), findsNothing);
+      expect(find.text('About this score'), findsNothing);
       await t.pumpWidget(const SizedBox.shrink());
     });
   }
@@ -89,7 +87,7 @@ void main() {
     expect(find.textContaining('9.0'), findsNothing);
     await t.tap(find.text('Score unavailable'));
     await t.pumpAndSettle();
-    expect(find.text('TMDB movie ratings'), findsOneWidget);
+    expect(find.text('About this score'), findsOneWidget);
     await t.pumpWidget(const SizedBox.shrink());
   });
 }

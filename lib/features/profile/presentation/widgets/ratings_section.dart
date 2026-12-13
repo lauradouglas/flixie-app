@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/discovery/presentation/widgets/context_guide.dart';
 import 'package:flixie_app/core/widgets/load_failure_notice.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
@@ -232,6 +233,14 @@ class _AllRatingsSheetState extends State<AllRatingsSheet> {
                         fontWeight: FontWeight.bold,
                       ),
                     )),
+                    ContextGuideButton(
+                        guide: ContextGuide.ratings,
+                        actionLabel: 'Choose a title to rate',
+                        onStart: () {
+                          final router = GoRouter.of(context);
+                          Navigator.pop(context);
+                          router.push('/search?mode=movies&focus=1');
+                        }),
                     IconButton(
                         tooltip: 'Close',
                         onPressed: () => Navigator.pop(context),

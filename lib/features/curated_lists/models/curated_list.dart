@@ -58,6 +58,8 @@ class CuratedList {
       {required this.id,
       required this.title,
       this.description = '',
+      this.joinHeading = 'Make your next watch count',
+      this.joinDescription,
       this.theme = CuratedListTheme.standard,
       this.coverUrl,
       this.films = const [],
@@ -68,6 +70,13 @@ class CuratedList {
       this.endsAt,
       this.watchRule = 'DURING_CHALLENGE'});
   final String id, title, description, watchRule;
+  final String joinHeading;
+  final String? joinDescription;
+  String get guestJoinDescription => joinDescription?.trim().isNotEmpty == true
+      ? joinDescription!.trim()
+      : rewards.isNotEmpty
+          ? 'Watch, rate and collect your rewards.'
+          : 'Watch, rate and track your films.';
   final String? coverUrl;
   final CuratedListTheme theme;
   final List<CuratedFilm> films;
@@ -82,6 +91,9 @@ class CuratedList {
   String get dates => startsAt == null || endsAt == null
       ? 'Dates to be announced'
       : '${DateFormat('d MMM').format(londonDate(startsAt!))} – ${DateFormat('d MMM').format(londonDate(endsAt!.subtract(const Duration(milliseconds: 1))))}';
+  bool hasStartedAt(DateTime now) =>
+      startsAt != null && !now.isBefore(startsAt!);
+
   bool openAt(DateTime now) =>
       startsAt != null &&
       endsAt != null &&
@@ -127,6 +139,10 @@ class CuratedList {
         id: json['id'] as String,
         title: json['title'] as String? ?? 'Flixie List',
         description: json['description'] as String? ?? '',
+        joinHeading: (json['joinHeading'] as String?)?.trim().isNotEmpty == true
+            ? (json['joinHeading'] as String).trim()
+            : 'Make your next watch count',
+        joinDescription: json['joinDescription'] as String?,
         theme: json['theme'] == 'CHRISTMAS'
             ? CuratedListTheme.christmas
             : CuratedListTheme.standard,

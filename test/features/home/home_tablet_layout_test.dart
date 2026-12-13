@@ -1,8 +1,3 @@
-import 'package:provider/provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flixie_app/features/pip/models/pip_collection.dart';
-import 'package:flixie_app/features/pip/presentation/controllers/pip_collection_controller.dart';
-import '../pip/pip_collection_test.dart' show FakePips;
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -30,42 +25,21 @@ const movies = [
 ];
 
 void main() {
-  testWidgets('portrait picker uses active Pip and preserves pick action',
+  testWidgets(
+      'portrait picker uses shuffle without Pip and preserves pick action',
       (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final service = FakePips()
-      ..value =
-          const PipCollection(activePip: 'cinemaClub', cinemaUnlocked: true);
-    final controller = PipCollectionController(service: service);
-    controller.syncUser('fixture', 0);
-    await tester.pumpAndSettle();
     var picks = 0;
-    await tester.pumpWidget(ChangeNotifierProvider.value(
-        value: controller,
-        child: MaterialApp(
-            home: Scaffold(
-                body: HomeTabletScope(
-                    portrait: true,
-                    child: FindTonightsFilmSection(onPick: () => picks++))))));
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: HomeTabletScope(
+                portrait: true,
+                child: FindTonightsFilmSection(onPick: () => picks++)))));
     await tester.pumpAndSettle();
-    final image = tester.widget<Image>(
-        find.byKey(const ValueKey('portrait-picker-selected-pip')));
-    expect((image.image as AssetImage).assetName,
-        PipCollection.asset('cinemaClub'));
-    await controller.select('classic');
-    await tester.pumpAndSettle();
-    expect(
-        (tester
-                .widget<Image>(
-                    find.byKey(const ValueKey('portrait-picker-selected-pip')))
-                .image as AssetImage)
-            .assetName,
-        PipCollection.asset('classic'));
+    expect(find.byType(Image), findsNothing);
+    expect(find.byIcon(Icons.shuffle), findsWidgets);
     await tester.tap(find.text('Pick for me'));
     expect(picks, 1);
     expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-    controller.dispose();
   });
 
   setUpAll(() async {
@@ -113,10 +87,16 @@ void main() {
                       discovery:
                           const SizedBox(height: 260, child: Text('Discovery')),
                       cinemas: const Text('Cinema fixture'),
-                      plans: const Text('Plans fixture'),
+                      flixiePicks: const Text('Flixie Picks fixture'),
+                      plans: LayoutBuilder(
+                          builder: (context, constraints) =>
+                              const Text('Plans fixture')),
                       picker: FindTonightsFilmSection(onPick: () => picks++),
                       community: const Text('Activity fixture'),
                       games: const Text('Pip fixture'))))));
+      expect(find.text('Flixie Picks fixture'), findsOneWidget);
+      expect(tester.getTopLeft(find.text('Flixie Picks fixture')).dy,
+          greaterThan(tester.getTopLeft(find.text('Cinema fixture')).dy));
       expect(find.byKey(const ValueKey('home-tablet-layout')),
           spec.wide ? findsOneWidget : findsNothing);
       if (spec.wide) {
@@ -131,21 +111,28 @@ void main() {
             findsOneWidget);
         expect(tester.getTopLeft(find.text('Plans fixture')).dy,
             greaterThan(tester.getTopLeft(find.text('Cinema fixture')).dy));
-        expect(tester.getTopLeft(find.text('Pick for me')).dx,
-            greaterThan(tester.getTopLeft(find.text('Plans fixture')).dx));
+        expect(tester.getTopLeft(find.text('Pick for me')).dy,
+            greaterThan(tester.getTopLeft(find.text('Discovery')).dy));
         expect(tester.getTopLeft(find.text('Pip fixture')).dx,
             tester.getTopLeft(find.text('Plans fixture')).dx);
         expect(tester.getTopLeft(find.text('Pip fixture')).dy,
             greaterThan(tester.getTopLeft(find.text('Plans fixture')).dy));
         expect(tester.getTopLeft(find.text('Activity fixture')).dy,
-            greaterThan(tester.getBottomLeft(find.text('Pip fixture')).dy));
+            lessThan(tester.getTopLeft(find.text('Pip fixture')).dy));
       } else {
-        expect(find.text('Plans fixture'), findsNothing);
+        expect(find.text('Plans fixture'), findsOneWidget);
         expect(tester.getTopLeft(find.text('Cinema fixture')).dy,
             greaterThan(tester.getTopLeft(find.text('Discovery')).dy));
+        expect(tester.getTopLeft(find.text('Plans fixture')).dy,
+            greaterThan(tester.getTopLeft(find.text('Cinema fixture')).dy));
+        expect(tester.getTopLeft(find.text('Activity fixture')).dy,
+            greaterThan(tester.getTopLeft(find.text('Plans fixture')).dy));
       }
-      await tester.ensureVisible(find.text('Pick for me'));
-      await tester.tap(find.text('Pick for me'));
+      final picker = find.text(spec.wide || spec.name == 'portrait'
+          ? 'Pick for me'
+          : 'Find something to watch');
+      await tester.ensureVisible(picker);
+      await tester.tap(picker);
       expect(picks, 1);
       expect(tester.takeException(), isNull);
     });
@@ -208,7 +195,7 @@ void main() {
         find.descendant(
             of: find.byType(TabletTrendingGallery),
             matching: find.text(movies.first.overview!)),
-        findsOneWidget);
+        findsNothing);
     await tester.tap(find.descendant(
         of: find.byKey(const ValueKey('trending-poster-634')),
         matching: find.byType(InkWell)));
@@ -274,12 +261,12 @@ void main() {
     expect(tester.getBottomRight(reason).dy,
         lessThanOrEqualTo(tester.getTopLeft(footer).dy));
     expect(tester.getBottomLeft(art).dy, tester.getTopLeft(footer).dy);
-    expect(find.text('Movie · 2023'), findsOneWidget);
+    expect(find.text('Film · 2023'), findsOneWidget);
     expect(find.text('8.3'), findsOneWidget);
     final watched = tester.getRect(find.byTooltip('Mark watched'));
     final save = tester.getRect(find.byTooltip('Add to watchlist'));
     final dismiss = tester.getRect(find.byTooltip('Not interested'));
-    final details = tester.getRect(find.byTooltip('Movie details'));
+    final details = tester.getRect(find.byTooltip('Film details'));
     expect(save.left - watched.right, closeTo(dismiss.left - save.right, .01));
     expect(
         dismiss.left - save.right, closeTo(details.left - dismiss.right, .01));
@@ -289,7 +276,7 @@ void main() {
     await tester.tap(find.byTooltip('Mark watched'));
     await tester.tap(find.byTooltip('Not interested'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Movie details'));
+    await tester.tap(find.byTooltip('Film details'));
     expect(actions, ['save', 'watch', 'dismiss', 'open']);
     expect(tester.takeException(), isNull);
   });

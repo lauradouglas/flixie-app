@@ -4,6 +4,8 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/movies/data/show_service.dart';
 import 'package:flixie_app/features/profile/data/user_service.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
+import 'package:flixie_app/models/watchlist_movie.dart';
+import 'package:flixie_app/features/watchlist/presentation/watchlist_save_feedback.dart';
 
 class CommunityWatchlistButton extends StatefulWidget {
   const CommunityWatchlistButton({super.key, required this.item});
@@ -49,6 +51,18 @@ class CommunityWatchlistButtonState extends State<CommunityWatchlistButton> {
         ]);
       }
       if (mounted) setState(() => _saved = true);
+      if (mounted &&
+          widget.item.movieId != null &&
+          auth.dbUser?.id == user.id) {
+        auth.markActivityChanged();
+        await showWatchlistSaveFeedback(context,
+            owner: user.id,
+            movie: WatchlistMovieDetails(
+                id: widget.item.movieId!,
+                title: widget.item.mediaTitle ?? 'Film',
+                posterPath: widget.item.mediaPosterPath),
+            isCurrent: () => auth.dbUser?.id == user.id);
+      }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

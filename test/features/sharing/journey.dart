@@ -35,8 +35,10 @@ Widget shareHost(ShareAuth auth, {bool show = false, double scale = 1}) =>
 Future<void> openPicker(WidgetTester tester, bool group) async {
   await tester.tap(find.text('Open share'));
   await tester.pumpAndSettle();
+  await tester.ensureVisible(
+      find.text(group ? 'Send to a group' : 'Send to a friend'));
   await tester
-      .tap(find.text(group ? 'Share to group chat' : 'Share to friend'));
+      .tap(find.text(group ? 'Send to a group' : 'Send to a friend'));
   await tester.pumpAndSettle();
 }
 

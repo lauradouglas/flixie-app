@@ -118,7 +118,7 @@ class _StatsScreenState extends State<StatsScreen> {
         Row(
           children: [
             StatsCard(
-              label: 'Movies Watched',
+              label: 'Films Watched',
               value: _totalMovies > 0 ? '$_totalMovies' : '-',
               icon: Icons.movie_outlined,
             ),
@@ -143,7 +143,7 @@ class _StatsScreenState extends State<StatsScreen> {
               label: 'Most Active',
               value: mostActive >= 0 ? _kMonthNames[mostActive] : '-',
               subtitle:
-                  mostActive >= 0 ? '${buckets[mostActive]} movies' : null,
+                  mostActive >= 0 ? '${buckets[mostActive]} films' : null,
               icon: Icons.calendar_month_outlined,
             ),
           ],

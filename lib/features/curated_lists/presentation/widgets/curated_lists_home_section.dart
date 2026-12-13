@@ -1,11 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import '../../data/curated_lists_service.dart';
 import '../../models/curated_list.dart';
-import 'curated_list_views.dart';
+import 'curated_list_home_preview.dart';
 
 class CuratedListsHomeSection extends StatefulWidget {
   const CuratedListsHomeSection(
@@ -55,7 +56,8 @@ class CuratedListsHomeSectionState extends State<CuratedListsHomeSection> {
       final now = DateTime.now();
       final lists = (await widget.service.lists(homepage: true))
           .where((list) => list.endsAt == null || now.isBefore(list.endsAt!))
-          .take(2).toList();
+          .take(2)
+          .toList();
       // Archive cards support an active promotion; they never create a Home
       // section on their own or accompany an upcoming challenge.
       if (lists.any((list) => list.openAt(now)) && lists.length < 2) {
@@ -138,16 +140,23 @@ class CuratedListsHomeSectionState extends State<CuratedListsHomeSection> {
               TextButton(onPressed: refresh, child: const Text('Retry'))
             ]),
           const SizedBox(height: 4),
-          for (final list in _lists)
+          for (final list in _lists) ...[
+            if (list != _lists.first)
+              Divider(
+                  height: 24,
+                  thickness: .5,
+                  color: context.colors.tabBarBorder.withValues(alpha: .55)),
             Padding(
                 padding: EdgeInsets.only(
                     bottom: !widget.includeOuterSpacing && list == _lists.last
                         ? 0
                         : 12),
-                child: CuratedListCard(
+                child: CuratedListHomePreview(
                     list: list,
+                    compact: list != _lists.first,
                     progress: _progress[list.id],
                     onTap: () => _open('/flixie-lists/${list.id}'))),
+          ],
           if (!_loading && _error == null && _lists.isEmpty)
             TextButton(
                 onPressed: () => _open('/flixie-lists'),

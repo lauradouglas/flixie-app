@@ -10,10 +10,12 @@ class RecommendationAttribution {
     required this.version,
     this.reason,
     this.predictedScore,
+    this.friendContextShown,
   });
 
   static const personalisedAlgorithm = 'weighted_taste_profile';
   static const currentPersonalisedVersion = 'v1';
+  static const currentExperienceVersion = 'friend_context_v1';
   static const unknownAlgorithm = 'unknown';
   static const unknownVersion = 'unknown';
 
@@ -40,9 +42,14 @@ class RecommendationAttribution {
   final String? reason;
   final double? predictedScore;
 
+  /// Card-level friend context after the viewer's rating-privacy filter.
+  /// Null means the route predates this measurement, rather than "not shown".
+  final bool? friendContextShown;
+
   factory RecommendationAttribution.forPersonalisedMovie(
     MovieShort movie, {
     required int position,
+    bool hideFriendRatings = false,
   }) {
     final reason = movie.recommendationSourceTypes
         .where(allowedReasonCodes.contains)
@@ -59,7 +66,7 @@ class RecommendationAttribution {
     final score = movie.recommendationScore;
     return RecommendationAttribution(
       contentId: movie.id,
-      contentType: movie.mediaType == 'show' ? 'show' : 'movie',
+      contentType: movie.isShow ? 'show' : 'movie',
       source: 'just_for_you',
       position: position,
       algorithm: algorithm,
@@ -67,6 +74,8 @@ class RecommendationAttribution {
           ? unknownVersion
           : currentPersonalisedVersion,
       reason: reason,
+      friendContextShown: movie.friendEndorsements.any((e) =>
+          e.text.isNotEmpty && (e.action != 'rating' || !hideFriendRatings)),
       predictedScore:
           score == null || !score.isFinite ? null : score.clamp(0, 1),
     );
@@ -89,6 +98,13 @@ class RecommendationAttribution {
           ? currentPersonalisedVersion
           : unknownVersion,
       reason: allowedReasonCodes.contains(reason) ? reason : null,
+      friendContextShown: query['recExperience'] == currentExperienceVersion
+          ? switch (query['recFriendContext']) {
+              '1' => true,
+              '0' => false,
+              _ => null,
+            }
+          : null,
       predictedScore:
           score == null || !score.isFinite ? null : score.clamp(0, 1),
     );
@@ -113,6 +129,11 @@ class RecommendationAttribution {
         'recommendation_version': version,
         if (reason != null) 'recommendation_reason': reason!,
         if (predictedScore != null) 'predicted_score': predictedScore!,
+        if (friendContextShown != null) ...{
+          'recommendation_experience_version': currentExperienceVersion,
+          // Firebase accepts numeric/string event values, not bool values.
+          'friend_context_shown': friendContextShown! ? 1 : 0,
+        },
       };
 
   Map<String, String> get routeParameters => {
@@ -122,5 +143,9 @@ class RecommendationAttribution {
         'recVersion': version,
         if (reason != null) 'recReason': reason!,
         if (predictedScore != null) 'recScore': predictedScore!.toString(),
+        if (friendContextShown != null) ...{
+          'recExperience': currentExperienceVersion,
+          'recFriendContext': friendContextShown! ? '1' : '0',
+        },
       };
 }

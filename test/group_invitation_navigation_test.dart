@@ -20,7 +20,7 @@ void main() {
       if (request.url.path.startsWith('/groups/user/')) {
         return http.Response(
             jsonEncode([
-              {'id': 'fixture-group', 'name': 'Movie night', 'ownerId': 'robin'}
+              {'id': 'fixture-group', 'name': 'Film night', 'ownerId': 'robin'}
             ]),
             200,
             headers: {'content-type': 'application/json'});
@@ -69,7 +69,7 @@ void main() {
               jsonEncode(request.method == 'GET'
                   ? {
                       'id': 'fixture-group',
-                      'name': 'Movie night',
+                      'name': 'Film night',
                       'ownerId': 'robin'
                     }
                   : {}),

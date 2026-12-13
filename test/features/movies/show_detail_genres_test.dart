@@ -29,13 +29,15 @@ void main() {
             child: child!,
           ),
           home: Scaffold(
-              body: CustomScrollView(slivers: [ShowDetailHero(show: show)])),
+              body: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: OverviewGenres(genres: show.genres))),
         ));
         await tester.pumpAndSettle();
         expect(find.byType(GenreChip), findsNWidgets(3));
-        expect(find.text('DRAMA'), findsOneWidget);
-        expect(find.text('MYSTERY'), findsOneWidget);
-        expect(find.text('SCI-FI & FANTASY'), findsOneWidget);
+        expect(find.text('Drama'), findsOneWidget);
+        expect(find.text('Mystery'), findsOneWidget);
+        expect(find.text('Sci-Fi & Fantasy'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }

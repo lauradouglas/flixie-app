@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/features/movies/presentation/pages/search_screen.dart';
@@ -21,6 +22,48 @@ class _Auth extends ChangeNotifier implements AuthProvider {
 http.Response response(Object data) => http.Response(jsonEncode(data), 200,
     headers: {'content-type': 'application/json'});
 void main() {
+  testWidgets(
+      'empty Search, mode changes and clearing history issue no trending or catalogue reads',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final auth = _Auth();
+    addTearDown(auth.dispose);
+    final requests = <http.Request>[];
+    await http.runWithClient(() async {
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+          value: auth, child: const MaterialApp(home: SearchScreen())));
+      await tester.pumpAndSettle();
+      expect(find.text('Search films, shows and people'), findsOneWidget);
+      expect(find.text('Trending films'), findsNothing);
+      expect(requests, isEmpty);
+      await tester.tap(find.text('Shows'));
+      await tester.pumpAndSettle();
+      expect(find.text('Search for a show'), findsOneWidget);
+      expect(requests, isEmpty);
+      await tester.enterText(find.byType(TextField), 'Alien');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+      expect(requests.single.url.path, '/search');
+      expect(requests.single.url.queryParameters['type'], 'tv');
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      expect(find.text('Recent searches'), findsOneWidget);
+      await tester.tap(find.text('Clear all'));
+      await tester.pumpAndSettle();
+      expect(find.text('Search for a show'), findsOneWidget);
+      expect(requests, hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+        () => MockClient((r) async {
+              requests.add(r);
+              return response({
+                'page': 1,
+                'totalPages': 1,
+                'totalResults': 0,
+                'results': []
+              });
+            }));
+  });
   testWidgets(
       'debounce, submission, newer searches and clearing retain stale-response protection',
       (tester) async {

@@ -1,3 +1,4 @@
+import '../widgets/unified_plan_previews.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/core/widgets/flixie_adaptive_content.dart';
 import 'package:provider/provider.dart';
@@ -209,6 +210,8 @@ class _GroupWatchPlanV2ScreenState extends State<GroupWatchPlanV2Screen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
           children: [
+            if (request == null && widget.groupId != null)
+              UnifiedPlanPreviews(groupId: widget.groupId),
             if (_controller.loading && _controller.requests.isEmpty)
               const Padding(
                 padding: EdgeInsets.only(top: 120),

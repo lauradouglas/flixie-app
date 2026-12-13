@@ -71,6 +71,12 @@ void main() {
 
     await render();
     expect(find.text('Start watching'), findsOneWidget);
+    await tester.tap(find.byTooltip('Episode progress guide'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('See episode progress'));
+    await tester.pumpAndSettle();
+    expect(views, 1);
+    expect(marks, 0);
     await tester.tap(find.text('Mark watched'));
     expect(marks, 1);
     await render(watched: true, date: now.subtract(const Duration(days: 2)));
@@ -79,7 +85,7 @@ void main() {
     await render(watched: true, date: now.subtract(const Duration(days: 120)));
     expect(find.text('Your place, saved'), findsOneWidget);
     await tester.tap(find.text('Check my place'));
-    expect(views, 1);
+    expect(views, 2);
     await render(watched: true);
     expect(find.text('Continue watching'), findsOneWidget);
     expect(find.text('Check my place'), findsNothing);

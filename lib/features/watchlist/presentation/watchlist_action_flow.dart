@@ -1,3 +1,8 @@
+import 'package:flixie_app/features/movies/presentation/rewatch_reflection_flow.dart';
+import 'package:flixie_app/features/movies/presentation/watch_log_feedback.dart';
+import 'watchlist_save_feedback.dart';
+import 'controllers/watch_soon_controller.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/watch_entry_review_sheet.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/external_watch_invite_sheet.dart';
 import 'package:flixie_app/features/movies/models/external_watch_invite.dart';
@@ -66,7 +71,11 @@ class WatchlistActionFlow {
         service: _service,
       ),
     );
-    if (!context.mounted || selected == null) return;
+    if (!context.mounted ||
+        selected == null ||
+        authProvider.dbUser?.id != user.id) {
+      return;
+    }
 
     if (existingMovieIds.contains(selected.id)) {
       ScaffoldMessenger.of(context).showFlixieToast(
@@ -79,14 +88,21 @@ class WatchlistActionFlow {
 
     try {
       final addedResponse = await _service.addToWatchlist(user.id, selected.id);
-      await analytics.watchlistAdded(
+      if (!context.mounted || authProvider.dbUser?.id != user.id) {
+        return;
+      }
+      unawaited(analytics
+          .watchlistAdded(
         contentType: 'movie',
         contentId: selected.id,
         source: 'watchlist',
-      );
+      )
+          .catchError((Object error) {
+        logger.w('Watchlist saved; analytics unavailable.', error: error);
+      }));
       final added = _entryWithMovieFallback(addedResponse, selected);
       final currentWatchlist =
-          List<WatchlistMovie>.from(user.movieWatchlist ?? []);
+          List<WatchlistMovie>.from(_watchlist.allWatchlist);
       currentWatchlist.removeWhere((item) => item.movieId == selected.id);
       currentWatchlist.add(added);
 
@@ -95,13 +111,10 @@ class WatchlistActionFlow {
       _watchlist.addMovie(added);
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showFlixieToast(
-          FlixieToast(
-            type: FlixieToastType.success,
-            content: Text('${selected.name} added to watchlist'),
-            backgroundColor: context.colors.surfaceElevated,
-          ),
-        );
+        await showWatchlistSaveFeedback(context,
+            owner: user.id,
+            movie: added.movie!,
+            isCurrent: () => authProvider.dbUser?.id == user.id);
       }
     } catch (e) {
       debugPrint('Error adding movie to watchlist: $e');
@@ -109,18 +122,19 @@ class WatchlistActionFlow {
       ScaffoldMessenger.of(context).showFlixieToast(
         FlixieToast(
           type: FlixieToastType.error,
-          content: const Text('Failed to add movie to watchlist'),
+          content: const Text('Failed to add film to watchlist'),
           backgroundColor: context.colors.danger,
         ),
       );
     }
   }
 
-  Future<bool> _confirmWatchEntry(
+  Future<({MovieWatchEntry entry, bool allowGuidance})?> _confirmWatchEntry(
     WatchlistMovie item,
     String userId,
   ) async {
     var didSubmit = false;
+    var reflectionShown = false;
     final analytics = context.read<AnalyticsController>();
     final draftId = const Uuid().v4();
     var details = const WatchLogDetails();
@@ -155,6 +169,8 @@ class WatchlistActionFlow {
               watchedAtCinema: details.watchedAtCinema,
               draftId: draftId,
               companionId: details.companion?.id,
+              companionIds:
+                  details.companions.map((friend) => friend.id).toList(),
               externalCompanionName: details.externalCompanionName,
               movieId: item.movieId,
               watchedAt: watchedAt,
@@ -164,8 +180,35 @@ class WatchlistActionFlow {
             ),
           );
           reviewWatch = savedWatch;
+          if (context.mounted &&
+              context.read<AuthProvider>().dbUser?.id == userId) {
+            context.read<WatchSoonController?>()?.watchLogged(item.movieId);
+          }
           invite = savedWatch.externalInvite;
           didSubmit = true;
+          if (context.mounted &&
+              context.read<AuthProvider>().dbUser?.id == userId) {
+            unawaited(() async {
+              final date = _watchlist.newlyAvailableOnly
+                  ? _watchlist.availabilityDate
+                  : null;
+              if (date != null) {
+                await analytics.availabilityDigestMovieOpened(
+                    item.movieId, date,
+                    recordOpen: false);
+              }
+              if (!context.mounted ||
+                  context.read<AuthProvider>().dbUser?.id != userId) {
+                return;
+              }
+              await analytics.watchLogged(
+                  contentType: 'movie',
+                  contentId: item.movieId,
+                  source: 'watchlist',
+                  recommended: recommended);
+            }()
+                .catchError((Object _) {}));
+          }
           if (rating != null) {
             // Analytics must not turn a committed save into a failed draft.
             unawaited(
@@ -182,10 +225,15 @@ class WatchlistActionFlow {
           userId: userId,
           movieId: item.movieId,
           mediaTitle: item.movie?.title,
+          mediaPoster: item.movie?.posterPath,
           watchedAt: reviewWatch?.watchedAt,
           watchEntryId: reviewWatch?.id,
           rating: reviewWatch?.rating,
           recommended: reviewWatch?.recommended);
+    }
+    if (didSubmit && reviewWatch != null && context.mounted) {
+      reflectionShown = await offerRewatchReflection(context,
+          userId: userId, saved: reviewWatch!, movieTitle: item.movie?.title);
     }
     if (context.mounted &&
         context.read<AuthProvider>().dbUser?.id == userId &&
@@ -193,7 +241,17 @@ class WatchlistActionFlow {
       await showExternalWatchInviteSheet(
           context, invite!, item.movie?.title ?? 'this film');
     }
-    return didSubmit;
+    if (!context.mounted ||
+        context.read<AuthProvider>().dbUser?.id != userId ||
+        !didSubmit ||
+        reviewWatch == null) {
+      return null;
+    }
+    return (
+      entry: reviewWatch!,
+      allowGuidance:
+          !writeReview && !reflectionShown && invite?.available != true
+    );
   }
 
   WatchlistMovie _entryWithMovieFallback(
@@ -224,29 +282,41 @@ class WatchlistActionFlow {
     final user = authProvider.dbUser;
     if (user == null) return;
     final committed = await _confirmWatchEntry(item, user.id);
-    if (!committed || !context.mounted) return;
+    if (committed == null ||
+        !context.mounted ||
+        authProvider.dbUser?.id != user.id) {
+      return;
+    }
 
     try {
       // The submitted watch entry marks the movie as watched. Only now remove
       // it from the watchlist and update local state.
       await _service.removeFromWatchlist(user.id, item.movieId);
+      if (!context.mounted || authProvider.dbUser?.id != user.id) {
+        return;
+      }
       await analytics.watchlistItemRemoved(source: 'watchlist');
       await analytics.movieRemovedFromWatchlist();
       final watchedMovie = await _service.addToWatched(user.id, item.movieId);
+      if (!context.mounted || authProvider.dbUser?.id != user.id) {
+        return;
+      }
 
       // Update the local user lists
       final currentWatchlist =
-          List<WatchlistMovie>.from(user.movieWatchlist ?? []);
+          List<WatchlistMovie>.from(_watchlist.allWatchlist);
       currentWatchlist.removeWhere((w) => w.movieId == item.movieId);
 
-      final currentWatched = List<WatchedMovie>.from(user.watchedMovies ?? []);
+      final currentWatched = authProvider.dbUser?.watchedMovies == null
+          ? null
+          : List<WatchedMovie>.from(authProvider.dbUser!.watchedMovies!);
       // Add the watched movie (prefer the API response, fallback to minimal object)
-      currentWatched.add(watchedMovie ??
+      currentWatched?.add(watchedMovie ??
           WatchedMovie(
             id: '',
             userId: user.id,
             movieId: item.movieId,
-            watchedAt: DateTime.now().toIso8601String(),
+            watchedAt: committed.entry.watchedAt,
           ));
 
       // Update provider with both lists
@@ -260,21 +330,21 @@ class WatchlistActionFlow {
       _watchlist.removeMovies({item.movieId});
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showFlixieToast(
-          FlixieToast(
-            type: FlixieToastType.success,
-            content: Text('${item.movie?.title ?? "Movie"} marked as watched'),
-            backgroundColor: context.colors.surfaceElevated,
-          ),
-        );
+        await showWatchLogFeedback(context,
+            entry: committed.entry,
+            title: item.movie?.title,
+            posterPath: item.movie?.posterPath,
+            isCurrent: () => authProvider.dbUser?.id == user.id,
+            allowGuidance: committed.allowGuidance);
       }
     } catch (e) {
       debugPrint('Error marking as watched: $e');
-      if (context.mounted) {
+      if (context.mounted && authProvider.dbUser?.id == user.id) {
         ScaffoldMessenger.of(context).showFlixieToast(
           FlixieToast(
             type: FlixieToastType.error,
-            content: const Text('Failed to mark as watched'),
+            content: const Text(
+                'Watch saved. Couldn’t update Watchlist. Pull down to refresh.'),
             backgroundColor: context.colors.danger,
           ),
         );
@@ -289,16 +359,18 @@ class WatchlistActionFlow {
     if (user == null) return;
 
     // Check if already in watched list before removing
-    final alreadyWatched = user.isMovieWatched(item.movieId);
+    final alreadyWatched =
+        _watchlist.user?.isMovieWatched(item.movieId) == true;
 
     try {
       await _service.removeFromWatchlist(user.id, item.movieId);
       await analytics.watchlistItemRemoved(source: 'watchlist');
       await analytics.movieRemovedFromWatchlist();
+      if (!context.mounted || authProvider.dbUser?.id != user.id) return;
 
       // Update the local user list
       final currentWatchlist =
-          List<WatchlistMovie>.from(user.movieWatchlist ?? []);
+          List<WatchlistMovie>.from(_watchlist.allWatchlist);
       currentWatchlist.removeWhere((w) => w.movieId == item.movieId);
 
       // Update provider
@@ -311,7 +383,7 @@ class WatchlistActionFlow {
           FlixieToast(
             type: FlixieToastType.success,
             content:
-                Text('${item.movie?.title ?? "Movie"} removed from watchlist'),
+                Text('${item.movie?.title ?? "Film"} removed from watchlist'),
           ),
         );
       }
@@ -324,7 +396,7 @@ class WatchlistActionFlow {
             title: Text('Did you watch it?',
                 style: TextStyle(color: context.colors.light)),
             content: Text(
-                'Want to add ${item.movie?.title ?? "this movie"} to your watched list?',
+                'Want to add ${item.movie?.title ?? "this film"} to your watched list?',
                 style: TextStyle(color: context.colors.medium)),
             actions: [
               TextButton(
@@ -342,29 +414,37 @@ class WatchlistActionFlow {
         );
         if (markWatched == true && context.mounted) {
           final committed = await _confirmWatchEntry(item, user.id);
-          if (!committed || !context.mounted) return;
+          if (committed == null ||
+              !context.mounted ||
+              authProvider.dbUser?.id != user.id) {
+            return;
+          }
           final watchedResult =
               await _service.addToWatched(user.id, item.movieId);
-          final currentWatched =
-              List<WatchedMovie>.from(user.watchedMovies ?? []);
-          currentWatched.add(watchedResult ??
+          if (!context.mounted || authProvider.dbUser?.id != user.id) {
+            return;
+          }
+          final currentWatched = authProvider.dbUser?.watchedMovies == null
+              ? null
+              : List<WatchedMovie>.from(authProvider.dbUser!.watchedMovies!);
+          currentWatched?.add(watchedResult ??
               WatchedMovie(
                 id: '',
                 userId: user.id,
                 movieId: item.movieId,
-                watchedAt: DateTime.now().toIso8601String(),
+                watchedAt: committed.entry.watchedAt,
               ));
-          authProvider.updateUserList(watchedMovies: currentWatched);
+          if (currentWatched != null) {
+            authProvider.updateUserList(watchedMovies: currentWatched);
+          }
           authProvider.markActivityChanged();
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showFlixieToast(
-              FlixieToast(
-                type: FlixieToastType.success,
-                content: Text(
-                    '${item.movie?.title ?? "Movie"} added to watched list'),
-                backgroundColor: context.colors.surfaceElevated,
-              ),
-            );
+            await showWatchLogFeedback(context,
+                entry: committed.entry,
+                title: item.movie?.title,
+                posterPath: item.movie?.posterPath,
+                isCurrent: () => authProvider.dbUser?.id == user.id,
+                allowGuidance: committed.allowGuidance);
           }
         }
       }
@@ -388,7 +468,8 @@ class WatchlistActionFlow {
     final user = authProvider.dbUser;
     if (user == null) return;
     final watchedIds =
-        user.watchedMovies?.map((item) => item.movieId).toSet() ?? <int>{};
+        _watchlist.user?.watchedMovies?.map((item) => item.movieId).toSet() ??
+            <int>{};
     final watchedItems = _watchlist.allWatchlist
         .where((item) => watchedIds.contains(item.movieId))
         .toList();
@@ -397,9 +478,9 @@ class WatchlistActionFlow {
     final confirmed = await showFlixiePromptSheet<bool>(
           context: context,
           builder: (dialogContext) => FlixiePromptSheetContent(
-            title: const Text('Clear watched movies?'),
+            title: const Text('Clear watched films?'),
             content: Text(
-              'Remove ${watchedItems.length} watched ${watchedItems.length == 1 ? 'movie' : 'movies'} from your watchlist? Your watch history will not be affected.',
+              'Remove ${watchedItems.length} watched ${watchedItems.length == 1 ? 'film' : 'films'} from your watchlist? Your watch history will not be affected.',
             ),
             actions: [
               TextButton(
@@ -417,7 +498,9 @@ class WatchlistActionFlow {
           ),
         ) ??
         false;
-    if (!confirmed) return;
+    if (!confirmed || !context.mounted || authProvider.dbUser?.id != user.id) {
+      return;
+    }
 
     try {
       await Future.wait(watchedItems.map(
@@ -425,8 +508,9 @@ class WatchlistActionFlow {
       ));
       await analytics.watchlistItemRemoved(source: 'watchlist');
       await analytics.movieRemovedFromWatchlist();
+      if (!context.mounted || authProvider.dbUser?.id != user.id) return;
       final idsToRemove = watchedItems.map((item) => item.movieId).toSet();
-      final updatedWatchlist = (user.movieWatchlist ?? [])
+      final updatedWatchlist = _watchlist.allWatchlist
           .where((item) => !idsToRemove.contains(item.movieId))
           .toList();
       authProvider.updateUserList(movieWatchlist: updatedWatchlist);
@@ -436,7 +520,7 @@ class WatchlistActionFlow {
         FlixieToast(
           type: FlixieToastType.success,
           content: Text(
-            '${watchedItems.length} watched ${watchedItems.length == 1 ? 'movie' : 'movies'} removed from your watchlist',
+            '${watchedItems.length} watched ${watchedItems.length == 1 ? 'film' : 'films'} removed from your watchlist',
           ),
           backgroundColor: context.colors.surfaceElevated,
         ),
@@ -446,7 +530,7 @@ class WatchlistActionFlow {
       ScaffoldMessenger.of(context).showFlixieToast(
         FlixieToast(
           type: FlixieToastType.error,
-          content: const Text('Failed to clear watched movies'),
+          content: const Text('Failed to clear watched films'),
           backgroundColor: context.colors.danger,
         ),
       );
@@ -456,6 +540,18 @@ class WatchlistActionFlow {
   Future<void> addToFavourites(WatchlistMovie item) async {
     final authProvider = context.read<AuthProvider>();
     final analytics = context.read<AnalyticsController>();
+    final owner = authProvider.dbUser?.id;
+    if (owner == null) return;
+    if (authProvider.dbUser?.favoriteMovies == null) {
+      final ready = await authProvider.ensureLibraryLoaded();
+      if (!context.mounted || authProvider.dbUser?.id != owner) return;
+      if (!ready) {
+        ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
+            type: FlixieToastType.error,
+            content: const Text('Couldn’t load favourites. Try again.')));
+        return;
+      }
+    }
     final user = authProvider.dbUser;
     if (user == null) return;
 
@@ -466,7 +562,8 @@ class WatchlistActionFlow {
           FlixieToast(
             type: FlixieToastType.info,
             content: Text(
-              '${item.movie?.title ?? "Movie"} is already in favourites',
+              context.l10n.isAlreadyInFavourites(
+                  (item.movie?.title ?? "Film").toString()),
             ),
           ),
         );
@@ -492,8 +589,9 @@ class WatchlistActionFlow {
     try {
       final addedFavorite = await _service.addToFavorites(user.id, movieId);
       await analytics.movieFavourited();
+      if (!context.mounted || authProvider.dbUser?.id != user.id) return;
       final updatedFavorites =
-          List<FavoriteMovie>.from(user.favoriteMovies ?? []);
+          List<FavoriteMovie>.from(authProvider.dbUser!.favoriteMovies ?? []);
       if (!updatedFavorites.any((f) => f.movieId == movieId)) {
         updatedFavorites.add(addedFavorite);
       }
@@ -505,8 +603,8 @@ class WatchlistActionFlow {
         ScaffoldMessenger.of(context).showFlixieToast(
           FlixieToast(
             type: FlixieToastType.success,
-            content:
-                Text('${item.movie?.title ?? "Movie"} added to favourites'),
+            content: Text(context.l10n
+                .addedToFavourites2((item.movie?.title ?? "Film").toString())),
             backgroundColor: context.colors.surfaceElevated,
           ),
         );
@@ -524,7 +622,7 @@ class WatchlistActionFlow {
           ScaffoldMessenger.of(context).showFlixieToast(
             FlixieToast(
               type: FlixieToastType.error,
-              content: const Text('Failed to add to favourites'),
+              content: Text(context.l10n.failedToAddToFavourites),
               backgroundColor: context.colors.danger,
             ),
           );
@@ -595,11 +693,16 @@ class WatchlistActionFlow {
     if (user == null) return;
     try {
       await _service.removeShowFromWatchlist(user.id, item.showId);
-      final updated = List<dynamic>.from(user.showWatchlist ?? const [])
-        ..removeWhere((entry) {
-          if (entry is! Map) return false;
-          return watchlistInt(entry['showId']) == item.showId;
-        });
+      if (!context.mounted || authProvider.dbUser?.id != user.id) return;
+      final currentIds =
+          _watchlist.allShowWatchlist.map((show) => show.showId).toSet();
+      final updated =
+          List<dynamic>.from(_watchlist.user?.showWatchlist ?? const [])
+            ..removeWhere((entry) {
+              if (entry is! Map) return false;
+              final id = watchlistInt(entry['showId']);
+              return id == item.showId || !currentIds.contains(id);
+            });
       authProvider.updateUserList(showWatchlist: updated);
       if (!context.mounted) return;
       _watchlist.removeShow(item.showId);

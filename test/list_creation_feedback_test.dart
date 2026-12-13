@@ -47,13 +47,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(created, true);
       await tester.enterText(
-          find.widgetWithText(TextField, 'Search movies or shows'), 'Alien');
+          find.widgetWithText(TextField, 'Search films or shows'), 'Alien');
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pumpAndSettle();
       expect(find.widgetWithText(InkWell, 'Alien'), findsOneWidget);
       expect(find.text('Alien: Earth'), findsOneWidget);
       expect(find.text('Add to Weekend picks'), findsOneWidget);
-      expect(find.widgetWithText(TextField, 'Search movies or shows'),
+      expect(find.widgetWithText(TextField, 'Search films or shows'),
           findsOneWidget);
       expect(find.byIcon(Icons.error_outline), findsNothing);
     },

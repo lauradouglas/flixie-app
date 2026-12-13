@@ -3,6 +3,7 @@ import 'package:flixie_app/features/pick_for_us/pick_for_us_screen.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/models/group.dart';
 import 'package:flixie_app/models/movie_short.dart';
+import 'package:flixie_app/models/watch_provider.dart';
 
 /// Fictional accounts and deterministic films; never calls a real API.
 class FixturePickService extends PickForUsService {
@@ -19,6 +20,9 @@ class FixturePickService extends PickForUsService {
       ignoreExclusions = false;
   Completer<FriendsData>? pendingFriends;
   Completer<PickForUsResponse>? pendingPick;
+  @override
+  Future<List<WatchProvider>> providers(String id) async => [];
+
   @override
   Future<FriendsData> friends(String id) async {
     if (pendingFriends != null) return pendingFriends!.future;
@@ -48,14 +52,17 @@ class FixturePickService extends PickForUsService {
   Future<PickForUsResponse> pick(
       {String? friendId,
       String? groupId,
+      String? originalLanguage,
+      List<String> originalLanguages = const [],
       String request = '',
       bool allowRewatches = false,
       Set<String> avoid = const {},
       Set<int> excludeMovieIds = const {},
       List<int> genreIds = const [],
+      String genreMatch = 'all',
       bool includePossible = true,
       bool includeUnknownContent = false,
-      required int maxMinutes,
+      required int? maxMinutes,
       required String mood,
       required String venue,
       required String watching,
