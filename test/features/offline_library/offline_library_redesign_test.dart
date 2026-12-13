@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -34,11 +35,11 @@ void main() {
     expect(find.text('Alien'), findsNothing);
     await t.tap(find.byTooltip('Clear search'));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(ChoiceChip, 'Shows'));
+    await t.tap(find.widgetWithText(FlixiePill, 'Shows'));
     await t.pumpAndSettle();
     expect(find.text('Alien: Earth'), findsOneWidget);
     expect(find.text('Alien'), findsNothing);
-    await t.tap(find.widgetWithText(ChoiceChip, 'All'));
+    await t.tap(find.widgetWithText(FlixiePill, 'All'));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(TextButton, 'Sort'));
     await t.pumpAndSettle();

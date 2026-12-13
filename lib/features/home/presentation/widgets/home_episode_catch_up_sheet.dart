@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
@@ -122,7 +123,7 @@ class _HomeEpisodeCatchUpSheetState extends State<HomeEpisodeCatchUpSheet> {
               const SizedBox(height: 18),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final count in [1, 3, 5])
-                  ChoiceChip(
+                  FlixiePill.choice(
                       label: Text('Next $count'),
                       selected: range.length == count,
                       onSelected: options.length < count
@@ -152,7 +153,7 @@ class _HomeEpisodeCatchUpSheetState extends State<HomeEpisodeCatchUpSheet> {
               const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final value in ['Not recorded', 'Today', 'Yesterday'])
-                  ChoiceChip(
+                  FlixiePill.choice(
                       label: Text(value),
                       selected: _date == value,
                       onSelected: (_) => setState(() => _date = value)),

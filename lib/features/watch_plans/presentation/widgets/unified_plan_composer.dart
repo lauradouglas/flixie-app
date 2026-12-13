@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:provider/provider.dart';
@@ -337,11 +338,11 @@ class _UnifiedPlanComposerState extends State<UnifiedPlanComposer> {
                 const SizedBox(height: 12),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final film in _films)
-                    InputChip(
+                    FlixiePill.input(
                         label: Text(film.name),
                         onDeleted: () => setState(() => _films.remove(film))),
                   if (_films.length < 5)
-                    ActionChip(
+                    FlixiePill.action(
                         label: const Text('Add film option'),
                         avatar: const Icon(Icons.add, size: 18),
                         onPressed: _film)

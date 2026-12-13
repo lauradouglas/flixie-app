@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/movies/models/season_rating.dart';
@@ -29,11 +30,11 @@ void main() {
       (t) async {
     await t.pumpWidget(app(section(sharpObjects(own: 9))));
     expect(
-        t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'You')).selected,
+        t.widget<FlixiePill>(find.widgetWithText(FlixiePill, 'You')).selected,
         isTrue);
     expect(find.text('9.0 / 10'), findsOneWidget);
     expect(find.byKey(const ValueKey('season-point-1')), findsOneWidget);
-    await t.tap(find.widgetWithText(ChoiceChip, 'Community'));
+    await t.tap(find.widgetWithText(FlixiePill, 'Community'));
     await t.pumpAndSettle();
     expect(find.text('Unrated'), findsNothing);
     expect(find.text('Score pending'), findsOneWidget);
@@ -54,22 +55,22 @@ void main() {
     await t.pumpWidget(app(section(sharpObjects())));
     expect(
         t
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Community'))
+            .widget<FlixiePill>(find.widgetWithText(FlixiePill, 'Community'))
             .selected,
         isTrue);
     await t.pumpWidget(app(section(sharpObjects(own: 9))));
     await t.pumpAndSettle();
     expect(
-        t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'You')).selected,
+        t.widget<FlixiePill>(find.widgetWithText(FlixiePill, 'You')).selected,
         isTrue);
     expect(find.byKey(const ValueKey('season-point-1')), findsOneWidget);
     expect(find.text('9.0 / 10'), findsOneWidget);
-    await t.tap(find.widgetWithText(ChoiceChip, 'Community'));
+    await t.tap(find.widgetWithText(FlixiePill, 'Community'));
     await t.pumpWidget(app(section(sharpObjects(own: 9))));
     await t.pumpAndSettle();
     expect(
         t
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Community'))
+            .widget<FlixiePill>(find.widgetWithText(FlixiePill, 'Community'))
             .selected,
         isTrue,
         reason:

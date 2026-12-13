@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/offline_library/models/offline_library_snapshot.dart';
@@ -98,13 +99,13 @@ void main() {
         find.byKey(const ValueKey('offline-title-movie:348')), findsOneWidget);
     expect(find.byKey(const ValueKey('offline-title-show:348')), findsNothing);
     expect(find.text('The Odyssey'), findsNothing);
-    await t.tap(find.widgetWithText(ChoiceChip, 'Shows'));
+    await t.tap(find.widgetWithText(FlixiePill, 'Shows'));
     await t.pumpAndSettle();
     expect(find.text('No saved titles here'), findsOneWidget);
     await touchOffline(t, find.text('Show all saved titles'));
     expect(find.text('Genre'), findsOneWidget);
     expect(find.text('The Odyssey'), findsOneWidget);
-    await t.tap(find.widgetWithText(ChoiceChip, 'Shows'));
+    await t.tap(find.widgetWithText(FlixiePill, 'Shows'));
     await t.pumpAndSettle();
     await touchOffline(t, find.byKey(const ValueKey('offline-genre-filter')));
     await t.tap(find.text('Drama'));
@@ -153,7 +154,7 @@ void main() {
         findsOneWidget);
     await t.tap(find.text('All genres'));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(ChoiceChip, 'Shows'));
+    await t.tap(find.widgetWithText(FlixiePill, 'Shows'));
     await t.pumpAndSettle();
     expect(find.text('Alien: Earth'), findsOneWidget);
     expect(find.text('Alien'), findsNothing);

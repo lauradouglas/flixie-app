@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'season_ratings_saved_score_test.dart' show section, sharpObjects;
@@ -20,8 +21,8 @@ void main() {
           app(section(sharpObjects(own: 9)), scale: view.$3, light: view.$4));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('season-point-1')), findsOneWidget);
-      await t.ensureVisible(find.widgetWithText(ChoiceChip, 'Community'));
-      await t.tap(find.widgetWithText(ChoiceChip, 'Community'));
+      await t.ensureVisible(find.widgetWithText(FlixiePill, 'Community'));
+      await t.tap(find.widgetWithText(FlixiePill, 'Community'));
       await t.pumpAndSettle();
       expect(find.text('Score pending'), findsOneWidget);
       expect(find.text('Unrated'), findsNothing);

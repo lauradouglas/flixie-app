@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import '../../models/season_rating.dart';
@@ -97,7 +98,7 @@ class _SeasonRatingsSectionState extends State<SeasonRatingsSection> {
         if (widget.signedIn)
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final option in SeasonRatingAudience.values)
-              ChoiceChip(
+              FlixiePill.choice(
                   label: Text(_labels[option]!),
                   selected: audience == option,
                   onSelected: (_) => setState(() => _audience = option)),
@@ -252,7 +253,7 @@ class _SeasonCurve extends StatelessWidget {
                           child: const Text('View your ratings'))),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final season in seasons)
-                    ChoiceChip(
+                    FlixiePill.choice(
                         label: Text('S${season.seasonNumber}'),
                         selected: selected == season.seasonNumber,
                         onSelected: (_) => onSelected(season)),
@@ -386,7 +387,7 @@ class _SeasonCurve extends StatelessWidget {
                     Semantics(
                         label:
                             'Season ${season.seasonNumber}${season.score(audience).average == null ? ', unrated' : ''}',
-                        child: ChoiceChip(
+                        child: FlixiePill.choice(
                             label: Text('S${season.seasonNumber}'),
                             selected: selected == season.seasonNumber,
                             onSelected: (_) => onSelected(season))),

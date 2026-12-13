@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -307,7 +308,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen> {
                                     Wrap(spacing: 6, runSpacing: 6, children: [
                                       for (final filter
                                           in OfflineTitleFilter.values)
-                                        ChoiceChip(
+                                        FlixiePill.choice(
                                             label: Text(switch (filter) {
                                               OfflineTitleFilter.all => 'All',
                                               OfflineTitleFilter.films =>

@@ -17,7 +17,9 @@ class FlixiePill extends StatelessWidget {
         compact = false,
         _artwork = false,
         _interactive = true,
-        colorKey = null;
+        colorKey = null,
+        onDeleted = null,
+        deleteButtonTooltipMessage = null;
   const FlixiePill.filter(
       {super.key,
       required this.label,
@@ -31,7 +33,9 @@ class FlixiePill extends StatelessWidget {
         compact = false,
         _artwork = false,
         _interactive = true,
-        colorKey = null;
+        colorKey = null,
+        onDeleted = null,
+        deleteButtonTooltipMessage = null;
   const FlixiePill.action(
       {super.key,
       required this.label,
@@ -45,7 +49,9 @@ class FlixiePill extends StatelessWidget {
       : onSelected = null,
         compact = false,
         _artwork = false,
-        _interactive = true;
+        _interactive = true,
+        onDeleted = null,
+        deleteButtonTooltipMessage = null;
 
   /// An artwork option whose contents must grow with system text scaling.
   const FlixiePill.artworkChoice(
@@ -61,7 +67,9 @@ class FlixiePill extends StatelessWidget {
         colorKey = null,
         showCheckmark = false,
         _artwork = true,
-        _interactive = true;
+        _interactive = true,
+        onDeleted = null,
+        deleteButtonTooltipMessage = null;
 
   const FlixiePill.label(
       {super.key,
@@ -76,7 +84,27 @@ class FlixiePill extends StatelessWidget {
         onPressed = null,
         showCheckmark = false,
         _artwork = false,
-        _interactive = false;
+        _interactive = false,
+        onDeleted = null,
+        deleteButtonTooltipMessage = null;
+
+  /// A removable selected item with the native chip delete action.
+  const FlixiePill.input(
+      {super.key,
+      required this.label,
+      required this.onDeleted,
+      this.avatar,
+      this.theme,
+      this.tooltip,
+      this.deleteButtonTooltipMessage})
+      : onSelected = null,
+        onPressed = null,
+        compact = false,
+        colorKey = null,
+        selected = false,
+        showCheckmark = false,
+        _artwork = false,
+        _interactive = true;
 
   final Widget label;
 
@@ -87,7 +115,8 @@ class FlixiePill extends StatelessWidget {
   final Widget? avatar;
   final bool selected, compact, showCheckmark, _interactive, _artwork;
   final ValueChanged<bool>? onSelected;
-  final VoidCallback? onPressed;
+  final VoidCallback? onPressed, onDeleted;
+  final String? deleteButtonTooltipMessage;
   final String? tooltip;
 
   /// Stable palette key for genre labels and actions.
@@ -96,7 +125,10 @@ class FlixiePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
-    final enabled = !_interactive || onSelected != null || onPressed != null;
+    final enabled = !_interactive ||
+        onSelected != null ||
+        onPressed != null ||
+        onDeleted != null;
     final tint = colorKey == null
         ? null
         : FlixiePillStyle.genreColors(colorKey!, brightness);
@@ -152,6 +184,8 @@ class FlixiePill extends StatelessWidget {
           selected: selected,
           onSelected: onSelected,
           onPressed: onPressed,
+          onDeleted: onDeleted,
+          deleteButtonTooltipMessage: deleteButtonTooltipMessage,
           isEnabled: enabled,
           showCheckmark: showCheckmark && avatar == null,
           labelStyle: style,

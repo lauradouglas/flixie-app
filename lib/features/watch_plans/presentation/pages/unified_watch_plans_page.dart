@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/features/discovery/presentation/widgets/context_guide.dart';
 import '../widgets/plan_attendance_editor.dart';
 import 'package:flixie_app/features/movies/presentation/watch_log_feedback.dart';
@@ -653,11 +654,11 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
               label: const Text('Make a watch plan')),
           const SizedBox(height: 20),
           Wrap(spacing: 8, children: [
-            ChoiceChip(
+            FlixiePill.choice(
                 label: const Text('Active'),
                 selected: !past,
                 onSelected: (_) => setState(() => past = false)),
-            ChoiceChip(
+            FlixiePill.choice(
                 label: const Text('Past'),
                 selected: past,
                 onSelected: (_) => setState(() => past = true))

@@ -68,3 +68,15 @@ match the existing reviewed development exports; regenerated iOS inputs remain
 unchanged. Thirty-five focused projection/wordmark/artwork checks pass. This
 native-resource follow-up leaves the Dart/dependency tree tested by PR 78 intact;
 signed Android compilation and bundle validation supply its platform gate.
+
+The completed file-partitioned run passed 1,223, 976 and 895 tests in its three
+successful jobs; its remaining job exposed the last integration gaps. Seven
+released surfaces now use the existing FlixiePill choices, filters and actions.
+A removable input variant retains the native delete callback, accessible tooltip,
+disabled state and shared 48-pixel target for selected plan titles. The existing
+repository-wide chip guard is unchanged. Season/offline test finders target the
+shared component while retaining selected-score, graph, filtering and navigation
+assertions. The companion-review journey checks the returned review and reachable
+plan, waits for completed-watch feedback, and preserves linked-watch, retry and
+edit assertions. All 98 focused owner checks and strict analysis pass. The public
+release uses a fresh build 207 because these consistency fixes change app code.

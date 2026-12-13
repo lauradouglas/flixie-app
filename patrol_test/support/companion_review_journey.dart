@@ -220,14 +220,16 @@ Future<void> companionReviewJourney(WidgetTester tester,
   expect(find.byType(WriteReviewSheet), findsNothing);
   expect(api.published.values.single['rating'], 7);
   expect(api.published.values.single['watchEntryId'], 'fixture-watch');
-  expect(find.text('Saved! Want to share your take?'), findsOneWidget);
-  // Let the five-second success/share toast finish before opening another page.
-  await tester.pump(const Duration(seconds: 6));
-  await tester.pumpAndSettle();
+  expect(data.reviews.single.id, api.published.values.single['id']);
+  expect(data.reviews.single.body, 'Beautifully dark and imaginative.');
+  expect(find.text('Open saved plan').hitTestable(), findsOneWidget);
   await tap('Open saved plan');
   expect(find.text('Your review'), findsOneWidget);
   expect(find.text('Your diary note'), findsNothing);
   expect(find.text('Beautifully dark and imaginative.'), findsOneWidget);
+  // Let the completed-watch feedback finish before using the bottom action.
+  await tester.pump(const Duration(seconds: 6));
+  await tester.pumpAndSettle();
   await tap('Edit review');
   expect(find.byType(RewatchLogSheet), findsNothing);
   await write(body, 'Beautifully dark, imaginative and worth another watch.');

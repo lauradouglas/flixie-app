@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,7 +106,7 @@ Future<void> seasonRatingsJourney(WidgetTester tester) async {
     expect(fixture.watched.values.every((v) => !v), isTrue);
     expect(
         tester
-            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'You'))
+            .widget<FlixiePill>(find.widgetWithText(FlixiePill, 'You'))
             .selected,
         isTrue);
     expect(find.byKey(const ValueKey('season-point-3')), findsOneWidget);

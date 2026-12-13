@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -62,7 +63,7 @@ void main() {
     expect(find.byKey(const ValueKey('season-point-1')), findsOneWidget);
     expect(find.text('9.0 / 10'), findsOneWidget);
     await captureStage(tester, 'personal-score');
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Community'));
+    await tester.tap(find.widgetWithText(FlixiePill, 'Community'));
     await tester.pumpAndSettle();
     expect(find.text('Score pending'), findsOneWidget);
     expect(find.text('Unrated'), findsNothing);

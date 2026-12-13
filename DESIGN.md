@@ -225,6 +225,10 @@ Filled and elevated actions share purple fill, white labels and the button type 
 
 ### Chips
 
+Use `FlixiePill.input` for removable selected titles. It retains the native
+chip delete action, accessible tooltip and disabled state within the shared
+48-pixel interactive target and appearance tokens.
+
 Shared pills use a quiet fill, soft corners and pale lilac selection. Labels use Manrope at 14 logical pixels, weight 500; selected secondary labels use weight 700. Horizontal label padding is 5 logical pixels in addition to chip padding. Genre-specific colours remain owned by `FlixiePillStyle.genreColors`.
 
 ### Cards / Containers

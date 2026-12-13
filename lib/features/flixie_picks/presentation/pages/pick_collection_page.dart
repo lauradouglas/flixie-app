@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -269,19 +270,17 @@ class _PickCollectionViewState extends State<PickCollectionView> {
             style: Theme.of(context).textTheme.labelMedium),
         const SizedBox(height: 8),
         if (row.done)
-          Text(row.choice == 'watched'
-              ? 'In your diary'
-              : 'In your Watchlist')
+          Text(row.choice == 'watched' ? 'In your diary' : 'In your Watchlist')
         else ...[
           Wrap(spacing: 8, runSpacing: 8, children: [
-            FilterChip(
+            FlixiePill.filter(
                 label: const Text('Watchlist'),
                 selected: row.choice == 'watchlist',
                 onSelected: locked
                     ? null
                     : (_) => controller.choose(film, 'watchlist')),
             if (!film.isShow)
-              FilterChip(
+              FlixiePill.filter(
                   label: const Text('I’ve watched'),
                   selected: row.choice == 'watched',
                   onSelected: locked

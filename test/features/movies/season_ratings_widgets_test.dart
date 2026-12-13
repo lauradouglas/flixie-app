@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -28,7 +29,7 @@ void main() {
         onRetry: () {},
         onRate: (s) => chosen = s)));
     expect(find.text('6.2 / 10'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Friends'));
+    await tester.tap(find.widgetWithText(FlixiePill, 'Friends'));
     await tester.pumpAndSettle();
     expect(find.text('6.5 / 10'), findsOneWidget);
     await tester.tap(find.text('S1'));
@@ -37,7 +38,7 @@ void main() {
     await tester.ensureVisible(find.text('Edit your season rating'));
     await tester.tap(find.text('Edit your season rating'));
     expect(chosen!.seasonNumber, 1);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'You'));
+    await tester.tap(find.widgetWithText(FlixiePill, 'You'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('S3'));
     await tester.pumpAndSettle();
@@ -70,7 +71,7 @@ void main() {
     expect(find.text('1 rating · Needs 3 ratings to show a score'),
         findsOneWidget);
     for (final audience in ['Community', 'Friends', 'You']) {
-      expect(find.widgetWithText(ChoiceChip, audience), findsNothing);
+      expect(find.widgetWithText(FlixiePill, audience), findsNothing);
     }
     await tester.tap(find.text('S2'));
     await tester.pumpAndSettle();
@@ -163,8 +164,8 @@ void main() {
         onRate: (_) {})));
     expect(tester.takeException(), isNull);
     expect(find.byKey(const ValueKey('season-point-10')), findsNothing);
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'S10'));
-    await tester.tap(find.widgetWithText(ChoiceChip, 'S10'));
+    await tester.ensureVisible(find.widgetWithText(FlixiePill, 'S10'));
+    await tester.tap(find.widgetWithText(FlixiePill, 'S10'));
     await tester.pumpAndSettle();
     expect(find.text('No ratings yet'), findsOneWidget);
     expect(
@@ -172,8 +173,8 @@ void main() {
             s.axisDirection == AxisDirection.left ||
             s.axisDirection == AxisDirection.right),
         isEmpty);
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'S22'));
-    await tester.tap(find.widgetWithText(ChoiceChip, 'S22'));
+    await tester.ensureVisible(find.widgetWithText(FlixiePill, 'S22'));
+    await tester.tap(find.widgetWithText(FlixiePill, 'S22'));
     await tester.pumpAndSettle();
     expect(find.text('Season 22'), findsOneWidget);
   });

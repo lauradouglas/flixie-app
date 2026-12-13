@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -150,7 +151,7 @@ class _PlanPeopleSheetState extends State<PlanPeopleSheet> {
             ('friends', 'Friends'),
             ('group', 'A group')
           ])
-            ChoiceChip(
+            FlixiePill.choice(
                 label: Text(pair.$2),
                 selected: kind == pair.$1,
                 onSelected: (_) => setState(() => kind = pair.$1))
@@ -421,7 +422,7 @@ class _PlanWhenSheetState extends State<PlanWhenSheet> {
             ('date', 'A date'),
             ('timed', 'Date & time')
           ])
-            ChoiceChip(
+            FlixiePill.choice(
                 label: Text(option.$2),
                 selected: mode == option.$1,
                 onSelected: (_) => setState(() {
