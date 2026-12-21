@@ -58,6 +58,55 @@ void main() {
     await load('0');
     expect(calls, 1);
   });
+  test('a write drops both feeds for its target and leaves queued reads intact',
+      () async {
+    final batches = <List>[];
+    ApiClient.useClientForTesting(MockClient((request) async {
+      final targets = jsonDecode(request.body)['targets'] as List;
+      batches.add(targets.map((row) => row['activityId']).toList());
+      return response(targets);
+    }));
+    Future<Map<String, dynamic>> friend() => ActivityStateBatch.load(
+        viewer: 'viewer',
+        owner: 'friend',
+        type: 'movie-review',
+        id: 'one',
+        community: false);
+    await Future.wait([load('one'), friend(), load('two')]);
+    final queued = load('three');
+    ActivityStateBatch.invalidate(
+        viewer: 'viewer', owner: 'friend', type: 'movie-review', id: 'one');
+    expect((await queued)['saved'], isTrue);
+    await Future.wait([load('one'), friend(), load('two'), load('three')]);
+    expect(batches, [
+      ['one', 'one', 'two'],
+      ['three'],
+      ['one', 'one']
+    ]);
+  });
+
+  test('a late failure cannot evict a newer read after a write', () async {
+    final started = Completer<void>();
+    final old = Completer<http.Response>();
+    var calls = 0;
+    ApiClient.useClientForTesting(MockClient((request) async {
+      if (++calls == 1) {
+        started.complete();
+        return old.future;
+      }
+      return response(jsonDecode(request.body)['targets'] as List);
+    }));
+    final failed = expectLater(load('one'), throwsStateError);
+    await started.future;
+    ActivityStateBatch.invalidate(
+        viewer: 'viewer', owner: 'friend', type: 'movie-review', id: 'one');
+    await load('one');
+    old.complete(response([]));
+    await failed;
+    expect((await load('one'))['saved'], isTrue);
+    expect(calls, 2);
+  });
+
   test('large visible sets are split into at most 50 targets per request',
       () async {
     final sizes = <int>[];

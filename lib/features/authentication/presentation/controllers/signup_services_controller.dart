@@ -76,11 +76,11 @@ class SignupServicesController extends ChangeNotifier {
       _error = null;
     });
     try {
-      final countries = await service.countries();
-      if (!current()) return;
-      final providers = await service.providers();
-      if (!current()) return;
-      final saved = await service.savedProviders(userId);
+      final (countries, providers, saved) = await (
+        service.countries(),
+        service.providers(),
+        service.savedProviders(userId),
+      ).wait;
       if (!current()) return;
       _update(() {
         _countries = countries;

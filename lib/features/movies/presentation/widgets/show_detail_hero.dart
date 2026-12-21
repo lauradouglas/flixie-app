@@ -55,7 +55,7 @@ class _ShowDetailHeroState extends State<ShowDetailHero> {
               child: ClipRRect(
                 borderRadius:
                     const BorderRadius.horizontal(right: Radius.circular(12)),
-                child: ShowPoster(path: show.posterPath),
+                child: ShowPoster(path: show.posterPath, hero: true),
               ),
             ),
           ),

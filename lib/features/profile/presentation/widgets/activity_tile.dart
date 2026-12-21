@@ -161,6 +161,7 @@ class _ActivityTileState extends State<ActivityTile>
 
   Future<void> _save(String? emoji) async {
     if (_saving || !mounted) return;
+    final target = item;
     final previous = _reactions;
     final key = _key;
     final owner = item.userId;
@@ -182,8 +183,8 @@ class _ActivityTileState extends State<ActivityTile>
         'activityType': item.type.value,
         'reaction': emoji
       });
-      if (!current()) return;
-      ActivityStateBatch.clear();
+      ActivityStateBatch.invalidate(
+          viewer: actor, owner: owner, type: target.type.value, id: target.id);
       if (current()) {
         _reactionChanges.value = (
           actor: actor,

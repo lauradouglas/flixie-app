@@ -1,7 +1,7 @@
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flixie_app/core/widgets/tmdb_thumbnail.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -33,9 +33,6 @@ class MovieListPosterCard extends StatelessWidget {
     final show = entry.show;
     final isShow = entryShowId(entry) > 0;
     final posterPath = movie?.posterPath ?? show?.posterPath;
-    final posterUrl = posterPath != null
-        ? 'https://image.tmdb.org/t/p/w500$posterPath'
-        : null;
     final year = extractYear(movie?.releaseDate ?? show?.firstAirDate);
     final rating =
         hideMovieRatings(context, entry.movieId, isShow: entry.showId > 0)
@@ -57,7 +54,7 @@ class MovieListPosterCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  posterUrl == null
+                  posterPath == null || posterPath.isEmpty
                       ? Container(
                           color: const Color(0xFF1E2D40),
                           child: Center(
@@ -67,9 +64,8 @@ class MovieListPosterCard extends StatelessWidget {
                             ),
                           ),
                         )
-                      : CachedNetworkImage(
-                          imageUrl: posterUrl,
-                          fit: BoxFit.cover,
+                      : TmdbThumbnail(
+                          image: TmdbImage.poster(posterPath),
                           errorWidget: (_, __, ___) => Container(
                             color: const Color(0xFF1E2D40),
                             child: Center(

@@ -443,6 +443,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (sameUser && !retry && _status == AuthStatus.authenticated) return;
     if (!sameUser || user == null) {
       SafetyService.reset();
+      AvatarUrlResolver.shared.clear();
       MilestoneCache.instance.clear();
       MilestoneBadgeCache.instance.clear();
       _termsVerified = false;

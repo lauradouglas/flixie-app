@@ -47,6 +47,44 @@ void main() {
     expect(requests.last.url.path, '/picks/new-admin-post');
   });
 
+  test(
+      'Home requests a single anonymous summary and never replaces the paged catalogue',
+      () async {
+    final post = await fixture();
+    var now = DateTime(2026);
+    final catalog = FlixiePicksCatalog(now: () => now);
+    final requests = <Uri>[];
+    ApiClient.setToken('private');
+    ApiClient.useClientForTesting(MockClient((request) async {
+      expect(request.headers['Authorization'], isNull);
+      requests.add(request.url);
+      return http.Response(
+          jsonEncode({
+            'items': [
+              post,
+              {...post, 'slug': 'another-pick'}
+            ],
+            'hasMore': true,
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'});
+    }));
+    expect(await catalog.loadPreview(), hasLength(1));
+    expect(await catalog.loadPreview(), hasLength(1));
+    expect(requests.single.queryParameters, {'summary': 'true', 'limit': '1'});
+    expect(await catalog.load(), hasLength(2));
+    expect(await catalog.load(), hasLength(2));
+    expect(catalog.hasMore(1), isTrue);
+    expect(requests.length, 2);
+    expect(requests.last.queryParameters, {'page': '1'});
+    now = now.add(const Duration(seconds: 30));
+    await catalog.loadPreview();
+    expect(requests.length, 3);
+    catalog.invalidatePages();
+    await catalog.loadPreview();
+    expect(requests.length, 4);
+  });
+
   test('withdrawn articles remain unavailable and outages can be retried',
       () async {
     final post = await fixture();
@@ -92,7 +130,7 @@ void main() {
     expect(article.films.first.detailPath, startsWith('/movies/329865'));
     expect(article.films.last.detailPath, startsWith('/shows/329865'));
     expect(article.films.last.homeKey, -329865);
-    expect(article.films.last.posterUrl,
-        'https://image.tmdb.org/t/p/w500/tv-poster.jpg');
+    expect(article.films.last.remotePoster!.resolve(170).url,
+        'https://image.tmdb.org/t/p/w185/tv-poster.jpg');
   });
 }

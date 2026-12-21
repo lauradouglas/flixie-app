@@ -1,3 +1,5 @@
+import 'package:flixie_app/core/utils/tmdb_image.dart';
+
 class MovieImage {
   const MovieImage({
     required this.movieId,
@@ -25,8 +27,8 @@ class MovieImage {
       ? path
       : 'https://image.tmdb.org/t/p/original$path';
 
-  String get thumbnailUrl =>
-      path.startsWith('http') ? path : 'https://image.tmdb.org/t/p/w500$path';
+  TmdbImage get thumbnail =>
+      aspectRatio > 1 ? TmdbImage.backdrop(path) : TmdbImage.poster(path);
 }
 
 class MovieImages {

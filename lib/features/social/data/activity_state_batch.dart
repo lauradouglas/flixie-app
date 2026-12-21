@@ -1,12 +1,14 @@
 import 'package:flixie_app/core/safety/safety_service.dart';
 import 'dart:async';
+import 'package:flixie_app/core/storage/lru_cache.dart';
 import 'dart:convert';
 import 'package:flixie_app/core/api/api_client.dart';
 
 /// Coalesces visible cards and bookmark buttons into bounded, viewer-scoped reads.
 class ActivityStateBatch {
   static final _cache =
-      <String, ({DateTime time, Future<Map<String, dynamic>> value})>{};
+      LruCache<String, ({DateTime time, Future<Map<String, dynamic>> value})>(
+          200);
   static final _pending = <String,
       ({
     Map<String, dynamic> target,
@@ -26,6 +28,24 @@ class ActivityStateBatch {
       entry.result.completeError(StateError('Activity viewer changed'));
     }
     _pending.clear();
+  }
+
+  /// Reactions can appear in both feeds. Leave queued reads alone: they have
+  /// not gone to the server yet, so will already see the committed write.
+  static void invalidate({
+    required String viewer,
+    required String owner,
+    required String type,
+    required String id,
+  }) {
+    if (viewer != _viewer) return;
+    for (final community in [true, false]) {
+      _cache.remove(jsonEncode([community, owner, type, id]));
+    }
+  }
+
+  static void _forgetFailed(String key, Future<Map<String, dynamic>> request) {
+    if (identical(_cache.peek(key)?.value, request)) _cache.remove(key);
   }
 
   static Future<Map<String, dynamic>> load(
@@ -66,7 +86,6 @@ class ActivityStateBatch {
       },
       result: completer
     );
-    if (_cache.length >= 200) _cache.clear();
     _cache[key] = (time: DateTime.now(), value: completer.future);
     _timer ??= Timer(Duration.zero, _flush);
     return completer.future;
@@ -115,7 +134,7 @@ class ActivityStateBatch {
         for (final entry in batch) {
           final value = results[entry.key];
           if (value == null) {
-            _cache.remove(entry.key);
+            _forgetFailed(entry.key, entry.value.result.future);
             entry.value.result
                 .completeError(StateError('Activity is unavailable'));
           } else {
@@ -124,7 +143,7 @@ class ActivityStateBatch {
         }
       } catch (error, stack) {
         for (final entry in batch) {
-          if (generation == _generation) _cache.remove(entry.key);
+          _forgetFailed(entry.key, entry.value.result.future);
           if (!entry.value.result.isCompleted) {
             entry.value.result.completeError(error, stack);
           }

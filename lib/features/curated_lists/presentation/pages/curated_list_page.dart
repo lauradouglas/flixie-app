@@ -91,7 +91,8 @@ class _CuratedListPageState extends State<CuratedListPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_logging) unawaited(_c.load());
+    if (state == AppLifecycleState.resumed && !_logging)
+      unawaited(_c.onResume());
   }
 
   Future<bool> _signedIn() => GuestAccess.require(context,

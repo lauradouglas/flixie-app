@@ -479,6 +479,29 @@ void main() {
     });
   });
 
+  test('long sessions keep the latest thousand distinct impressions', () async {
+    final backend = _FakeBackend();
+    final controller =
+        _controller(backend, _FakeConsentStore(AnalyticsConsent.accepted));
+    await controller.initialize();
+    Future<void> show(int id) => controller.recommendationImpression(
+            attribution: RecommendationAttribution(
+          contentId: id,
+          contentType: 'movie',
+          source: 'just_for_you',
+          position: 0,
+          algorithm: 'weighted_taste_profile',
+          version: 'v1',
+        ));
+    for (var id = 1; id <= 1001; id++) {
+      await show(id);
+    }
+    await show(1001);
+    expect(backend.events, hasLength(1001));
+    await show(1);
+    expect(backend.events, hasLength(1002));
+  });
+
   test('recommendation impressions are deduplicated but actions are not',
       () async {
     final backend = _FakeBackend();

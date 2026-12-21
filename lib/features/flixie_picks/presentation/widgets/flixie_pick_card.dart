@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/core/widgets/tmdb_thumbnail.dart';
 import '../../models/flixie_pick.dart';
 
 class FlixiePickPosters extends StatelessWidget {
@@ -41,13 +42,16 @@ class FlixiePickPoster extends StatelessWidget {
           child: film.hasBundledPoster
               ? Image.asset(film.posterAsset,
                   semanticLabel: '${film.title} poster', fit: BoxFit.contain)
-              : film.posterUrl.isNotEmpty
-                  ? Image.network(film.posterUrl,
-                      semanticLabel: '${film.title} poster',
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) =>
-                          const Icon(Icons.image_not_supported_outlined))
-                  : const Icon(Icons.image_not_supported_outlined)));
+              : switch (film.remotePoster) {
+                  final image? => Semantics(
+                      image: true,
+                      label: '${film.title} poster',
+                      child: TmdbThumbnail(
+                          image: image,
+                          errorWidget: (_, __, ___) =>
+                              const Icon(Icons.image_not_supported_outlined))),
+                  null => const Icon(Icons.image_not_supported_outlined),
+                }));
 }
 
 class FlixiePickMetadata extends StatelessWidget {

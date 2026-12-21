@@ -337,6 +337,30 @@ void main() {
     expect(find.text(posts.single.title), findsOneWidget);
   });
 
+  testWidgets(
+      'a quick resume keeps a Pick on screen and explicit refresh reloads',
+      (tester) async {
+    final posts = (await tester
+        .runAsync(() => FlixiePicksCatalog(bundle: rootBundle).load()))!;
+    final catalog = _ChangingCatalog([posts.single, posts.single]);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: FlixiePicksBuilder(
+      catalog: catalog,
+      pagination: true,
+      builder: (_, values) => Text(values.single.title),
+    ))));
+    await tester.pumpAndSettle();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(catalog.reads, 1);
+    expect(find.text(posts.single.title), findsOneWidget);
+    await tester.tap(find.text('Refresh picks'));
+    await tester.pumpAndSettle();
+    expect(catalog.reads, 2);
+  });
+
   test('malformed bundled content cannot route a film to a different entity',
       () async {
     final json = jsonDecode(

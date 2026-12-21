@@ -1,20 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flixie_app/core/widgets/tmdb_thumbnail.dart';
 import 'package:flixie_app/models/show.dart';
 import 'package:flixie_app/features/movies/presentation/utils/show_image_url.dart';
 
 class ShowPoster extends StatelessWidget {
-  const ShowPoster({super.key, this.path});
+  const ShowPoster({super.key, this.path, this.hero = false});
+  final bool hero;
   final String? path;
 
   @override
   Widget build(BuildContext context) {
-    final url = showImageUrl(path, 'w500');
-    if (url == null) return const _ImageFallback(icon: Icons.tv_rounded);
-    return CachedNetworkImage(
-      imageUrl: url,
-      fit: BoxFit.cover,
+    if (path == null || path!.isEmpty)
+      return const _ImageFallback(icon: Icons.tv_rounded);
+    return TmdbThumbnail(
+      image: hero ? TmdbImage.hero(path!) : TmdbImage.poster(path!),
       placeholder: (_, __) => const _ImageFallback(icon: Icons.tv_rounded),
       errorWidget: (_, __, ___) => const _ImageFallback(icon: Icons.tv_rounded),
     );
@@ -100,12 +101,11 @@ class EpisodeStill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = showImageUrl(path, 'w500');
-    if (url == null) {
+    if (path == null || path!.isEmpty) {
       return const _ImageFallback(icon: Icons.play_circle_outline_rounded);
     }
-    return CachedNetworkImage(
-      imageUrl: url,
+    return TmdbThumbnail(
+      image: TmdbImage.still(path!),
       fit: BoxFit.cover,
       placeholder: (_, __) =>
           const _ImageFallback(icon: Icons.play_circle_outline_rounded),

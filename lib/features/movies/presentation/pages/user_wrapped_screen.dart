@@ -5,7 +5,7 @@ import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'dart:math' as math;
 
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flixie_app/core/widgets/tmdb_thumbnail.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
@@ -480,9 +480,6 @@ class _Poster extends StatelessWidget {
   final double height;
   @override
   Widget build(BuildContext context) {
-    final url = path?.isNotEmpty == true
-        ? 'https://image.tmdb.org/t/p/w500$path'
-        : null;
     return Container(
       width: width,
       height: height,
@@ -491,11 +488,10 @@ class _Poster extends StatelessWidget {
           borderRadius: BorderRadius.circular(13),
           border: Border.all(color: Colors.white12)),
       clipBehavior: Clip.antiAlias,
-      child: url == null
+      child: path == null || path!.isEmpty
           ? Icon(Icons.movie_outlined, color: context.colors.medium)
-          : CachedNetworkImage(
-              imageUrl: url,
-              fit: BoxFit.cover,
+          : TmdbThumbnail(
+              image: TmdbImage.poster(path!),
               errorWidget: (_, __, ___) =>
                   const Icon(Icons.broken_image_outlined)),
     );

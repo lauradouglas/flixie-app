@@ -6,9 +6,41 @@ import 'package:http/testing.dart';
 import 'package:flixie_app/core/storage/movie_cache_service.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/models/movie.dart';
+import 'package:flixie_app/models/movie_credits.dart';
 import 'package:flixie_app/models/review.dart';
 
 void main() {
+  test(
+      'a long browsing session retains recently viewed titles within all bounds',
+      () {
+    var now = DateTime(2026, 12, 21, 23, 59);
+    final cache = MovieCacheService.withClock(() => now);
+    for (var id = 1; id <= 310; id++) {
+      cache.cacheMovie(Movie(id: id, title: 'Movie $id'));
+      cache.cacheRecommendations(id, []);
+      cache.cacheCredits(
+          id, const MovieCredits(castMembers: [], crewMembers: []));
+      cache.cacheWatchProviders(id, 'GB', []);
+      cache.cacheTrendingMovies('$id', []);
+      if (id % 50 == 0) expect(cache.getMovie(1), isNotNull);
+    }
+    expect(cache.getCacheStats(), {
+      'movies': 150,
+      'credits': 100,
+      'recommendations': 100,
+      'trending': 16,
+      'watchProviders': 300,
+      'total': 666,
+    });
+    expect(cache.getMovie(161), isNull);
+    expect(cache.getMovie(1)?.title, 'Movie 1');
+    now = now.add(const Duration(minutes: 2));
+    expect(cache.getMovie(1), isNull);
+    expect(cache.getStaleCachedMovie(1)?.title, 'Movie 1');
+    cache.evictMovie(1);
+    expect(cache.getStaleCachedMovie(1), isNull);
+  });
+
   test(
       'refresh starts a new HTTP read and an old completion cannot repopulate metadata',
       () async {

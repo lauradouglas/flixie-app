@@ -5,11 +5,14 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/settings/presentation/pages/settings_screen.dart';
 import '../../settings_country_test.dart' show CountryAuth;
 
 void main() {
+  // Each test supplies a new account and its own mocked catalogue.
+  setUp(() => ApiClient.setToken(null));
   const before = bool.fromEnvironment('SETTINGS_BEFORE');
   for (final reset in ['Al', 'Viewer']) {
     testWidgets('editor cancels obsolete username after reset to $reset',

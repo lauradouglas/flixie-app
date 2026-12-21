@@ -1,3 +1,4 @@
+import 'lru_cache.dart';
 import 'package:flixie_app/models/movie.dart';
 import 'package:flixie_app/models/movie_credits.dart';
 import 'package:flixie_app/models/similar_movie.dart';
@@ -5,19 +6,20 @@ import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/core/utils/app_logger.dart';
 
-/// Simple in-memory cache for movies, credits, recommendations, trending movies
-/// and watch providers viewed during the current day.
-/// Cache is cleared when the day changes or when the app restarts.
+/// Bounded metadata caches. Daily movie expiry leaves a fallback for database
+/// outages until the entry is replaced, evicted or explicitly cleared.
 class MovieCacheService {
-  static final MovieCacheService _instance = MovieCacheService._internal();
+  static final MovieCacheService _instance =
+      MovieCacheService.withClock(DateTime.now);
   factory MovieCacheService() => _instance;
-  MovieCacheService._internal();
+  MovieCacheService.withClock(this._now);
+  final DateTime Function() _now;
 
-  final Map<int, _CachedMovie> _movieCache = {};
-  final Map<int, _CachedCredits> _creditsCache = {};
-  final Map<int, _CachedRecommendations> _recommendationsCache = {};
-  final Map<String, _CachedTrendingMovies> _trendingMoviesCache = {};
-  final Map<String, _CachedWatchProviders> _watchProvidersCache = {};
+  final _movieCache = LruCache<int, _CachedMovie>(150);
+  final _creditsCache = LruCache<int, _CachedCredits>(100);
+  final _recommendationsCache = LruCache<int, _CachedRecommendations>(100);
+  final _trendingMoviesCache = LruCache<String, _CachedTrendingMovies>(16);
+  final _watchProvidersCache = LruCache<String, _CachedWatchProviders>(300);
 
   int _revision = 0;
   int get revision => _revision;
@@ -27,25 +29,7 @@ class MovieCacheService {
   /// Get a movie from cache if it exists and was cached today
   Movie? getMovie(int movieId) {
     final cached = _movieCache[movieId];
-    if (cached == null) {
-      return null;
-    }
-
-    // Check if cached data is from today
-    final now = DateTime.now();
-    final cacheDate = cached.timestamp;
-
-    if (now.year == cacheDate.year &&
-        now.month == cacheDate.month &&
-        now.day == cacheDate.day) {
-      return cached.movie;
-    }
-
-    // Cache is stale, remove it
-    logger.d(
-        'Removing stale cache entry for movie $movieId (cached on ${cacheDate.month}/${cacheDate.day})');
-    _movieCache.remove(movieId);
-    return null;
+    return cached != null && _isToday(cached.timestamp) ? cached.movie : null;
   }
 
   /// Returns the cached movie regardless of age (stale-while-revalidate /
@@ -54,7 +38,7 @@ class MovieCacheService {
 
   /// Cache a movie with the current timestamp
   void cacheMovie(Movie movie) {
-    final now = DateTime.now();
+    final now = _now();
     _movieCache[movie.id] = _CachedMovie(
       movie: movie.copyWith(reviews: const []),
       timestamp: now,
@@ -82,7 +66,7 @@ class MovieCacheService {
 
   /// Cache movie credits with the current timestamp
   void cacheCredits(int movieId, MovieCredits credits) {
-    final now = DateTime.now();
+    final now = _now();
     _creditsCache[movieId] = _CachedCredits(
       credits: credits,
       timestamp: now,
@@ -110,7 +94,7 @@ class MovieCacheService {
 
   /// Cache movie recommendations with the current timestamp
   void cacheRecommendations(int movieId, List<SimilarMovie> recommendations) {
-    final now = DateTime.now();
+    final now = _now();
     _recommendationsCache[movieId] = _CachedRecommendations(
       recommendations: recommendations,
       timestamp: now,
@@ -128,8 +112,7 @@ class MovieCacheService {
       return null;
     }
 
-    if (DateTime.now().difference(cached.timestamp) <
-        const Duration(minutes: 15)) {
+    if (_now().difference(cached.timestamp) < const Duration(minutes: 15)) {
       return cached.movies;
     }
 
@@ -140,7 +123,7 @@ class MovieCacheService {
 
   /// Cache trending movies with the current timestamp
   void cacheTrendingMovies(String timeWindow, List<MovieShort> movies) {
-    final now = DateTime.now();
+    final now = _now();
     _trendingMoviesCache[timeWindow] = _CachedTrendingMovies(
       movies: movies,
       timestamp: now,
@@ -174,7 +157,7 @@ class MovieCacheService {
     _watchProvidersCache[_watchProvidersKey(movieId, region)] =
         _CachedWatchProviders(
       providers: providers,
-      timestamp: DateTime.now(),
+      timestamp: _now(),
     );
     logger.d(
         'Cached ${providers.length} watch providers for movie $movieId/$region');
@@ -268,7 +251,7 @@ class MovieCacheService {
   // ---- Helper Methods ----
 
   bool _isToday(DateTime timestamp) {
-    final now = DateTime.now();
+    final now = _now();
     return now.year == timestamp.year &&
         now.month == timestamp.month &&
         now.day == timestamp.day;

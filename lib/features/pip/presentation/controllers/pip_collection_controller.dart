@@ -9,11 +9,16 @@ import '../../models/pip_collection.dart';
 class PipCollectionController extends ChangeNotifier
     with WidgetsBindingObserver {
   PipCollectionController(
-      {PipCollectionService? service, AppIconService? icons})
-      : _service = service ?? PipCollectionService(),
+      {PipCollectionService? service,
+      AppIconService? icons,
+      DateTime Function()? now})
+      : _now = now ?? DateTime.now,
+        _service = service ?? PipCollectionService(),
         _icons = icons ?? AppIconService.instance {
     WidgetsBinding.instance.addObserver(this);
   }
+  final DateTime Function() _now;
+  DateTime? _lastLoaded;
   final PipCollectionService _service;
   final AppIconService _icons;
   String? _userId;
@@ -34,6 +39,7 @@ class PipCollectionController extends ChangeNotifier
       return;
     }
     _userId = userId;
+    _lastLoaded = null;
     _activity = activity;
     _generation++;
     collection = const PipCollection();
@@ -88,6 +94,7 @@ class PipCollectionController extends ChangeNotifier
       final value = await _service.load();
       if (!_current(generation)) return;
       collection = value;
+      _lastLoaded = _now();
       verified = true;
       _icons.updateCinemaEntitlement(owner, value.cinemaUnlocked);
       _cacheTail = _cacheTail.then((_) => _cache(owner, value));
@@ -156,7 +163,12 @@ class PipCollectionController extends ChangeNotifier
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(refresh());
+    if (state != AppLifecycleState.resumed) return;
+    final last = _lastLoaded;
+    if (error == null &&
+        last != null &&
+        _now().difference(last) < const Duration(seconds: 30)) return;
+    unawaited(refresh());
   }
 
   @override
