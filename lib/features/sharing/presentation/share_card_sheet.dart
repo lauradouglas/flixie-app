@@ -765,8 +765,6 @@ class _ShareCardSheetState extends State<ShareCardSheet> {
           Builder(
               builder: (buttonContext) => OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                      foregroundColor: const Color(0xFFE9DFF2),
-                      side: const BorderSide(color: Color(0xFF514260)),
                       minimumSize: const Size.fromHeight(48),
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 12),

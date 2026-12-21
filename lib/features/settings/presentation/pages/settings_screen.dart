@@ -203,7 +203,7 @@ class SettingsScreen extends StatelessWidget {
                   icon: Icons.analytics_outlined,
                   label: 'Share usage analytics',
                   description:
-                      'Share app usage data to help us understand which features work well and improve Flixie.',
+                      'Share app usage with Firebase and PostHog. Only PostHog gets the public IDs and titles or names of movies, shows and people you open, your platform and whether you’re signed in.',
                   onTap: () => analytics.isEnabled
                       ? analytics.decline()
                       : analytics.allow(),

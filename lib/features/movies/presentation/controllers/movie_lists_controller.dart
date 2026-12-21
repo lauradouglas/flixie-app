@@ -15,6 +15,13 @@ class MovieListsProvider extends ChangeNotifier {
         );
 
   static final Map<String, _CachedMovieLists> _listCache = {};
+  static final Map<String, int> _metadataVersions = {};
+  int get metadataVersion => _metadataVersions[userId] ?? 0;
+
+  static void invalidateListMetadata(String userId) {
+    _listCache.remove(userId);
+    _metadataVersions[userId] = (_metadataVersions[userId] ?? 0) + 1;
+  }
 
   final String userId;
 
@@ -50,11 +57,19 @@ class MovieListsProvider extends ChangeNotifier {
   }
 
   Future<void> _loadLists() async {
+    if (_disposed) return;
+    final version = metadataVersion;
     isLoading = lists.isEmpty;
     error = null;
     _publish();
     try {
-      lists = await UserService.getMovieLists(userId);
+      final loaded = await UserService.getMovieLists(userId);
+      if (_disposed) return;
+      if (version != metadataVersion) {
+        await _loadLists();
+        return;
+      }
+      lists = loaded;
       _updateListCache();
     } catch (e) {
       error = _friendlyError(e);

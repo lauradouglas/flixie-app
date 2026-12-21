@@ -23,6 +23,7 @@ class ProfileHeader extends StatelessWidget {
     this.iconColor,
     this.avatar,
     this.profileBadges = const [],
+    this.historyShortcut,
   });
 
   final List<Widget> headerActions;
@@ -37,6 +38,7 @@ class ProfileHeader extends StatelessWidget {
   final Map<String, dynamic>? iconColor;
   final ProfileAvatar? avatar;
   final List<String> profileBadges;
+  final Widget? historyShortcut;
 
   Color get _avatarColor {
     final hex = ((iconColor?['hexCode'] ?? iconColor?['hex']) as String? ?? '')
@@ -157,6 +159,10 @@ class ProfileHeader extends StatelessWidget {
                       ],
                     ])));
         }),
+        if (historyShortcut != null) ...[
+          const SizedBox(height: 16),
+          historyShortcut!,
+        ],
         if (onPeople != null) ...[
           const SizedBox(height: 16),
           Material(

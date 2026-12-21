@@ -22,6 +22,7 @@ import 'widgets/movie_list_detail/add_movie_to_list_sheet.dart';
 import 'widgets/movie_list_detail/add_list_member_sheet.dart';
 import 'widgets/movie_list_detail/movie_list_members_sheet.dart';
 import 'widgets/movie_list_detail/movie_list_account_sheet.dart';
+import 'widgets/movie_list_detail/movie_list_visibility_sheet.dart';
 
 class MovieListDetailActions {
   MovieListDetailActions(
@@ -55,6 +56,28 @@ class MovieListDetailActions {
   Future<void> deleteList() => _once('delete', _deleteList);
   Future<void> leaveList() => _once('leave', _leaveList);
   Future<void> showMembers() => _showMembersSheet();
+  Future<void> showVisibility() => _once('visibility', () async {
+        if (!isCurrent || !controller.canUpdateVisibility) return;
+        final saved = await showFlixiePromptSheet<bool>(
+          context: context,
+          isDismissible: false,
+          builder: (_) => MovieListAccountSheet(
+            viewer: viewer,
+            child: MovieListVisibilitySheet(
+              visibility: controller.membership!.visibility,
+              onSave: (value) async {
+                if (!isCurrent) return false;
+                return controller.updateVisibility(value);
+              },
+            ),
+          ),
+        );
+        if (saved == true && context.mounted && isCurrent) {
+          ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
+              type: FlixieToastType.success,
+              content: const Text('List visibility updated')));
+        }
+      });
   Future<void> remove(MovieListsProvider provider, MovieListMovie entry) =>
       _once(
           'remove:${entry.id}', () => _confirmRemove(context, provider, entry));

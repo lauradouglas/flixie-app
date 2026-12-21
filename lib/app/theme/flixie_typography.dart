@@ -95,6 +95,13 @@ abstract final class FlixieTypography {
     fontWeight: FontWeight.w700,
   );
 
+  static const TextStyle secondaryButton = TextStyle(
+    fontFamily: fontFamily,
+    fontSize: 14,
+    height: 1.4,
+    fontWeight: FontWeight.w600,
+  );
+
   static const TextStyle rating = TextStyle(
     fontFamily: fontFamily,
     fontSize: 20,

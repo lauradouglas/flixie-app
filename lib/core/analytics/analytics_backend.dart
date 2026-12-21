@@ -28,13 +28,14 @@ class FirebaseAnalyticsBackend implements AnalyticsBackend {
       _analytics.logScreenView(screenName: screenName);
 }
 
-/// Isolates provider failures so each destination gets the same safe events.
+/// Isolates provider failures when delivering events to multiple destinations.
 class CompositeAnalyticsBackend implements AnalyticsBackend {
   CompositeAnalyticsBackend(this.backends);
 
   final List<AnalyticsBackend> backends;
 
-  Future<void> _each(Future<void> Function(AnalyticsBackend) operation) async {
+  Future<void> forEachBackend(
+      Future<void> Function(AnalyticsBackend) operation) async {
     for (final backend in backends) {
       try {
         await operation(backend);
@@ -46,13 +47,13 @@ class CompositeAnalyticsBackend implements AnalyticsBackend {
 
   @override
   Future<void> setCollectionEnabled(bool enabled) =>
-      _each((backend) => backend.setCollectionEnabled(enabled));
+      forEachBackend((backend) => backend.setCollectionEnabled(enabled));
 
   @override
   Future<void> logEvent(String name, Map<String, Object>? parameters) =>
-      _each((backend) => backend.logEvent(name, parameters));
+      forEachBackend((backend) => backend.logEvent(name, parameters));
 
   @override
   Future<void> logScreenView(String screenName) =>
-      _each((backend) => backend.logScreenView(screenName));
+      forEachBackend((backend) => backend.logScreenView(screenName));
 }

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:flutter/services.dart';
+import 'package:flixie_app/app/theme/app_theme.dart';
 
 /// Native iOS material with an explicit fallback for older OS/app binaries.
 class IosGlassNavigation extends StatefulWidget {
@@ -33,6 +34,8 @@ class _IosGlassNavigationState extends State<IosGlassNavigation> {
         'unread': widget.unread,
         'compact': widget.compact,
         'dark': Theme.of(context).brightness == Brightness.dark,
+        'selectedBackground': context.colors.surfaceElevated.toARGB32(),
+        'selectedForeground': context.colors.textPrimary.toARGB32(),
       };
 
   @override

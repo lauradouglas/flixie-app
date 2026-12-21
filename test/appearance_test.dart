@@ -123,8 +123,26 @@ void main() {
                           child: WatchlistScreen())))));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          final heading = tester.widget<Text>(find.text('Watchlist').first);
-          expect(heading.style?.color, const Color(0xFF261735));
+          // The library switch replaces the page heading. Its selected and
+          // inactive labels inherit their contrasting colours from TextButton.
+          final saved = find.byKey(const ValueKey('watchlist-view-saved'));
+          final watched = find.byKey(const ValueKey('watchlist-view-watched'));
+          for (final (button, label, color) in [
+            (saved, 'Watchlist', const Color(0xFFF3EDFC)),
+            (watched, 'Watched', const Color(0xFF51465E)),
+          ]) {
+            final text =
+                find.descendant(of: button, matching: find.text(label));
+            expect(
+                DefaultTextStyle.of(tester.element(text)).style.color, color);
+          }
+          expect(
+              tester
+                  .widget<TextButton>(saved)
+                  .style!
+                  .backgroundColor!
+                  .resolve({}),
+              const Color(0xFF6534B8));
           final watchlistScroll = find
               .descendant(
                   of: find.byType(WatchlistScreen),
@@ -147,8 +165,9 @@ void main() {
               image.dispose();
             });
           }
-          await tester.scrollUntilVisible(find.text('Genre'), 120,
+          await tester.scrollUntilVisible(find.text('Genre').hitTestable(), 80,
               scrollable: watchlistScroll);
+          await tester.pumpAndSettle();
           await tester.tap(find.text('Genre'));
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.text('Rom com'));

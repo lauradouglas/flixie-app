@@ -90,9 +90,10 @@ class _MovieListsViewState extends State<_MovieListsView> {
 
     return FlixiePageScaffold(
       appBar: FlixieTitleAppBar(title: const Text('Your lists'), actions: [
-        ContextGuideButton(guide: ContextGuide.lists,
-          onStart: () => showMovieListEditor(context),
-          onOpenWatchlist: () => context.go('/watchlist')),
+        ContextGuideButton(
+            guide: ContextGuide.lists,
+            onStart: () => showMovieListEditor(context),
+            onOpenWatchlist: () => context.go('/watchlist')),
       ]),
       body: provider.isLoading
           ? const MovieListsScreenSkeleton()
@@ -241,9 +242,17 @@ class _MovieListsViewState extends State<_MovieListsView> {
           )),
       ]);
 
-  void _openList(BuildContext context, MovieList list) => context.push(
-        '/movie-lists/${list.id}?name=${Uri.encodeComponent(list.name)}&isOwner=${list.isOwner}&canEdit=${list.canEdit}',
-      );
+  Future<void> _openList(BuildContext context, MovieList list) async {
+    final provider = context.read<MovieListsProvider>();
+    final version = provider.metadataVersion;
+    await context.push(
+        '/movie-lists/${list.id}?name=${Uri.encodeComponent(list.name)}&isOwner=${list.isOwner}&canEdit=${list.canEdit}');
+    if (context.mounted &&
+        context.read<AuthProvider>().dbUser?.id == provider.userId &&
+        version != provider.metadataVersion) {
+      await provider.loadLists();
+    }
+  }
 
   Future<void> _handleListMenu(BuildContext context,
       MovieListsProvider provider, MovieList list, String value) async {

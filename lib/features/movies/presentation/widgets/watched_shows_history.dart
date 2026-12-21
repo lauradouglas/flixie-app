@@ -1,4 +1,5 @@
 import 'watch_history_card.dart';
+import 'package:flixie_app/app/theme/app_theme.dart';
 import 'write_review_sheet.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:intl/intl.dart';
@@ -11,8 +12,14 @@ import 'package:flixie_app/features/profile/data/user_service.dart';
 
 class WatchedShowsHistory extends StatefulWidget {
   const WatchedShowsHistory(
-      {super.key, required this.query, required this.sortBy, this.onCountChanged});
+      {super.key,
+      required this.query,
+      required this.sortBy,
+      this.onCountChanged,
+      this.compact = false,
+      this.active = true});
   final String query, sortBy;
+  final bool compact, active;
   final ValueChanged<int>? onCountChanged;
   @override
   State<WatchedShowsHistory> createState() => _WatchedShowsHistoryState();
@@ -24,20 +31,36 @@ class _WatchedShowsHistoryState extends State<WatchedShowsHistory> {
   int generation = 0;
   String? viewer;
   bool initialized = false;
+  int activityVersion = -1;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final id = context.watch<AuthProvider>().dbUser?.id;
+    final auth = context.watch<AuthProvider>();
+    final id = auth.dbUser?.id;
     if (!initialized || id != viewer) {
       initialized = true;
       viewer = id;
       shows = [];
+      generation++;
+      activityVersion = -1;
+      loading = true;
+    }
+    if (widget.active && activityVersion != auth.activityVersion) load();
+  }
+
+  @override
+  void didUpdateWidget(covariant WatchedShowsHistory oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active &&
+        !oldWidget.active &&
+        activityVersion != context.read<AuthProvider>().activityVersion) {
       load();
     }
   }
 
   Future<void> load() async {
     final id = viewer, request = ++generation;
+    activityVersion = context.read<AuthProvider>().activityVersion;
     if (id == null) {
       setState(() {
         loading = false;
@@ -89,49 +112,87 @@ class _WatchedShowsHistoryState extends State<WatchedShowsHistory> {
           child: RefreshIndicator(
               onRefresh: load,
               child: visible.isEmpty
-                  ? ListView(physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.all(24), children: [
-                        if (!loading && !failed) Text(widget.query.isEmpty
-                            ? 'No watched shows yet.' : 'No matching shows.')])
-                  : GridView.builder(
+                  ? ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.all(16),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2, childAspectRatio: .48,
-                        crossAxisSpacing: 12, mainAxisSpacing: 12),
-                      itemCount: visible.length,
-                      itemBuilder: (context, index) {
-                        final show = visible[index];
-                        final details = show['show'] as Map? ?? show;
-                        final id = show['showId'] ?? details['id'];
-                        final watched = DateTime.tryParse(date(show));
-                        return WatchHistoryCard(
-                          title: title(show),
-                          posterPath: (details['posterPath'] ?? details['posterImgUrl'])?.toString(),
-                          rating: (show['rating'] as num?)?.toDouble(),
-                          formattedDate: watched == null ? '' : DateFormat('d MMM yyyy').format(watched),
-                          onTap: () { if (id is int) context.push('/shows/$id'); },
-                          onWriteReview: id is int && viewer != null
-                              ? () => writeReview(id, title(show), (show['rating'] as num?)?.toDouble()) : null,
-                        );
-                      }))),
+                      padding: const EdgeInsets.all(24),
+                      children: [
+                          if (!loading && !failed)
+                            Text(widget.query.isEmpty
+                                ? 'No watched shows yet.'
+                                : 'No matching shows.')
+                        ])
+                  : _buildList(visible))),
     ]);
+  }
+
+  Widget _buildList(List<Map<String, dynamic>> visible) {
+    Widget buildEntry(BuildContext context, int index) {
+      final show = visible[index];
+      final details = show['show'] as Map? ?? show;
+      final id = show['showId'] ?? details['id'];
+      final watched = DateTime.tryParse(date(show));
+      return WatchHistoryCard(
+        compact: widget.compact,
+        dateLabel: 'Added to watched',
+        title: title(show),
+        posterPath:
+            (details['posterPath'] ?? details['posterImgUrl'])?.toString(),
+        rating: (show['rating'] as num?)?.toDouble(),
+        formattedDate:
+            watched == null ? '' : DateFormat('d MMM yyyy').format(watched),
+        onTap: () {
+          if (id is int) context.push('/shows/$id');
+        },
+        onWriteReview: id is int && viewer != null
+            ? () => writeReview(
+                id, title(show), (show['rating'] as num?)?.toDouble())
+            : null,
+      );
+    }
+
+    if (widget.compact) {
+      return ListView.separated(
+          key: const PageStorageKey('watched-shows-list'),
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          itemCount: visible.length,
+          separatorBuilder: (context, _) =>
+              Divider(color: context.colors.tabBarBorder, height: 25),
+          itemBuilder: buildEntry);
+    }
+    return GridView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            childAspectRatio: .48,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12),
+        itemCount: visible.length,
+        itemBuilder: buildEntry);
   }
 
   Future<void> writeReview(int id, String name, double? rating) async {
     final userId = viewer;
     if (userId == null) return;
     await showModalBottomSheet<Review>(
-      context: context, useRootNavigator: true, useSafeArea: true,
-      isScrollControlled: true, backgroundColor: Colors.transparent,
-      builder: (_) => WriteReviewSheet(showId: id, mediaTitle: name,
-          initialRating: rating, userId: userId, onSubmitted: (_) {
-            if (mounted && viewer == userId) {
-              final auth = context.read<AuthProvider>();
-              auth.invalidateCachedReviews();
-              auth.markActivityChanged();
-            }
-          }));
+        context: context,
+        useRootNavigator: true,
+        useSafeArea: true,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => WriteReviewSheet(
+            showId: id,
+            mediaTitle: name,
+            initialRating: rating,
+            userId: userId,
+            onSubmitted: (_) {
+              if (mounted && viewer == userId) {
+                final auth = context.read<AuthProvider>();
+                auth.invalidateCachedReviews();
+                auth.markActivityChanged();
+              }
+            }));
     if (mounted && viewer == userId) await load();
   }
 }

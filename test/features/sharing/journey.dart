@@ -9,6 +9,7 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/sharing/presentation/media_chat_share.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
+import 'package:flixie_app/features/social/presentation/utils/movie_share_payload.dart';
 import '../../support/api_fixture.dart';
 import 'fixture.dart';
 
@@ -35,14 +36,14 @@ Widget shareHost(ShareAuth auth, {bool show = false, double scale = 1}) =>
 Future<void> openPicker(WidgetTester tester, bool group) async {
   await tester.tap(find.text('Open share'));
   await tester.pumpAndSettle();
-  await tester.ensureVisible(
-      find.text(group ? 'Send to a group' : 'Send to a friend'));
   await tester
-      .tap(find.text(group ? 'Send to a group' : 'Send to a friend'));
+      .ensureVisible(find.text(group ? 'Send to a group' : 'Send to a friend'));
+  await tester.tap(find.text(group ? 'Send to a group' : 'Send to a friend'));
   await tester.pumpAndSettle();
 }
 
-Future<void> sendJourney(WidgetTester tester, {required bool group}) async {
+Future<void> sendJourney(WidgetTester tester,
+    {required bool group, String message = ''}) async {
   final auth = ShareAuth();
   addTearDown(auth.dispose);
   var sends = 0;
@@ -68,6 +69,17 @@ Future<void> sendJourney(WidgetTester tester, {required bool group}) async {
   await tester.pumpWidget(shareHost(auth, show: group));
   await tester.pumpAndSettle();
   await openPicker(tester, group);
+  final messageField = find.byType(TextField).last;
+  final input = tester.widget<TextField>(messageField);
+  expect(input.controller!.text, isEmpty);
+  expect(input.decoration!.labelText, 'Message (optional)');
+  expect(input.decoration!.hintText,
+      group ? 'Has anyone ever seen this?' : 'You should watch this.');
+  if (message.isNotEmpty) {
+    await tester.ensureVisible(messageField);
+    await tester.pumpAndSettle();
+    await tester.enterText(messageField, message);
+  }
   if (!group) {
     expect(
         tester
@@ -87,6 +99,7 @@ Future<void> sendJourney(WidgetTester tester, {required bool group}) async {
           ? 'Could not share to that group yet'
           : 'Could not share to that friend yet'),
       findsOneWidget);
+  expect(tester.widget<TextField>(messageField).controller!.text, message);
   await tester.ensureVisible(button);
   await tester.tap(button);
   await tester.pumpAndSettle();
@@ -94,6 +107,12 @@ Future<void> sendJourney(WidgetTester tester, {required bool group}) async {
   expect(bodies.last['senderId'], 'fixture-viewer');
   expect(bodies.last['text'],
       contains(group ? 'FLIXIE_SHOW_SHARE' : 'FLIXIE_MOVIE_SHARE'));
+  for (final body in bodies) {
+    final payload = parseMovieSharePayload(body['text'] as String)!;
+    expect(payload.prompt, message.trim());
+    expect(payload.title, startsWith('The Odyssey and Alien'));
+    expect(payload.isShow, group);
+  }
   expect(find.byType(TextField), findsNothing);
   expect(find.text('Open share'), findsOneWidget);
   await tester.pumpWidget(const SizedBox());

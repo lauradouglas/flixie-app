@@ -71,6 +71,7 @@ import 'package:flixie_app/features/movies/models/title_cast.dart';
 import 'package:flixie_app/features/movies/presentation/pages/person_detail_screen.dart';
 import 'package:flixie_app/features/movies/presentation/pages/show_detail_screen.dart';
 import 'package:flixie_app/features/movies/presentation/pages/search_screen.dart';
+import 'package:flixie_app/features/movies/presentation/pages/advanced_search_screen.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/splash_screen.dart';
 import 'package:flixie_app/features/watchlist/presentation/pages/watchlist_screen.dart';
 import 'package:flixie_app/features/watch_plans/presentation/pages/group_watch_plan_v2_screen.dart';
@@ -126,7 +127,7 @@ Page<void> _calmPage(GoRouterState state, Widget child) {
   return NoTransitionPage<void>(
     key: state.pageKey,
     name: _screenNameFor(state),
-    child: _withLibraryReadiness(state, child),
+    child: SelectionArea(child: _withLibraryReadiness(state, child)),
   );
 }
 
@@ -143,11 +144,13 @@ Page<void> _pushPage(GoRouterState state, Widget child, {LocalKey? pageKey}) {
             state.uri.path.startsWith('/shows/'),
         child: child);
   }
+  // Keep selection inside each route's Overlay and focus scope. The app-level
+  // builder sits above Navigator, where native selection handles cannot attach.
+  final content = SelectionArea(child: _withLibraryReadiness(state, child));
   if (defaultTargetPlatform == TargetPlatform.iOS) {
     final quickReturn = child is FriendActivityScreen ||
         child is CommunityPostScreen ||
         child is FriendProfileScreen;
-    final content = _withLibraryReadiness(state, child);
     if (quickReturn) {
       return InstantSwipePage<void>.quick(
           key: pageKey ?? state.pageKey,
@@ -163,7 +166,7 @@ Page<void> _pushPage(GoRouterState state, Widget child, {LocalKey? pageKey}) {
   return MaterialPage<void>(
     key: pageKey ?? state.pageKey,
     name: _screenNameFor(state),
-    child: _withLibraryReadiness(state, child),
+    child: content,
   );
 }
 
@@ -174,6 +177,7 @@ String _screenNameFor(GoRouterState state) {
     '/picks' => 'Flixie Picks',
     '/picks/:slug' => 'Flixie Pick',
     '/search' => 'Search',
+    '/search/advanced' => 'Advanced Search',
     '/watchlist' => 'Watchlist',
     '/social' => 'Social',
     '/friends-activity' => 'Activity',
@@ -700,6 +704,21 @@ GoRouter buildRouter(
                             ? const FilmCheckInScreen(savedOnly: true)
                             : WatchlistScreen(
                                 embedded: true,
+                                showWatched:
+                                    state.uri.queryParameters['view'] ==
+                                        'watched',
+                                onViewChanged: (watched) {
+                                  final query = Map<String, String>.of(
+                                      state.uri.queryParameters);
+                                  if (watched) {
+                                    query['view'] = 'watched';
+                                  } else {
+                                    query.remove('view');
+                                  }
+                                  context.go(state.uri
+                                      .replace(queryParameters: query)
+                                      .toString());
+                                },
                                 availableOn:
                                     state.uri.queryParameters['availableOn']),
                   )),
@@ -938,6 +957,11 @@ GoRouter buildRouter(
             ),
           ),
         ),
+      GoRoute(
+        path: '/search/advanced',
+        pageBuilder: (_, state) =>
+            _pushPage(state, const AdvancedSearchScreen()),
+      ),
       GoRoute(
         path: '/movies/:id',
         pageBuilder: (context, state) => _pushPage(
@@ -1383,7 +1407,7 @@ class _FlixieNavBar extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: context.colors.surfaceElevated.withValues(alpha: .98),
+                color: context.colors.tabBarBackground.withValues(alpha: .98),
                 borderRadius: BorderRadius.circular(30),
               ),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1418,7 +1442,7 @@ class _FlixieNavBar extends StatelessWidget {
                               style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: context.colors.white)))),
+                                  color: context.colors.textPrimary)))),
               ]),
             ),
           ),
@@ -1481,8 +1505,7 @@ class _NavItem extends StatelessWidget {
                   ),
                   decoration: isSelected
                       ? BoxDecoration(
-                          color:
-                              context.colors.primaryText.withValues(alpha: .18),
+                          color: context.colors.surfaceElevated,
                           borderRadius: BorderRadius.circular(20),
                         )
                       : null,
@@ -1503,7 +1526,7 @@ class _NavItem extends StatelessWidget {
                           : null,
                       size: 22,
                       color: isSelected
-                          ? context.colors.white
+                          ? context.colors.textPrimary
                           : context.colors.light,
                     ),
                   ),
@@ -1517,7 +1540,7 @@ class _NavItem extends StatelessWidget {
                           fontWeight:
                               isSelected ? FontWeight.w700 : FontWeight.w500,
                           color: isSelected
-                              ? context.colors.white
+                              ? context.colors.textPrimary
                               : context.colors.light)),
                 ],
               ],

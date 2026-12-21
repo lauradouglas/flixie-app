@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
+import '../detail_view_analytics.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
@@ -42,14 +43,23 @@ class PersonDetailScreen extends StatefulWidget {
 class _PersonDetailScreenState extends State<PersonDetailScreen> {
   late final AuthProvider _auth;
   late PersonDetailController _controller;
+  PendingCatalogueOpen? _view;
   String? _historyRequestedFor;
   @override
   void initState() {
     super.initState();
     _auth = context.read<AuthProvider>();
     _auth.addListener(_syncViewer);
+    _beginView();
     _createController();
     _syncViewer();
+  }
+
+  void _beginView() {
+    _view?.finish();
+    _view = beginDetailView(
+        context, CatalogueKind.person, widget.personId, widget.source,
+        parentContentType: widget.parentContentType);
   }
 
   void _createController() {
@@ -58,14 +68,6 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
         viewer: _auth.dbUser,
         service: widget.service);
     _controller.addListener(_onChanged);
-    final id = int.tryParse(widget.personId);
-    if (id != null && id > 0) {
-      context.read<AnalyticsController?>()?.personOpened(
-          personId: id,
-          source: widget.source.value,
-          parentContentId: widget.parentContentId,
-          parentContentType: widget.parentContentType);
-    }
     unawaited(_controller.load().then((_) async {
       if (!mounted || _auth.dbUser == null || _controller.person == null) {
         return;
@@ -101,12 +103,19 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
   }
 
   void _onChanged() {
+    final person = _controller.person;
+    if (person != null) {
+      _view?.loaded(person.id, person.name);
+    } else if (_controller.error != null && !_controller.loading) {
+      _view?.finish();
+    }
     if (mounted) setState(() {});
   }
 
   @override
   void didUpdateWidget(covariant PersonDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.personId != widget.personId) _beginView();
     if (oldWidget.personId != widget.personId ||
         oldWidget.service != widget.service) {
       _controller.dispose();
@@ -116,6 +125,7 @@ class _PersonDetailScreenState extends State<PersonDetailScreen> {
 
   @override
   void dispose() {
+    _view?.finish();
     _auth.removeListener(_syncViewer);
     _controller.dispose();
     super.dispose();

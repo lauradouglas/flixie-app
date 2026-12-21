@@ -133,8 +133,6 @@ class _ListPickerSheetState extends State<ListPickerSheet> {
                   icon: const Icon(Icons.add, size: 17),
                   label: const Text('New list'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: context.colors.primaryText,
-                    side: const BorderSide(color: FlixieColors.primary),
                     padding:
                         const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                   ),

@@ -84,6 +84,44 @@ class FlixieColors {
 class AppTheme {
   AppTheme._();
 
+  // Native secondary actions share the website's approved Solid neutral style.
+  static ButtonStyle _secondaryButtonStyle(Brightness brightness) {
+    final c = FlixiePalette(brightness);
+    return OutlinedButton.styleFrom(
+      textStyle: FlixieTypography.secondaryButton,
+      foregroundColor: c.textPrimary,
+      disabledForegroundColor: c.textPrimary.withValues(alpha: .38),
+      backgroundColor: c.surfaceElevated,
+      disabledBackgroundColor: c.surfaceElevated.withValues(alpha: .5),
+      minimumSize: const Size(64, 48),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+    ).copyWith(
+      backgroundColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) {
+          return c.surfaceElevated.withValues(alpha: .5);
+        }
+        if (states.contains(WidgetState.hovered)) return c.secondaryButtonHover;
+        return c.surfaceElevated;
+      }),
+      side: WidgetStateProperty.resolveWith((states) =>
+          states.contains(WidgetState.focused) &&
+                  !states.contains(WidgetState.disabled)
+              ? BorderSide(color: c.primaryText, width: 2)
+              : const BorderSide(color: Colors.transparent)),
+      overlayColor: WidgetStateProperty.resolveWith((states) {
+        if (states.contains(WidgetState.disabled)) return Colors.transparent;
+        if (states.contains(WidgetState.pressed)) {
+          return c.primaryText.withValues(alpha: .12);
+        }
+        if (states.contains(WidgetState.focused)) {
+          return c.primaryText.withValues(alpha: .1);
+        }
+        return Colors.transparent;
+      }),
+    );
+  }
+
   static ThemeData get darkTheme {
     const colorScheme = ColorScheme(
       brightness: Brightness.dark,
@@ -138,7 +176,7 @@ class AppTheme {
       // Bottom navigation bar
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: FlixieColors.tabBarBackground,
-        selectedItemColor: FlixieColors.primaryText,
+        selectedItemColor: FlixieColors.textPrimary,
         unselectedItemColor: FlixieColors.medium,
         type: BottomNavigationBarType.fixed,
         elevation: 8,
@@ -147,18 +185,18 @@ class AppTheme {
       // Navigation bar (Material 3)
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: FlixieColors.tabBarBackground,
-        indicatorColor: FlixieColors.primary.withValues(alpha: 0.15),
+        indicatorColor: FlixieColors.surfaceElevated,
         indicatorShape: const StadiumBorder(),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: FlixieColors.primaryText);
+            return const IconThemeData(color: FlixieColors.textPrimary);
           }
           return const IconThemeData(color: FlixieColors.medium);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return const TextStyle(
-              color: FlixieColors.primaryText,
+              color: FlixieColors.textPrimary,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             );
@@ -245,18 +283,9 @@ class AppTheme {
         ),
       ),
 
-      // Outlined buttons
+      // Existing OutlinedButton call sites are the shared secondary actions.
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          textStyle: FlixieTypography.button,
-          minimumSize: const Size(64, 48),
-          foregroundColor: FlixieColors.primaryText,
-          side: const BorderSide(color: FlixieColors.primary),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-        ),
+        style: _secondaryButtonStyle(Brightness.dark),
       ),
 
       // Text buttons
@@ -400,19 +429,19 @@ class AppTheme {
       ),
       bottomNavigationBarTheme: base.bottomNavigationBarTheme.copyWith(
           backgroundColor: c.tabBarBackground,
-          selectedItemColor: c.primaryText,
+          selectedItemColor: c.textPrimary,
           unselectedItemColor: c.medium),
       navigationBarTheme: base.navigationBarTheme.copyWith(
         backgroundColor: c.tabBarBackground,
-        indicatorColor: c.primary.withValues(alpha: .15),
+        indicatorColor: c.surfaceElevated,
         iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
             color: states.contains(WidgetState.selected)
-                ? c.primaryText
+                ? c.textPrimary
                 : c.medium)),
         labelTextStyle: WidgetStateProperty.resolveWith((states) =>
             base.navigationBarTheme.labelTextStyle!.resolve(states)!.copyWith(
                 color: states.contains(WidgetState.selected)
-                    ? c.primaryText
+                    ? c.textPrimary
                     : c.medium)),
       ),
       cardTheme: base.cardTheme.copyWith(
@@ -431,8 +460,7 @@ class AppTheme {
           shape: (base.popupMenuTheme.shape as RoundedRectangleBorder)
               .copyWith(side: BorderSide(color: c.tabBarBorder))),
       outlinedButtonTheme: OutlinedButtonThemeData(
-          style: base.outlinedButtonTheme.style?.copyWith(
-              foregroundColor: WidgetStatePropertyAll(c.primaryText))),
+          style: _secondaryButtonStyle(Brightness.light)),
       textButtonTheme: TextButtonThemeData(
           style: base.textButtonTheme.style?.copyWith(
               foregroundColor: WidgetStatePropertyAll(c.primaryText))),

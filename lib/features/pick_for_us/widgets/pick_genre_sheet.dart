@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flixie_app/app/theme/app_theme.dart';
 
 const pickGenres = <int, String>{
   28: 'Action',
@@ -214,13 +215,14 @@ class _PickGenreSheetState extends State<PickGenreSheet> {
                                     horizontal: 12, vertical: 14),
                                 shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12))),
-                            child: const Row(children: [
-                              Icon(Icons.auto_awesome_outlined, size: 20),
-                              SizedBox(width: 10),
-                              Expanded(
+                            child: Row(children: [
+                              const Icon(Icons.auto_awesome_outlined, size: 20),
+                              const SizedBox(width: 10),
+                              const Expanded(
                                   child: Text('Try a romantic comedy',
                                       style: TextStyle(fontSize: 14))),
-                              Icon(Icons.chevron_right, size: 20)
+                              Icon(Icons.chevron_right,
+                                  size: 20, color: context.colors.primaryText)
                             ])),
                       ]))),
           Padding(

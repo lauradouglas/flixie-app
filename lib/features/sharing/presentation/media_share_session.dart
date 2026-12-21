@@ -77,9 +77,7 @@ class MediaShareSession extends ChangeNotifier {
     await ChatService.sendMessage(
         conversationId: conversation.id,
         senderId: userId!,
-        text: buildMediaSharePayload(
-            movie: movie,
-            message: message.isEmpty ? 'Has anyone ever seen this?' : message));
+        text: buildMediaSharePayload(movie: movie, message: message));
   }
 
   Future<void> shareDirect(
@@ -97,9 +95,7 @@ class MediaShareSession extends ChangeNotifier {
     await ChatService.sendMessage(
         conversationId: conversation.id,
         senderId: userId!,
-        text: buildMediaSharePayload(
-            movie: movie,
-            message: message.isEmpty ? 'You should watch this.' : message));
+        text: buildMediaSharePayload(movie: movie, message: message));
   }
 
   @override

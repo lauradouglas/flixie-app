@@ -20,8 +20,7 @@ class GroupShareComposer extends StatefulWidget {
 
 class _GroupShareComposerState extends State<GroupShareComposer> {
   late String selectedGroupId = widget.groups.first.id!;
-  final messageController =
-      TextEditingController(text: 'Has anyone ever seen this?');
+  final messageController = TextEditingController();
   bool sending = false;
   ChatShareMedia get movie => widget.movie;
   List<Group> get groups => widget.groups;
@@ -200,10 +199,12 @@ class _GroupShareComposerState extends State<GroupShareComposer> {
                 controller: messageController,
                 minLines: 2,
                 maxLines: 3,
+                scrollPadding: EdgeInsets.fromLTRB(20, 20, 20,
+                    24 + MediaQuery.textScalerOf(context).scale(14) * 1.5),
                 enabled: !sending,
                 style: TextStyle(color: context.colors.light),
                 decoration: const InputDecoration(
-                  labelText: 'Message',
+                  labelText: 'Message (optional)',
                   hintText: 'Has anyone ever seen this?',
                 ),
               ),

@@ -7,9 +7,13 @@ import 'search_mode.dart';
 /// Device-local history and guidance; opening Search makes no catalogue read.
 class SearchDefaultView extends StatelessWidget {
   const SearchDefaultView(
-      {super.key, required this.state, required this.onHistory});
+      {super.key,
+      required this.state,
+      required this.onHistory,
+      this.onAdvanced});
   final SearchScreenController state;
   final ValueChanged<String> onHistory;
+  final VoidCallback? onAdvanced;
 
   @override
   Widget build(BuildContext context) => FlixieRefresh(
@@ -60,6 +64,36 @@ class SearchDefaultView extends StatelessWidget {
                   ),
                   onTap: () => onHistory(query),
                 ),
+            ],
+            if (onAdvanced != null) ...[
+              const SizedBox(height: 12),
+              const Divider(),
+              const SizedBox(height: 18),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.people_outline, color: context.colors.primaryText),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Who worked together?',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 6),
+                    const Text(
+                        'Find films and shows two people have in common.'),
+                    TextButton.icon(
+                      onPressed: onAdvanced,
+                      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                      label: const Text('Try advanced search'),
+                      icon: const Icon(Icons.chevron_right),
+                      iconAlignment: IconAlignment.end,
+                    ),
+                  ],
+                )),
+              ]),
             ],
           ],
         ),

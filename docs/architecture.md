@@ -20,6 +20,66 @@ action stay together; no spacer pushes actions to an arbitrary card baseline.
 
 # Flixie architecture
 
+List-detail visibility is owned by `MovieListDetailController`,
+`MovieListDetailService` and `movie_list_visibility_sheet.dart`. The owner-only
+sheet uses an authenticated visibility-only API rather than the legacy full
+list edit. A confirmed write invalidates the owner’s overview cache and metadata
+generation; returning overview reads reject responses begun before that write.
+The detail controller retains all other membership data and rejects late
+publication after disposal, account changes or access revocation.
+
+Readable route content uses Flutter's native `SelectionArea` in `_calmPage` and
+`_pushPage`. Each page owns its selection below its Navigator/Overlay, allowing
+long-press selection and the adaptive Copy toolbar without replacing existing
+Text widgets or changing feature state. Text fields and existing selectable
+review/mention widgets retain their own selection behaviour. Regression checks
+live in `test/app/router/content_text_selection_test.dart`; the debug-only
+`tool/preview_text_selection.dart` uses the existing fictional Cast/Person
+transport and production router.
+
+Watchlist owns its retained Watchlist / Watched presentation choice and URL
+handoff. `WatchlistLibrarySwitch` selects saved titles or a lazily mounted
+embedded `WatchHistoryScreen`; Movies continues to own the watched reads,
+logging, reviews and rewatch actions. Retaining the two subviews preserves
+queries/sorts/scroll without adding history reads to the initial saved view.
+History checks activity/account generations and refreshes changed activity on
+activation. Profile's `ProfileWatchHistoryShortcut` composes known library
+totals and selects `/watchlist?view=watched`; it owns no history API/cache.
+See `docs/watch-history-access.md` for fixtures and regression commands.
+
+Home's initial Trending read uses the daily/regional card summary, separate from
+its enriched cache. HomeController merges later metadata by media key without
+reordering visible cards, and retries failed enrichment on a later visit. Fresh
+Continue Watching reads one ordered card first, then the complete ten-card
+projection. The preview can enable fresh progress actions but only the complete
+response is persisted. Existing generations reject account/removal races; no
+persistent episode catalogue or inferred next-episode shortcut is involved.
+
+
+Community and Friends activity detail pages own an opaque themed scaffold
+background. Cupertino Back paints both routes during a swipe, so a transparent
+Post page lets the feed bleed through its body and app bar. The shared
+`InstantSwipePage` retains gesture tracking, cancellation, quick settling and
+Reduce Motion; activity presentation supplies its own moving page surface.
+
+Full title casts use `/movies/:id/cast` and `/shows/:id/cast`, owned by
+`movies/presentation/pages/title_cast_screen.dart`. `models/title_cast.dart`
+projects existing film/TV credits into immutable public display metadata;
+`data/title_cast_service.dart` reuses the existing credit APIs for direct entry.
+Title pages supply their ready cast as route data. Query, sort and scroll belong
+to the retained Cast page; person navigation pushes without closing it. Public
+cast reading bypasses the personal-library readiness gate. Direct-entry Back
+falls back to the corresponding title. Shared-list member sheets forward
+profile actions to `MovieListDetailActions`, which closes the sheet and pushes
+the current viewer's Profile or the selected member's existing profile route.
+
+Profile's `favourite_ranking_sheet.dart` owns its local order and per-title
+removal presentation. Removal uses the existing film/show favourite services,
+confirms through `showFlixiePromptSheet`, and publishes only successful deletes
+to the initiating account's current collection. It retains unsuccessful items
+for retry and guards rank/removal publication against account changes. Rank
+saving stays a separate explicit action; removing the final item offers Done.
+
 Completed-season Home reminders belong to Movies: `season_rating_reminder.dart`
 owns conservative full-season selection, its store serializes one bounded local
 receipt per account/API environment, and the controller validates fresh existing
@@ -421,6 +481,16 @@ Flixie wordmark/icon.
 
 ## Review checks
 
+Optional movie/show interviews and extras remain in the movies feature:
+`data/title_video_service.dart` owns the anonymous backend read,
+`models/title_video.dart` validates title/media/region identity, the existing
+detail controllers own loading and stale-response rejection, and
+`presentation/widgets/title_videos_section.dart` receives admitted videos and
+is stateless: it displays thumbnail/title and optional spoiler labels, and forwards
+one-tap playback to the existing player. Empty responses omit the section.
+Backend source selection/quota/caching belongs to `FlixieBE/src/services/titleVideos`;
+no publisher filtering or secrets live in Flutter. See [title videos](title-videos.md).
+
 Check that the state owner and data entry point are obvious, UI widgets receive
 explicit inputs/actions, and extraction has not added duplicate caches or altered
 request ordering. Protect account isolation, cancellation, retry and save outcomes
@@ -737,6 +807,25 @@ not rebuild the Search body. Rating privacy stays with MovieRatingPrivacy.
 See the [Search cleanup record](performance/2026-10-09-search-cleanup.md) for the
 final validation and populated runtime comparison.
 
+Advanced Search (`/search/advanced`) is a public, independently browsable route.
+`advanced_search_screen.dart` owns the two-person flow and existing movie/show
+navigation. `AdvancedSearchController` owns selection, request generations,
+loading/error/retry and local All/Films/Shows filtering. It reuses
+`PersonService.getPersonCredits`; `shared_title_selection.dart` intersects full
+cast/crew lists by **media type plus ID**, merges repeated roles and retains
+portrait metadata in `models/shared_title.dart`. Known-for previews cannot
+create matches. There is no new backend endpoint, database table, account state
+or persistent credit cache.
+
+`search_person_picker_sheet.dart` presents the root/safe-area, keyboard-aware,
+bounded scrolling choice sheet. Its private `SearchScreenController` reuses
+debounce, paging, retry and stale-response guards; submitting a picker query
+does not add it to ordinary search history. The other selected person is
+excluded. `advanced_search_widgets.dart` owns person fields/portraits and shared
+title rows with complete role labels. Result lists are lazy, and dividers occur
+only between items. See `docs/advanced-search.md` for isolated local fixtures
+and focused checks.
+
 
 ## Signup flow ownership
 
@@ -848,14 +937,32 @@ exports service/models for existing imports. There is no global relationship cac
 
 ### Pick navigation and Social plan preview
 
-The retained shell's five signed-in branches are Home, Search, Pick, Social and
-Profile. `/pick-for-us` is the Pick branch, with account-keyed flow state. Its
-embedded presentation retains criteria/results across tab switches and details,
-provides explicit Start a new pick, and handles Back within the flow. Home and
-signed-in feature discovery select that same destination. `/plans` is an
-independent pushed hub; legacy request/query and notification routes remain.
-Native iOS symbols, the Flutter icon capsule and tablet labels map the same five
-destinations. A native rebuild is needed to update Swift symbols.
+The retained shell's five signed-in branches are Home, Search, Watchlist, Social
+and Profile. `/watchlist` owns the third navigator and retains search, filters
+and scrolling. Its embedded presentation omits the standalone back button;
+existing availability-date and check-in URLs remain supported. Library shortcuts
+select the tab with `go`, so the bar and visible page stay aligned. Guest tabs
+remain Home, Search and You. Native iOS, the Flutter capsule and the tablet
+sidebar map the same destinations. Expanded phone navigation has labels; compact
+native navigation keeps its accessible icons. At large text sizes the Flutter
+capsule uses one full-width selected label below the five accessible controls,
+preserving text scaling without splitting every label into narrow fragments.
+A native rebuild is needed for the Swift symbols and labels.
+
+`/pick-for-us` is an independent pushed flow. Home's `HomePickActions` follows
+the personal cue and precedes discovery, with Pick for me (solo) and Pick
+together (`company=friend`). The diary shortcut stays below discovery. Social
+offers the shared entry beside its plans area across all scopes; the bounded,
+scrollable header preserves small-phone/enlarged-text access. Each loaded group
+offers Pick together with `company=group&groupId=...`. The picker validates that
+the initial group is in the current viewer's loaded group list and within the
+existing known 2–12-member limit before enabling a request. Opening never starts
+a recommendation request. Account/service/entry-mode/group changes reset the
+flow; results survive a film-detail round trip. Close returns to the opening
+screen, while a direct link can return Home without a prior route. Existing
+library readiness and explicit Watch Plan saves remain. Shared and solo film
+opens retain `source=pick` and the existing consent-gated choice event. `/plans`
+remains an independent pushed hub; legacy request and notification routes remain.
 
 Watch Plans owns `models/watch_plan_preview.dart`,
 `presentation/controllers/watch_plan_preview_controller.dart` and
@@ -951,7 +1058,9 @@ Media sharing: `MediaChatShare` coordinates the destination chooser and composer
 `MediaShareSession` binds a flow to its originating account, uses existing nullable
 recipient caches and checks ownership between send preparation steps. The friend
 and group composers under `features/sharing/presentation/widgets/` own their text
-controllers. `models/chat_share_media.dart` owns the shared movie/TV wire payload;
+controllers. Their suggested notes are hints only: blank notes stay empty through
+the send session, leaving the existing media card without a user caption.
+`models/chat_share_media.dart` owns the shared movie/TV wire payload;
 its model remains exported from the original entry point.
 
 ## Watch logging and watch-together plans

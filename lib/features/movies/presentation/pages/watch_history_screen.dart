@@ -44,7 +44,10 @@ const List<String> _kMonths = [
 ];
 
 class WatchHistoryScreen extends StatefulWidget {
-  const WatchHistoryScreen({super.key});
+  const WatchHistoryScreen(
+      {super.key, this.embedded = false, this.active = true});
+  final bool embedded;
+  final bool active;
 
   @override
   State<WatchHistoryScreen> createState() => _WatchHistoryScreenState();
@@ -63,6 +66,7 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
   String _sortBy = 'dateDesc';
   bool _showShows = false;
   int? _showCount;
+  int _activityVersion = -1;
 
   @override
   void initState() {
@@ -75,13 +79,34 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final viewer = context.watch<AuthProvider>().dbUser?.id;
+    final auth = context.watch<AuthProvider>();
+    final viewer = auth.dbUser?.id;
     if (!_initialized || viewer != _viewer) {
+      final changedAccount = _initialized;
       _initialized = true;
       _viewer = viewer;
+      _loadGeneration++;
+      _activityVersion = -1;
       _showCount = null;
       _all = [];
       _filtered = [];
+      _loading = true;
+      _error = null;
+      if (changedAccount) {
+        _showShows = false;
+        _sortBy = 'dateDesc';
+        _searchController.clear();
+      }
+    }
+    if (widget.active && _activityVersion != auth.activityVersion) _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant WatchHistoryScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active &&
+        !oldWidget.active &&
+        _activityVersion != context.read<AuthProvider>().activityVersion) {
       _load();
     }
   }
@@ -94,6 +119,7 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
 
   Future<void> _load() async {
     final generation = ++_loadGeneration;
+    _activityVersion = context.read<AuthProvider>().activityVersion;
     final userId = context.read<AuthProvider>().dbUser?.id;
     bool isCurrent() =>
         mounted &&
@@ -386,6 +412,158 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.embedded) return _buildStandalone(context);
+    return NestedScrollView(
+      key: const PageStorageKey('embedded-watch-history'),
+      headerSliverBuilder: (context, innerScrolled) => [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              TextField(
+                key: const ValueKey('watch-history-search'),
+                controller: _searchController,
+                textInputAction: TextInputAction.search,
+                decoration: InputDecoration(
+                  hintText: _showShows
+                      ? 'Search watched shows...'
+                      : 'Search watched films...',
+                  prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: _searchController.text.isEmpty
+                      ? null
+                      : IconButton(
+                          key: const ValueKey('watch-history-clear-search'),
+                          tooltip: 'Clear history search',
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () {
+                            _searchController.clear();
+                            FocusScope.of(context).unfocus();
+                          }),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    FlixiePill.choice(
+                        label: const Text('Films'),
+                        selected: !_showShows,
+                        onSelected: (_) => setState(() => _showShows = false)),
+                    FlixiePill.choice(
+                        label: const Text('Shows'),
+                        selected: _showShows,
+                        onSelected: (_) => setState(() => _showShows = true)),
+                    TextButton(
+                      key: const ValueKey('watch-history-sort'),
+                      onPressed: _chooseSort,
+                      child: Text(_sortLabels[_sortBy]!),
+                    ),
+                    IconButton(
+                        tooltip: 'Refresh watch history',
+                        onPressed: _refreshing ? null : _load,
+                        icon: const Icon(Icons.refresh_rounded)),
+                  ]),
+              if (_showShows && _showCount != null)
+                Text('$_showCount shows watched',
+                    style: Theme.of(context).textTheme.bodyMedium),
+              if (!_showShows &&
+                  !_loading &&
+                  (_error == null || _all.isNotEmpty))
+                Text('${_all.length} films watched',
+                    style: Theme.of(context).textTheme.bodyMedium),
+              const SizedBox(height: 8),
+            ]),
+          ),
+        ),
+      ],
+      body: _buildResults(),
+    );
+  }
+
+  static const _sortLabels = {
+    'dateDesc': 'Newest first',
+    'dateAsc': 'Oldest first',
+    'titleAsc': 'Title A–Z',
+    'titleDesc': 'Title Z–A',
+  };
+
+  Future<void> _chooseSort() async {
+    final viewer = context.read<AuthProvider>().dbUser?.id;
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      constraints: BoxConstraints(
+          maxWidth: 560, maxHeight: MediaQuery.sizeOf(context).height * .85),
+      builder: (sheetContext) => SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Sort watch history',
+                    style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 12),
+                for (final entry in _sortLabels.entries) ...[
+                  if (entry.key != _sortLabels.keys.first)
+                    const Divider(height: 1),
+                  ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(entry.value),
+                      trailing: _sortBy == entry.key
+                          ? const Icon(Icons.check_rounded)
+                          : null,
+                      onTap: () => Navigator.of(sheetContext).pop(entry.key)),
+                ],
+              ]),
+        ),
+      ),
+    );
+    if (result == null ||
+        !mounted ||
+        context.read<AuthProvider>().dbUser?.id != viewer) {
+      return;
+    }
+    _sortBy = result;
+    _applyFilter();
+  }
+
+  Widget _buildResults() => _showShows
+      ? WatchedShowsHistory(
+          compact: widget.embedded,
+          active: widget.active,
+          query: _searchController.text,
+          sortBy: _sortBy,
+          onCountChanged: (count) {
+            if (mounted && count != _showCount) {
+              setState(() => _showCount = count);
+            }
+          })
+      : _loading
+          ? const ContentListSkeleton()
+          : _error != null && _all.isEmpty
+              ? Center(
+                  child: SingleChildScrollView(
+                      child: LoadFailureNotice(
+                          message: _error!,
+                          onRetry: _load,
+                          retrying: _refreshing)))
+              : Column(children: [
+                  if (_error != null)
+                    LoadFailureNotice(
+                        message: _error!,
+                        onRetry: _load,
+                        retrying: _refreshing),
+                  Expanded(child: _buildHistory()),
+                ]);
+
+  Widget _buildStandalone(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
@@ -506,55 +684,68 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
     );
   }
 
-  Widget _buildHistory() => _filtered.isEmpty
-      ? _buildEmpty()
-      : GridView.builder(
-          padding: const EdgeInsets.all(16),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            childAspectRatio: 0.48,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-          ),
-          itemCount: _filtered.length,
-          itemBuilder: (_, i) {
-            final entry = _filtered[i];
-            return WatchHistoryCard(
-              title: entry.movie!.title,
-              posterPath: entry.movie!.posterPath,
-              rating: entry.rating,
-              reviewed: entry.review != null,
-              watchCount: entry.watches.isEmpty ? null : entry.watches.length,
-              formattedDate: _formatDate(entry.watchedAt),
-              onTap: () => context.push(movieDetailPath(
-                entry.movieId,
-                source: DetailSource.watchHistory,
-              )),
-              onLogAgain: () => _openWatchEntry(entry),
-              onCompare: () {
-                final userId = context.read<AuthProvider>().dbUser?.id;
-                if (userId != null) {
-                  showRewatchHistory(context,
-                      userId: userId,
-                      movieId: entry.movieId,
-                      movieTitle: entry.movie!.title);
-                }
-              },
-              onEditEntry: entry.watches.isEmpty
-                  ? null
-                  : () => _openWatchEntry(
-                        entry,
-                        initial: entry.watches.first,
-                      ),
-              onWriteReview:
-                  entry.review == null ? () => _writeReview(entry) : null,
-            );
-          },
-        );
+  Widget _buildHistory() {
+    if (_filtered.isEmpty) return _buildEmpty();
+    Widget buildEntry(BuildContext context, int i) {
+      final entry = _filtered[i];
+      return WatchHistoryCard(
+        compact: widget.embedded,
+        title: entry.movie!.title,
+        posterPath: entry.movie!.posterPath,
+        rating: entry.rating,
+        reviewed: entry.review != null,
+        watchCount: entry.watches.isEmpty ? null : entry.watches.length,
+        formattedDate: _formatDate(entry.watchedAt),
+        onTap: () => context.push(movieDetailPath(
+          entry.movieId,
+          source: DetailSource.watchHistory,
+        )),
+        onLogAgain: () => _openWatchEntry(entry),
+        onCompare: () {
+          final userId = context.read<AuthProvider>().dbUser?.id;
+          if (userId != null) {
+            showRewatchHistory(context,
+                userId: userId,
+                movieId: entry.movieId,
+                movieTitle: entry.movie!.title);
+          }
+        },
+        onEditEntry: entry.watches.isEmpty
+            ? null
+            : () => _openWatchEntry(
+                  entry,
+                  initial: entry.watches.first,
+                ),
+        onWriteReview: entry.review == null ? () => _writeReview(entry) : null,
+      );
+    }
+
+    if (widget.embedded) {
+      return ListView.separated(
+        key: const PageStorageKey('watched-films-list'),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+        itemCount: _filtered.length,
+        separatorBuilder: (context, _) =>
+            Divider(color: context.colors.tabBarBorder, height: 25),
+        itemBuilder: buildEntry,
+      );
+    }
+    return GridView.builder(
+      padding: const EdgeInsets.all(16),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          childAspectRatio: 0.48,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12),
+      itemCount: _filtered.length,
+      itemBuilder: buildEntry,
+    );
+  }
 
   Widget _buildEmpty() {
     return Center(
-      child: Column(
+      child: SingleChildScrollView(
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.history, size: 64, color: context.colors.medium),
@@ -566,7 +757,7 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
             style: TextStyle(color: context.colors.medium, fontSize: 14),
           ),
         ],
-      ),
+      )),
     );
   }
 }

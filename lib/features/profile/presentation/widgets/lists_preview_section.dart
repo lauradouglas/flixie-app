@@ -146,20 +146,14 @@ class _ListsPreviewSectionState extends State<ListsPreviewSection> {
                             FilledButton.tonalIcon(
                                 onPressed: () =>
                                     _openAndRefresh('/movie-lists?create=true'),
-                                style: FilledButton.styleFrom(
-                                    backgroundColor: context.colors.primaryText
-                                        .withValues(alpha: .12),
-                                    foregroundColor: context.colors.primaryText,
-                                    minimumSize: const Size(48, 44),
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 12, vertical: 10),
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(12)),
-                                    textStyle: Theme.of(context)
-                                        .textTheme
-                                        .labelLarge
-                                        ?.copyWith(fontSize: 14)),
+                                style: Theme.of(context)
+                                    .outlinedButtonTheme
+                                    .style
+                                    ?.merge(FilledButton.styleFrom(
+                                      minimumSize: const Size(48, 44),
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 12, vertical: 10),
+                                    )),
                                 icon: const Icon(Icons.add, size: 18),
                                 label: const Text('Create a list')),
                         ],

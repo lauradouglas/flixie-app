@@ -381,6 +381,14 @@ private final class FlixieGlassNavigation: NSObject, FlutterPlatformView {
     }
   }
   func view() -> UIView { root }
+  private func color(_ value: Any?, fallback: UIColor) -> UIColor {
+    guard let number = value as? NSNumber else { return fallback }
+    let argb = number.uint32Value
+    return UIColor(red: CGFloat((argb >> 16) & 0xff) / 255,
+                   green: CGFloat((argb >> 8) & 0xff) / 255,
+                   blue: CGFloat(argb & 0xff) / 255,
+                   alpha: CGFloat((argb >> 24) & 0xff) / 255)
+  }
   private func update(_ args: [String: Any]) {
     selected = args["selected"] as? Int ?? 0
     let guest = args["guest"] as? Bool ?? false
@@ -396,8 +404,13 @@ private final class FlixieGlassNavigation: NSObject, FlutterPlatformView {
     surface.contentView.backgroundColor = dark
       ? UIColor(red: 0.098039, green: 0.101961, blue: 0.152941, alpha: 0.52)
       : UIColor(red: 0.976471, green: 0.964706, blue: 1.0, alpha: 0.90)
-    let purple = UIColor(red: 0.411765, green: 0.192157, blue: 0.705882, alpha: 1.0)
     let foreground = UIColor(red: 0.215686, green: 0.176471, blue: 0.274510, alpha: 1.0)
+    let selectedBackground = color(args["selectedBackground"], fallback: dark
+      ? UIColor(red: 41/255, green: 43/255, blue: 62/255, alpha: 1)
+      : UIColor(red: 238/255, green: 231/255, blue: 246/255, alpha: 1))
+    let selectedForeground = color(args["selectedForeground"], fallback: dark
+      ? UIColor(red: 245/255, green: 247/255, blue: 250/255, alpha: 1)
+      : UIColor(red: 38/255, green: 23/255, blue: 53/255, alpha: 1))
     verticalInsets[0].constant = compact ? 1 : 5
     verticalInsets[1].constant = compact ? -1 : -5
     let labels = guest ? ["Home", "Search", "You"] : ["Home", "Search", "Watchlist", "Social", "Profile"]
@@ -419,9 +432,10 @@ private final class FlixieGlassNavigation: NSObject, FlutterPlatformView {
         attributes.font = UIFont.systemFont(ofSize: 11, weight: titleWeight)
         return attributes
       }
-      config.baseForegroundColor = dark ? .white : (index == selected ? purple : foreground)
+      config.baseForegroundColor = index == selected
+        ? selectedForeground : (dark ? .white : foreground)
       config.background.backgroundColor = index == selected
-        ? (dark ? UIColor.white.withAlphaComponent(0.19) : purple.withAlphaComponent(0.12))
+        ? selectedBackground
         : .clear
       config.background.cornerRadius = compact ? 22 : 24
       button.configuration = config

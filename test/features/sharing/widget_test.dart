@@ -49,6 +49,12 @@ void main() {
       (tester) => sendJourney(tester, group: false));
   testWidgets('group selection, show send failure and retry',
       (tester) => sendJourney(tester, group: true));
+  for (final group in [false, true]) {
+    testWidgets(
+        'custom note survives failed share and retry, group=$group',
+        (tester) =>
+            sendJourney(tester, group: group, message: '  Alien tonight?  '));
+  }
   testWidgets(
       'dismiss during conversation creation cannot send or pop underlying page',
       dismissJourney);

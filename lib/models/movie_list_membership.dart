@@ -33,6 +33,23 @@ class MovieListMembership {
   final bool canLeave;
   final List<MovieListMember> members;
 
+  MovieListMembership withVisibility(String value) => MovieListMembership(
+        id: id,
+        name: name,
+        ownerId: ownerId,
+        scope: scope,
+        description: description,
+        visibility: value,
+        whoCanAddItems: whoCanAddItems,
+        groupId: groupId,
+        groupName: groupName,
+        isOwner: isOwner,
+        canEdit: canEdit,
+        canManageMembers: canManageMembers,
+        canLeave: canLeave,
+        members: members,
+      );
+
   factory MovieListMembership.fromJson(Map<String, dynamic> json) =>
       MovieListMembership(
         id: json['id']?.toString() ?? '',

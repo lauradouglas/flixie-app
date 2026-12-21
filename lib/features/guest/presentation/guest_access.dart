@@ -98,6 +98,7 @@ class GuestAccess {
       [
         '/',
         '/search',
+        '/search/advanced',
         '/flixie-lists',
         '/picks',
         '/guest-watchlist',

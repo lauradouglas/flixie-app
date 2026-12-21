@@ -104,16 +104,21 @@ class FlixieTabletNavigation extends StatelessWidget {
             horizontalTitleGap: 8,
             shape:
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            tileColor: selected ? context.colors.primary : Colors.transparent,
+            tileColor:
+                selected ? context.colors.surfaceElevated : Colors.transparent,
             leading: Badge(
               isLabelVisible: unread > 0,
               backgroundColor: FlixieColors.notificationBadge,
               child: Icon(icon,
-                  color: selected ? Colors.white : context.colors.light),
+                  color: selected
+                      ? context.colors.textPrimary
+                      : context.colors.light),
             ),
             title: Text(label,
                 style: TextStyle(
-                    color: selected ? Colors.white : context.colors.light,
+                    color: selected
+                        ? context.colors.textPrimary
+                        : context.colors.light,
                     fontSize: 15,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
           ),

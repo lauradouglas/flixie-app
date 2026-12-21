@@ -56,9 +56,7 @@ class UnreleasedMoviePrompt extends StatelessWidget {
           OutlinedButton(
               onPressed: onContinue,
               style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  foregroundColor: context.colors.primaryText,
-                  side: BorderSide(color: context.colors.primaryText)),
+                  minimumSize: const Size.fromHeight(50)),
               child: const Text('Log watch anyway')),
         ],
       );
