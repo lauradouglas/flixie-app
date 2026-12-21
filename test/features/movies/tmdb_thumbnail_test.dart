@@ -3,10 +3,40 @@ import 'package:flixie_app/core/widgets/tmdb_thumbnail.dart';
 import 'package:flixie_app/features/flixie_picks/models/flixie_pick.dart';
 import 'package:flixie_app/features/flixie_picks/presentation/widgets/flixie_pick_card.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/show_detail_images.dart';
+import 'package:flixie_app/features/movies/presentation/widgets/watch_history_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+      'compact Watch History requests a 62 pixel slot and keeps the original artwork visible',
+      (tester) async {
+    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = const Size(1170, 2532);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    var opened = false;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: WatchHistoryCard(
+      title: 'Alien',
+      compact: true,
+      formattedDate: '18 Dec 2026',
+      posterPath: '/alien.jpg',
+      onTap: () => opened = true,
+    ))));
+    final image =
+        tester.widget<CachedNetworkImage>(find.byType(CachedNetworkImage));
+    expect(image.imageUrl, 'https://image.tmdb.org/t/p/w342/alien.jpg');
+    expect(image.memCacheWidth, 186);
+    expect(image.memCacheHeight, isNull);
+    expect(image.fit, BoxFit.contain);
+    expect(tester.getSize(find.byType(CachedNetworkImage)), const Size(62, 93));
+    await tester.tap(find.text('Alien'));
+    expect(opened, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   test(
       'poster requests cap decode size, resize TMDB URLs and preserve external URLs',
       () {

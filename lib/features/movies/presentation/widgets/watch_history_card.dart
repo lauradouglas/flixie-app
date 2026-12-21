@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flixie_app/core/widgets/tmdb_thumbnail.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 
@@ -37,13 +37,15 @@ class WatchHistoryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final posterUrl = posterPath != null
-        ? (posterPath!.startsWith('http')
-            ? posterPath
-            : 'https://image.tmdb.org/t/p/w500$posterPath')
-        : null;
-
-    if (compact) return _compactRow(context, posterUrl);
+    final path = posterPath;
+    final poster = path == null || path.isEmpty
+        ? _PosterFallback()
+        : TmdbThumbnail(
+            image: TmdbImage.poster(path),
+            placeholder: (_, __) => _PosterFallback(),
+            errorWidget: (_, __, ___) => _PosterFallback(),
+          );
+    if (compact) return _compactRow(context, poster);
 
     return GestureDetector(
       onTap: onTap,
@@ -62,14 +64,7 @@ class WatchHistoryCard extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    posterUrl != null
-                        ? CachedNetworkImage(
-                            imageUrl: posterUrl,
-                            fit: BoxFit.contain,
-                            placeholder: (_, __) => _PosterFallback(),
-                            errorWidget: (_, __, ___) => _PosterFallback(),
-                          )
-                        : _PosterFallback(),
+                    poster,
                     Positioned(
                       top: 6,
                       right: 6,
@@ -161,7 +156,7 @@ class WatchHistoryCard extends StatelessWidget {
     );
   }
 
-  Widget _compactRow(BuildContext context, String? posterUrl) {
+  Widget _compactRow(BuildContext context, Widget poster) {
     final body = Theme.of(context).textTheme.bodyMedium;
     final secondary = body?.copyWith(color: context.colors.light);
     final date = formattedDate.isEmpty
@@ -182,13 +177,7 @@ class WatchHistoryCard extends StatelessWidget {
             aspectRatio: 2 / 3,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: posterUrl == null
-                  ? _PosterFallback()
-                  : CachedNetworkImage(
-                      imageUrl: posterUrl,
-                      fit: BoxFit.contain,
-                      placeholder: (_, __) => _PosterFallback(),
-                      errorWidget: (_, __, ___) => _PosterFallback()),
+              child: poster,
             ),
           ),
         ),
