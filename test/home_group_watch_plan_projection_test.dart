@@ -27,6 +27,22 @@ List<WatchRequest> adapt(List<dynamic> groups) => groups.expand((raw) {
     }).toList();
 
 void main() {
+  test('opening a 51st group retains a recently revisited group', () async {
+    final cache = WatchRequestCache();
+    addTearDown(cache.dispose);
+    final plan = fixture()['full'][0]['watchRequests'][0];
+    await http.runWithClient(() async {
+      for (var i = 0; i < 50; i++) {
+        await cache.refreshGroup('g$i');
+      }
+      expect(cache.forGroup('g0'), isNotEmpty);
+      await cache.refreshGroup('g50');
+      expect(cache.forGroup('g0'), isNotEmpty);
+      expect(cache.forGroup('g1'), isEmpty);
+      expect(cache.forGroup('g50'), isNotEmpty);
+    }, () => MockClient((_) async => response([plan])));
+  });
+
   test(
       'full and compact payloads produce identical Home cards, states, ordering and reminder IDs',
       () {
