@@ -46,13 +46,20 @@ class _NotificationScreenState extends State<NotificationScreen>
     super.didChangeDependencies();
     final auth = context.watch<AuthProvider>();
     if (_auth != auth) {
+      _auth?.setNotificationInboxVisible(_inbox, false);
       _auth?.removeListener(_onAuthChanged);
       _auth = auth;
       auth.addListener(_onAuthChanged);
     }
     _routeVisible = ModalRoute.isCurrentOf(context) ?? true;
     _onAuthChanged();
-    _inbox.setActive(_routeVisible && _foreground);
+    _updateVisibility();
+  }
+
+  void _updateVisibility() {
+    final active = _routeVisible && _foreground;
+    _auth?.setNotificationInboxVisible(_inbox, active);
+    _inbox.setActive(active);
   }
 
   void _onAuthChanged() =>
@@ -65,12 +72,13 @@ class _NotificationScreenState extends State<NotificationScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    _inbox.setActive(_routeVisible && _foreground);
+    _updateVisibility();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _auth?.setNotificationInboxVisible(_inbox, false);
     _auth?.removeListener(_onAuthChanged);
     _inbox.dispose();
     super.dispose();

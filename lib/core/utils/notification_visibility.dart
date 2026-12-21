@@ -1,4 +1,37 @@
+import 'package:collection/collection.dart';
 import 'package:flixie_app/models/notification.dart';
+
+/// A sender, invitation or schedule can change without the notification ID,
+/// read flag or timestamp changing. Preserve those updates too.
+bool sameNotificationPage(
+    List<FlixieNotification>? previous, List<FlixieNotification> current) {
+  if (previous == null || previous.length != current.length) return false;
+  const deep = DeepCollectionEquality();
+  for (var i = 0; i < previous.length; i++) {
+    final a = previous[i], b = current[i];
+    if (identical(a, b)) continue;
+    if (a.id != b.id ||
+        a.userId != b.userId ||
+        a.read != b.read ||
+        a.updatedAt != b.updatedAt ||
+        a.type != b.type ||
+        a.action != b.action ||
+        a.event != b.event ||
+        a.message != b.message ||
+        a.title != b.title ||
+        a.closed != b.closed ||
+        a.relatedId != b.relatedId ||
+        a.linkId != b.linkId ||
+        a.notificationReceived != b.notificationReceived ||
+        a.createdAt != b.createdAt ||
+        !deep.equals(a.senderUser, b.senderUser) ||
+        !deep.equals(a.link, b.link) ||
+        !deep.equals(a.data, b.data)) {
+      return false;
+    }
+  }
+  return true;
+}
 
 List<FlixieNotification> visibleNotificationsForUser(
   Iterable<FlixieNotification> notifications,

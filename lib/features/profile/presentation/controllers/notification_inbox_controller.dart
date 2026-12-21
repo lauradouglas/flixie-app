@@ -32,6 +32,7 @@ class NotificationInboxController extends ChangeNotifier {
   final Future<NotificationPage> Function(String, {String? cursor}) fetchPage;
   final Future<void> Function()? writeAllRead;
   String? _nextCursor;
+  bool _loadedOlderPages = false;
   bool get hasMore => _nextCursor != null;
   bool loadingMore = false;
   String? pageError;
@@ -68,6 +69,7 @@ class NotificationInboxController extends ChangeNotifier {
     ++_revision;
     _inFlight = null;
     _nextCursor = null;
+    _loadedOlderPages = false;
     loadingMore = false;
     pageError = null;
     unreadCount = totalUnread ?? cached?.where((n) => !n.isRead).length ?? 0;
@@ -128,29 +130,45 @@ class NotificationInboxController extends ChangeNotifier {
   }
 
   Future<void> _fetch(String user, int token, int revision, bool silent) async {
+    var publish = !silent || loading;
     try {
-      var page = await fetchPage(user);
+      final page = await fetchPage(user);
       if (!owns(token) || revision != _revision) return;
-      final fresh = [...page.items];
-      // A periodic/resume refresh must not collapse pages the user is browsing.
-      // Revalidate only the already displayed depth, publishing once at the end.
-      final visibleDepth = silent ? _items.length : 0;
-      final seenCursors = <String>{};
-      while (fresh.length < visibleDepth &&
-          page.nextCursor != null &&
-          seenCursors.add(page.nextCursor!)) {
-        page = await fetchPage(user, cursor: page.nextCursor);
-        if (!owns(token) || revision != _revision) return;
-        fresh.addAll(page.items);
-      }
-      _items = visibleNotificationsForUser(fresh, user);
-      _nextCursor = page.nextCursor;
-      _supportsBulkRead = page.supportsBulkRead;
-      unreadCount = (page.unreadCount -
-              _items
-                  .where((n) => _hiddenIds.contains(n.id) && !n.isRead)
-                  .length)
+      final head = visibleNotificationsForUser(page.items, user);
+      final keepOlder = silent && _loadedOlderPages && page.nextCursor != null;
+      final total = (page.unreadCount -
+              head.where((n) => _hiddenIds.contains(n.id) && !n.isRead).length)
           .clamp(0, 1 << 30);
+      _supportsBulkRead = page.supportsBulkRead;
+      // On a quiet tick compare only the first page, regardless of scroll depth.
+      if (!publish &&
+          error == null &&
+          pageError == null &&
+          total == unreadCount) {
+        final previous = keepOlder ? _items.take(head.length).toList() : _items;
+        if ((keepOlder || page.nextCursor == _nextCursor) &&
+            sameNotificationPage(previous, head)) {
+          return;
+        }
+      }
+      var cursor = page.nextCursor;
+      var fresh = head;
+      if (keepOlder) {
+        // Replace the overlapping range, retaining the older cards and their
+        // paging cursor. A completely new head may leave a gap, so use its
+        // cursor to fill that gap on demand instead of skipping notifications.
+        final ids = head.map((n) => n.id).whereType<String>().toSet();
+        final boundary = _items.lastIndexWhere((n) => ids.contains(n.id));
+        if (boundary >= 0) cursor = _nextCursor;
+        final tail =
+            _items.skip(boundary + 1).where((n) => !_hiddenIds.contains(n.id));
+        fresh = visibleNotificationsForUser([...head, ...tail], user);
+      }
+      _loadedOlderPages = keepOlder;
+      publish = true;
+      _items = fresh;
+      _nextCursor = cursor;
+      unreadCount = total;
       pageError = null;
       error = null;
       _cache();
@@ -165,7 +183,7 @@ class NotificationInboxController extends ChangeNotifier {
       if (owns(token)) {
         _inFlight = null;
         loading = false;
-        notifyListeners();
+        if (publish) notifyListeners();
       }
     }
   }
@@ -193,6 +211,7 @@ class NotificationInboxController extends ChangeNotifier {
         for (final n in page.items) n.id: n
       };
       _items = visibleNotificationsForUser(byId.values, user);
+      _loadedOlderPages = true;
       _nextCursor = page.nextCursor;
       _supportsBulkRead = page.supportsBulkRead;
       unreadCount = (page.unreadCount -
@@ -269,6 +288,8 @@ class NotificationInboxController extends ChangeNotifier {
     try {
       await remove(id);
       if (!owns(token)) return null;
+      // The server total already excludes successfully deleted older cards.
+      _items.removeWhere((n) => ids.contains(n.id));
       ++_revision;
       await refresh(afterMutation: true, silent: true);
       return owns(token) ? true : null;

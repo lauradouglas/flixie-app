@@ -58,13 +58,8 @@ typedef AvatarSelector = Future<ProfileAvatar> Function(int avatarId);
 /// Screens can read [status], [firebaseUser], [dbUser], [isLoading] and [errorMessage] and call
 /// [signIn], [signUp], [signOut] and [sendPasswordResetEmail].
 class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
-  final _watchlistWidget = WatchlistWidgetSync();
-
-  @override
-  void notifyListeners() {
-    _watchlistWidget.sync(_dbUser);
-    super.notifyListeners();
-  }
+  final WatchlistWidgetSync _watchlistWidget;
+  final Future<void> Function(int) _writeBadge;
 
   late final AuthAccountCache _accountCache;
   List<ActivityListItem>? get cachedFriendsActivity =>
@@ -79,7 +74,11 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     Future<bool> Function()? termsStatusLoader,
     bool prefetchAfterAuth = true,
     AvatarSelector? avatarSelector,
-  })  : _prefetchCoordinator = prefetchCoordinator ??
+    WatchlistWidgetSync? watchlistWidget,
+    Future<void> Function(int)? badgeWriter,
+  })  : _watchlistWidget = watchlistWidget ?? WatchlistWidgetSync(),
+        _writeBadge = badgeWriter ?? AppIconBadgeService.setCount,
+        _prefetchCoordinator = prefetchCoordinator ??
             AuthPrefetchCoordinator(movieService: movieService),
         _profileCreator = profileCreator ?? UserService.createUser {
     _accountCache = AuthAccountCache(_prefetchCoordinator);
@@ -243,7 +242,20 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   AuthStatus _status = AuthStatus.unknown;
   firebase_auth.User? _firebaseUser;
-  models.User? _dbUser;
+  models.User? _profile;
+  models.User? get _dbUser => _profile;
+
+  // Profile copies retain the collection references unless saves changed.
+  // A signed-out cold start must also clear the previous native widget.
+  set _dbUser(models.User? value) {
+    final previous = _profile;
+    _profile = value;
+    if (previous?.id != value?.id) _invalidateNotificationPage();
+    if (watchlistWidgetInputsChanged(previous, value)) {
+      _watchlistWidget.sync(value);
+    }
+  }
+
   bool _isLoading = false;
   String? _errorMessage;
   String? _errorCode;
@@ -253,7 +265,15 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   bool _pendingReferralQualification = false;
 
   bool _isPrefetching = false;
-  bool _hasResetAppBadgeThisSession = false;
+  int? _lastBadgeCount;
+  String? _notificationETag;
+  int _notificationRevision = 0;
+  final _visibleInboxes = <Object>{};
+
+  void _invalidateNotificationPage() {
+    _notificationRevision++;
+    _notificationETag = null;
+  }
 
   /// Navigator key set by the app root so push notifications can navigate.
   GlobalKey<NavigatorState>? _navigatorKey;
@@ -311,7 +331,9 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _syncUnreadNotificationCount(int count) {
     _accountCache.setUnreadNotificationCount(count);
-    unawaited(AppIconBadgeService.setCount(unreadNotificationCount));
+    if (_lastBadgeCount == unreadNotificationCount) return;
+    _lastBadgeCount = unreadNotificationCount;
+    unawaited(_writeBadge(unreadNotificationCount));
   }
 
   void updateCachedReviews(List<Review> reviews) {
@@ -321,21 +343,43 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void updateCachedNotifications(List<FlixieNotification> notifications,
       {int? unreadCount}) {
-    _accountCache.updateCachedNotifications(notifications,
-        userId: _dbUser?.id, unreadCount: unreadCount);
+    _applyNotifications(notifications, unreadCount: unreadCount);
+  }
+
+  void _applyNotifications(List<FlixieNotification> notifications,
+      {int? unreadCount, String? etag}) {
+    _notificationRevision++;
+    _notificationETag = etag;
+    final userId = _dbUser?.id;
+    if (!_accountCache.updateCachedNotifications(notifications,
+        userId: userId, unreadCount: unreadCount)) {
+      return;
+    }
+    if (_visibleInboxes.isNotEmpty && userId != null) {
+      // Cards seen in the open inbox should not replay as banners on exit.
+      PushNotificationService.observeInbox(userId, cachedNotifications!,
+          announce: false);
+    }
     _syncUnreadNotificationCount(unreadNotificationCount);
     notifyListeners();
   }
 
   void removeCachedNotification(String notificationId) {
-    _accountCache.removeCachedNotification(notificationId, userId: _dbUser?.id);
+    _invalidateNotificationPage();
+    if (!_accountCache.removeCachedNotification(notificationId,
+        userId: _dbUser?.id)) {
+      return;
+    }
     _syncUnreadNotificationCount(unreadNotificationCount);
     notifyListeners();
   }
 
   void removeCachedWatchPlanNotifications(String requestId) {
-    _accountCache.removeCachedWatchPlanNotifications(requestId,
-        userId: _dbUser?.id);
+    _invalidateNotificationPage();
+    if (!_accountCache.removeCachedWatchPlanNotifications(requestId,
+        userId: _dbUser?.id)) {
+      return;
+    }
     _syncUnreadNotificationCount(unreadNotificationCount);
     notifyListeners();
   }
@@ -460,6 +504,8 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       _profileRefreshedActivityVersion = null;
       _isPrefetching = false;
       _accountCache.clear();
+      _invalidateNotificationPage();
+      _lastBadgeCount = null;
       ApiClient.setToken(null);
       if (user != null) {
         _dbUser = null;
@@ -540,7 +586,6 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     final oldStatus = _status;
 
     if (user != null) {
-      _hasResetAppBadgeThisSession = false;
       try {
         await _recovery.refreshToken(user, isCurrent: current);
         if (!current()) return;
@@ -622,7 +667,6 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       _isPrefetching = false;
       _notificationPoller.stop();
       _syncUnreadNotificationCount(0);
-      _hasResetAppBadgeThisSession = false;
     }
 
     if (!current()) return;
@@ -721,10 +765,8 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     _accountCache.selectWatchProviderRegion(providerRegion,
         preserveUnspecified: true);
     _isPrefetching = true;
-    if (!_hasResetAppBadgeThisSession) {
-      _hasResetAppBadgeThisSession = true;
-      unawaited(AppIconBadgeService.clear());
-    }
+    final notificationRevision = _notificationRevision;
+    _syncUnreadNotificationCount(unreadNotificationCount);
     // Token registration is independent of home/profile prefetching. Start it
     // immediately so a slow secondary API cannot delay push notifications.
     _initializePushNotifications(_dbUser?.externalId ?? userId);
@@ -741,10 +783,13 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       userId,
       region: providerRegion,
       watchlistMovieIds: watchlistMovieIds,
+      includeNotifications: _visibleInboxes.isEmpty,
     )
         .then((snapshot) {
       if (!current()) return;
-      _applyPrefetchSnapshot(snapshot);
+      _applyPrefetchSnapshot(snapshot,
+          includeNotifications: notificationRevision == _notificationRevision &&
+              _visibleInboxes.isEmpty);
       logger.i('[AuthProvider] Prefetch complete for $userId');
       _isPrefetching = false;
       _startNotificationPoller();
@@ -762,6 +807,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (!current()) return;
       logger.w('[AuthProvider] Prefetch error: $e');
       _isPrefetching = false;
+      _startNotificationPoller();
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (_disposed) return;
         _authStatusNotifier.notify();
@@ -786,8 +832,12 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     });
   }
 
-  void _applyPrefetchSnapshot(AuthPrefetchSnapshot snapshot) {
-    _accountCache.applyPrefetchSnapshot(snapshot);
+  void _applyPrefetchSnapshot(AuthPrefetchSnapshot snapshot,
+      {required bool includeNotifications}) {
+    _accountCache.applyPrefetchSnapshot(snapshot,
+        includeNotifications: includeNotifications);
+    if (!includeNotifications) return;
+    _notificationETag = snapshot.notificationETag;
     final userId = _dbUser?.id;
     if (snapshot.notifications != null && userId != null) {
       PushNotificationService.observeInbox(userId, cachedNotifications!,
@@ -818,23 +868,51 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// Directly updates the unread count from already-fetched notification data.
   /// Use this to keep the badge in sync without making an extra API call.
   void setUnreadNotificationCount(int count) {
+    if (unreadNotificationCount == (count < 0 ? 0 : count)) return;
+    _invalidateNotificationPage();
     _syncUnreadNotificationCount(count);
     notifyListeners();
   }
 
-  /// Fetches the current user's unread notification count and notifies listeners.
+  /// Only the visible inbox should own foreground refreshes. Routes can
+  /// overlap during navigation, so releasing one must not restart another.
+  void setNotificationInboxVisible(Object owner, bool visible) {
+    if (_disposed) return;
+    if (visible) {
+      if (!_visibleInboxes.add(owner)) return;
+      _invalidateNotificationPage();
+      _notificationPoller.stop();
+    } else if (_visibleInboxes.remove(owner) && _visibleInboxes.isEmpty) {
+      _startNotificationPoller();
+    }
+  }
+
   Future<void> refreshNotificationCount({bool announce = true}) async {
+    await _pollNotifications(announce: announce);
+  }
+
+  Future<bool> _pollNotifications({bool announce = true}) async {
     final userId = _dbUser?.id;
-    if (userId == null) return;
-    final session = _sessionGeneration;
-    final page = await _prefetchCoordinator.fetchNotificationPage(userId);
-    if (!_disposed &&
-        session == _sessionGeneration &&
-        _dbUser?.id == userId &&
-        page != null) {
+    if (_disposed || userId == null || _visibleInboxes.isNotEmpty) return true;
+    final revision = _notificationRevision;
+    try {
+      final page = await _prefetchCoordinator.fetchNotificationPage(userId,
+          ifNoneMatch: _notificationETag);
+      if (page == null ||
+          _disposed ||
+          revision != _notificationRevision ||
+          _dbUser?.id != userId ||
+          _visibleInboxes.isNotEmpty) {
+        return true;
+      }
       PushNotificationService.observeInbox(userId, page.items,
           announce: announce && _recovery.foreground);
-      updateCachedNotifications(page.items, unreadCount: page.unreadCount);
+      _applyNotifications(page.items,
+          unreadCount: page.unreadCount, etag: page.etag);
+      return true;
+    } catch (error) {
+      logger.w('[AuthProvider] Notification refresh failed: $error');
+      return false;
     }
   }
 
@@ -858,10 +936,11 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _startNotificationPoller() {
-    if (_recovery.foreground && !_disposed && _dbUser != null) {
-      _notificationPoller.start(
-          interval: const Duration(seconds: 5),
-          onTick: refreshNotificationCount);
+    if (_recovery.foreground &&
+        !_disposed &&
+        _dbUser != null &&
+        _visibleInboxes.isEmpty) {
+      _notificationPoller.start(onTick: _pollNotifications);
     }
   }
 

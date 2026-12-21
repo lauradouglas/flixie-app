@@ -24,15 +24,18 @@ class AuthPrefetchCoordinator {
     String userId, {
     String region = 'GB',
     Iterable<int> watchlistMovieIds = const [],
+    bool includeNotifications = true,
   }) async {
     // Watchlist and favourites are already in the authenticated User snapshot.
     // Warm only the notification inbox here. Home owns its own sections; history,
     // reviews, ratings and streaming availability load at their point of use.
+    if (!includeNotifications) return const AuthPrefetchSnapshot();
     final page = await NotificationService.getPage(userId);
     final notifications = page.items;
     final visible = visibleNotificationsForUser(notifications, userId);
     return AuthPrefetchSnapshot(
       notifications: visible,
+      notificationETag: page.etag,
       unreadNotificationCount: page.unreadCount,
     );
   }
@@ -86,14 +89,9 @@ class AuthPrefetchCoordinator {
     );
   }
 
-  Future<NotificationPage?> fetchNotificationPage(String userId) async {
-    try {
-      return await NotificationService.getPage(userId);
-    } catch (error) {
-      logger.w('[AuthPrefetchCoordinator] inbox refresh failed: $error');
-      return null;
-    }
-  }
+  Future<NotificationPage?> fetchNotificationPage(String userId,
+          {String? ifNoneMatch}) =>
+      NotificationService.checkPage(userId, ifNoneMatch: ifNoneMatch);
 
   Future<List<FlixieNotification>?> fetchNotifications(String userId) async {
     try {

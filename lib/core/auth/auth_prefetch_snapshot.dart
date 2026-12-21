@@ -22,6 +22,7 @@ class AuthPrefetchSnapshot {
     this.movieLists,
     this.unreadNotificationCount,
     this.notifications,
+    this.notificationETag,
     this.watchProvidersByMovieId,
     this.userWatchProviderIds,
     this.watchRequests,
@@ -38,6 +39,7 @@ class AuthPrefetchSnapshot {
   final List<MovieList>? movieLists;
   final int? unreadNotificationCount;
   final List<FlixieNotification>? notifications;
+  final String? notificationETag;
   final Map<int, List<WatchProvider>>? watchProvidersByMovieId;
   final Set<int>? userWatchProviderIds;
   final List<WatchRequest>? watchRequests;
