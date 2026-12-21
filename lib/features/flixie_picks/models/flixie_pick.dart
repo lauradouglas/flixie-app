@@ -1,3 +1,5 @@
+import 'package:flixie_app/core/utils/tmdb_image.dart';
+
 class FlixiePick {
   const FlixiePick({
     required this.slug,
@@ -104,11 +106,10 @@ class FlixiePickFilm {
         'handmaiden.jpg',
         'aftersun.jpg'
       }.contains(poster);
-  String get posterUrl => posterPath.startsWith('https://')
-      ? posterPath
-      : RegExp(r'^/[A-Za-z0-9_.-]+\.(jpg|png|webp)$').hasMatch(posterPath)
-          ? 'https://image.tmdb.org/t/p/w500$posterPath'
-          : '';
+  TmdbImage? get remotePoster => posterPath.startsWith('https://') ||
+          RegExp(r'^/[A-Za-z0-9_.-]+\.(jpg|png|webp)$').hasMatch(posterPath)
+      ? TmdbImage.poster(posterPath)
+      : null;
   final List<String> paragraphs;
   final Uri source;
   final Uri? yearSource;

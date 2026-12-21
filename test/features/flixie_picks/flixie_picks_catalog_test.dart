@@ -130,7 +130,7 @@ void main() {
     expect(article.films.first.detailPath, startsWith('/movies/329865'));
     expect(article.films.last.detailPath, startsWith('/shows/329865'));
     expect(article.films.last.homeKey, -329865);
-    expect(article.films.last.posterUrl,
-        'https://image.tmdb.org/t/p/w500/tv-poster.jpg');
+    expect(article.films.last.remotePoster!.resolve(170).url,
+        'https://image.tmdb.org/t/p/w185/tv-poster.jpg');
   });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flixie_app/core/widgets/tmdb_thumbnail.dart';
 import 'package:flixie_app/models/movie_images.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 
@@ -82,9 +83,10 @@ class MovieImageGridScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(12),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: CachedNetworkImage(
-                      imageUrl: image.thumbnailUrl,
-                      fit: BoxFit.cover,
+                    child: TmdbThumbnail(
+                      image: image.thumbnail,
+                      fit:
+                          image.aspectRatio > 1 ? BoxFit.cover : BoxFit.contain,
                       placeholder: (_, __) =>
                           const SkeletonBox(borderRadius: 12),
                       errorWidget: (_, __, ___) => ColoredBox(

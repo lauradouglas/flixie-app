@@ -11,7 +11,8 @@ void main() {
     });
 
     expect(image.personId, 42);
-    expect(image.thumbnailUrl, 'https://image.tmdb.org/t/p/w500/profile.jpg');
+    expect(image.thumbnail.resolve(220).url,
+        'https://image.tmdb.org/t/p/w185/profile.jpg');
     expect(
       image.originalUrl,
       'https://image.tmdb.org/t/p/original/profile.jpg',

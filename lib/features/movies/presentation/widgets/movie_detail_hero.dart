@@ -5,7 +5,7 @@ import 'package:flixie_app/features/movies/presentation/trailers/trailer_player_
 import 'media_backdrop_inset.dart';
 import 'movie_header_backdrop.dart';
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flixie_app/core/widgets/tmdb_thumbnail.dart';
 import 'media_hero_icon_button.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
@@ -156,11 +156,9 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
                                             color: context.colors.medium,
                                             size: 42),
                                       )
-                                    : CachedNetworkImage(
-                                        imageUrl:
-                                            'https://image.tmdb.org/t/p/w780${movie.posterPath}',
-                                        fit: BoxFit.cover,
-                                        alignment: Alignment.center,
+                                    : TmdbThumbnail(
+                                        image:
+                                            TmdbImage.hero(movie.posterPath!),
                                         errorWidget: (_, __, ___) => Center(
                                           child: Icon(Icons.movie_outlined,
                                               color: context.colors.medium,

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flixie_app/core/widgets/tmdb_thumbnail.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flixie_app/core/widgets/flixie_section_header.dart';
@@ -82,11 +82,12 @@ class MoviePhotosSection extends StatelessWidget {
                   borderRadius: BorderRadius.circular(14),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(14),
-                    child: CachedNetworkImage(
-                      imageUrl: image.thumbnailUrl,
+                    child: TmdbThumbnail(
+                      image: image.thumbnail,
                       width: width,
                       height: 126,
-                      fit: BoxFit.cover,
+                      fit:
+                          image.aspectRatio > 1 ? BoxFit.cover : BoxFit.contain,
                       placeholder: (_, __) => SkeletonBox(
                         width: width,
                         height: 126,

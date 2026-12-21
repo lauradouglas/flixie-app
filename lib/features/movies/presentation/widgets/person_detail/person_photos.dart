@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/person.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flixie_app/core/widgets/tmdb_thumbnail.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 
@@ -95,8 +96,8 @@ class PersonPhotosSection extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: CachedNetworkImage(
-                    imageUrl: image.thumbnailUrl,
+                  child: TmdbThumbnail(
+                    image: image.thumbnail,
                     width: width,
                     height: 150,
                     fit: BoxFit.cover,
@@ -188,8 +189,8 @@ class PersonPhotoGridScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: CachedNetworkImage(
-                  imageUrl: images[index].thumbnailUrl,
+                child: TmdbThumbnail(
+                  image: images[index].thumbnail,
                   fit: BoxFit.cover,
                   placeholder: (_, __) => ColoredBox(
                     color: context.colors.surface,

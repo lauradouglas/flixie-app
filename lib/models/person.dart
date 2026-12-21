@@ -1,3 +1,5 @@
+import 'package:flixie_app/core/utils/tmdb_image.dart';
+
 class PersonCreditItem {
   final int id;
   final String title;
@@ -131,9 +133,7 @@ class PersonImage {
     );
   }
 
-  String get thumbnailUrl => imageUrl.startsWith('http')
-      ? imageUrl
-      : 'https://image.tmdb.org/t/p/w500$imageUrl';
+  TmdbImage get thumbnail => TmdbImage.profile(imageUrl);
 
   String get originalUrl => imageUrl.startsWith('http')
       ? imageUrl
