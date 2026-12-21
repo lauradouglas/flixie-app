@@ -84,9 +84,12 @@ User preference confirmed 7 November 2026.
 
 For behaviour changes, add or update a regression test covering the user action
 and its outcome. Run only focused checks relevant to the change while editing.
-Run the full `scripts/test-regression.sh` suite only when explicitly requested
-or in GitHub workflows; do not run it automatically for each prompt. Report
-existing failures rather than skipping them or weakening assertions.
+When the user asks to open a pull request or merge changes, run the full
+`scripts/test-regression.sh` suite locally on the proposed revision. Reuse a
+passing local run for the same code. Also run it locally on explicit request.
+Keep routine edits to focused checks. Only start the GitHub regression workflow
+if the user specifically requests a GitHub Actions run. Report existing failures
+and keep the original assertions intact.
 
 Device tests live in `patrol_test/`. Use `scripts/test-patrol.sh -d <test-device>`
 for changes to favourites/ranking, activity-sheet navigation, profile gallery

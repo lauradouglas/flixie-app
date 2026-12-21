@@ -113,11 +113,10 @@ scripts/test-patrol.sh -d <dedicated-test-device> \
   -t patrol_test/watchlist_paging_test.dart
 ```
 
-Run `scripts/test-regression.sh` for an explicitly requested complete local
-check. GitHub's regression workflow runs analysis and Flutter tests on PRs and
-main pushes; its slower Patrol job is an optional manual run. The separate iOS
-and Android build workflows check native builds. See their YAML for exact
-triggers and configuration; a local pass does not verify GitHub runner setup.
+Run `scripts/test-regression.sh` locally before opening a pull request or
+merging changes. A passing run covers the same code at merge time. Use focused
+checks while editing. The GitHub regression workflow requires manual dispatch
+and consumes Actions minutes. Its iOS Patrol job is optional.
 
 ## Release and contribution guidance
 
