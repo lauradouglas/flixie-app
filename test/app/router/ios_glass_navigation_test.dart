@@ -1,4 +1,5 @@
 import 'package:flixie_app/app/router/ios_glass_navigation.dart';
+import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -53,9 +54,20 @@ void main() {
     await tester.pumpAndSettle();
     final expanded = tester.getSize(find.byType(UiKitView));
     expect((updates.last.arguments as Map)['dark'], isFalse);
+    void expectSecondaryColours(ThemeData theme) {
+      final secondary = theme.outlinedButtonTheme.style!;
+      final configuration = updates.last.arguments as Map;
+      expect(configuration['selectedBackground'],
+          secondary.backgroundColor!.resolve({})!.toARGB32());
+      expect(configuration['selectedForeground'],
+          secondary.foregroundColor!.resolve({})!.toARGB32());
+    }
+
+    expectSecondaryColours(AppTheme.lightTheme);
     await tester.pumpWidget(app(false, dark: true));
     await tester.pumpAndSettle();
     expect((updates.last.arguments as Map)['dark'], isTrue);
+    expectSecondaryColours(AppTheme.darkTheme);
     await tester.pumpWidget(app(false));
     await tester.pumpAndSettle();
     expect((updates.last.arguments as Map)['dark'], isFalse);
@@ -71,6 +83,7 @@ void main() {
     expect(compact.height, lessThan(expanded.height));
     expect(compact.height, greaterThanOrEqualTo(44));
     expect((updates.last.arguments as Map)['compact'], isTrue);
+    expectSecondaryColours(AppTheme.lightTheme);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     debugDefaultTargetPlatformOverride = null;

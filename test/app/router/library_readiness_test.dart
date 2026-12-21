@@ -298,6 +298,9 @@ void main() {
             .widget<ProfileAvatarView>(find.byType(ProfileAvatarView).first)
             .profileBadges,
         ['FOUNDER']);
+    // The history shortcut can put the lazy Taste section below the fold.
+    await tester.scrollUntilVisible(find.byType(ContentPlaceholder), 100,
+        scrollable: find.byType(Scrollable).first);
     expect(find.byType(ContentPlaceholder), findsWidgets);
     expect(find.byType(ProfileLibraryTab), findsNothing);
     expect(find.text('Loading your library…'), findsNothing);
@@ -325,6 +328,9 @@ void main() {
     f.router.go('/profile');
     await tester.pumpWidget(f.app());
     await tester.pump();
+    await tester.scrollUntilVisible(find.byType(ContentPlaceholder), 100,
+        scrollable: find.byType(Scrollable).first);
+    expect(f.auth.libraryReads, 1);
     f.auth.library.completeError(StateError('offline'));
     await tester.pumpAndSettle();
     expect(find.byType(ProfileHeader), findsOneWidget);

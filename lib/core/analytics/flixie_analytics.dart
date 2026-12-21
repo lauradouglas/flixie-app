@@ -2,6 +2,7 @@ import 'availability_alert_attribution.dart';
 import 'package:flutter/foundation.dart';
 
 import 'analytics_backend.dart';
+import 'posthog_analytics_backend.dart';
 import 'acquisition_attribution.dart';
 import 'campaign_attribution_store.dart';
 import 'analytics_consent.dart';
@@ -9,6 +10,30 @@ import 'first_open_analytics_store.dart';
 import 'detail_source.dart';
 import 'recommendation_attribution.dart';
 import '../utils/app_logger.dart';
+import '../auth/signup_platform.dart';
+
+enum CatalogueKind { movie, show, person }
+
+/// One route visit. Only use the matching public API model for its label.
+class PendingCatalogueOpen {
+  PendingCatalogueOpen._(this._id, this._send);
+
+  final int _id;
+  Future<void> Function(String?)? _send;
+
+  Future<void> loaded(int id, String label) async {
+    if (id == _id) await _finish(label);
+  }
+
+  /// An error or early exit can still count as a single, unlabelled visit.
+  Future<void> finish() => _finish(null);
+
+  Future<void> _finish(String? label) async {
+    final send = _send;
+    _send = null;
+    await send?.call(label);
+  }
+}
 
 /// Firebase event names use lowercase_snake_case and describe completed
 /// product actions. See docs/analytics.md for the canonical event contract.
@@ -367,6 +392,7 @@ class AnalyticsController extends ChangeNotifier {
   }
 
   AnalyticsConsent _consent = AnalyticsConsent.unknown;
+  int _consentVersion = 0;
   bool _initialized = false;
   final Set<String> _loggedOnce = {};
   final Set<String> _impressions = {};
@@ -456,6 +482,7 @@ class AnalyticsController extends ChangeNotifier {
   Future<void> decline() => _setConsent(AnalyticsConsent.declined);
 
   Future<void> _setConsent(AnalyticsConsent value) async {
+    if (_consent != value) _consentVersion++;
     _consent = value;
     _availabilityAlerts.configure(_availabilityAccount, isEnabled);
     await _safely(() => _backend.setCollectionEnabled(isEnabled));
@@ -479,7 +506,11 @@ class AnalyticsController extends ChangeNotifier {
     }
   }
 
-  Future<void> logEvent(String name, [Map<String, Object>? parameters]) async {
+  Future<void> logEvent(String name, [Map<String, Object>? parameters]) =>
+      _logEvent(name, parameters);
+
+  Future<void> _logEvent(String name, Map<String, Object>? parameters,
+      {Map<String, Object>? postHogOnly}) async {
     if (!isEnabled || !approvedEvents.containsKey(name)) return;
     final allowedKeys = approvedEvents[name]!;
     var safe = parameters == null
@@ -528,12 +559,14 @@ class AnalyticsController extends ChangeNotifier {
     // Derive the registration surface here; caller input cannot override it.
     if (const {'signup_viewed', 'signup_started', 'signup_completed'}
         .contains(name)) {
-      safe = {...?safe, 'signup_platform': kIsWeb ? 'web' : 'app'};
+      safe = {...?safe, 'signup_platform': currentSignupPlatform.name};
     }
     if (kDebugMode && verboseFlutterLogs) {
       debugPrint('[Analytics] $name ${safe ?? const {}}');
     }
-    await _safely(() => _backend.logEvent(name, safe));
+    await _safely(() => postHogOnly == null
+        ? _backend.logEvent(name, safe)
+        : _backend.logCatalogueOpen(name, safe, postHogOnly));
   }
 
   Future<void> _recordFirstOpen() async {
@@ -661,6 +694,57 @@ class AnalyticsController extends ChangeNotifier {
       logEvent('taste_signal_added', {'signal_type': signalType});
   Future<void> tasteProfileCompleted({required int signalCount}) => _logOnce(
       'taste_profile_completed', {'signal_count': signalCount.clamp(0, 100)});
+
+  PendingCatalogueOpen? beginCatalogueOpen({
+    required CatalogueKind kind,
+    required String routeId,
+    required bool? isAuthenticated,
+    required DetailSource source,
+    String? parentContentType,
+  }) {
+    final id = int.tryParse(routeId);
+    if (!isEnabled || id == null || id <= 0 || id > 2147483647) return null;
+    final version = _consentVersion;
+    return PendingCatalogueOpen._(id, (label) async {
+      if (!isEnabled || version != _consentVersion) return;
+      final platform = currentSignupPlatform;
+      final clean = label?.trim().replaceAll(RegExp(r'\s+'), ' ');
+      final valid = clean != null &&
+          clean.isNotEmpty &&
+          clean != 'Untitled' &&
+          clean.length <= 300 &&
+          !RegExp(r'[\x00-\x1f\x7f]|https?://|www\.|\S+@\S+\.\S+',
+                  caseSensitive: false)
+              .hasMatch(clean);
+      final person = kind == CatalogueKind.person;
+      final extra = platform == SignupPlatform.ios ||
+              platform == SignupPlatform.android
+          ? <String, Object>{
+              'app_platform': platform.name,
+              // A delayed open must not inherit the next screen from the SDK.
+              r'$screen_name': switch (kind) {
+                CatalogueKind.movie => 'Movie Detail',
+                CatalogueKind.show => 'Show Detail',
+                CatalogueKind.person => 'Person Detail',
+              },
+              if (isAuthenticated != null) 'is_authenticated': isAuthenticated,
+              'content_type': kind.name,
+              '${kind.name}_id': id,
+              if (valid) (person ? 'person_name' : '${kind.name}_title'): clean,
+            }
+          : null;
+      await _logEvent(
+          person ? 'person_opened' : 'content_opened',
+          {
+            'source': _source(source.value),
+            if (!person) 'content_type': kind.name,
+            if (person &&
+                (parentContentType == 'movie' || parentContentType == 'show'))
+              'parent_content_type': parentContentType!,
+          },
+          postHogOnly: extra);
+    });
+  }
 
   Future<void> contentOpened({
     required String contentType,

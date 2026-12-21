@@ -41,7 +41,11 @@ class MovieService {
   Future<Movie> getMovieById(int id, {String? userId}) async {
     final revision = _cache.revision;
     final cachedMovie = _cache.getMovie(id);
-    if (cachedMovie != null) return cachedMovie;
+    // A runtime may be published after this title was first opened. Refresh
+    // incomplete details on entry rather than waiting for a rating to evict them.
+    if (cachedMovie != null && (cachedMovie.runtime ?? 0) > 0) {
+      return cachedMovie;
+    }
 
     apiLogger.d('Fetching movie $id.');
     // Shared cache contains metadata only; viewer data loads separately.

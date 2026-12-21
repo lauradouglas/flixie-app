@@ -46,9 +46,6 @@ class GroupInviteBanner extends StatelessWidget {
           OutlinedButton(
             onPressed: onView,
             style: OutlinedButton.styleFrom(
-              foregroundColor: context.colors.primaryText,
-              side: BorderSide(
-                  color: FlixieColors.primary.withValues(alpha: 0.65)),
               visualDensity: VisualDensity.compact,
             ),
             child: const Text('View'),
@@ -180,10 +177,7 @@ class NoGroupInvitesCard extends StatelessWidget {
             onPressed: onCreateGroup,
             icon: const Icon(Icons.add),
             label: const Text('Create group'),
-            style: FilledButton.styleFrom(
-              foregroundColor: context.colors.light,
-              backgroundColor: FlixieColors.primary.withValues(alpha: 0.2),
-            ),
+            style: Theme.of(context).outlinedButtonTheme.style,
           ),
         ],
       ),

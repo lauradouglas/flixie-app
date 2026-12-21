@@ -24,8 +24,7 @@ class _FriendShareComposerState extends State<FriendShareComposer>
     with StarredFriendsState<FriendShareComposer> {
   late String selectedFriendId =
       orderedFriends(widget.friends, (f) => f.friendUser).first.friendUser!.id;
-  final messageController =
-      TextEditingController(text: 'You should watch this.');
+  final messageController = TextEditingController();
   String _query = '';
   bool sending = false;
   ChatShareMedia get movie => widget.movie;
@@ -184,10 +183,12 @@ class _FriendShareComposerState extends State<FriendShareComposer>
                 controller: messageController,
                 minLines: 2,
                 maxLines: 3,
+                scrollPadding: EdgeInsets.fromLTRB(20, 20, 20,
+                    24 + MediaQuery.textScalerOf(context).scale(14) * 1.5),
                 enabled: !sending,
                 style: TextStyle(color: context.colors.light),
                 decoration: const InputDecoration(
-                  labelText: 'Message',
+                  labelText: 'Message (optional)',
                   hintText: 'You should watch this.',
                 ),
               ),

@@ -21,6 +21,7 @@ import '../widgets/profile_activity_tab.dart';
 import '../widgets/profile_tabs.dart';
 import '../widgets/profile_notification_button.dart';
 import 'profile_diary_screen.dart';
+import '../widgets/profile_watch_history_shortcut.dart';
 import '../controllers/featured_people_controller.dart';
 import '../controllers/profile_diary_controller.dart';
 import '../widgets/profile_diary_preview.dart';
@@ -124,6 +125,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               memberSince: _memberSinceLabel(dbUser.createdAt),
               onPreview: () => context.push('/friends/$userId?preview=true'),
               onPeople: () => context.push('/profile/people'),
+              historyShortcut: ProfileWatchHistoryShortcut(
+                  user: dbUser,
+                  onOpen: () => context.go('/watchlist?view=watched')),
             )),
             SliverToBoxAdapter(
                 child: Padding(

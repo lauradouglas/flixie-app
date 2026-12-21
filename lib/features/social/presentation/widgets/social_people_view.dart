@@ -129,12 +129,14 @@ class _SocialPeopleViewState extends State<SocialPeopleView> {
               actions: LayoutBuilder(builder: (context, box) {
                 final buttons = [
                   FilledButton.tonalIcon(
+                      style: Theme.of(context).outlinedButtonTheme.style,
                       onPressed: _showAddFriendSheet,
                       icon: Icon(Icons.person_search_outlined,
                           size: 19, color: context.colors.primaryText),
                       label: const Text('Find friends',
                           style: TextStyle(fontSize: 14))),
                   FilledButton.tonalIcon(
+                      style: Theme.of(context).outlinedButtonTheme.style,
                       onPressed: () =>
                           context.push('/invite-friend?from=social'),
                       icon: Icon(Icons.person_add_alt_1_outlined,

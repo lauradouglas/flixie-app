@@ -3,16 +3,30 @@
 This document records Flixie's approved Analytics implementation. It is an
 engineering inventory, not legal advice.
 
+## Complete registration platform totals — 20 December 2026
+
+The normal
+authenticated account-creation request includes `signupPlatform`: website
+`web`, native `ios` or `android`; older/unsupported clients are `unknown`.
+The backend saves it in a separate private account relation in the same
+transaction, supplies only aggregates to the protected admin overview and removes
+it on account deletion. Public profiles do not include it. It is not a PostHog
+or Firebase event, does not enable collection, does not use an analytics identity
+and does not store referrers, campaign links, device identifiers or IPs. Existing
+optional signup events remain separate and consent-gated without replay.
+Historical sources remain Unknown.
+
 ## Consent
 
 Firebase Analytics collection defaults to disabled in both native apps.
-The versioned local preference `analytics_consent_v2` records `accepted` or
-`declined`; a missing value is treated as unknown. Unknown and declined consent
+The versioned local preference `analytics_consent_v3` records `accepted` or
+`declined`. The latest v1 or v2 refusal remains in effect. An earlier opt-in
+requires a new choice before any collection. Unknown and declined consent
 keep collection disabled. The initial prompt offers separate, equally sized
 Decline and Allow analytics controls. A saved decision prevents the prompt from
 being shown again.
 
-Users can change their choice at any time through **Settings → Share anonymous
+Users can change their choice at any time through **Settings → Share usage
 analytics**. Withdrawing consent disables future collection. Analytics failures
 or preference-storage failures never interrupt app actions.
 
@@ -51,7 +65,12 @@ Raw event-name strings are confined to the analytics module. Events are ignored
 unless consent is accepted. Lifecycle funnel events are deduplicated within the
 running app session.
 
-`signup_platform` is a coarse runtime-derived event property, not an account
+From the local 20 December implementation, native signup events derive
+`signup_platform` as `ios` or `android`; Flutter web uses `web`, and unsupported
+native desktop targets use `unknown`. Earlier native events used `app` and are
+not backfilled. The platform values apply to new events only.
+
+`signup_platform` is a coarse runtime-derived optional event property, not an account
 field, user property or identifier. The website's corresponding
 `website_signup_viewed`, `website_signup_started` and
 `website_signup_completed` events use `web` through the separate browser consent
@@ -89,10 +108,10 @@ settings before each release.
 
 ## Prohibited Analytics data
 
-Never add account/Firebase/database IDs, names, usernames, email addresses,
-movie/show names or IDs, reviews, messages, search terms, friend names or IDs,
-exact location, free-form text, or other identifying/sensitive content to
-Analytics events or parameters.
+Never add account or Firebase IDs, member names, usernames, email addresses,
+reviews, messages, search terms, friend names or IDs, exact location or user
+input to analytics. Keep all public catalogue IDs and labels out of Firebase
+Analytics. See the narrow PostHog exception below.
 
 ## Release-owner review
 
@@ -116,8 +135,11 @@ Native automatic initialization is disabled. Replay, automatic lifecycle/rage
 click capture, feature-flag preloading and person profiles are disabled. No
 account identification is sent. The SDK adds installation/device/session metadata;
 configure IP geolocation and retention in the project settings before release.
-Previously accepted v1 consent is re-requested because a provider was added;
-a previous decline remains declined. Provider failures are isolated.
+After v3 opt-in, native `content_opened` and `person_opened` events can include
+the public catalogue ID and title or cast/crew name, native platform and
+sign-in status in PostHog. These fields identify the viewed page. No account
+identifier, search text, route, parent ID or watch history accompanies them.
+See the catalogue table in `analytics.md`. Provider failures are isolated.
 
 Slack receives consented app events through PostHog's server-side destinations
 and aggregate dashboard subscriptions. Those counts represent opted-in app

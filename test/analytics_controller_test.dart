@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flixie_app/app/router/router.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -61,6 +62,33 @@ AnalyticsController _controller(
     AnalyticsController(backend: backend, consentStore: store);
 
 void main() {
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    test('signup events use the actual native ${platform.name} platform',
+        () async {
+      debugDefaultTargetPlatformOverride = platform;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final backend = _FakeBackend();
+      final controller =
+          _controller(backend, _FakeConsentStore(AnalyticsConsent.accepted));
+      addTearDown(controller.dispose);
+      await controller.initialize();
+
+      // A sign-in provider or caller-supplied label must not change the surface.
+      final attribution = {'signup_platform': 'web'};
+      await controller.signupViewed(attribution);
+      await controller.signupStarted(attribution);
+      await controller.signupCompleted(attribution);
+
+      expect(backend.events.map((event) => event.name),
+          ['signup_viewed', 'signup_started', 'signup_completed']);
+      for (final event in backend.events) {
+        expect(event.parameters, {
+          'signup_platform': platform == TargetPlatform.iOS ? 'ios' : 'android'
+        });
+      }
+    });
+  }
+
   test('signup platform is automatic, consent-gated and cannot be overridden',
       () async {
     final backend = _FakeBackend();
@@ -88,9 +116,9 @@ void main() {
     expect(backend.events.map((event) => event.name),
         ['signup_viewed', 'signup_started', 'signup_completed']);
     expect(backend.events.first.parameters,
-        {'signup_platform': 'app', 'signup_entry_point': 'home'});
+        {'signup_platform': 'android', 'signup_entry_point': 'home'});
     for (final event in backend.events.skip(1)) {
-      expect(event.parameters, {'signup_platform': 'app'});
+      expect(event.parameters, {'signup_platform': 'android'});
     }
 
     await controller.decline();
@@ -717,6 +745,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pumpAndSettle();
       expect(find.text('Help make Flixie better'), findsOneWidget);
+      expect(find.textContaining('PostHog receives the public ID'),
+          findsOneWidget);
+      expect(find.textContaining('whether you’re signed in'), findsOneWidget);
       final disclosure =
           find.textContaining('If you choose to allow analytics');
       expect(disclosure.hitTestable(), findsNothing);
@@ -724,6 +755,8 @@ void main() {
       await tester.tap(find.text('What’s collected & how it’s used'));
       await tester.pumpAndSettle();
       expect(disclosure, findsOneWidget);
+      expect(find.textContaining('Only PostHog receives catalogue page IDs'),
+          findsOneWidget);
       expect(controller.consent, AnalyticsConsent.unknown);
       await tester.tap(find.text('What’s collected & how it’s used'));
       await tester.pumpAndSettle();

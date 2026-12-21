@@ -86,7 +86,7 @@ void main() {
     await analytics.signupStarted(snapshot);
     await analytics.signupCompleted(snapshot);
     for (final event in backend.events) {
-      expect(event.properties!['signup_platform'], 'app');
+      expect(event.properties!['signup_platform'], 'android');
       expect(event.properties!['signup_entry_point'], 'first_open');
       expect(event.properties!['welcome_version'], 'smarter_picks_v2');
     }
@@ -249,7 +249,7 @@ void main() {
     expect(backend.events.single.properties, {
       'signup_entry_point': 'unknown',
       'signup_action': 'unknown',
-      'signup_platform': 'app',
+      'signup_platform': 'android',
     });
     analytics.dispose();
   });

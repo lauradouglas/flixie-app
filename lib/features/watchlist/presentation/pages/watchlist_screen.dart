@@ -1,3 +1,5 @@
+import 'package:flixie_app/features/movies/presentation/pages/watch_history_screen.dart';
+import '../widgets/watchlist_library_switch.dart';
 import 'package:flixie_app/core/widgets/account_prompt_guard.dart';
 import '../../models/watchlist_filters.dart';
 import '../../models/watchlist_opportunity.dart';
@@ -43,9 +45,17 @@ import 'package:flixie_app/features/settings/presentation/widgets/watch_provider
 import 'package:flixie_app/features/offline_library/presentation/offline_library_screen.dart';
 
 class WatchlistScreen extends StatefulWidget {
-  const WatchlistScreen({super.key, this.availableOn, this.embedded = false});
+  const WatchlistScreen({
+    super.key,
+    this.availableOn,
+    this.embedded = false,
+    this.showWatched = false,
+    this.onViewChanged,
+  });
   final String? availableOn;
   final bool embedded;
+  final bool showWatched;
+  final ValueChanged<bool>? onViewChanged;
 
   @override
   State<WatchlistScreen> createState() => _WatchlistScreenState();
@@ -54,6 +64,19 @@ class WatchlistScreen extends StatefulWidget {
 class _WatchlistScreenState extends State<WatchlistScreen>
     with WidgetsBindingObserver {
   final _tonightPanelKey = GlobalKey();
+  late bool _showWatched;
+  late bool _historyOpened;
+
+  void _selectView(bool watched) {
+    if (_showWatched == watched) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _showWatched = watched;
+      _historyOpened |= watched;
+    });
+    widget.onViewChanged?.call(watched);
+  }
+
   void _clearFilters() {
     _activeOpportunity = null;
     _searchController.clear();
@@ -124,6 +147,8 @@ class _WatchlistScreenState extends State<WatchlistScreen>
   @override
   void initState() {
     super.initState();
+    _showWatched = widget.showWatched;
+    _historyOpened = _showWatched;
     _authProvider = context.read<AuthProvider>();
     _watchlist = WatchlistController(
       auth: _authProvider!,
@@ -183,6 +208,10 @@ class _WatchlistScreenState extends State<WatchlistScreen>
   @override
   void didUpdateWidget(covariant WatchlistScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.showWatched != widget.showWatched) {
+      _showWatched = widget.showWatched;
+      _historyOpened |= _showWatched;
+    }
     if (oldWidget.availableOn != widget.availableOn) {
       unawaited(_watchlist.setAvailabilityDate(widget.availableOn));
     }
@@ -279,13 +308,11 @@ class _WatchlistScreenState extends State<WatchlistScreen>
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 12,
             children: [
-              Text(
-                  '${_watchlist.allWatchlist.length + _watchlist.allShowWatchlist.length} saved titles',
-                  style: TextStyle(color: context.colors.light)),
+              if (_watchlist.hasSavedTitles)
+                Text(
+                    '${_watchlist.allWatchlist.length + _watchlist.allShowWatchlist.length} saved titles',
+                    style: TextStyle(color: context.colors.light)),
               const GuestPicksRecoveryButton(),
-              TextButton(
-                  onPressed: () => context.push('/watch-history'),
-                  child: const Text('Watch history')),
             ]),
       );
 
@@ -418,50 +445,71 @@ class _WatchlistScreenState extends State<WatchlistScreen>
     return FlixiePageScaffold(
       backgroundColor: context.colors.background,
       adaptiveContent: true,
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        leading: widget.embedded ? null : const WatchlistNavigationButton(),
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        toolbarHeight: (MediaQuery.textScalerOf(context).scale(24) + 12)
-            .clamp(48.0, double.infinity),
-        title: Text('Watchlist',
-            style: TextStyle(
-                fontFamily: FlixieTypography.fontFamily,
-                color: context.colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.bold)),
-        actions: [
-          IconButton(
-            key: const ValueKey('watchlist-help'),
-            tooltip: 'Watchlist guide',
-            icon: Icon(Icons.help_outline_rounded, color: context.colors.white),
-            onPressed: _showHelp,
+      body: SafeArea(
+        bottom: false,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Row(children: [
+              if (!widget.embedded) const WatchlistNavigationButton(),
+              Expanded(
+                child: WatchlistLibrarySwitch(
+                    watched: _showWatched, onChanged: _selectView),
+              ),
+            ]),
           ),
-          IconButton(
-            icon: Icon(Icons.add_rounded, color: context.colors.white),
-            tooltip: 'Add film',
-            onPressed: _watchlist.hasSavedTitles ? _actions.addMovie : null,
+          Expanded(
+            child: IndexedStack(
+              index: _showWatched ? 1 : 0,
+              children: [
+                Column(children: [
+                  Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                    Expanded(child: _buildStatsRow()),
+                    IconButton(
+                      key: const ValueKey('watchlist-help'),
+                      tooltip: 'Watchlist guide',
+                      icon: const Icon(Icons.help_outline_rounded),
+                      onPressed: _showHelp,
+                    ),
+                    IconButton(
+                      tooltip: 'Add film',
+                      icon: const Icon(Icons.add_rounded),
+                      onPressed:
+                          _watchlist.hasSavedTitles ? _actions.addMovie : null,
+                    ),
+                    const SizedBox(width: 8),
+                  ]),
+                  Expanded(child: _buildSavedBody()),
+                ]),
+                if (_historyOpened)
+                  WatchHistoryScreen(
+                      embedded: true,
+                      active:
+                          _showWatched && TickerMode.valuesOf(context).enabled)
+                else
+                  const SizedBox.shrink(),
+              ],
+            ),
           ),
-        ],
+        ]),
       ),
-      body: _watchlist.loading
-          ? const ContentListSkeleton(label: 'Loading watchlist')
-          : !_watchlist.hasSavedTitles && _watchlist.loadError != null
-              ? Center(
-                  child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(_watchlist.loadError!,
-                            textAlign: TextAlign.center),
-                        TextButton(
-                            onPressed: _watchlist.refreshWatchlist,
-                            child: const Text('Try again')),
-                        const OfflineLibraryButton(),
-                      ])))
-              : _buildContent(),
     );
   }
+
+  Widget _buildSavedBody() => _watchlist.loading
+      ? const ContentListSkeleton(label: 'Loading watchlist')
+      : !_watchlist.hasSavedTitles && _watchlist.loadError != null
+          ? Center(
+              child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text(_watchlist.loadError!, textAlign: TextAlign.center),
+                    TextButton(
+                        onPressed: _watchlist.refreshWatchlist,
+                        child: const Text('Try again')),
+                    const OfflineLibraryButton(),
+                  ])))
+          : _buildContent();
 
   Widget _buildContent() {
     final items = _watchlist.visibleItems;
@@ -514,7 +562,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
               .firstOrNull;
           if (item != null) _actions.markAsWatched(item);
         }),
-      _buildHeaderPair(_buildStatsRow(), _buildSearchBar(), firstWidth: 320),
+      _buildSearchBar(),
       if (hasItems)
         _buildHeaderPair(_buildMediaFilter(), _buildReleaseFilters(),
             firstWidth: 280)

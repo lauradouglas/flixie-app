@@ -202,6 +202,8 @@ class _MovieListDetailViewState extends State<_MovieListDetailView> {
                 await _actions.leaveList();
               } else if (value == 'delete') {
                 await _actions.deleteList();
+              } else if (value == 'visibility') {
+                await _actions.showVisibility();
               } else if (value == 'manage') {
                 context.push('/movie-lists');
               }
@@ -211,6 +213,11 @@ class _MovieListDetailViewState extends State<_MovieListDetailView> {
                 value: 'refresh',
                 child: Text('Refresh'),
               ),
+              if (_controller.canUpdateVisibility)
+                const PopupMenuItem(
+                  value: 'visibility',
+                  child: Text('Change visibility'),
+                ),
               if ((_membership?.members.length ?? 0) > 1)
                 const PopupMenuItem(
                   value: 'members',

@@ -60,6 +60,25 @@ void main() {
           greaterThanOrEqualTo(4.5));
     });
 
+    test('$mode secondary labels stay readable through interaction states', () {
+      final style = theme.outlinedButtonTheme.style!;
+      for (final states in [
+        <WidgetState>{},
+        {WidgetState.pressed},
+        {WidgetState.focused},
+        {WidgetState.hovered},
+      ]) {
+        expect(
+            contrast(
+                style.foregroundColor!.resolve(states)!,
+                Color.alphaBlend(
+                    style.overlayColor?.resolve(states) ?? Colors.transparent,
+                    style.backgroundColor!.resolve(states)!)),
+            greaterThanOrEqualTo(4.5),
+            reason: '$mode secondary $states');
+      }
+    });
+
     for (final size in [
       const Size(320, 568),
       const Size(430, 932),
@@ -73,6 +92,7 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         var pressed = false;
+        var secondaryPressed = false;
         await tester.pumpWidget(MaterialApp(
           theme: theme,
           home: MediaQuery(
@@ -95,6 +115,17 @@ void main() {
                       child: const Text('Pick our next watch',
                           textAlign: TextAlign.center),
                     ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () => secondaryPressed = true,
+                      icon: const Icon(Icons.people_outline),
+                      label: const Text('Change the people in this search',
+                          textAlign: TextAlign.center),
+                    ),
+                    const OutlinedButton(
+                      onPressed: null,
+                      child: Text('Finding people…'),
+                    ),
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       ChoiceChip(
                           label: const Text('Watching together'),
@@ -116,6 +147,12 @@ void main() {
         await tester.ensureVisible(find.text('Pick our next watch'));
         await tester.tap(find.text('Pick our next watch'));
         expect(pressed, isTrue);
+        await tester
+            .ensureVisible(find.text('Change the people in this search'));
+        await tester.tap(find.text('Change the people in this search'));
+        expect(secondaryPressed, isTrue);
+        final disabled = find.widgetWithText(OutlinedButton, 'Finding people…');
+        expect(tester.widget<OutlinedButton>(disabled).onPressed, isNull);
         expect(tester.takeException(), isNull);
       });
     }

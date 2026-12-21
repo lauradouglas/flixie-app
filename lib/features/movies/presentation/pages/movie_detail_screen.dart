@@ -51,6 +51,7 @@ import 'package:flixie_app/features/movies/presentation/widgets/media_reviews_se
 import 'package:flixie_app/features/movies/presentation/widgets/similar_card.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/media_lists_section.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/watch_request_sheet.dart';
+import '../detail_view_analytics.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
 import 'package:flixie_app/core/analytics/recommendation_attribution.dart';
@@ -85,6 +86,7 @@ enum MovieDetailTab { overview, reviews, activity, details }
 
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
   late final MovieDetailController _data;
+  PendingCatalogueOpen? _view;
   MovieDetailTab _movieDetailTab = MovieDetailTab.overview;
   bool _showFullSynopsis = false;
   final _movieTabContentKey = GlobalKey();
@@ -97,13 +99,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   void initState() {
     super.initState();
     final id = int.tryParse(widget.movieId);
-    if (id != null && id > 0) {
-      context.read<AnalyticsController?>()?.contentOpened(
-            contentType: 'movie',
-            contentId: id,
-            source: widget.source.value,
-          );
-    }
+    _beginView();
     _data = MovieDetailController(
         auth: context.read<AuthProvider>(),
         service: context.read<MovieService>())
@@ -115,12 +111,25 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     _load();
   }
 
+  void _beginView() {
+    _view?.finish();
+    _view = beginDetailView(
+        context, CatalogueKind.movie, widget.movieId, widget.source);
+  }
+
   void _sectionsChanged() {
+    final movie = _data.movie;
+    if (movie != null) {
+      _view?.loaded(movie.id, movie.title);
+    } else if (_data.error != null && !_data.isLoading) {
+      _view?.finish();
+    }
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _view?.finish();
     _data.dispose();
     super.dispose();
   }
@@ -168,6 +177,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   void didUpdateWidget(covariant MovieDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.movieId != widget.movieId) {
+      _beginView();
       _data.movie = null;
       _data.isLoading = true;
       _load();

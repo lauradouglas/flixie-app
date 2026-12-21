@@ -63,6 +63,8 @@ class FlixiePalette {
   Color get surface => _light ? const Color(0xFFFFFFFF) : FlixieColors.surface;
   Color get surfaceElevated =>
       _light ? const Color(0xFFEEE7F6) : FlixieColors.surfaceElevated;
+  Color get secondaryButtonHover =>
+      _light ? const Color(0xFFE2D9EB) : const Color(0xFF37394E);
   Color get navy => _light ? const Color(0xFFF3EDFC) : FlixieColors.navy;
   Color get white => _light ? const Color(0xFF261735) : FlixieColors.white;
   Color get tabBarBackground =>

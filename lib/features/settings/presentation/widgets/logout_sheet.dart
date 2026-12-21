@@ -89,10 +89,6 @@ class _LogoutSheetState extends State<LogoutSheet> {
                         minimumSize: const Size(0, 48),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 14),
-                        foregroundColor: Theme.of(context).colorScheme.primary,
-                        side: BorderSide(
-                            color: Theme.of(context).colorScheme.primary),
-                        shape: shape,
                       ),
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text('Stay signed in',

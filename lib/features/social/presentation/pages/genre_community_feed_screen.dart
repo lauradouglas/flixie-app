@@ -176,6 +176,9 @@ class _GenreCommunityFeedScreenState extends State<GenreCommunityFeedScreen> {
                                 children: [
                                   if (_community != null && !widget.embedded)
                                     FilledButton.tonal(
+                                        style: Theme.of(context)
+                                            .outlinedButtonTheme
+                                            .style,
                                         onPressed: _saving ? null : _join,
                                         child: Text(_saving
                                             ? 'Saving…'

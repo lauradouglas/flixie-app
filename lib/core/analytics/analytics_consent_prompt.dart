@@ -230,9 +230,9 @@ class AnalyticsConsentSummary extends StatelessWidget {
           const SizedBox(height: 18),
           const _ConsentFact(
             icon: Icons.verified_user_outlined,
-            title: 'Your film activity stays out of analytics',
+            title: 'Which pages you open',
             description:
-                'No reviews, messages, watch history or film titles are sent.',
+                'PostHog receives the public ID and title or name for movies, shows and people you open, your platform and whether you’re signed in.',
           ),
           const SizedBox(height: 18),
           const _ConsentFact(
@@ -263,9 +263,9 @@ class AnalyticsConsentSummary extends StatelessWidget {
                 'app-instance identifier, and approximate location '
                 'derived from a masked IP address. The app-instance identifier lets '
                 'the analytics providers associate events from this app installation.\n\n'
-                'Flixie does not send analytics providers your name, email address, '
-                'username, reviews, messages, watch history, or the titles of '
-                'films and television programmes you interact with. We do not '
+                'Only PostHog receives catalogue page IDs and titles or names. '
+                'Flixie does not send analytics providers your account ID, name, '
+                'email address, username, reviews, messages or watch history. We do not '
                 'use analytics for advertising or cross-app tracking, '
                 'and we do not link analytics data to your Flixie account.\n\n'
                 'Analytics is disabled unless you choose to allow it. You can '

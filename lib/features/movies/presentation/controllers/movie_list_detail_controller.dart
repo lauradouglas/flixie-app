@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/movie_list_membership.dart';
+import 'package:flixie_app/models/movie_list.dart';
 import 'package:flixie_app/models/user.dart';
 import '../../data/movie_list_detail_service.dart';
+import 'movie_lists_controller.dart';
 
 /// Route-scoped access metadata; title snapshots remain in MovieListsProvider.
 class MovieListDetailController extends ChangeNotifier {
@@ -25,6 +27,46 @@ class MovieListDetailController extends ChangeNotifier {
   bool accessDenied = false;
   int _generation = 0;
   bool _disposed = false;
+  bool _updatingVisibility = false;
+  bool get canUpdateVisibility =>
+      !_disposed &&
+      !accessDenied &&
+      viewerId != null &&
+      currentViewer() == viewerId &&
+      ownerId == viewerId &&
+      _membership?.isOwner == true &&
+      _membership?.ownerId == viewerId;
+
+  Future<bool> updateVisibility(String value) async {
+    if (!canUpdateVisibility ||
+        _updatingVisibility ||
+        !const [
+          ListVisibility.private,
+          ListVisibility.friends,
+          ListVisibility.public
+        ].contains(value)) {
+      return false;
+    }
+    if (_membership!.visibility == value) return true;
+    _updatingVisibility = true;
+    try {
+      final saved = await service.updateVisibility(listId, value);
+      if (saved.id != listId || saved.visibility != value) return false;
+      // The server may have committed even if the initiating page has closed.
+      MovieListsProvider.invalidateListMetadata(ownerId);
+      if (!canUpdateVisibility) return false;
+      // A metadata read started before this acknowledged write is now stale.
+      _generation++;
+      _membership = _membership!.withVisibility(saved.visibility);
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      _updatingVisibility = false;
+    }
+  }
+
   bool _current(int generation) =>
       !_disposed && generation == _generation && currentViewer() == viewerId;
 

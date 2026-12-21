@@ -1,5 +1,41 @@
 # Flixie analytics
 
+## Catalogue views by platform — 21 December 2026
+
+The catalogue dashboard
+compares opted-in detail opens on the website, iOS (including iPadOS) and Android.
+It counts opens, not unique viewers or completed watches. The website sends
+`website_page_viewed`. Native apps reuse `content_opened` and `person_opened`.
+Older app versions contribute to the platform totals through the SDK operating
+system. Views without IDs cannot appear in item rankings. Missing sign-in status
+stays unknown.
+
+In builds with v3 consent, the detail screens snapshot the sign-in state at
+navigation. Only PostHog receives the following additional event properties.
+
+| Detail | Event | Public catalogue properties |
+| --- | --- | --- |
+| Movie | `content_opened` | `movie_id`, `movie_title` |
+| Show | `content_opened` | `show_id`, `show_title` |
+| Person | `person_opened` | `person_id`, `person_name` |
+
+Each includes `content_type`, `app_platform` (`ios` or `android`), a fixed
+`$screen_name` and, when available, boolean `is_authenticated`. The ID must be
+positive and fit a signed 32-bit integer. Names come from the matching public
+detail response. Failed loads and early exits can send just the ID without
+a label. Rebuilds, retries and additional sections never repeat a view.
+Withdrawal cancels pending events, even if the user later opts back in.
+No new API request, analytics event type, account identity or profile is needed.
+
+## Native signup platforms
+
+The app sends `signupPlatform` in the authenticated signup request. Optional
+analytics use `signup_platform` only after consent. Both use
+`core/auth/signup_platform.dart` to distinguish iOS, Android, web and unknown
+platforms. The choice of sign-in provider does not change the platform.
+Historical native analytics used `app`. Events dropped while consent was
+unknown or declined are never replayed.
+
 ## App versus web sign-ups — 6 December 2026
 
 Owner requested the sign-up source and explicitly selected **Analytics only**.
@@ -187,11 +223,11 @@ so analytics can never interrupt the product. Debug builds print concise
 
 ## Privacy and parameters
 
-Never send names, usernames, email addresses, referral codes, user IDs, group
-names, message/review text, participant IDs, Watch Plan IDs, or catalogue/person
-IDs. Catalogue IDs could reveal the specific titles a user viewed or watched.
-The central dispatcher strips them even when a caller supplies them. Other
-parameters are filtered by the allowlist; unknown sources become `unknown`.
+Never send account names, usernames, email addresses, referral codes, user IDs,
+group names, message/review text, participant IDs or Watch Plan IDs. The generic
+dispatcher strips catalogue IDs and labels, including parent IDs. Only the
+v3 native PostHog detail events above can add the current public item. Firebase
+continues to get the shared parameters only. Unknown sources become `unknown`.
 
 Canonical content types are `movie` and `show`. Detail-open sources are defined
 once by `DetailSource`: `search`, `trending`, `just_for_you`,
@@ -357,7 +393,8 @@ the source of truth for acquired accounts and friendships.
 Detail attribution is carried explicitly in the route query and parsed by
 GoRouter. Missing or unrecognised values resolve to `unknown`; the app never
 infers attribution from global previous-route state. Person links from movie or
-show credits additionally carry the parent catalogue ID and type.
+show credits additionally carry the parent catalogue ID and type in the route.
+Only the parent type is eligible for analytics.
 
 ## Screens
 
@@ -393,7 +430,8 @@ Privacy hardening (17 September 2026): the event dispatcher strips `watch_plan_i
 
 ## PostHog configuration and Slack
 
-The existing event contract is sent to both Firebase and PostHog. PostHog is a
+Firebase and PostHog share the base event contract. PostHog alone receives
+the optional catalogue details described above. PostHog is a
 no-op without a project token. Release builds default to the configured EU project
 311417 public ingestion token; debug/profile builds require an explicit token so
 local testing does not pollute product metrics. Pass an empty

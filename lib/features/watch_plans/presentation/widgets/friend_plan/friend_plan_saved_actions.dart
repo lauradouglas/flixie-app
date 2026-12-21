@@ -45,10 +45,7 @@ class FriendPlanSavedActions extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       OutlinedButton.icon(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: context.colors.primaryText,
-          side: BorderSide(color: context.colors.primaryText),
-        ).merge(buttonStyle),
+        style: buttonStyle,
         onPressed: busy ? null : onWatched,
         icon: const Icon(Icons.check_rounded),
         label: const Text('We watched it', textAlign: TextAlign.center),

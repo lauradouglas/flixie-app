@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart'
     show FirebaseAuthException, User;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter/foundation.dart';
 
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
@@ -98,6 +99,51 @@ void main() {
         lastName: 'Douglas',
         username: 'Movie_User.99',
       );
+
+  for (final platform in [TargetPlatform.iOS, TargetPlatform.android]) {
+    for (final avatarFlow in [false, true]) {
+      test(
+          'actual ${platform.name} signup request records platform, avatar flow=$avatarFlow',
+          () async {
+        debugDefaultTargetPlatformOverride = platform;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        final provider =
+            AuthProvider(authService, MovieService(), prefetchAfterAuth: false);
+        addTearDown(provider.dispose);
+        var creates = 0;
+        await http.runWithClient(() async {
+          if (avatarFlow) {
+            expect(
+                await provider.beginAvatarSignUp(
+                  termsAccepted: true,
+                  email: 'casey@example.invalid',
+                  password: 'Fictional1!',
+                  firstName: 'Casey',
+                  lastName: '',
+                  username: 'casey_fixture',
+                ),
+                isTrue);
+            expect(await provider.completeSignupWithDefaultAvatar(), isTrue);
+          } else {
+            expect(await signUp(provider), isTrue);
+          }
+          expect(creates, 1);
+          expect(provider.isAuthenticated, isTrue);
+        },
+            () => MockClient((request) async {
+                  expect(request.method, 'POST');
+                  expect(request.url.path, '/users/');
+                  final body = jsonDecode(request.body) as Map<String, dynamic>;
+                  expect(body['signupPlatform'],
+                      platform == TargetPlatform.iOS ? 'ios' : 'android');
+                  expect(body.containsKey('analyticsConsent'), isFalse);
+                  creates++;
+                  return http.Response(
+                      jsonEncode(_createdUser().toJson()), 200);
+                }));
+      });
+    }
+  }
 
   test(
       'setup completion preserves movie and show watchlists omitted by the API',

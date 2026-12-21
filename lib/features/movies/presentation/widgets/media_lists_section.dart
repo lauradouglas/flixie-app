@@ -112,7 +112,6 @@ class MediaListsSection extends StatelessWidget {
                     ? 'Add to list'
                     : editLabel),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: context.colors.light,
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   visualDensity: VisualDensity.compact,

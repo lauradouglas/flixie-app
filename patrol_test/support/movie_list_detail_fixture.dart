@@ -8,6 +8,7 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/features/movies/presentation/pages/movie_list_detail_screen.dart';
+import 'package:flixie_app/features/movies/presentation/pages/movie_lists_screen.dart';
 import 'package:flixie_app/models/user.dart';
 import '../../test/support/watchlist_auth.dart';
 import 'runtime_database_fixture.dart';
@@ -62,6 +63,8 @@ class MovieListDetailFixture {
   bool owner = true;
   bool canEdit = true;
   bool failWrite = false;
+  String visibility = 'FRIENDS';
+  final visibilityWrites = <Map<String, dynamic>>[];
   final entries = [
     listEntry(1, 'Alien'),
     listEntry(2, 'The Odyssey', contributor: 'list-friend'),
@@ -73,7 +76,7 @@ class MovieListDetailFixture {
         'name': 'Fixture collection',
         'ownerId': 'list-owner',
         'scope': 'FRIENDS',
-        'visibility': 'FRIENDS',
+        'visibility': visibility,
         'isOwner': owner,
         'canEdit': canEdit,
         'canManageMembers': owner,
@@ -92,6 +95,13 @@ class MovieListDetailFixture {
     if (request.method != 'GET') {
       writes.add(call);
       if (failWrite) return json({'message': 'Try again'}, 500);
+      if (request.method == 'PATCH' &&
+          path == '/users/me/lists/fixture-list/visibility') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        visibilityWrites.add(body);
+        visibility = body['visibility'] as String;
+        return json({'id': 'fixture-list', 'visibility': visibility});
+      }
       if (path.contains('/members/')) {
         members.remove(path.split('/').last);
         return json({});
@@ -117,6 +127,21 @@ class MovieListDetailFixture {
     }
     if (path.endsWith('/fixture-list/items')) return json(entries);
     if (path.endsWith('/fixture-list/members')) return json(membership);
+    if (path.startsWith('/users/list-owner/') &&
+        (path.endsWith('/movie-lists') || path.endsWith('/lists'))) {
+      return json([
+        {
+          ...membership,
+          'userId': 'list-owner',
+          'removed': false,
+          'itemCount': entries.length,
+          'movieCount':
+              entries.where((entry) => entry['movieId'] != null).length,
+          'showCount': entries.where((entry) => entry['showId'] != null).length,
+          'collaborators': members.map(listPerson).toList(),
+        }
+      ]);
+    }
     if (path == '/users/list-owner') return json(listPerson('list-owner'));
     if (path.startsWith('/friends/')) {
       return json({
@@ -156,15 +181,24 @@ Widget movieListFixtureApp(ListDetailAuth auth, GoRouter router,
                         WidgetsBinding.instance.platformDispatcher.views.first)
                     .copyWith(textScaler: TextScaler.linear(textScale)),
                 child: child!)));
-GoRouter movieListFixtureRouter({String? ownerId, bool? canEdit}) =>
+GoRouter movieListFixtureRouter(
+        {String? ownerId, bool? canEdit, bool startAtOverview = false}) =>
     GoRouter(routes: [
       GoRoute(
           path: '/',
-          builder: (_, __) => MovieListDetailScreen(
-              listId: 'fixture-list',
-              listName: 'Fixture collection',
-              ownerUserId: ownerId,
-              canEditOverride: canEdit)),
+          builder: (_, __) => startAtOverview
+              ? const MovieListsScreen()
+              : MovieListDetailScreen(
+                  listId: 'fixture-list',
+                  listName: 'Fixture collection',
+                  ownerUserId: ownerId,
+                  canEditOverride: canEdit)),
+      GoRoute(
+          path: '/movie-lists/:id',
+          builder: (_, state) => MovieListDetailScreen(
+              listId: state.pathParameters['id']!,
+              listName:
+                  state.uri.queryParameters['name'] ?? 'Fixture collection')),
       GoRoute(
           path: '/movie-lists',
           builder: (_, __) => const Scaffold(body: Text('Lists destination'))),

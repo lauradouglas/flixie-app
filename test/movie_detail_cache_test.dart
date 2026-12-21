@@ -23,11 +23,11 @@ void main() {
       final fresh = service.getMovieById(1);
       await Future<void>.delayed(Duration.zero);
       expect(pending.length, 2);
-      pending[1].complete(
-          http.Response(jsonEncode({'id': 1, 'title': 'Fresh'}), 200));
+      pending[1].complete(http.Response(
+          jsonEncode({'id': 1, 'title': 'Fresh', 'runtime': 117}), 200));
       await fresh;
-      pending[0]
-          .complete(http.Response(jsonEncode({'id': 1, 'title': 'Old'}), 200));
+      pending[0].complete(http.Response(
+          jsonEncode({'id': 1, 'title': 'Old', 'runtime': 117}), 200));
       await old;
       expect((await service.getMovieById(1)).title, 'Fresh');
     },
@@ -54,7 +54,7 @@ void main() {
               requests.add(request.url);
               return http.Response(
                   jsonEncode(request.url.path.startsWith('/movies')
-                      ? {'id': 1, 'title': 'Shared film'}
+                      ? {'id': 1, 'title': 'Shared film', 'runtime': 117}
                       : []),
                   200,
                   headers: {'content-type': 'application/json'});

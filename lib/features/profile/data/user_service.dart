@@ -21,6 +21,7 @@ import 'package:flixie_app/models/movie_rating.dart';
 import 'package:flixie_app/core/utils/app_logger.dart';
 import 'package:flixie_app/core/utils/activity_feed_ranking.dart';
 import 'package:flixie_app/core/api/api_client.dart';
+import 'package:flixie_app/core/auth/signup_platform.dart';
 
 class UserService {
   static Future<ReferralSummary> getMyReferral() async {
@@ -132,6 +133,7 @@ class UserService {
   static Future<User> createUser(Map<String, dynamic> body) async {
     final profileBody = <String, dynamic>{
       'termsAccepted': body['termsAccepted'],
+      'signupPlatform': currentSignupPlatform.name,
       'communitySharing': body['communitySharing'] ?? true,
       'firstName': body['firstName'],
       'lastName': body['lastName'],

@@ -179,7 +179,8 @@ class Person {
       dateOfDeath: (dod != null && dod.isNotEmpty) ? dod : null,
       placeOfBirth: json['placeOfBirth'] as String?,
       profileImgUrl: json['profileImgUrl'] as String?,
-      department: json['department'] as String?,
+      department:
+          (json['department'] ?? json['known_for_department']) as String?,
       imdbId: json['imdbId'] as String?,
       instagramId: json['instagramId'] as String?,
       popularity: (json['popularity'] as num?)?.toDouble(),

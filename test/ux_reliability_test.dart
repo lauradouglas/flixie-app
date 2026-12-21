@@ -33,6 +33,8 @@ class FixtureAuth extends ChangeNotifier implements AuthProvider {
   @override
   List<Review>? get cachedReviews => null;
   @override
+  int get activityVersion => 0;
+  @override
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 

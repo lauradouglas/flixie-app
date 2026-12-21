@@ -166,8 +166,37 @@ void main() {
       expect(
           parseMovieSharePayload(jsonDecode(requests.last.body)['text'])!
               .prompt,
-          'You should watch this.');
+          isEmpty);
     });
+  }
+  for (final isGroup in [false, true]) {
+    for (final note in ['', '  \n\t ']) {
+      test(
+          'blank note stays empty in the chat payload, group=$isGroup note=${note.length}',
+          () async {
+        final requests = <http.Request>[];
+        useApiFixture(MockClient((request) async {
+          requests.add(request);
+          return http.Response(
+              request.method == 'GET' ? '[]' : '{"id":"conversation"}', 200);
+        }));
+        final auth = ShareAuth(), session = MediaShareSession(auth);
+        addTearDown(auth.dispose);
+        addTearDown(session.dispose);
+        if (isGroup) {
+          await session.shareGroup(movie: movie, group: group, message: note);
+        } else {
+          await session.shareDirect(
+              movie: movie, friend: friend, message: note);
+        }
+        final payload = parseMovieSharePayload(
+            jsonDecode(requests.last.body)['text'] as String)!;
+        expect(payload.prompt, isEmpty);
+        expect(payload.title, movie.title);
+        expect(payload.link, mediaDeepLink(movie));
+        expect(payload.posterUrl, endsWith(movie.posterPath!));
+      });
+    }
   }
   test('disposed flow rejects new work', () async {
     final auth = ShareAuth();

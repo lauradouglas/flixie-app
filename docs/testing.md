@@ -1292,7 +1292,7 @@ flutter pub get
 dart pub global activate patrol_cli 4.8.0
 ```
 
-Full Flutter check (when explicitly requested, or in CI):
+Run the full local Flutter check for a PR, a merge or an explicit request.
 
 ```sh
 scripts/test-regression.sh
@@ -1369,18 +1369,14 @@ just a mocked mobile test.
 
 ## Pull requests
 
-`.github/workflows/regression.yml` runs Flutter checks on pull requests, pushes
-to main and manual dispatch. The slower Patrol iOS simulator job runs only on
-manual dispatch with `run_patrol` explicitly selected; it is disabled by default
-and never runs automatically. Both jobs have a 20-minute timeout. Failure
-artifacts are uploaded.
-Android's native runner is configured for local/device-farm execution; Android
-device execution is not yet a CI job.
-The GitHub workflow must be pushed before it can run; local validation does not
-verify GitHub runner provisioning. Android device execution is not yet verified.
+Run `scripts/test-regression.sh` locally before opening a PR or merging changes.
+Record the revision, result and any failures in the PR. A passing run on the
+same code covers both steps.
 
-Keep the optional Patrol job out of required branch-protection checks. The
-workflow must be enabled in GitHub for automatic Flutter checks to run.
+The GitHub regression workflow is manual-only to conserve Actions minutes.
+Only dispatch it if the user specifically asks to run tests on GitHub. It
+includes Flutter analysis and four test shards. The optional iOS simulator
+job requires `run_patrol`. Android device checks run locally or on a device farm.
 
 ## Baseline cleanup during setup
 

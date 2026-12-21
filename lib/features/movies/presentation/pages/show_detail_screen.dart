@@ -35,6 +35,7 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/media_reviews_section.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/media_lists_section.dart';
+import '../detail_view_analytics.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
@@ -61,6 +62,7 @@ class ShowDetailScreen extends StatefulWidget {
 
 class _ShowDetailScreenState extends State<ShowDetailScreen> {
   late final ShowDetailController _data;
+  PendingCatalogueOpen? _view;
   late final SeasonRatingsController _seasonRatings;
   ShowDetailActionFlow get _flow =>
       ShowDetailActionFlow(context: context, data: _data);
@@ -83,18 +85,23 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
         showId: int.tryParse(widget.showId) ?? 0)
       ..addListener(_dataChanged);
     EpisodeSpoilerPreference.instance.addListener(_spoilerPreferenceChanged);
-    final id = int.tryParse(widget.showId);
-    if (id != null && id > 0) {
-      context.read<AnalyticsController?>()?.contentOpened(
-            contentType: 'show',
-            contentId: id,
-            source: widget.source.value,
-          );
-    }
+    _beginView();
     _restoreSpoilerPreference();
   }
 
+  void _beginView() {
+    _view?.finish();
+    _view = beginDetailView(
+        context, CatalogueKind.show, widget.showId, widget.source);
+  }
+
   void _dataChanged() {
+    final show = _data.show;
+    if (show != null) {
+      _view?.loaded(show.id, show.name);
+    } else if (_data.error != null && !_data.isLoading) {
+      _view?.finish();
+    }
     if (mounted) setState(() {});
   }
 
@@ -108,6 +115,7 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
 
   @override
   void dispose() {
+    _view?.finish();
     EpisodeSpoilerPreference.instance.removeListener(_spoilerPreferenceChanged);
     _data.removeListener(_dataChanged);
     _data.dispose();
@@ -145,6 +153,7 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
   void didUpdateWidget(covariant ShowDetailScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.showId != widget.showId) {
+      _beginView();
       _showAllSeasons = false;
       _data.load(widget.showId);
       _seasonRatings.setShow(int.tryParse(widget.showId) ?? 0);

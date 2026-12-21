@@ -3,6 +3,23 @@ import 'package:flutter/foundation.dart';
 
 import 'analytics_backend.dart';
 
+/// Keep catalogue metadata out of Firebase and any future destinations.
+extension CatalogueEventDelivery on AnalyticsBackend {
+  Future<void> logCatalogueOpen(String name, Map<String, Object>? shared,
+      Map<String, Object> postHogOnly) {
+    final backend = this;
+    if (backend is CompositeAnalyticsBackend) {
+      return backend.forEachBackend(
+          (child) => child.logCatalogueOpen(name, shared, postHogOnly));
+    }
+    return backend.logEvent(
+        name,
+        backend is PostHogAnalyticsBackend
+            ? {...?shared, ...postHogOnly}
+            : shared);
+  }
+}
+
 /// Receives only the consent-gated, filtered events from AnalyticsController.
 class PostHogAnalyticsBackend implements AnalyticsBackend {
   PostHogAnalyticsBackend({

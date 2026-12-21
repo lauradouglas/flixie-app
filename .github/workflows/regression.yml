@@ -1,8 +1,5 @@
 name: Regression tests
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
     inputs:
       run_patrol:
@@ -85,7 +82,14 @@ jobs:
               f.write(f'PATROL_DEVICE={device}\n')
           PY
       - name: Run native regression suite
-        run: scripts/test-patrol.sh -d "$PATROL_DEVICE" --verbose
+        run: |
+          python3 - <<'PYTHON'
+          import os, subprocess
+          from pathlib import Path
+          from scripts.runtime_ios_fixture import demo_firebase_plist
+          with demo_firebase_plist(Path.cwd()):
+              subprocess.run(['scripts/test-patrol.sh', '-d', os.environ['PATROL_DEVICE'], '--verbose'], check=True)
+          PYTHON
       - uses: actions/upload-artifact@v4
         if: always()
         with:

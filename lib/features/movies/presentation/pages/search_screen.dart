@@ -148,7 +148,29 @@ class _SearchScreenState extends State<SearchScreen> {
               fontWeight: FontWeight.bold,
             ),
           ),
-          actions: const [_SearchNotificationsButton()],
+          actions: [
+            Builder(builder: (context) {
+              void openAdvanced() {
+                _focus.unfocus();
+                context.push('/search/advanced');
+              }
+
+              if (MediaQuery.sizeOf(context).width < 420 &&
+                  MediaQuery.textScalerOf(context).scale(14) > 20) {
+                return IconButton(
+                  tooltip: 'Advanced search',
+                  onPressed: openAdvanced,
+                  icon: const Icon(Icons.tune),
+                );
+              }
+              return TextButton.icon(
+                onPressed: openAdvanced,
+                icon: const Icon(Icons.tune, size: 18),
+                label: const Text('Advanced'),
+              );
+            }),
+            const _SearchNotificationsButton(),
+          ],
         ),
         body: ListenableBuilder(
           listenable: _search,
@@ -172,6 +194,10 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: _search.query.trim().isEmpty
                     ? SearchDefaultView(
                         state: _search,
+                        onAdvanced: () {
+                          _focus.unfocus();
+                          context.push('/search/advanced');
+                        },
                         onHistory: (query) {
                           _text.text = query;
                           _search.submit(query);
