@@ -20,6 +20,7 @@ Future<void> showWatchEntryReviewSheet(
   String? initialTitle,
   String? initialBody,
   bool initialContainsSpoilers = false,
+  VoidCallback? onReviewSaved,
 }) async {
   if (!context.mounted) return;
   final auth = context.read<AuthProvider>();
@@ -68,6 +69,7 @@ Future<void> showWatchEntryReviewSheet(
         if (auth.dbUser?.id != userId) return;
         auth.invalidateCachedReviews();
         auth.markActivityChanged();
+        onReviewSaved?.call();
       },
     ),
   );

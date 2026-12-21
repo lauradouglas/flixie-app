@@ -5,8 +5,16 @@ is no separate Watchlist title bar. The saved view retains its guide, Add film,
 Watch soon, search, availability, filters and paging. The former small history
 link is replaced by the switch.
 
-Watched lazily mounts the existing Movies-owned history on first use. It reads
-the complete watched collection, including titles no longer saved to Watchlist.
+Watched mounts the Movies-owned history on first use. It includes titles no
+longer saved to Watchlist. It requests 40 films or shows at a time, using the
+server cursor as the user scrolls. Search and sort apply across the collection.
+Film cards include the latest rating and watch date, watch count and review
+status. Only actions on a chosen film need its full diary. Saving a watch
+updates that film and posting a review updates its card.
+
+Older servers ignore the paging parameters and return arrays. In this case the
+app joins watched films with one diary read and one reviews read, and filters
+and sorts locally. Watched shows use a single collection read.
 Both views remain mounted while switching, retaining their query, sort and
 scroll state. History keeps Films / Shows, title navigation, reviews, logging,
 editing and rewatch comparisons. The selected compact rows use smaller, complete
