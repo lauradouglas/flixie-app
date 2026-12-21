@@ -45,6 +45,23 @@ FlixieNotification notice(String id, {String user = 'robin'}) =>
         read: false);
 
 void main() {
+  test('large snapshots and notification dismissals keep only recent entries',
+      () {
+    final cache = AuthAccountCache(ProviderLoader());
+    cache.applyPrefetchSnapshot(AuthPrefetchSnapshot(
+      watchProvidersByMovieId: {for (var i = 0; i < 350; i++) i: const []},
+    ));
+    expect(cache.cachedWatchProvidersByMovieId.length, 300);
+    expect(cache.cachedWatchProvidersByMovieId.keys, contains(349));
+    expect(cache.cachedWatchProvidersByMovieId.keys, isNot(contains(0)));
+    for (var i = 0; i <= 500; i++) {
+      cache.removeCachedNotification('$i', userId: 'robin');
+    }
+    cache.updateCachedNotifications([notice('0'), notice('500')],
+        userId: 'robin');
+    expect(cache.cachedNotifications!.single.id, '0');
+  });
+
   test(
       'partial inbox pages preserve the server unread total during local mutations',
       () {

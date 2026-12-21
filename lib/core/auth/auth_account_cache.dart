@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/storage/lru_cache.dart';
 import 'dart:convert';
 import 'package:flixie_app/models/activity_list_item.dart';
 import 'package:flixie_app/models/friendship.dart';
@@ -35,9 +36,9 @@ class AuthAccountCache {
   List<MovieShort>? _cachedNowPlaying;
   List<MovieList>? _cachedMovieLists;
   List<FlixieNotification>? _cachedNotifications;
-  final Set<String> _dismissedNotificationIds = <String>{};
+  final _dismissedNotificationIds = RecentIds(500);
   List<WatchRequest>? _cachedWatchRequests;
-  final Map<int, List<WatchProvider>> _cachedWatchProvidersByMovieId = {};
+  final _cachedWatchProvidersByMovieId = LruCache<int, List<WatchProvider>>(300);
   Set<int>? _cachedUserWatchProviderIds;
   String? _cachedWatchProviderRegion;
   String? get cachedWatchProviderRegion => _cachedWatchProviderRegion;
@@ -54,7 +55,7 @@ class AuthAccountCache {
   List<FlixieNotification>? get cachedNotifications => _cachedNotifications;
   List<WatchRequest>? get cachedWatchRequests => _cachedWatchRequests;
   Map<int, List<WatchProvider>> get cachedWatchProvidersByMovieId =>
-      Map.unmodifiable(_cachedWatchProvidersByMovieId);
+      _cachedWatchProvidersByMovieId.snapshot;
   Set<int>? get cachedUserWatchProviderIds =>
       _cachedUserWatchProviderIds == null
           ? null
@@ -282,7 +283,7 @@ class AuthAccountCache {
     selectWatchProviderRegion(region);
     final requestedIds = movieIds.toSet();
     final missing = requestedIds
-        .where((id) => !_cachedWatchProvidersByMovieId.containsKey(id))
+        .where((id) => _cachedWatchProvidersByMovieId[id] == null)
         .toSet();
     if (missing.isEmpty && _cachedUserWatchProviderIds != null) return;
     final pending = _watchProviderCacheFuture;

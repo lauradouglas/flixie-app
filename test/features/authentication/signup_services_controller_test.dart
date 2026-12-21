@@ -8,7 +8,7 @@ import 'signup_journey_test.dart' show JourneySetup;
 class _Service extends JourneySetup {
   Completer<List<Country>>? countryGate;
   Completer<List<WatchProvider>>? savedGate;
-  int providerReads = 0;
+  int providerReads = 0, savedReads = 0;
   bool failCountries = false;
   @override
   Future<List<Country>> countries() {
@@ -23,8 +23,10 @@ class _Service extends JourneySetup {
   }
 
   @override
-  Future<List<WatchProvider>> savedProviders(String id) =>
-      savedGate?.future ?? super.savedProviders(id);
+  Future<List<WatchProvider>> savedProviders(String id) {
+    savedReads++;
+    return savedGate?.future ?? super.savedProviders(id);
+  }
 }
 
 void main() {
@@ -51,16 +53,22 @@ void main() {
     expect(() => controller.selectedProviders.clear(), throwsUnsupportedError);
   });
 
-  test('country load from a disposed/previous account starts no further reads',
+  test('loads in parallel and publishes nothing after an account switch',
       () async {
     var current = true;
     final service = _Service()..countryGate = Completer();
     final controller = create(service, current: () => current);
     final pending = controller.load();
+    expect(service.providerReads, 1);
+    expect(service.savedReads, 1);
     current = false;
     service.countryGate!.complete([]);
     await pending;
-    expect(service.providerReads, 0);
+    await controller.load();
+    expect(service.providerReads, 1);
+    expect(service.savedReads, 1);
+    expect(controller.providers, isEmpty);
+    expect(controller.selectedProviders, isEmpty);
     expect(controller.countries, isEmpty);
     controller.dispose();
   });

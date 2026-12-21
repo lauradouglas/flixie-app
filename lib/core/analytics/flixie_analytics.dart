@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/storage/lru_cache.dart';
 import 'availability_alert_attribution.dart';
 import 'package:flutter/foundation.dart';
 
@@ -395,7 +396,7 @@ class AnalyticsController extends ChangeNotifier {
   int _consentVersion = 0;
   bool _initialized = false;
   final Set<String> _loggedOnce = {};
-  final Set<String> _impressions = {};
+  final _impressions = RecentIds(1000);
   String? _lastScreenName;
   Map<String, Object>? _campaign;
   String? _lastCampaignKey;

@@ -1,10 +1,14 @@
+import 'package:flixie_app/core/storage/lru_cache.dart';
 import 'package:flixie_app/core/auth/firebase_environment.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
 import 'package:flixie_app/core/api/api_client.dart';
+import 'package:flixie_app/core/api/reference_catalogue.dart';
 import 'package:flixie_app/models/profile_avatar.dart';
 
 class AvatarUrlResolver {
+  static final shared = AvatarUrlResolver();
+
   AvatarUrlResolver(
       {FirebaseStorage? storage, Future<String> Function(String)? loader})
       : _storage = storage,
@@ -12,18 +16,23 @@ class AvatarUrlResolver {
 
   final FirebaseStorage? _storage;
   final Future<String> Function(String)? _loader;
-  final Map<String, Future<String>> _cache = {};
+  final _cache = LruCache<String, Future<String>>(200);
 
   Future<String> resolve(String storagePath, {bool retry = false}) {
-    if (retry) _cache.remove(storagePath);
-    return _cache.putIfAbsent(
-      storagePath,
-      () =>
-          _loader?.call(storagePath) ??
-          (_storage ?? FirebaseEnvironment.storage)
-              .ref(storagePath)
-              .getDownloadURL(),
-    );
+    final cached = _cache[storagePath];
+    if (!retry && cached != null) return cached;
+    final request = Future<String>.sync(() =>
+        _loader?.call(storagePath) ??
+        (_storage ?? FirebaseEnvironment.storage)
+            .ref(storagePath)
+            .getDownloadURL());
+    _cache[storagePath] = request;
+    request.then<void>((_) {}, onError: (Object error, StackTrace stack) {
+      // A late failure must not evict a successful retry or a new session.
+      if (identical(_cache.peek(storagePath), request))
+        _cache.remove(storagePath);
+    });
+    return request;
   }
 
   void clear([String? storagePath]) {
@@ -32,13 +41,13 @@ class AvatarUrlResolver {
 }
 
 class AvatarService {
-  static Future<List<ProfileAvatar>> getAvatars() async {
+  static Future<List<ProfileAvatar>> getAvatars() => _avatars.read();
+  static final _avatars = ReferenceCatalogue<ProfileAvatar>(() async {
     final data = await ApiClient.get('/avatars');
     final avatars = (data as Map<String, dynamic>)['avatars'] as List? ?? [];
     return avatars
-        .map((item) => ProfileAvatar.fromJson(item as Map<String, dynamic>))
-        .toList(growable: false);
-  }
+        .map((item) => ProfileAvatar.fromJson(item as Map<String, dynamic>));
+  });
 
   static Future<ProfileAvatar> selectAvatar(int avatarId) async {
     final data = await ApiClient.patch(

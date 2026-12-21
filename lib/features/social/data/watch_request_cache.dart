@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/storage/lru_cache.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flixie_app/features/watch_plans/data/unified_watch_plan_service.dart';
 import 'package:flixie_app/features/watch_plans/models/unified_watch_plan.dart';
@@ -76,7 +77,7 @@ class WatchRequestCache extends ChangeNotifier {
   }
 
   final DateTime Function() _now;
-  final Map<String, List<GroupWatchRequest>> _byGroup = {};
+  final _byGroup = LruCache<String, List<GroupWatchRequest>>(50);
   List<WatchRequest> _direct = const [];
   Future<List<WatchRequest>>? _directInFlight;
   DateTime? _directFetchedAt, _homeFetchedAt;

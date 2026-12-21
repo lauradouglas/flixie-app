@@ -45,7 +45,6 @@ class ProfileAvatarView extends StatefulWidget {
 }
 
 class _ProfileAvatarViewState extends State<ProfileAvatarView> {
-  static final AvatarUrlResolver _resolver = AvatarUrlResolver();
   Future<String>? _url;
   bool _iconFailed = false;
 
@@ -131,7 +130,7 @@ class _ProfileAvatarViewState extends State<ProfileAvatarView> {
         : avatar.storagePath;
     _url = imageUrl != null
         ? Future.value(imageUrl)
-        : _resolver.resolve(storagePath, retry: retry);
+        : AvatarUrlResolver.shared.resolve(storagePath, retry: retry);
   }
 
   void _fallBackToOriginal() {

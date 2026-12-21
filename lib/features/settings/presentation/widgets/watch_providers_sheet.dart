@@ -64,10 +64,10 @@ class _WatchProvidersSheetState extends State<WatchProvidersSheet> {
       _loadFailed = false;
     });
     try {
-      final allProviders = await ReferenceDataService.getWatchProviders();
-
-      final selectedProviders =
-          await _settingsController.getUserWatchProviders(widget.userId);
+      final (allProviders, selectedProviders) = await (
+        ReferenceDataService.getWatchProviders(),
+        _settingsController.getUserWatchProviders(widget.userId),
+      ).wait;
 
       if (!mounted) return;
 

@@ -63,12 +63,20 @@ class _CommunityBookmarkButtonState extends State<CommunityBookmarkButton> {
 
   Future<void> _toggle() async {
     if (_busy || _saved == null) return;
+    final item = widget.item;
+    final viewer = context.read<AuthProvider?>()?.dbUser?.id;
     final next = !_saved!;
     setState(() => _busy = true);
     try {
-      await widget.service.save(widget.item, next);
-      ActivityStateBatch.clear();
-      if (mounted) {
+      await widget.service.save(item, next);
+      if (viewer != null) {
+        ActivityStateBatch.invalidate(
+            viewer: viewer,
+            owner: item.userId,
+            type: item.type.value,
+            id: item.id);
+      }
+      if (mounted && viewer == context.read<AuthProvider?>()?.dbUser?.id) {
         setState(() => _saved = next);
         widget.onChanged?.call(next);
       }
