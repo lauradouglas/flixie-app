@@ -6,6 +6,28 @@ import 'package:http/testing.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 
 void main() {
+  test('conditional reads share a validator without consuming a full-page GET',
+      () async {
+    final validators = <String?>[];
+    ApiClient.useClientForTesting(MockClient((request) async {
+      final validator = request.headers['if-none-match'];
+      validators.add(validator);
+      if (validator == '"v1"') return http.Response('', 304);
+      return http.Response('{"items":[]}', 200, headers: {'etag': '"v2"'});
+    }));
+    addTearDown(() => ApiClient.useClientForTesting(null));
+    const path = '/notifications/user/fixture?page=true';
+    final checked = ApiClient.getIfChanged(path, ifNoneMatch: '"v1"');
+    final duplicate = ApiClient.getIfChanged(path, ifNoneMatch: '"v1"');
+    final full = ApiClient.get(path);
+    final page = ApiClient.getIfChanged(path);
+    expect(await checked, isNull);
+    expect(await duplicate, isNull);
+    expect(await full, {'items': []});
+    expect((await page)?.etag, '"v2"');
+    expect(validators, ['"v1"', null]);
+  });
+
   test('Home timing captures numeric phases without recording private paths',
       () async {
     final events = <Map<String, Object?>>[];

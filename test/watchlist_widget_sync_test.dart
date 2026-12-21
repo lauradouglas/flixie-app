@@ -57,6 +57,23 @@ void main() {
     expect(items.first['poster'], isNull);
     expect(watchlistWidgetItems(null), isEmpty);
   });
+  test('the newest duplicate wins, with deterministic IDs for ties', () {
+    final items = watchlistWidgetItems(fixture('a', [
+      movie(1, 1),
+      movie(3, 5),
+      movie(4, 5),
+      movie(2, 5),
+      movie(1, 8),
+      movie(1, 2),
+      movie(6, 4),
+    ], shows: [
+      {'showId': 9, 'createdAt': 'invalid'},
+      {'showId': 3, 'createdAt': '2026-10-05'},
+    ]));
+    expect(items.map((n) => n['id']),
+        ['movie-1', 'movie-2', 'movie-3', 'movie-4']);
+  });
+
   test('removing and adding saves changes the actual widget snapshot', () {
     final before = fixture('a', [movie(1, 1), movie(2, 2)]);
     final after =

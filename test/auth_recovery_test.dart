@@ -1,4 +1,8 @@
 import 'package:flixie_app/features/profile/data/notification_service.dart';
+import 'package:flixie_app/core/widgets/watchlist_widget_sync.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'support/api_fixture.dart';
 import 'package:flixie_app/models/notification.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'dart:async';
@@ -68,13 +72,21 @@ class Credential implements fb.UserCredential {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
+class WidgetSyncSpy extends WatchlistWidgetSync {
+  final accounts = <String?>[];
+  @override
+  void sync(User? user) => accounts.add(user?.id);
+}
+
 class Prefetch implements AuthPrefetchCoordinator {
+  Future<NotificationPage?> Function(String?)? check;
   int calls = 0;
   Future<AuthPrefetchSnapshot> Function(String)? load;
   @override
   Future<AuthPrefetchSnapshot> prefetch(String userId,
       {String region = 'GB',
-      Iterable<int> watchlistMovieIds = const []}) async {
+      Iterable<int> watchlistMovieIds = const [],
+      bool includeNotifications = true}) async {
     calls++;
     if (load != null) return load!(userId);
     return const AuthPrefetchSnapshot();
@@ -83,8 +95,12 @@ class Prefetch implements AuthPrefetchCoordinator {
   @override
   Future<int?> fetchUnreadCount(String userId) async => 0;
   @override
-  Future<NotificationPage?> fetchNotificationPage(String userId) async =>
-      const NotificationPage([], unreadCount: 0);
+  Future<NotificationPage?> fetchNotificationPage(String userId,
+      {String? ifNoneMatch}) async {
+    if (check != null) return check!(ifNoneMatch);
+    return const NotificationPage([], unreadCount: 0);
+  }
+
   @override
   Future<List<FlixieNotification>?> fetchNotifications(String userId) async =>
       [];
@@ -111,6 +127,184 @@ User libraryProfile(String id) => profile(id).copyWith(
     favoriteGenres: []);
 
 void main() {
+  testWidgets(
+      'unchanged conditional and full reads skip rebuilds, badges and widget work',
+      (tester) async {
+    final auth = Auth._();
+    final widget = WidgetSyncSpy();
+    final badges = <int>[];
+    final validators = <String?>[];
+    var sender = 'Alice';
+    useApiFixture(MockClient((request) async {
+      validators.add(request.headers['if-none-match']);
+      if (validators.length == 2) return http.Response('', 304);
+      return http.Response(
+          '{"items":[{"id":"one","userId":"A","type":"FRIEND_REQUEST","message":"Alien","senderUser":{"username":"$sender","profileBadges":["FOUNDER"]}}],"unreadCount":1}',
+          200,
+          headers: validators.length == 1 ? {'etag': '"first"'} : {});
+    }));
+    final provider = AuthProvider(auth, MovieService(),
+        watchlistWidget: widget,
+        badgeWriter: (n) async => badges.add(n),
+        prefetchAfterAuth: false,
+        profileLoader: (id) async => libraryProfile(id),
+        termsStatusLoader: () async => true);
+    auth.emit(Identity('A'));
+    await tester.pumpAndSettle();
+    widget.accounts.clear();
+    var changes = 0;
+    provider.addListener(() => changes++);
+    await provider.refreshNotificationCount(announce: false);
+    final original = provider.cachedNotifications;
+    await provider.refreshNotificationCount(announce: false);
+    await provider.refreshNotificationCount(announce: false);
+    await provider.refreshNotificationCount(announce: false);
+    expect(validators, [null, '"first"', '"first"', null]);
+    expect(provider.cachedNotifications, same(original));
+    expect(badges, [1]);
+    expect(changes, 1);
+    sender = 'Bob';
+    await provider.refreshNotificationCount(announce: false);
+    expect(provider.cachedNotifications!.single.senderName, 'Bob');
+    expect(changes, 2);
+    expect(badges, [1]);
+    provider.setUnreadNotificationCount(1);
+    expect(changes, 2);
+    provider.updateCachedNotifications(
+        [provider.cachedNotifications!.single.copyWith(read: true)],
+        unreadCount: 0);
+    expect(changes, 3);
+    expect(badges, [1, 0]);
+    provider.updateUserList(favoriteMovies: []);
+    provider.updateCachedUser(profile('A'));
+    expect(widget.accounts, isEmpty);
+    provider.updateUserList(showWatchlist: [
+      {'showId': 1}
+    ]);
+    WatchlistMovie save() => WatchlistMovie.fromJson({
+          'id': 'save',
+          'userId': 'A',
+          'movieId': 1,
+          'movie': {'id': 1, 'title': 'Alien', 'posterPath': '/alien.jpg'}
+        });
+    provider.updateUserList(movieWatchlist: [save()]);
+    expect(widget.accounts, ['A', 'A']);
+    provider.updateDbUser(libraryProfile('A').copyWith(movieWatchlist: [
+      save()
+    ], showWatchlist: [
+      {'showId': 1}
+    ]));
+    expect(widget.accounts, ['A', 'A']);
+    auth.emit(Identity('B'));
+    await tester.pumpAndSettle();
+    expect(widget.accounts.last, 'B');
+    auth.emit(null);
+    await tester.pumpAndSettle();
+    expect(widget.accounts.last, isNull);
+    provider.dispose();
+    await auth.changes.close();
+  });
+
+  testWidgets(
+      'startup defers to the active inbox and discards late prefetch after a read',
+      (tester) async {
+    final auth = Auth._();
+    final pending = Completer<http.Response>();
+    var requests = 0;
+    useApiFixture(MockClient((request) async {
+      if (request.url.path.startsWith('/notifications/user/')) {
+        requests++;
+        return pending.future;
+      }
+      return http.Response('[]', 200);
+    }));
+    final provider = AuthProvider(auth, MovieService(),
+        profileLoader: (id) async => profile(id),
+        termsStatusLoader: () async => false);
+    auth.emit(Identity('A'));
+    await tester.pump();
+    final inbox = Object();
+    provider.setNotificationInboxVisible(inbox, true);
+    provider.releaseStartupWarmup('A');
+    await tester.pumpAndSettle();
+    expect(requests, 0);
+    provider.setNotificationInboxVisible(inbox, false);
+    auth.emit(Identity('B'));
+    await tester.pump();
+    provider.releaseStartupWarmup('B');
+    await tester.pump();
+    expect(requests, 1);
+    provider.updateCachedNotifications(const [], unreadCount: 0);
+    pending.complete(http.Response('{"items":[],"unreadCount":9}', 200));
+    await tester.pumpAndSettle();
+    expect(provider.unreadNotificationCount, 0);
+    expect(provider.isPrefetching, isFalse);
+    provider.dispose();
+    await auth.changes.close();
+  });
+
+  testWidgets(
+      'prefetch validator, 30 second fallback, error backoff and inbox ownership',
+      (tester) async {
+    final auth = Auth._();
+    final validators = <String?>[];
+    final latePage = Completer<NotificationPage>();
+    final prefetch = Prefetch()
+      ..load = (_) async => const AuthPrefetchSnapshot(
+          notifications: [],
+          notificationETag: '"initial"',
+          unreadNotificationCount: 0);
+    prefetch.check = (tag) async {
+      validators.add(tag);
+      if (validators.length <= 2) throw StateError('offline');
+      if (validators.length == 4) return latePage.future;
+      return null;
+    };
+    final provider = AuthProvider(auth, MovieService(),
+        prefetchCoordinator: prefetch,
+        profileLoader: (id) async => profile(id),
+        termsStatusLoader: () async => false);
+    auth.emit(Identity('A'));
+    await tester.pump();
+    provider.releaseStartupWarmup('A');
+    await tester.pumpAndSettle();
+    Future<void> wait(int seconds) => tester.pump(Duration(seconds: seconds));
+    await wait(29);
+    expect(validators, isEmpty);
+    await wait(1);
+    expect(validators, ['"initial"']);
+    await wait(59);
+    expect(validators, hasLength(1));
+    await wait(1);
+    expect(validators, hasLength(2));
+    await wait(119);
+    expect(validators, hasLength(2));
+    await wait(1);
+    expect(validators, hasLength(3));
+    await wait(30);
+    expect(validators, hasLength(4));
+    await wait(60);
+    expect(validators, hasLength(4));
+    final inbox = Object(), second = Object();
+    provider.setNotificationInboxVisible(inbox, true);
+    provider.setNotificationInboxVisible(second, true);
+    provider.setNotificationInboxVisible(inbox, false);
+    latePage.complete(const NotificationPage([], unreadCount: 9));
+    await provider.refreshNotificationCount();
+    await wait(121);
+    expect(validators, hasLength(4));
+    expect(provider.unreadNotificationCount, 0);
+    provider.setNotificationInboxVisible(second, false);
+    await wait(30);
+    expect(validators, hasLength(5));
+    expect(validators.last, isNull);
+    provider.didChangeAppLifecycleState(AppLifecycleState.paused);
+    await wait(120);
+    expect(validators, hasLength(5));
+    provider.dispose();
+    await auth.changes.close();
+  });
+
   testWidgets(
       'journey completion refreshes an already-loaded library after a save',
       (tester) async {

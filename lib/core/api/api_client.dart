@@ -20,6 +20,18 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// An absent result means the server confirmed a previously validated body.
+typedef ApiGetResult = ({dynamic data, String? etag});
+
+class _PendingGet {
+  _PendingGet(this.response);
+  final Future<ApiGetResult?> response;
+
+  // Preserve a shared Future for body-only callers. Only subscribe when a
+  // caller needs it, so an unused projection cannot leak a second error.
+  late final Future<dynamic> data = response.then((value) => value?.data);
+}
+
 class ApiClient {
   static http.Client? _testClient;
   static http.Client? _transport;
@@ -68,11 +80,11 @@ class ApiClient {
     Duration(milliseconds: 1200),
   ];
 
-  /// In-flight GET requests keyed by "<auth|anon>:<uri>".
+  /// In-flight GETs keyed by session, URI, request scope and validator.
   /// Concurrent callers for the same URL share a single network request,
   /// which prevents the common "N widgets fetch the same endpoint in the
   /// same frame" pattern that puts unnecessary load on Supabase.
-  static final Map<String, Future<dynamic>> _inFlightGets = {};
+  static final _inFlightGets = <(String, String?), _PendingGet>{};
 
   static int _sessionGeneration = 0;
   static int _tokenRevision = 0;
@@ -212,10 +224,33 @@ class ApiClient {
     Map<String, String>? queryParams,
     bool authenticated = true,
     Object? requestScope,
+  }) =>
+      _get(path,
+              queryParams: queryParams,
+              authenticated: authenticated,
+              requestScope: requestScope)
+          .data;
+
+  /// A conditional read must not join a caller expecting an unconditional body.
+  /// Validators belong to the feature that owns the matching account data.
+  static Future<ApiGetResult?> getIfChanged(
+    String path, {
+    String? ifNoneMatch,
+  }) =>
+      _get(path, ifNoneMatch: ifNoneMatch).response;
+
+  static _PendingGet _get(
+    String path, {
+    String? ifNoneMatch,
+    Map<String, String>? queryParams,
+    bool authenticated = true,
+    Object? requestScope,
   }) {
     final uri = _buildUri(path, queryParams: queryParams);
-    final key =
-        '${authenticated ? _sessionGeneration : 'anon'}:$uri:${requestScope ?? ''}';
+    final key = (
+      '${authenticated ? _sessionGeneration : 'anon'}:$uri:${requestScope ?? ''}',
+      ifNoneMatch
+    );
 
     final existing = _inFlightGets[key];
     if (existing != null) {
@@ -226,11 +261,13 @@ class ApiClient {
     final future = _withAuthRetry(
       authenticated: authenticated,
       requestLabel: 'GET $uri',
-      request: () => _fetchWithRetry(uri, authenticated: authenticated),
+      request: () => _fetchWithRetry(uri,
+          authenticated: authenticated, ifNoneMatch: ifNoneMatch),
     );
-    _inFlightGets[key] = future;
+    final pending = _PendingGet(future);
+    _inFlightGets[key] = pending;
     void clearInFlight() {
-      if (identical(_inFlightGets[key], future)) {
+      if (identical(_inFlightGets[key], pending)) {
         _inFlightGets.remove(key);
       }
     }
@@ -245,7 +282,7 @@ class ApiClient {
         clearInFlight();
       },
     );
-    return future;
+    return pending;
   }
 
   static Future<T> _withAuthRetry<T>({
@@ -307,9 +344,10 @@ class ApiClient {
     }
   }
 
-  static Future<dynamic> _fetchWithRetry(
+  static Future<ApiGetResult?> _fetchWithRetry(
     Uri uri, {
     required bool authenticated,
+    String? ifNoneMatch,
   }) async {
     // Redact Authorization header from logs
     final headers = _headers(includeAuth: authenticated);
@@ -319,6 +357,7 @@ class ApiClient {
     }
     apiLogger.d('GET $uri');
     apiLogger.d('Headers: $headersForLog');
+    if (ifNoneMatch != null) headers['If-None-Match'] = ifNoneMatch;
 
     for (var attempt = 0; attempt <= _maxRetries; attempt++) {
       try {
@@ -349,8 +388,10 @@ class ApiClient {
         }
         StartupTrace.mark('$phase.response', server);
         apiLogger.d('Response ${response.statusCode}');
-        return StartupTrace.sync(
-            '$phase.decode', () => _parseResponse(response));
+        if (response.statusCode == 304 && ifNoneMatch != null) return null;
+        final data =
+            StartupTrace.sync('$phase.decode', () => _parseResponse(response));
+        return (data: data, etag: response.headers['etag']);
       } on ApiException catch (e) {
         if (e.statusCode == 500 &&
             e.code == 'DATABASE_ERROR' &&

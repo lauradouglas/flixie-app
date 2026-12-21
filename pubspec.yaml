@@ -26,6 +26,7 @@ dependencies:
 
   # State management
   provider: ^6.1.2
+  collection: ^1.19.1
 
   # Cached network images
   cached_network_image: ^3.3.1

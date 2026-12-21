@@ -5,10 +5,18 @@ import 'package:flixie_app/core/api/api_client.dart';
 class NotificationService {
   static Future<NotificationPage> getPage(String userId,
       {String? cursor}) async {
+    return (await checkPage(userId, cursor: cursor))!;
+  }
+
+  static Future<NotificationPage?> checkPage(String userId,
+      {String? cursor, String? ifNoneMatch}) async {
     final query =
         cursor == null ? '' : '&cursor=${Uri.encodeQueryComponent(cursor)}';
-    final data =
-        await ApiClient.get('/notifications/user/$userId?page=true$query');
+    final result = await ApiClient.getIfChanged(
+        '/notifications/user/$userId?page=true$query',
+        ifNoneMatch: ifNoneMatch);
+    if (result == null) return null;
+    final data = result.data;
     // Supports the currently deployed API while backend and app roll out.
     if (data is List) {
       final items = data
@@ -16,6 +24,7 @@ class NotificationService {
           .toList();
       return NotificationPage(visibleNotificationsForUser(items, userId),
           unreadCount: visibleUnreadNotificationCount(items, userId),
+          etag: result.etag,
           supportsBulkRead: false);
     }
     final page = data as Map<String, dynamic>;
@@ -23,6 +32,7 @@ class NotificationService {
         (page['items'] as List)
             .map((e) => FlixieNotification.fromJson(e as Map<String, dynamic>))
             .toList(),
+        etag: result.etag,
         nextCursor: page['nextCursor'] as String?,
         unreadCount: page['unreadCount'] as int);
   }
@@ -79,10 +89,12 @@ class NotificationService {
 class NotificationPage {
   const NotificationPage(this.items,
       {this.nextCursor,
+      this.etag,
       required this.unreadCount,
       this.supportsBulkRead = true});
   final List<FlixieNotification> items;
   final String? nextCursor;
+  final String? etag;
   final int unreadCount;
   final bool supportsBulkRead;
 }

@@ -18,6 +18,16 @@ class InboxAuth extends ChangeNotifier implements AuthProvider {
   @override
   int get unreadNotificationCount => saved?.where((n) => !n.isRead).length ?? 0;
   final cacheOwners = <String>[];
+  final activeInboxes = <Object>{};
+  @override
+  void setNotificationInboxVisible(Object owner, bool visible) {
+    if (visible) {
+      activeInboxes.add(owner);
+    } else {
+      activeInboxes.remove(owner);
+    }
+  }
+
   @override
   User? get dbUser => id == null
       ? null
@@ -107,8 +117,10 @@ Future<void> pollingJourney(WidgetTester tester,
       value: auth, child: MaterialApp.router(routerConfig: router)));
   await tester.pumpAndSettle();
   expect(reads, 1);
+  if (!before) expect(auth.activeInboxes, hasLength(1));
   router.push('/covered');
   await tester.pumpAndSettle();
+  expect(auth.activeInboxes, isEmpty);
   final visibleReads = reads;
   for (var i = 0; i < 3; i++) {
     await tester.pump(const Duration(seconds: 61));
@@ -118,9 +130,11 @@ Future<void> pollingJourney(WidgetTester tester,
   expect(hiddenReads, before ? 3 : 0);
   router.pop();
   await tester.pumpAndSettle();
+  if (!before) expect(auth.activeInboxes, hasLength(1));
   final returnReads = reads - visibleReads - hiddenReads;
   expect(returnReads, before ? 0 : 1);
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+  expect(auth.activeInboxes, isEmpty);
   final previous = reads;
   for (var i = 0; i < 3; i++) {
     await tester.pump(const Duration(seconds: 61));
@@ -130,6 +144,7 @@ Future<void> pollingJourney(WidgetTester tester,
   expect(backgroundReads, before ? 3 : 0);
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   await tester.pumpAndSettle();
+  if (!before) expect(auth.activeInboxes, hasLength(1));
   gate = Completer<http.Response>();
   final start = reads;
   final publicationsBefore = auth.cacheOwners.length;
@@ -149,4 +164,5 @@ Future<void> pollingJourney(WidgetTester tester,
       'INBOX_BENCH before=$before items=100 hidden_3_minutes=$hiddenReads '
       'background_3_minutes=$backgroundReads return_reads=$returnReads overlap_reads=$overlapReads overlap_publications=$publications');
   await tester.pumpWidget(const SizedBox());
+  expect(auth.activeInboxes, isEmpty);
 }

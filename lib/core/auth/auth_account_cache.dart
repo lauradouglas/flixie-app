@@ -38,7 +38,8 @@ class AuthAccountCache {
   List<FlixieNotification>? _cachedNotifications;
   final _dismissedNotificationIds = RecentIds(500);
   List<WatchRequest>? _cachedWatchRequests;
-  final _cachedWatchProvidersByMovieId = LruCache<int, List<WatchProvider>>(300);
+  final _cachedWatchProvidersByMovieId =
+      LruCache<int, List<WatchProvider>>(300);
   Set<int>? _cachedUserWatchProviderIds;
   String? _cachedWatchProviderRegion;
   String? get cachedWatchProviderRegion => _cachedWatchProviderRegion;
@@ -95,10 +96,9 @@ class AuthAccountCache {
     _cachedReviews = reviews;
   }
 
-  void updateCachedNotifications(List<FlixieNotification> notifications,
+  bool updateCachedNotifications(List<FlixieNotification> notifications,
       {String? userId, int? unreadCount}) {
-    final previousLoadedUnread =
-        _cachedNotifications?.where((n) => !n.isRead).length ?? 0;
+    final previous = _cachedNotifications;
     final visible = userId == null
         ? List<FlixieNotification>.of(notifications)
         : visibleNotificationsForUser(notifications, userId);
@@ -106,25 +106,29 @@ class AuthAccountCache {
         .where((item) =>
             item.id == null || !_dismissedNotificationIds.contains(item.id))
         .toList(growable: false);
-    _cachedNotifications = List.unmodifiable(active);
+    final changed = !sameNotificationPage(_cachedNotifications, active);
+    if (changed) _cachedNotifications = List.unmodifiable(active);
+    final previousCount = _unreadNotificationCount;
     setUnreadNotificationCount(unreadCount ??
-        (_unreadNotificationCount -
-            previousLoadedUnread +
+        (previousCount -
+            (previous?.where((n) => !n.isRead).length ?? 0) +
             active.where((item) => !item.isRead).length));
+    return changed || _unreadNotificationCount != previousCount;
   }
 
   /// Prevents an in-flight prefetch from restoring a card the user has just
   /// dismissed. The server remains the durable source of truth; this only
   /// protects the current app session from stale responses.
-  void removeCachedNotification(String notificationId, {String? userId}) {
+  bool removeCachedNotification(String notificationId, {String? userId}) {
     _dismissedNotificationIds.add(notificationId);
-    updateCachedNotifications(_cachedNotifications ?? const [], userId: userId);
+    return updateCachedNotifications(_cachedNotifications ?? const [],
+        userId: userId);
   }
 
   /// Dismisses every notification card belonging to a direct Watch Plan.
   /// Watch Plans deliberately have a small lifecycle feed, not independent
   /// alerts, so an older status must not surface after the latest is closed.
-  void removeCachedWatchPlanNotifications(String requestId, {String? userId}) {
+  bool removeCachedWatchPlanNotifications(String requestId, {String? userId}) {
     for (final notification
         in _cachedNotifications ?? const <FlixieNotification>[]) {
       final isWatchPlan =
@@ -135,7 +139,8 @@ class AuthAccountCache {
         if (id != null) _dismissedNotificationIds.add(id);
       }
     }
-    updateCachedNotifications(_cachedNotifications ?? const [], userId: userId);
+    return updateCachedNotifications(_cachedNotifications ?? const [],
+        userId: userId);
   }
 
   void updateCachedWatchRequests(List<WatchRequest> requests) {
@@ -208,7 +213,8 @@ class AuthAccountCache {
               ])
           .toList());
 
-  void applyPrefetchSnapshot(AuthPrefetchSnapshot snapshot) {
+  void applyPrefetchSnapshot(AuthPrefetchSnapshot snapshot,
+      {bool includeNotifications = true}) {
     _cachedActivity = snapshot.activity ?? _cachedActivity;
     if (snapshot.friends != null &&
         _friendIdentitySnapshot(snapshot.friends) !=
@@ -223,7 +229,7 @@ class AuthAccountCache {
     _cachedTrending = snapshot.trending ?? _cachedTrending;
     _cachedNowPlaying = snapshot.nowPlaying ?? _cachedNowPlaying;
     _cachedMovieLists = snapshot.movieLists ?? _cachedMovieLists;
-    if (snapshot.notifications != null) {
+    if (includeNotifications && snapshot.notifications != null) {
       final notifications = snapshot.notifications!
           .where((item) =>
               item.id == null || !_dismissedNotificationIds.contains(item.id))
@@ -231,11 +237,13 @@ class AuthAccountCache {
       _cachedNotifications = List.unmodifiable(notifications);
     }
     _cachedWatchRequests = snapshot.watchRequests ?? _cachedWatchRequests;
-    setUnreadNotificationCount(
-      snapshot.unreadNotificationCount ??
-          _cachedNotifications?.where((item) => !item.isRead).length ??
-          _unreadNotificationCount,
-    );
+    if (includeNotifications) {
+      setUnreadNotificationCount(
+        snapshot.unreadNotificationCount ??
+            _cachedNotifications?.where((item) => !item.isRead).length ??
+            _unreadNotificationCount,
+      );
+    }
     if (snapshot.watchProvidersByMovieId != null) {
       _cachedWatchProvidersByMovieId.addAll(snapshot.watchProvidersByMovieId!);
     }
