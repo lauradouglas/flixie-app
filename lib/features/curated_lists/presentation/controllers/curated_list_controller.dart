@@ -7,7 +7,11 @@ class CuratedListController extends ChangeNotifier {
   CuratedListController(
       {required this.id,
       required this.currentUserId,
-      this.service = const CuratedListsService()});
+      this.service = const CuratedListsService(),
+      DateTime Function()? now})
+      : _now = now ?? DateTime.now;
+  final DateTime Function() _now;
+  DateTime? _lastLoaded;
   final String id;
   final String? Function() currentUserId;
   final CuratedListsService service;
@@ -25,11 +29,21 @@ class CuratedListController extends ChangeNotifier {
 
   void resetOwner() {
     _generation++;
+    _lastLoaded = null;
     progress = null;
     busy = false;
     newCompletion = false;
     error = null;
     _notify();
+  }
+
+  Future<void> onResume() async {
+    final last = _lastLoaded;
+    if (loading ||
+        (error == null &&
+            last != null &&
+            _now().difference(last) < const Duration(seconds: 30))) return;
+    await load();
   }
 
   Future<void> load() async {
@@ -54,6 +68,7 @@ class CuratedListController extends ChangeNotifier {
       }
       list = value;
       progress = personal;
+      _lastLoaded = _now();
     } catch (e) {
       if (_current(generation, owner)) {
         error = e is ApiException

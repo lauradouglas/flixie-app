@@ -15,8 +15,13 @@ class FakePips extends PipCollectionService {
   bool fail = false;
   Completer<PipCollection>? pending;
   final writes = <Map<String, dynamic>>[];
+  int loads = 0;
   @override
-  Future<PipCollection> load() => pending?.future ?? Future.value(value);
+  Future<PipCollection> load() {
+    loads++;
+    return pending?.future ?? Future.value(value);
+  }
+
   @override
   Future<PipCollection> update(Map<String, dynamic> body) async {
     writes.add(body);
@@ -107,6 +112,31 @@ class TestIcons extends AppIconService {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  testWidgets(
+      'quick resumes reuse verified Pips while rewards, expiry and account changes refresh',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    var now = DateTime(2026);
+    final service = FakePips();
+    final c = PipCollectionController(service: service, now: () => now);
+    addTearDown(c.dispose);
+    c.syncUser('fixture', 0);
+    await tester.pumpAndSettle();
+    expect(service.loads, 1);
+    c.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(service.loads, 1);
+    await c.refreshAfterReward();
+    expect(service.loads, 2);
+    now = now.add(const Duration(seconds: 30));
+    c.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(service.loads, 3);
+    c.syncUser('other', 0);
+    await tester.pumpAndSettle();
+    expect(service.loads, 4);
+  });
+
   testWidgets(
       'celebration hugs content and keeps the current look with a full-width button',
       (tester) async {

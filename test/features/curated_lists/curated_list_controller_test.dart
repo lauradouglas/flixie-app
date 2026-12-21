@@ -7,6 +7,36 @@ import 'curated_list_fixtures.dart';
 
 void main() {
   test(
+      'quick returns reuse progress, while explicit refresh, expiry and retries read again',
+      () async {
+    var now = DateTime(2026);
+    final service = CuratedFixtureService();
+    final c = CuratedListController(
+        id: fixtureId,
+        currentUserId: () => 'viewer',
+        service: service,
+        now: () => now);
+    addTearDown(c.dispose);
+    await c.load();
+    service.watched.add(71);
+    await c.onResume();
+    expect(c.progress!.watched, 0);
+    await c.load();
+    expect(c.progress!.watched, 1);
+    now = now.add(const Duration(seconds: 30));
+    service.failProgress = true;
+    await c.onResume();
+    expect(c.error, isNotNull);
+    service.failProgress = false;
+    await c.onResume();
+    expect(c.error, isNull);
+    service.watched.clear();
+    c.resetOwner();
+    await c.onResume();
+    expect(c.progress!.watched, 0);
+  });
+
+  test(
       'joins explicitly, reconciles distinct-film target and offers completion once',
       () async {
     final service = CuratedFixtureService();
