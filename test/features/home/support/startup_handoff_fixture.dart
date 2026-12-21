@@ -52,7 +52,7 @@ class StartupHandoffFixture {
   late final http.Client _client;
   HttpServer? _artwork;
   int libraryReads = 0;
-  http.Response? Function(http.Request)? handleRequest;
+  FutureOr<http.Response?> Function(http.Request)? handleRequest;
   HomeWatchlistDataService? availability;
   User Function(User)? latestLibrary;
   bool failTrending = false;
@@ -138,8 +138,10 @@ class StartupHandoffFixture {
     router = buildRouter(auth, analytics, GuestReferrals());
     _client = MockClient((request) async {
       requests.add(request);
-      final handled = handleRequest?.call(request);
-      if (handled != null) return handled;
+      if (handleRequest != null) {
+        final handled = await handleRequest!(request);
+        if (handled != null) return handled;
+      }
       final path = request.url.path;
       if (personalisedPicks && path.endsWith('/not-interested')) {
         final id = int.parse(path.split('/')[4]);

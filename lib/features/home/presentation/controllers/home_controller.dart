@@ -268,17 +268,12 @@ class HomeController {
     if (showFullLoading) {
       trending.update(loading: true, clearError: true);
     }
-    if (refreshRecommendations && refreshProfile) {
-      await _auth.refreshUserData();
-      if (!_current(generation, id)) {
-        return;
-      }
-    }
-    final user = _auth.dbUser;
     _lastActivityVersion = _auth.activityVersion;
-    unawaited(watchPlans.load(user,
+    unawaited(watchPlans.load(_auth.dbUser,
         force: refreshRecommendations || !showFullLoading));
-    unawaited(_loadAfterReveal(generation, id, refreshRecommendations));
+    unawaited(_loadAfterReveal(generation, id,
+        refresh: refreshRecommendations,
+        refreshProfile: refreshRecommendations && refreshProfile));
     try {
       final movies = await _service.trending(refresh: refreshRecommendations);
       if (!_current(generation, id)) {
@@ -286,7 +281,7 @@ class HomeController {
       }
       trending.update(
           data: List.unmodifiable(movies), loading: false, clearError: true);
-      onTrendingReady?.call(movies, user);
+      onTrendingReady?.call(movies, _auth.dbUser);
     } catch (error) {
       logger.w('[Home] trending failed: $error');
       if (!_current(generation, id)) {
@@ -303,16 +298,20 @@ class HomeController {
     }
   }
 
-  Future<void> _loadAfterReveal(
-      int generation, String? id, bool refresh) async {
+  Future<void> _loadAfterReveal(int generation, String? id,
+      {required bool refresh, required bool refreshProfile}) async {
     latestDiary.update(loading: true);
     recommendations.update(loading: true);
     watchlist.update(loading: true);
     await firstHomeReveal;
     if (!_current(generation, id)) return;
-    // Auth coalesces this background read. These sections use their own endpoints
-    // and can succeed even when favourites/full diary hydration is slow or fails.
-    unawaited(_auth.ensureLibraryLoaded());
+    // A manual profile refresh already fetches the library. Auth owns recovery
+    // and account checks. Home's requests only need the signed-in user's ID.
+    if (refreshProfile) {
+      unawaited(_auth.refreshUserData());
+    } else {
+      unawaited(_auth.ensureLibraryLoaded());
+    }
     await _loadSecondary(_auth.dbUser, generation, refresh: refresh);
   }
 

@@ -58,6 +58,24 @@ void main() {
     expect(controller.picks, isEmpty);
   });
 
+  testWidgets('repeated pulls share a pending saved film lookup', (t) async {
+    final service = HeldAvailability();
+    final controller = HomeWatchlistController(service: service);
+    addTearDown(controller.dispose);
+    controller.sync(guideUser('casey'), {1});
+    await t.pump();
+    final pull = controller.refresh();
+    final next = controller.refresh();
+    final count = service.reads.length;
+    for (final read in service.reads) {
+      read.result.complete(available);
+    }
+    await t.pump();
+    await Future.wait([pull, next]);
+    expect(count, 1);
+    expect(controller.picks.single.movie.id, 348);
+  });
+
   testWidgets('account and region changes reject stale availability',
       (t) async {
     final service = HeldAvailability();

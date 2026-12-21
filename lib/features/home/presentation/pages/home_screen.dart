@@ -251,19 +251,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _refreshAll() async {
-    await Future.wait([
-      if (_savedFilmsKey.currentState != null)
-        _savedFilmsKey.currentState!.refresh(),
+    final primary = Future.wait([
+      _loadAll(refreshRecommendations: true, showFullLoading: false),
       if (context.read<WatchSoonController?>() case final controller?)
         controller.refresh(),
-      if (_curatedListsKey.currentState != null)
-        _curatedListsKey.currentState!.refresh(),
-      if (_cinemasKey.currentState != null) _cinemasKey.currentState!.refresh(),
-      _loadAll(refreshRecommendations: true, showFullLoading: false),
-      if (_communityKey.currentState != null)
-        _communityKey.currentState!.refresh(),
-      if (_friendsKey.currentState != null) _friendsKey.currentState!.refresh(),
     ]);
+    // Keep offstage and lower cards refreshing independently of the pull
+    // indicator. Each section handles its own errors and late responses.
+    unawaited(_savedFilmsKey.currentState?.refresh());
+    unawaited(_curatedListsKey.currentState?.refresh());
+    unawaited(_cinemasKey.currentState?.refresh());
+    unawaited(_communityKey.currentState?.refresh());
+    unawaited(_friendsKey.currentState?.refresh());
+    await primary;
   }
 
   Future<void> _loadAll({

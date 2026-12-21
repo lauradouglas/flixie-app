@@ -5,7 +5,9 @@ feature. The rail sends up to 24 saved IDs and the viewer's region in one
 authenticated request to `/users/me/home-watchlist-picks`. The API verifies
 ownership and returns regional releases and selected offers. The app ranks
 the results once and publishes up to three picks. The eight-second timeout
-never gates the initial Home reveal. Only explicitly included/free offers on selected services, or recent regional
+never gates the initial Home reveal or pull-to-refresh. Repeated pulls share
+a pending lookup while the viewer, saved films, region and providers match.
+Only explicitly included/free offers on selected services, or recent regional
 cinema releases, qualify (user preference confirmed 12 November 2026). Paid-only
 and unselected-service offers are excluded. An empty result offers See all
 without unqualified film cards; regional cinema/digital releases within 28 calendar days get
@@ -17,6 +19,11 @@ retaining valid posters during refresh. See all retains the full saved list.
 three-card presentation: complete portrait posters and natural, equal card
 heights across visible and offscreen picks. The title, availability and watch
 action stay together; no spacer pushes actions to an arbitrary card baseline.
+
+On Home, pull-to-refresh waits for Trending and Watch Soon. The full profile
+refresh runs alongside requests keyed by the current account, including
+recommendations, diary and saved membership. Saved offers, challenges, cinema
+listings and social cards update independently when their responses arrive.
 
 # Flixie architecture
 

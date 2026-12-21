@@ -1,21 +1,118 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flixie_app/core/storage/movie_cache_service.dart';
 import 'package:flixie_app/core/widgets/flixie_refresh.dart';
 import 'package:flixie_app/features/authentication/data/setup_service.dart';
 import 'package:flixie_app/features/home/data/home_watchlist_data_service.dart';
+import 'package:flixie_app/features/home/presentation/widgets/compact_trending_carousel.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
 import 'support/startup_handoff_fixture.dart';
 
 void main() {
-  testWidgets(
-      'Home HTTP budget across startup, removing Alien and pull-to-refresh',
-      (t) async {
+  setUp(() => MovieCacheService().clearCache());
+
+  void phone(WidgetTester t) {
     t.view.physicalSize = const Size(393, 852);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
+  }
+
+  testWidgets('an iOS Home pull shows fresh cards before saved offers arrive',
+      (t) async {
+    phone(t);
+    final f = StartupHandoffFixture()
+      ..hasWatchSoon = false
+      ..availability = const HomeWatchlistDataService();
+    const batch = '/users/me/home-watchlist-picks';
+    final offers = Completer<http.Response>();
+    final owner = f.session.identity.uid;
+    http.Response saved({bool available = false}) => f.response({
+          'userId': owner,
+          'region': 'GB',
+          'selectedProviders': [8],
+          'items': [
+            if (available)
+              {
+                'movieId': 348,
+                'offers': [
+                  {
+                    'id': 8,
+                    'providerName': 'Netflix',
+                    'availabilityType': 'flatrate'
+                  }
+                ],
+                'releases': []
+              }
+          ]
+        });
+    f.handleRequest = (r) => r.url.path == batch ? saved() : null;
+    await f.install();
+    try {
+      await t.pumpWidget(f.app(reduced: true));
+      f.resolveSession();
+      f.releaseLibrary();
+      f.releaseTrending();
+      f.releasePlans();
+      for (var i = 0; i < 25; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(f.soon.items, isEmpty);
+      f.requests.clear();
+      f.hasWatchSoon = true;
+      f.watchSoonGate = Completer<void>();
+      f.handleRequest = (r) {
+        if (r.url.path == batch) return offers.future;
+        if (r.url.path == '/trending/movie/day') {
+          return f.response([
+            {'id': 329865, 'title': 'Arrival'}
+          ]);
+        }
+        return null;
+      };
+      final gesture = await t.startGesture(const Offset(150, 180));
+      await gesture.moveBy(const Offset(0, 45));
+      await t.pump();
+      await gesture.moveBy(const Offset(0, 350));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 30));
+      expect(find.text('Release to refresh'), findsOneWidget);
+      await gesture.up();
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      expect(f.requests.where((r) => r.url.path == batch), hasLength(1));
+      expect(find.text('Refreshing…'), findsOneWidget);
+      f.watchSoonGate!.complete();
+      await t.pump();
+      for (var i = 0; i < 5; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(f.soon.items.single.title, 'Alien');
+      final trending = t.widget<CompactTrendingCarousel>(
+          find.byType(CompactTrendingCarousel, skipOffstage: false));
+      expect(trending.movies.single.name, 'Arrival');
+      expect(find.text('Refreshing…'), findsNothing);
+      expect(offers.isCompleted, isFalse);
+      offers.complete(saved(available: true));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.text('On Netflix', skipOffstage: false), findsOneWidget);
+    } finally {
+      if (!offers.isCompleted) offers.complete(saved());
+      await t.pumpWidget(const SizedBox());
+      await f.dispose();
+    }
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
+  testWidgets(
+      'Home HTTP budget across startup, removing Alien and pull-to-refresh',
+      (t) async {
+    phone(t);
     final f = StartupHandoffFixture()
       ..personalisedPicks = true
       ..hasWatchSoon = false

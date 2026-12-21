@@ -32,6 +32,7 @@ class SessionAuth extends ChangeNotifier implements AuthProvider {
   @override
   List<MovieShort>? cachedTrending;
   int profiles = 0;
+  Completer<void>? profileGate;
   @override
   Future<bool> ensureLibraryLoaded() async {
     libraryReads++;
@@ -62,6 +63,7 @@ class SessionAuth extends ChangeNotifier implements AuthProvider {
   @override
   Future<void> refreshUserData() async {
     profiles++;
+    if (profileGate != null) await profileGate!.future;
     notifyListeners();
   }
 
@@ -634,6 +636,39 @@ void main() {
     expect(home.recommendations.value.loading, false);
     expect(trendingChanges, 0,
         reason: 'optional completion never notifies trending');
+  });
+
+  test('a pull updates Home while the full profile is still pending', () async {
+    await home.load();
+    await flush();
+    data.calls.clear();
+    final profile = auth.profileGate = Completer<void>();
+    data.trendingRequest = (_) async => [odyssey];
+    var done = false;
+    final pull = home
+        .load(refreshRecommendations: true, showFullLoading: false)
+        .then((_) {
+      done = true;
+    });
+    await flush();
+    try {
+      expect(auth.profiles, 1);
+      expect(
+          data.calls,
+          containsAll([
+            'continue:first',
+            'trending:true',
+            'recommendations:first:true',
+            'diary:first',
+            'watchlist:first'
+          ]));
+      expect(home.trending.value.data, [odyssey]);
+      expect(done, isTrue);
+      expect(auth.libraryReads, 1, reason: 'one profile read covers the pull');
+    } finally {
+      profile.complete();
+      await pull;
+    }
   });
 
   test('late full-load results cannot overwrite a newer refresh', () async {

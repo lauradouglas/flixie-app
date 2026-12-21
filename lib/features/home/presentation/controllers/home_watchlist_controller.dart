@@ -29,6 +29,7 @@ class HomeWatchlistController extends ChangeNotifier {
   bool loading = false, checked = false;
   bool _disposed = false, _active = true;
   int _generation = 0;
+  ({int generation, Future<void> request})? _pending;
 
   // Auth replaces immutable library lists on edits. Unrelated notifications
   // keep those references, avoiding a walk through the library during build.
@@ -97,9 +98,25 @@ class HomeWatchlistController extends ChangeNotifier {
   bool _current(int generation) =>
       !_disposed && _active && generation == _generation;
 
-  Future<void> refresh() async {
-    if (_disposed || !_active || _owner == null || _saved.isEmpty) return;
+  Future<void> refresh() {
+    if (_disposed || !_active || _owner == null || _saved.isEmpty) {
+      return Future.value();
+    }
+    // A second pull can arrive while the previous batch is still running.
+    // Account, library, region and provider changes invalidate the generation.
+    final pending = _pending;
+    if (pending != null && pending.generation == _generation) {
+      return pending.request;
+    }
     final generation = ++_generation;
+    final request = _load(generation).whenComplete(() {
+      if (_pending?.generation == generation) _pending = null;
+    });
+    _pending = (generation: generation, request: request);
+    return request;
+  }
+
+  Future<void> _load(int generation) async {
     final owner = _owner!, region = _region, saved = _saved;
     loading = true;
     notifyListeners();
