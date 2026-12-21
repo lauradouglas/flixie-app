@@ -113,9 +113,6 @@ docs/product-ideas.md
 /.bundle/
 /vendor/bundle/
 *.p8
-/design/app-ux-review-2026-09-26
-/design
-/design
 
 # Separate private dashboard repository
 /admin-dashboard/
@@ -145,5 +142,9 @@ storage-debug.log
 *.key
 
 # Local generated previews and scratch files
+/design/
 /output/
+/flutter_[0-9]*.png
 /tmp/
+/.playwright-cli/
+/node_modules/

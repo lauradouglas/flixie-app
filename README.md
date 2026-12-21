@@ -10,6 +10,13 @@ Use **Flutter 3.44.0**, the version pinned by the regression workflow. Native
 builds also need Xcode/CocoaPods for iOS or the Android SDK/JDK for Android.
 See [testing setup](docs/testing.md) for the pinned Patrol tools.
 
+Native Firebase configuration stays outside Git. For a new checkout, restore
+`ios/Runner/GoogleService-Info.plist` and `android/app/google-services.json`
+from the appropriate Firebase app settings or your private local backup before
+building for that platform. Keep both files out of commits. The build workflows
+use the repository secrets `GOOGLE_SERVICE_INFO_PLIST_BASE64` and
+`GOOGLE_SERVICES_JSON_BASE64`. The simulator regression job uses demo settings.
+
 Daily debug builds use **local Firebase Auth, Firestore and Storage**, under
 `demo-flixie-local`, with the existing local PostgreSQL backend. They do not use
 the production Firebase credentials or bucket. See
@@ -80,8 +87,8 @@ Watchlist reference. Use these starting points:
 
 Other roots have separate purposes: `scripts/` contains development/release
 checks, `fastlane/` contains store lanes, `assets/` contains shipped resources,
-`third_party/` contains a documented Firebase App Check patch, and `design/`
-contains design explorations. `build/`, `coverage/` and local `output/` are
+`third_party/` contains a documented Firebase App Check patch, and local `design/`
+holds untracked design explorations. `build/`, `coverage/` and local `output/` are
 outputs. Product decisions and historical work live in [product memory](docs/product-ideas.md).
 
 ## Check your change

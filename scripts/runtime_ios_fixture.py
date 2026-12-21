@@ -10,7 +10,7 @@ import plistlib
 @contextmanager
 def demo_firebase_plist(root):
     path = root / 'ios/Runner/GoogleService-Info.plist'
-    original = path.read_bytes()
+    original = path.read_bytes() if path.exists() else None
     fixture = plistlib.dumps({
         'API_KEY': 'AIzaSy000000000000000000000000000000000',
         'GOOGLE_APP_ID': '1:123456789:ios:0123456789abcdef',
@@ -41,6 +41,8 @@ def demo_firebase_plist(root):
         for target, saved, temporary in replacements:
             if target.read_bytes() != temporary:
                 conflicts.append(target.name)
+            elif saved is None:
+                target.unlink()
             else:
                 target.write_bytes(saved)
         if conflicts:
