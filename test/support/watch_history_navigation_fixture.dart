@@ -86,25 +86,36 @@ class WatchHistoryNavigationFixture extends PickNavigationFixture {
     } else if (path.contains('/movie/') && path.endsWith('/reflections')) {
       data = {'items': []};
     } else if (path.contains('/movie/') && path.endsWith('/watches')) {
-      final id = int.parse(path.split('/')[4]);
+      final ids = path.endsWith('/movie/watches')
+          ? (auth.viewer == 'viewer'
+              ? [
+                  348,
+                  157336,
+                  if (auth.showUnratedExample) 77,
+                  if (includeObsession) 999
+                ]
+              : [557])
+          : [int.parse(path.split('/')[4])];
       data = [
-        {
-          'id': 'watch-$id',
-          'userId': auth.viewer,
-          'movieId': id,
-          'watchedAt': id == 77 ? null : '2026-12-18T18:00:00Z',
-          'rating': id == 77 ? null : 9,
-          'watchedAtCinema': true,
-          'companions': [],
-        },
-        if (id == 348)
+        for (final id in ids) ...[
           {
-            'id': 'watch-alien-previous',
+            'id': 'watch-$id',
             'userId': auth.viewer,
             'movieId': id,
-            'watchedAt': '2025-10-31T18:00:00Z',
-            'rating': 8.5,
+            'watchedAt': id == 77 ? null : '2026-12-18T18:00:00Z',
+            'rating': id == 77 ? null : 9,
+            'watchedAtCinema': true,
+            'companions': [],
           },
+          if (id == 348)
+            {
+              'id': 'watch-alien-previous',
+              'userId': auth.viewer,
+              'movieId': id,
+              'watchedAt': '2025-10-31T18:00:00Z',
+              'rating': 8.5,
+            },
+        ]
       ];
     } else if (path.endsWith('/shows/watched')) {
       data = [

@@ -146,32 +146,26 @@ void main() {
     expect(find.text('The Odyssey'), findsNothing);
   });
 
-  testWidgets(
-      'history renders base titles before bounded detail requests finish',
+  testWidgets('400 legacy films render before one account detail read finishes',
       (tester) async {
-    final details = <Completer<http.Response>>[];
-    var active = 0;
-    var peak = 0;
+    final details = Completer<http.Response>();
+    final paths = <String>[];
     useApiFixture(MockClient((request) async {
+      paths.add(request.url.path);
       if (request.url.path.endsWith('/movies/watched')) {
         return response(List.generate(
-            9,
+            400,
             (i) => {
                   'id': 'watch-$i',
                   'movieId': i + 1,
                   'userId': 'ux-fixture',
+                  'watchedAt': i == 0 ? '2026-02-01' : '2026-01-01',
                   'movie': {'id': i + 1, 'title': i == 0 ? 'Alien' : 'Film $i'},
                 }));
       }
       if (request.url.path.endsWith('/movies/reviews')) return response([]);
-      expect(request.url.path, endsWith('/watches'));
-      final pending = Completer<http.Response>();
-      details.add(pending);
-      active++;
-      if (active > peak) peak = active;
-      final result = await pending.future;
-      active--;
-      return result;
+      expect(request.url.path, '/users/ux-fixture/movie/watches');
+      return details.future;
     }));
     final auth = FixtureAuth();
     addTearDown(auth.dispose);
@@ -180,18 +174,28 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Alien'), findsOneWidget);
-    expect(details.length, 4);
     expect(find.byType(CircularProgressIndicator), findsNothing);
-    for (var batch = 0; batch < 3; batch++) {
-      for (final pending in details.toList()) {
-        if (!pending.isCompleted) pending.complete(response([]));
-      }
-      await tester.pump();
-      await tester.pump();
-    }
-    expect(details.length, 9);
-    expect(peak, lessThanOrEqualTo(4));
-    expect(find.text('9 films watched'), findsOneWidget);
+    expect(
+        paths,
+        unorderedEquals([
+          '/users/ux-fixture/movies/watched',
+          '/users/ux-fixture/movies/reviews',
+          '/users/ux-fixture/movie/watches'
+        ]));
+    details.complete(response([
+      for (final date in ['2026-11-01', '2026-12-18'])
+        {
+          'id': date,
+          'movieId': 1,
+          'userId': 'ux-fixture',
+          'watchedAt': date,
+          'rating': 8
+        }
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.text('400 films watched'), findsOneWidget);
+    expect(find.text('2× watched'), findsOneWidget);
+    expect(paths, hasLength(3));
     expect(tester.takeException(), isNull);
   });
 

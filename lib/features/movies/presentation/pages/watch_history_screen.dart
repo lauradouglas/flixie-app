@@ -2,26 +2,24 @@ import '../watch_log_feedback.dart';
 import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
 import '../rewatch_reflection_flow.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
-import '../widgets/watched_shows_history.dart';
+import '../controllers/watch_history_controller.dart';
+import '../../models/watch_history_item.dart';
+import '../widgets/watch_history_results.dart';
+import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/watch_entry_review_sheet.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/external_watch_invite_sheet.dart';
 import 'package:flixie_app/features/movies/models/external_watch_invite.dart';
 import 'package:uuid/uuid.dart';
 import 'package:flixie_app/features/movies/models/watch_log_details.dart';
 import 'package:flixie_app/features/social/data/friend_service.dart';
-import 'package:flixie_app/core/utils/skeleton.dart';
-import 'package:flixie_app/core/widgets/load_failure_notice.dart';
 import '../widgets/watch_history_card.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import 'package:flixie_app/models/watchlist_movie.dart';
-import 'package:flixie_app/models/watched_movie.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
-import 'package:flixie_app/features/profile/data/user_service.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/watchlist/presentation/controllers/watchlist_actions_controller.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/rewatch_log_sheet.dart';
@@ -56,17 +54,13 @@ class WatchHistoryScreen extends StatefulWidget {
 class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
   final _searchController = TextEditingController();
 
-  List<_WatchedEntry> _all = [];
-  List<_WatchedEntry> _filtered = [];
-  bool _loading = true;
-  bool _refreshing = false;
-  String? _error;
-  int _loadGeneration = 0;
-  // Sort options: dateDesc, dateAsc, titleAsc, titleDesc
+  late WatchHistoryController _films, _shows;
+  WatchHistoryController get _history => _showShows ? _shows : _films;
   String _sortBy = 'dateDesc';
   bool _showShows = false;
-  int? _showCount;
-  int _activityVersion = -1;
+  bool _initialized = false;
+  String? _viewer;
+  bool _opening = false;
 
   @override
   void initState() {
@@ -74,171 +68,115 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
     _searchController.addListener(_applyFilter);
   }
 
-  String? _viewer;
-  bool _initialized = false;
+  void _changed() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final auth = context.watch<AuthProvider>();
     final viewer = auth.dbUser?.id;
     if (!_initialized || viewer != _viewer) {
-      final changedAccount = _initialized;
-      _initialized = true;
-      _viewer = viewer;
-      _loadGeneration++;
-      _activityVersion = -1;
-      _showCount = null;
-      _all = [];
-      _filtered = [];
-      _loading = true;
-      _error = null;
-      if (changedAccount) {
+      if (_initialized) {
+        _films.dispose();
+        _shows.dispose();
         _showShows = false;
         _sortBy = 'dateDesc';
+        _searchController.removeListener(_applyFilter);
         _searchController.clear();
+        _searchController.addListener(_applyFilter);
       }
+      _initialized = true;
+      _viewer = viewer;
+      _films = WatchHistoryController(viewer)..addListener(_changed);
+      _shows = WatchHistoryController(viewer, shows: true)
+        ..addListener(_changed);
     }
-    if (widget.active && _activityVersion != auth.activityVersion) _load();
+    _activate();
+  }
+
+  void _activate() {
+    if (!widget.active) return;
+    _history.activate(context.read<AuthProvider>().activityVersion,
+        _searchController.text, _sortBy);
+  }
+
+  void _applyFilter() {
+    _activate();
+    _changed();
+  }
+
+  void _selectShows(bool shows) {
+    setState(() => _showShows = shows);
+    _activate();
   }
 
   @override
   void didUpdateWidget(covariant WatchHistoryScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active &&
-        !oldWidget.active &&
-        _activityVersion != context.read<AuthProvider>().activityVersion) {
-      _load();
-    }
+    if (widget.active && !oldWidget.active) _activate();
   }
 
   @override
   void dispose() {
+    _films.dispose();
+    _shows.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _load() async {
-    final generation = ++_loadGeneration;
-    _activityVersion = context.read<AuthProvider>().activityVersion;
-    final userId = context.read<AuthProvider>().dbUser?.id;
-    bool isCurrent() =>
-        mounted &&
-        generation == _loadGeneration &&
-        context.read<AuthProvider>().dbUser?.id == userId;
-    if (userId == null) {
-      setState(() {
-        _loading = false;
-        _error = 'Sign in to load your watch history.';
-      });
-      return;
-    }
-    setState(() {
-      _loading = _all.isEmpty;
-      _refreshing = true;
-      _error = null;
-    });
-    try {
-      final results = await Future.wait<dynamic>([
-        UserService.getUserWatchedMovies(userId),
-        UserService.getUserMovieReviews(userId),
-      ]);
-      if (!isCurrent()) return;
-      final watched = results[0] as List<WatchedMovie>;
-      final reviews = results[1] as List<Review>;
-      final reviewsByMovie = <int, Review>{
-        for (final review in reviews)
-          if (review.movieId != null) review.movieId!: review
-      };
-      final history = <int, List<MovieWatchEntry>>{};
-      void publish() {
-        if (!isCurrent()) return;
-        _all = watched
-            .map((item) => _toWatchedEntry(item,
-                watches: history[item.movieId] ?? const [],
-                review: reviewsByMovie[item.movieId]))
-            .where((entry) => entry.movie != null)
-            .toList();
-        _loading = false;
-        _applyFilter();
-      }
-
-      // Show the useful base library immediately; enrich details in bounded batches.
-      publish();
-      var detailFailed = false;
-      for (var offset = 0; offset < watched.length; offset += 4) {
-        if (!isCurrent()) return;
-        await Future.wait(watched.skip(offset).take(4).map((item) async {
-          try {
-            history[item.movieId] = await WatchlistActionsController.instance
-                .getMovieWatchHistory(userId, item.movieId);
-          } catch (_) {
-            detailFailed = true;
-          }
-        }));
-        publish();
-      }
-      if (isCurrent() && detailFailed) {
-        setState(() => _error =
-            'Some watch details couldn’t load. Your saved history is still here.');
-      }
-    } catch (_) {
-      if (isCurrent()) {
-        setState(() => _error = 'Couldn’t load your watch history.');
-      }
-    } finally {
-      if (isCurrent()) {
-        setState(() {
-          _loading = false;
-          _refreshing = false;
-        });
-      }
-    }
+  void _savedActivity(AuthProvider auth) {
+    _films.savedActivity(auth.activityVersion);
+    _shows.savedActivity(auth.activityVersion);
   }
 
-  _WatchedEntry _toWatchedEntry(
-    WatchedMovie item, {
-    required List<MovieWatchEntry> watches,
-    Review? review,
-  }) {
-    WatchlistMovieDetails? movie;
-    final rawMovie = item.movie;
-    if (rawMovie != null) {
+  void _notice(String text) {
+    ScaffoldMessenger.of(context).showFlixieToast(
+        FlixieToast(type: FlixieToastType.error, content: Text(text)));
+  }
+
+  Future<void> _openWatchEntry(WatchHistoryItem entry,
+      {bool edit = false}) async {
+    final auth = context.read<AuthProvider>();
+    final userId = auth.dbUser?.id;
+    if (userId == null || _opening) return;
+    final films = _films;
+    bool current() => mounted && _films == films && auth.dbUser?.id == userId;
+    var latest = entry.latest;
+    if (latest == null && (edit || entry.watchCount != null)) {
+      // Paged cards carry counts only. Resolve the selected diary entry on
+      // demand so editing keeps its notes, plan, companions and review.
+      _opening = true;
       try {
-        movie = WatchlistMovieDetails.fromJson(rawMovie);
-      } catch (_) {}
+        latest =
+            (await films.service.filmWatches(userId, entry.id)).firstOrNull;
+        if (latest == null) throw StateError('Missing watch entry');
+      } catch (_) {
+        if (current()) _notice('Couldn’t load this watch. Please try again.');
+        return;
+      } finally {
+        _opening = false;
+      }
+      if (!mounted || !current() || ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
     }
-    final sortedWatches = [...watches]..sort(
-        (a, b) => _parseDate(b.watchedAt).compareTo(_parseDate(a.watchedAt)));
-    final latestWatch = sortedWatches.isEmpty ? null : sortedWatches.first;
-    return _WatchedEntry(
-      id: item.id,
-      movieId: item.movieId,
-      watchedAt: latestWatch != null ? latestWatch.watchedAt : item.watchedAt,
-      rating: latestWatch?.rating ?? item.rating,
-      notes: latestWatch?.notes ?? item.notes,
-      movie: movie,
-      watches: sortedWatches,
-      review: review,
-    );
-  }
-
-  Future<void> _openWatchEntry(_WatchedEntry entry,
-      {MovieWatchEntry? initial}) async {
-    final userId = context.read<AuthProvider>().dbUser?.id;
-    if (userId == null) return;
+    final initial = edit ? latest : null;
     final draftId = const Uuid().v4();
     var details = const WatchLogDetails();
     ExternalWatchInvite? invite = initial?.externalInvite;
     var writeReview = false;
     MovieWatchEntry? reviewWatch;
     await showMovieWatchLogSheet<void>(
-      movieId: entry.movieId,
-      movieTitle: entry.movie?.title,
-      releaseDate: entry.movie?.releaseDate,
+      movieId: entry.id,
+      movieTitle: entry.title,
+      releaseDate: entry.releaseDate,
       editingExisting: initial != null,
+      isCurrent: current,
       context: context,
       builder: (_) => RewatchLogSheet(
-        movieTitle: entry.movie?.title,
+        movieTitle: entry.title,
         showReviewOption: true,
         onReviewSelected: (value) => writeReview = value,
         loadFriends: (initial?.externalInvite == null)
@@ -246,8 +184,8 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
             : null,
         onDetailsChanged: (value) => details = value,
         initial: initial,
-        isRewatch: initial == null && entry.watches.isNotEmpty,
-        previousWatch: initial == null ? entry.watches.firstOrNull : null,
+        isRewatch: initial == null && latest != null,
+        previousWatch: initial == null ? latest : null,
         onSubmit: ({
           required String? watchedAt,
           required double? rating,
@@ -269,7 +207,7 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
                 companionIds:
                     details.companions.map((friend) => friend.id).toList(),
                 externalCompanionName: details.externalCompanionName,
-                movieId: entry.movieId,
+                movieId: entry.id,
                 watchedAt: watchedAt,
                 rating: rating,
                 recommended: recommended,
@@ -278,7 +216,7 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
             );
             reviewWatch = savedWatch;
             if (mounted && context.read<AuthProvider>().dbUser?.id == userId) {
-              context.read<WatchSoonController?>()?.watchLogged(entry.movieId);
+              context.read<WatchSoonController?>()?.watchLogged(entry.id);
             }
             invite = savedWatch.externalInvite;
           } else {
@@ -294,7 +232,7 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
                     initial.planId == null ? details.companion?.id : null,
                 externalCompanionName: details.externalCompanionName,
                 draftId: draftId,
-                movieId: entry.movieId,
+                movieId: entry.id,
                 watchedAt: watchedAt,
                 rating: rating,
                 recommended: recommended,
@@ -304,33 +242,54 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
             reviewWatch = updatedWatch;
             invite = updatedWatch.externalInvite;
           }
-          if (mounted) context.read<AuthProvider>().markActivityChanged();
+          if (current()) {
+            auth.markActivityChanged();
+            _savedActivity(auth);
+          }
         },
       ),
     );
-    if (mounted && writeReview && reviewWatch != null) {
+    if (!mounted || !current() || reviewWatch == null) return;
+    if (writeReview) {
       await showWatchEntryReviewSheet(context,
           userId: userId,
-          movieId: entry.movieId,
-          mediaTitle: entry.movie?.title,
-          mediaPoster: entry.movie?.posterPath,
+          movieId: entry.id,
+          mediaTitle: entry.title,
+          mediaPoster: entry.posterPath,
           watchedAt: reviewWatch!.watchedAt,
           watchEntryId: reviewWatch!.id,
           rating: reviewWatch!.rating,
           recommended: reviewWatch!.recommended,
           initialTitle: initial?.reviewTitle,
           initialBody: initial?.reviewBody,
-          initialContainsSpoilers: initial?.reviewContainsSpoilers ?? false);
+          initialContainsSpoilers: initial?.reviewContainsSpoilers ?? false,
+          onReviewSaved: () {
+        if (!current()) return;
+        _savedActivity(auth);
+        films.patch(entry.id, reviewed: true);
+      });
     }
-    if (initial == null && reviewWatch != null && mounted) {
-      await offerRewatchReflection(context,
-          userId: userId, saved: reviewWatch!, movieTitle: entry.movie?.title);
+    if (!current()) return;
+    try {
+      final watches = await films.service.filmWatches(userId, entry.id);
+      if (!mounted || !current()) return;
+      if (watches.isEmpty) throw StateError('Missing saved watch');
+      films.patch(entry.id, watches: watches);
+      if (initial == null) {
+        await offerRewatchReflection(context,
+            userId: userId,
+            saved: reviewWatch!,
+            movieTitle: entry.title,
+            history: watches);
+      }
+    } catch (_) {
+      if (!current()) return;
+      _notice('Watch saved. Refresh history to see the latest details.');
     }
     if (mounted &&
         context.read<AuthProvider>().dbUser?.id == userId &&
         invite?.available == true) {
-      await showExternalWatchInviteSheet(
-          context, invite!, entry.movie?.title ?? 'this film');
+      await showExternalWatchInviteSheet(context, invite!, entry.title);
     }
     if (initial == null &&
         reviewWatch != null &&
@@ -338,20 +297,19 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
         context.read<AuthProvider>().dbUser?.id == userId) {
       await showWatchLogFeedback(context,
           entry: reviewWatch!,
-          title: entry.movie?.title,
-          posterPath: entry.movie?.posterPath,
+          title: entry.title,
+          posterPath: entry.posterPath,
           isCurrent: () => context.read<AuthProvider>().dbUser?.id == userId,
-          allowGuidance: !writeReview &&
-              invite?.available != true &&
-              entry.watches.isEmpty);
+          allowGuidance:
+              !writeReview && invite?.available != true && latest == null);
     }
-    if (mounted) await _load();
   }
 
-  Future<void> _writeReview(_WatchedEntry entry) async {
+  Future<void> _writeReview(WatchHistoryItem entry) async {
     final auth = context.read<AuthProvider>();
     final userId = auth.dbUser?.id;
     if (userId == null) return;
+    final history = _history;
     await showModalBottomSheet<Review>(
       context: context,
       useRootNavigator: true,
@@ -359,53 +317,24 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => WriteReviewSheet(
-        movieId: entry.movieId,
-        mediaTitle: entry.movie?.title,
-        mediaPoster: entry.movie?.posterPath,
+        movieId: history.shows ? null : entry.id,
+        showId: history.shows ? entry.id : null,
+        mediaTitle: entry.title,
+        mediaPoster: entry.posterPath,
         initialRating: entry.rating,
         userId: userId,
         onSubmitted: (_) {
+          if (!mounted || auth.dbUser?.id != userId) return;
           auth.invalidateCachedReviews();
           auth.markActivityChanged();
+          _savedActivity(auth);
+          history.patch(entry.id, reviewed: true);
         },
       ),
     );
-    if (mounted) await _load();
   }
 
-  void _applyFilter() {
-    final q = _searchController.text.toLowerCase();
-    var list = _all.where((e) {
-      if (q.isEmpty) return true;
-      return (e.movie?.title.toLowerCase().contains(q)) ?? false;
-    }).toList();
-
-    switch (_sortBy) {
-      case 'dateDesc':
-        list.sort((a, b) =>
-            _parseDate(b.watchedAt).compareTo(_parseDate(a.watchedAt)));
-        break;
-      case 'dateAsc':
-        list.sort((a, b) =>
-            _parseDate(a.watchedAt).compareTo(_parseDate(b.watchedAt)));
-        break;
-      case 'titleAsc':
-        list.sort(
-            (a, b) => (a.movie?.title ?? '').compareTo(b.movie?.title ?? ''));
-        break;
-      case 'titleDesc':
-        list.sort(
-            (a, b) => (b.movie?.title ?? '').compareTo(a.movie?.title ?? ''));
-        break;
-    }
-    setState(() => _filtered = list);
-  }
-
-  DateTime _parseDate(String? iso) =>
-      DateTime.tryParse(iso ?? '') ?? DateTime.fromMillisecondsSinceEpoch(0);
-
-  String _formatDate(String? iso) {
-    final dt = DateTime.tryParse(iso ?? '');
+  String _formatDate(DateTime? dt) {
     if (dt == null) return '';
     return '${dt.day} ${_kMonths[dt.month - 1]} ${dt.year}';
   }
@@ -451,11 +380,11 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
                     FlixiePill.choice(
                         label: const Text('Films'),
                         selected: !_showShows,
-                        onSelected: (_) => setState(() => _showShows = false)),
+                        onSelected: (_) => _selectShows(false)),
                     FlixiePill.choice(
                         label: const Text('Shows'),
                         selected: _showShows,
-                        onSelected: (_) => setState(() => _showShows = true)),
+                        onSelected: (_) => _selectShows(true)),
                     TextButton(
                       key: const ValueKey('watch-history-sort'),
                       onPressed: _chooseSort,
@@ -463,16 +392,17 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
                     ),
                     IconButton(
                         tooltip: 'Refresh watch history',
-                        onPressed: _refreshing ? null : _load,
+                        onPressed:
+                            _history.refreshing ? null : _history.refresh,
                         icon: const Icon(Icons.refresh_rounded)),
                   ]),
-              if (_showShows && _showCount != null)
-                Text('$_showCount shows watched',
+              if (_showShows && !_shows.loading && _shows.error == null)
+                Text('${_shows.total} shows watched',
                     style: Theme.of(context).textTheme.bodyMedium),
               if (!_showShows &&
-                  !_loading &&
-                  (_error == null || _all.isNotEmpty))
-                Text('${_all.length} films watched',
+                  !_films.loading &&
+                  (_films.error == null || _films.items.isNotEmpty))
+                Text('${_films.total} films watched',
                     style: Theme.of(context).textTheme.bodyMedium),
               const SizedBox(height: 8),
             ]),
@@ -534,34 +464,45 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
     _applyFilter();
   }
 
-  Widget _buildResults() => _showShows
-      ? WatchedShowsHistory(
-          compact: widget.embedded,
-          active: widget.active,
-          query: _searchController.text,
-          sortBy: _sortBy,
-          onCountChanged: (count) {
-            if (mounted && count != _showCount) {
-              setState(() => _showCount = count);
-            }
-          })
-      : _loading
-          ? const ContentListSkeleton()
-          : _error != null && _all.isEmpty
-              ? Center(
-                  child: SingleChildScrollView(
-                      child: LoadFailureNotice(
-                          message: _error!,
-                          onRetry: _load,
-                          retrying: _refreshing)))
-              : Column(children: [
-                  if (_error != null)
-                    LoadFailureNotice(
-                        message: _error!,
-                        onRetry: _load,
-                        retrying: _refreshing),
-                  Expanded(child: _buildHistory()),
-                ]);
+  Widget _buildResults() {
+    final history = _history;
+    return WatchHistoryResults(
+        history: history,
+        compact: widget.embedded,
+        searching: _searchController.text.isNotEmpty,
+        buildEntry: (context, index) {
+          final entry = history.items[index];
+          return WatchHistoryCard(
+            compact: widget.embedded,
+            title: entry.title,
+            posterPath: entry.posterPath,
+            rating: entry.rating,
+            reviewed: entry.reviewed,
+            watchCount: entry.watchCount,
+            dateLabel: history.shows ? 'Added to watched' : 'Watched',
+            formattedDate: _formatDate(entry.date),
+            onTap: () => context.push(history.shows
+                ? '/shows/${entry.id}'
+                : movieDetailPath(entry.id, source: DetailSource.watchHistory)),
+            onLogAgain: history.shows ? null : () => _openWatchEntry(entry),
+            onCompare: history.shows
+                ? null
+                : () {
+                    final userId = context.read<AuthProvider>().dbUser?.id;
+                    if (userId != null) {
+                      showRewatchHistory(context,
+                          userId: userId,
+                          movieId: entry.id,
+                          movieTitle: entry.title);
+                    }
+                  },
+            onEditEntry: entry.watchCount == null
+                ? null
+                : () => _openWatchEntry(entry, edit: true),
+            onWriteReview: entry.reviewed ? null : () => _writeReview(entry),
+          );
+        });
+  }
 
   Widget _buildStandalone(BuildContext context) {
     return Scaffold(
@@ -577,11 +518,13 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
                     color: context.colors.white,
                     fontSize: 22,
                     fontWeight: FontWeight.bold)),
-            if (_showShows && _showCount != null)
-              Text('$_showCount shows watched',
+            if (_showShows && !_shows.loading && _shows.error == null)
+              Text('${_shows.total} shows watched',
                   style: TextStyle(color: context.colors.medium, fontSize: 12)),
-            if (!_showShows && !_loading && (_error == null || _all.isNotEmpty))
-              Text('${_all.length} films watched',
+            if (!_showShows &&
+                !_films.loading &&
+                (_films.error == null || _films.items.isNotEmpty))
+              Text('${_films.total} films watched',
                   style: TextStyle(color: context.colors.medium, fontSize: 12)),
           ],
         ),
@@ -647,147 +590,14 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
               FlixiePill.choice(
                   label: const Text('Films'),
                   selected: !_showShows,
-                  onSelected: (_) => setState(() => _showShows = false)),
+                  onSelected: (_) => _selectShows(false)),
               FlixiePill.choice(
                   label: const Text('Shows'),
                   selected: _showShows,
-                  onSelected: (_) => setState(() => _showShows = true)),
+                  onSelected: (_) => _selectShows(true)),
             ])),
-        Expanded(
-            child: _showShows
-                ? WatchedShowsHistory(
-                    query: _searchController.text,
-                    sortBy: _sortBy,
-                    onCountChanged: (count) {
-                      if (mounted && count != _showCount) {
-                        setState(() => _showCount = count);
-                      }
-                    })
-                : _loading
-                    ? const ContentListSkeleton()
-                    : _error != null && _all.isEmpty
-                        ? Center(
-                            child: SingleChildScrollView(
-                                child: LoadFailureNotice(
-                                    message: _error!,
-                                    onRetry: _load,
-                                    retrying: _refreshing)))
-                        : Column(children: [
-                            if (_error != null)
-                              LoadFailureNotice(
-                                  message: _error!,
-                                  onRetry: _load,
-                                  retrying: _refreshing),
-                            Expanded(child: _buildHistory()),
-                          ])),
+        Expanded(child: _buildResults()),
       ]),
     );
   }
-
-  Widget _buildHistory() {
-    if (_filtered.isEmpty) return _buildEmpty();
-    Widget buildEntry(BuildContext context, int i) {
-      final entry = _filtered[i];
-      return WatchHistoryCard(
-        compact: widget.embedded,
-        title: entry.movie!.title,
-        posterPath: entry.movie!.posterPath,
-        rating: entry.rating,
-        reviewed: entry.review != null,
-        watchCount: entry.watches.isEmpty ? null : entry.watches.length,
-        formattedDate: _formatDate(entry.watchedAt),
-        onTap: () => context.push(movieDetailPath(
-          entry.movieId,
-          source: DetailSource.watchHistory,
-        )),
-        onLogAgain: () => _openWatchEntry(entry),
-        onCompare: () {
-          final userId = context.read<AuthProvider>().dbUser?.id;
-          if (userId != null) {
-            showRewatchHistory(context,
-                userId: userId,
-                movieId: entry.movieId,
-                movieTitle: entry.movie!.title);
-          }
-        },
-        onEditEntry: entry.watches.isEmpty
-            ? null
-            : () => _openWatchEntry(
-                  entry,
-                  initial: entry.watches.first,
-                ),
-        onWriteReview: entry.review == null ? () => _writeReview(entry) : null,
-      );
-    }
-
-    if (widget.embedded) {
-      return ListView.separated(
-        key: const PageStorageKey('watched-films-list'),
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        itemCount: _filtered.length,
-        separatorBuilder: (context, _) =>
-            Divider(color: context.colors.tabBarBorder, height: 25),
-        itemBuilder: buildEntry,
-      );
-    }
-    return GridView.builder(
-      padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 2,
-          childAspectRatio: 0.48,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12),
-      itemCount: _filtered.length,
-      itemBuilder: buildEntry,
-    );
-  }
-
-  Widget _buildEmpty() {
-    return Center(
-      child: SingleChildScrollView(
-          child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.history, size: 64, color: context.colors.medium),
-          const SizedBox(height: 16),
-          Text(
-            _searchController.text.isNotEmpty
-                ? 'No films found'
-                : 'No watch history yet',
-            style: TextStyle(color: context.colors.medium, fontSize: 14),
-          ),
-        ],
-      )),
-    );
-  }
 }
-
-// ---------------------------------------------------------------------------
-// Internal data class
-// ---------------------------------------------------------------------------
-
-class _WatchedEntry {
-  final String id;
-  final int movieId;
-  final String? watchedAt;
-  final double? rating;
-  final String? notes;
-  final WatchlistMovieDetails? movie;
-  final List<MovieWatchEntry> watches;
-  final Review? review;
-
-  const _WatchedEntry({
-    required this.id,
-    required this.movieId,
-    this.watchedAt,
-    this.rating,
-    this.notes,
-    this.movie,
-    this.watches = const [],
-    this.review,
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Card widget
-// ---------------------------------------------------------------------------

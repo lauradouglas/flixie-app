@@ -67,11 +67,11 @@ Future<void> _showReflection(BuildContext context,
 Future<bool> offerRewatchReflection(BuildContext context,
     {required String userId,
     required MovieWatchEntry saved,
+    List<MovieWatchEntry>? history,
     String? movieTitle}) async {
   if (!_current(context, userId) || saved.userId != userId) return false;
   try {
-    final history =
-        await UserService.getMovieWatchHistory(userId, saved.movieId);
+    history ??= await UserService.getMovieWatchHistory(userId, saved.movieId);
     if (!context.mounted || !_current(context, userId)) return false;
     final current =
         history.where((entry) => entry.id == saved.id).firstOrNull ?? saved;
