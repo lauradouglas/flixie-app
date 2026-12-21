@@ -88,7 +88,8 @@ class WatchSoonController extends ChangeNotifier with WidgetsBindingObserver {
       if (owner == null) return;
       _activated = true;
       unawaited(_restore(generation, revision, owner));
-      unawaited(refresh());
+      // An eager Home activation may already have started this same read.
+      if (!loading && !_networkResolved) unawaited(refresh());
     });
   }
 

@@ -1,3 +1,4 @@
+import '../../../support/home_availability_fixture.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -51,6 +52,9 @@ class StartupHandoffFixture {
   late final http.Client _client;
   HttpServer? _artwork;
   int libraryReads = 0;
+  http.Response? Function(http.Request)? handleRequest;
+  HomeWatchlistDataService? availability;
+  User Function(User)? latestLibrary;
   bool failTrending = false;
   bool personalisedPicks = false;
   bool hasWatchSoon = true;
@@ -121,7 +125,8 @@ class StartupHandoffFixture {
         startupProfileLoader: (_) => profileGate.future,
         profileLoader: (_) async {
           libraryReads++;
-          final user = await libraryGate.future;
+          final saved = await libraryGate.future;
+          final user = latestLibrary?.call(saved) ?? saved;
           return allowShowSaves
               ? user.copyWith(showWatchlist: [
                   for (final id in _savedShowIds)
@@ -133,6 +138,8 @@ class StartupHandoffFixture {
     router = buildRouter(auth, analytics, GuestReferrals());
     _client = MockClient((request) async {
       requests.add(request);
+      final handled = handleRequest?.call(request);
+      if (handled != null) return handled;
       final path = request.url.path;
       if (personalisedPicks && path.endsWith('/not-interested')) {
         final id = int.parse(path.split('/')[4]);
@@ -160,6 +167,19 @@ class StartupHandoffFixture {
       }
       if (showDetails != null && path == '/shows/id/${showDetails!['id']}') {
         return response(showDetails!);
+      }
+      if (showDetails != null &&
+          path == '/shows/${showDetails!['id']}/season-ratings/1/reminder') {
+        final seasons = showDetails!['seasons'] as List;
+        final episodes = seasons.first['episodes'] as List;
+        return response({
+          'showId': showDetails!['id'],
+          'seasonNumber': 1,
+          'showTitle': showDetails!['title'],
+          'eligible': episodes.every(
+                  (episode) => episode['userState']['watched'] == true) &&
+              (seasonRatings?['seasons'] as List?)?.first['userRating'] == null,
+        });
       }
       if (showDetails != null && path.endsWith('/season-ratings')) {
         return response(
@@ -270,14 +290,21 @@ class StartupHandoffFixture {
       MultiProvider(
           providers: [
             Provider<HomeWatchlistDataService>(
-                create: (_) => _StartupHomeOffers()),
+                create: (_) => availability ?? _StartupHomeOffers()),
             ChangeNotifierProvider<AuthProvider>.value(value: auth),
             ChangeNotifierProvider<AnalyticsController>.value(value: analytics),
             ChangeNotifierProvider<WatchRequestCache>.value(value: cache),
             ChangeNotifierProxyProvider<AuthProvider, WatchSoonController>(
                 create: (_) => soon,
-                update: (_, a, c) =>
-                    (c ?? soon)..syncUser(a.dbUser?.id, a.activityVersion)),
+                update: (_, a, c) => (c ?? soon)
+                  ..syncUser(
+                      a.dbUser?.id, a.revisionFor(ActivityArea.watchlist),
+                      savedFilmIds: a.dbUser?.hasLibrarySnapshot == true
+                          ? a.dbUser!.movieWatchlist
+                              ?.where((item) => item.removed != true)
+                              .map((item) => item.movieId)
+                              .toSet()
+                          : null)),
           ],
           child: ValueListenableBuilder(
             valueListenable: options,
@@ -381,9 +408,7 @@ class StartupHandoffFixture {
   }
 }
 
-class _StartupHomeOffers extends HomeWatchlistDataService {
-  @override
-  Future<Set<int>> selectedProviders(String userId) async => {1};
+class _StartupHomeOffers extends FixtureAvailability {
   @override
   Future<HomeWatchlistEvidence> evidence(int id, String region) async =>
       HomeWatchlistEvidence(offers: [

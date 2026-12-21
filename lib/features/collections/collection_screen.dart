@@ -379,16 +379,16 @@ class _WatchRestSheetState extends State<_WatchRestSheet> {
       _error = null;
     });
     final failed = <int>{};
+    final added = <int, WatchlistMovie>{};
     for (final film in widget.collection.toAdd
         .where((f) => _selected.contains(f.id))
         .toList()) {
       try {
+        if (auth.dbUser?.id != user.id) break;
         final entry = await UserService.addToWatchlist(user.id, film.id);
+        if (auth.dbUser?.id != user.id) break;
         film.onWatchlist = true;
-        final current =
-            List<WatchlistMovie>.from(auth.dbUser?.movieWatchlist ?? []);
-        current.removeWhere((e) => e.movieId == film.id);
-        current.add(WatchlistMovie.fromJson({
+        added[film.id] = WatchlistMovie.fromJson({
           ...entry.toJson(),
           'movie': {
             'id': film.id,
@@ -396,12 +396,18 @@ class _WatchRestSheetState extends State<_WatchRestSheet> {
             'posterPath': film.posterPath,
             'releaseDate': film.releaseDate?.toIso8601String(),
           }
-        }));
-        auth.updateUserList(movieWatchlist: current);
-        auth.markActivityChanged();
+        });
       } catch (_) {
         failed.add(film.id);
       }
+    }
+    if (added.isNotEmpty && auth.dbUser?.id == user.id) {
+      auth.updateUserList(movieWatchlist: [
+        ...?auth.dbUser?.movieWatchlist
+            ?.where((entry) => !added.containsKey(entry.movieId)),
+        ...added.values,
+      ]);
+      auth.markChanged(ActivityArea.watchlist);
     }
     if (!mounted) return;
     if (failed.isEmpty) {

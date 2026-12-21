@@ -94,7 +94,7 @@ class SeasonRatingsController extends ChangeNotifier {
       if (!_owns(generation)) throw StateError('Your account changed.');
       _mutation++;
       data = data?.withRating(seasonNumber, value);
-      auth.markActivityChanged();
+      auth.markChanged(ActivityArea.seasonRatings);
     } finally {
       if (_owns(generation)) {
         _saving.remove(seasonNumber);

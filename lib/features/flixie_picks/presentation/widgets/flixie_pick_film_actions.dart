@@ -78,7 +78,7 @@ class _FlixiePickFilmActionsState extends State<FlixiePickFilmActions> {
                 }
               },
           ]);
-          auth.markActivityChanged();
+          auth.markChanged(ActivityArea.watchlist);
           if (!mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(SnackBar(
               content: Text(
@@ -95,7 +95,7 @@ class _FlixiePickFilmActionsState extends State<FlixiePickFilmActions> {
               ?.where((item) => item.movieId != film.mediaId),
           if (!saved) result,
         ]);
-        auth.markActivityChanged();
+        auth.markChanged(ActivityArea.watchlist);
         if (!mounted) return;
         if (!saved && result.movie != null) {
           await showWatchlistSaveFeedback(context,
@@ -168,7 +168,7 @@ class _FlixiePickFilmActionsState extends State<FlixiePickFilmActions> {
                                           : recommendation == 'recommend');
                                 }
                                 if (!_current(owner) || !sheet.mounted) return;
-                                auth.markActivityChanged();
+                                auth.markChanged(ActivityArea.recommendations);
                                 Navigator.pop(sheet);
                               })))));
         } else {
@@ -197,7 +197,7 @@ class _FlixiePickFilmActionsState extends State<FlixiePickFilmActions> {
                       onSubmitted: (_) {
                         if (!mounted || !_current(owner)) return;
                         auth.invalidateCachedReviews();
-                        auth.markActivityChanged();
+                        auth.markChanged(ActivityArea.recommendations);
                       })));
         }
       }

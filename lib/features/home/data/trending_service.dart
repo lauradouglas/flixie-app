@@ -11,47 +11,10 @@ class TrendingService {
     _mixedRequests.clear();
     _showsCache.clear();
     _movieRequests.clear();
-    _homePreview = null;
-    _homePreviewRequest = null;
   }
 
   static final _cache = MovieCacheService();
   static final _movieRequests = <String, Future<List<MovieShort>>>{};
-
-  static (DateTime, List<MovieShort>)? _homePreview;
-  static Future<List<MovieShort>>? _homePreviewRequest;
-
-  /// Ranked daily cards can render before optional trailers/title details.
-  /// Keep this short-lived projection separate from the enriched movie cache.
-  static Future<List<MovieShort>> getHomeTrendingMovies(
-      {bool refresh = false}) async {
-    final full = refresh ? null : _cache.getTrendingMovies('day');
-    if (full != null) return full;
-    final preview = _homePreview;
-    if (!refresh &&
-        preview != null &&
-        DateTime.now().difference(preview.$1) < const Duration(minutes: 1)) {
-      return preview.$2;
-    }
-    final pending = _homePreviewRequest;
-    if (pending != null) return pending;
-    final request = _fetchHomePreview();
-    _homePreviewRequest = request;
-    try {
-      return await request;
-    } finally {
-      if (identical(_homePreviewRequest, request)) _homePreviewRequest = null;
-    }
-  }
-
-  static Future<List<MovieShort>> _fetchHomePreview() async {
-    final data = await ApiClient.get('/trending/movie/day?summary=true');
-    final movies = List<MovieShort>.unmodifiable((data as List)
-        .map((item) => MovieShort.fromJson(item as Map<String, dynamic>))
-        .where((movie) => !movie.isShow));
-    _homePreview = (DateTime.now(), movies);
-    return movies;
-  }
 
   /// Per-timeWindow cache for trending shows (same day-level TTL as movies).
   static final Map<String, _CachedTrendingShows> _showsCache = {};

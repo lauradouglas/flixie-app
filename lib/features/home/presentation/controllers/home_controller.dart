@@ -84,8 +84,7 @@ class HomeController {
   static _HomeSnapshot? _sessionSnapshot;
   bool _disposed = false, _started = false, _restored = false;
   bool _snapshotIncomplete = false;
-  bool _trendingDetailsPending = false;
-  Future<void>? _continuePreviewReady;
+  int _diaryRequest = 0, _membershipRequest = 0;
   bool _watchlistLoadStarted = false;
   String? _userId;
   int _generation = 0, _recommendationsGeneration = 0, _accountVersion = 0;
@@ -181,13 +180,40 @@ class HomeController {
     if (id == null || activity == _lastActivityVersion) {
       return;
     }
+    final previous = _lastActivityVersion;
     _lastActivityVersion = activity;
-    _invalidateContinueWatching();
-    RecommendationService.invalidateCache(userId: id);
-    unawaited(load(
-        showFullLoading: false,
-        refreshRecommendations: true,
-        refreshProfile: !_auth.activityIncludesRefreshedProfile));
+    bool changed(ActivityArea area) => _auth.revisionFor(area) > previous;
+    if (changed(ActivityArea.showProgress)) {
+      _invalidateContinueWatching();
+      unawaited(refreshContinueWatching());
+    }
+    if (changed(ActivityArea.plans)) {
+      unawaited(watchPlans.load(_auth.dbUser, force: true));
+    }
+    final picks = changed(ActivityArea.recommendations);
+    if (picks) RecommendationService.invalidateCache(userId: id);
+    final reloadProfile = changed(ActivityArea.profile) &&
+        !_auth.activityIncludesRefreshedProfile;
+    unawaited(_refreshActivity(id, _generation,
+        profile: reloadProfile,
+        diary: changed(ActivityArea.diary),
+        picks: picks,
+        membership: changed(ActivityArea.watchlist)));
+  }
+
+  Future<void> _refreshActivity(String id, int generation,
+      {required bool profile,
+      required bool diary,
+      required bool picks,
+      required bool membership}) async {
+    if (profile) await _auth.refreshUserData();
+    if (!_current(generation, id) || !(diary || picks || membership)) return;
+    await _loadSecondary(_auth.dbUser, generation,
+        refresh: true,
+        loadDiary: diary,
+        loadPicks: picks,
+        loadMembership: membership,
+        reuseMembership: true);
   }
 
   void _selectAccount(String? id) {
@@ -261,9 +287,6 @@ class HomeController {
       trending.update(
           data: List.unmodifiable(movies), loading: false, clearError: true);
       onTrendingReady?.call(movies, user);
-      _trendingDetailsPending = true;
-      unawaited(_hydrateTrending(
-          generation, id, refreshRecommendations, _continuePreviewReady));
     } catch (error) {
       logger.w('[Home] trending failed: $error');
       if (!_current(generation, id)) {
@@ -277,24 +300,6 @@ class HomeController {
       if (trending.value.data.isNotEmpty) {
         secondaryError.value = 'Couldn’t refresh Home.';
       }
-    }
-  }
-
-  Future<void> _hydrateTrending(int generation, String? id, bool refresh,
-      Future<void>? progressReady) async {
-    // Let the first actionable progress card finish before optional enrichment.
-    await progressReady;
-    if (!_current(generation, id)) return;
-    try {
-      final details = await _service.trendingDetails(refresh: refresh);
-      if (!_current(generation, id)) return;
-      final byId = {for (final movie in details) movie.homeKey: movie};
-      trending.update(
-          data: List.unmodifiable(trending.value.data
-              .map((movie) => byId[movie.homeKey] ?? movie)));
-      _trendingDetailsPending = false;
-    } catch (_) {
-      // Retain the incomplete snapshot so the next visit retries enrichment.
     }
   }
 
@@ -312,12 +317,20 @@ class HomeController {
   }
 
   Future<void> _loadSecondary(User? user, int generation,
-      {required bool refresh}) async {
+      {required bool refresh,
+      bool loadDiary = true,
+      bool loadPicks = true,
+      bool loadMembership = true,
+      bool reuseMembership = false}) async {
     if (user == null) {
       return;
     }
     secondaryError.value = null;
-    final recommendationsGeneration = ++_recommendationsGeneration;
+    final recommendationsGeneration =
+        loadPicks ? ++_recommendationsGeneration : _recommendationsGeneration;
+    final membershipRequest =
+        loadMembership ? ++_membershipRequest : _membershipRequest;
+    final diaryRequest = loadDiary ? ++_diaryRequest : _diaryRequest;
     Future<void> section<T>(HomeSection<T> state, Future<T> request, T empty,
         {bool Function()? stillCurrent}) async {
       state.update(loading: true, clearError: true);
@@ -345,12 +358,14 @@ class HomeController {
       }
     }
 
-    // Bootstrap already loaded this account’s membership. Refreshes and activity
-    // invalidations still use the endpoint, including an omitted collection.
-    final bootstrapWatchlist = !_watchlistLoadStarted &&
-            !refresh &&
-            _auth.activityIncludesRefreshedProfile &&
-            watchlist.value.data.pending.isEmpty &&
+    // An acknowledged save already updated the local membership. Keep pending
+    // optimistic edits when reconciling it with an incoming snapshot.
+    final bootstrapWatchlist = loadMembership &&
+            (reuseMembership ||
+                (!_watchlistLoadStarted &&
+                    !refresh &&
+                    _auth.activityIncludesRefreshedProfile &&
+                    watchlist.value.data.pending.isEmpty)) &&
             user.movieWatchlist != null &&
             user.showWatchlist != null
         ? {
@@ -365,39 +380,44 @@ class HomeController {
                 .map((id) => -id),
           }
         : null;
-    _watchlistLoadStarted = true;
+    if (loadMembership) _watchlistLoadStarted = true;
 
     await Future.wait([
-      section<MovieWatchEntry?>(
-          latestDiary,
-          _service.latestDiaryEntry(user.id).then((entry) =>
-              entry?.userId == user.id && entry?.removed == false
-                  ? entry
-                  : null),
-          null),
-      section(
-          recommendations,
-          _service
-              .recommendations(user.id, refresh: refresh)
-              .then((items) => List<MovieShort>.unmodifiable(items.take(20))),
-          const <MovieShort>[],
-          stillCurrent: () =>
-              recommendationsGeneration == _recommendationsGeneration),
-      section(
-          watchlist,
-          (bootstrapWatchlist == null
-                  ? _service.watchlist(user.id)
-                  : Future.value(bootstrapWatchlist))
-              .then((items) {
-            final current = watchlist.value.data;
-            final ids = {...items};
-            // A response must not undo an optimistic edit still in flight.
-            for (final id in current.pending) {
-              current.ids.contains(id) ? ids.add(id) : ids.remove(id);
-            }
-            return HomeWatchlistState(ids: ids, pending: current.pending);
-          }),
-          HomeWatchlistState()),
+      if (loadDiary)
+        section<MovieWatchEntry?>(
+            latestDiary,
+            _service.latestDiaryEntry(user.id).then((entry) =>
+                entry?.userId == user.id && entry?.removed == false
+                    ? entry
+                    : null),
+            null,
+            stillCurrent: () => diaryRequest == _diaryRequest),
+      if (loadPicks)
+        section(
+            recommendations,
+            _service
+                .recommendations(user.id, refresh: refresh)
+                .then((items) => List<MovieShort>.unmodifiable(items.take(20))),
+            const <MovieShort>[],
+            stillCurrent: () =>
+                recommendationsGeneration == _recommendationsGeneration),
+      if (loadMembership)
+        section(
+            watchlist,
+            (bootstrapWatchlist == null
+                    ? _service.watchlist(user.id)
+                    : Future.value(bootstrapWatchlist))
+                .then((items) {
+              final current = watchlist.value.data;
+              final ids = {...items};
+              // A response must not undo an optimistic edit still in flight.
+              for (final id in current.pending) {
+                current.ids.contains(id) ? ids.add(id) : ids.remove(id);
+              }
+              return HomeWatchlistState(ids: ids, pending: current.pending);
+            }),
+            HomeWatchlistState(),
+            stillCurrent: () => membershipRequest == _membershipRequest),
     ]);
     if (_current(generation, user.id)) {
       StartupTrace.mark('home-secondary-complete');
@@ -419,9 +439,6 @@ class HomeController {
     final owner = _userId;
     if (_disposed || owner == null || _auth.dbUser?.id != owner) return;
     final request = ++_continueGeneration;
-    final previewReady = Completer<void>();
-    _continuePreviewReady = previewReady.future;
-    var hasFreshPreview = false;
     bool current() =>
         !_disposed &&
         _userId == owner &&
@@ -451,32 +468,6 @@ class HomeController {
       }));
     }
     try {
-      List<ContinueWatchingShow>? preview;
-      try {
-        preview = await StartupTrace.run('continue-watching-preview',
-            () => _service.continueWatching(owner, limit: 1));
-      } catch (error) {
-        if (error is ApiException && [401, 403].contains(error.statusCode)) {
-          rethrow;
-        }
-        // A failed preview can still recover through the complete read.
-      }
-      if (!current()) return;
-      if (preview != null) {
-        networkResolved = true;
-        hasFreshPreview = true;
-        final visible = List<ContinueWatchingShow>.unmodifiable(preview
-            .where((show) => !_pendingContinueRemovals.contains(show.showId)));
-        continueWatching.update(
-            data: visible, loading: preview.isNotEmpty, clearError: true);
-        StartupTrace.mark(
-            'continue-watching-data-ready', {'source': 'preview'});
-        if (preview.isEmpty) {
-          unawaited(_continueStore.write(owner, const [], isCurrent: current));
-          return;
-        }
-      }
-      previewReady.complete();
       final items = await StartupTrace.run(
           'continue-watching-read', () => _service.continueWatching(owner));
       if (!current()) return;
@@ -497,15 +488,11 @@ class HomeController {
       continueWatching.update(
           data: denied
               ? const []
-              : hasFreshPreview
-                  ? continueWatching.value.data
-                  : continueWatching.value.data
-                      .map((show) => show.asCached())
-                      .toList(),
+              : continueWatching.value.data
+                  .map((show) => show.asCached())
+                  .toList(),
           loading: false,
           error: 'Continue Watching couldn’t refresh.');
-    } finally {
-      if (!previewReady.isCompleted) previewReady.complete();
     }
   }
 
@@ -722,7 +709,6 @@ class HomeController {
           recommendations.value.data
                   .any((m) => m.friendEndorsements.isNotEmpty) ||
               recommendations.value.loading ||
-              _trendingDetailsPending ||
               continueWatching.value.loading ||
               latestDiary.value.loading ||
               latestDiary.value.error != null ||

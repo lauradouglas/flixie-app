@@ -19,12 +19,15 @@ DateTime? homeRecentDiaryDay(MovieWatchEntry entry, {DateTime? now}) {
 
 /// Only genuine saved, unwatched films with usable title data enter Home.
 List<WatchlistMovieDetails> homeSavedFilms(User user) {
+  final watched = {
+    for (final row in user.watchedMovies ?? const []) row.movieId
+  };
   final entries = (user.movieWatchlist ?? const <WatchlistMovie>[])
       .where((entry) =>
           entry.userId == user.id &&
           entry.removed != true &&
           entry.movie != null &&
-          !user.isMovieWatched(entry.movieId))
+          !watched.contains(entry.movieId))
       .toList()
     ..sort((a, b) => (b.createdAt ?? '').compareTo(a.createdAt ?? ''));
   final seen = <int>{};

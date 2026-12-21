@@ -1,3 +1,4 @@
+import 'home_availability_fixture.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/features/home/data/home_watchlist_data_service.dart';
 import 'package:flixie_app/features/home/models/home_watchlist_pick.dart';
@@ -67,7 +68,7 @@ class GuidanceSoonService extends WatchSoonService {
   }
 }
 
-class GuidanceWatchlistService extends HomeWatchlistDataService {
+class GuidanceWatchlistService extends FixtureAvailability {
   @override
   Future<HomeWatchlistEvidence> evidence(int id, String region) async =>
       HomeWatchlistEvidence(offers: [

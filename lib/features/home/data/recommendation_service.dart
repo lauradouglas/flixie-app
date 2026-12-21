@@ -210,7 +210,7 @@ class RecommendationService {
       _refreshRequired.add(userId);
       _pending.remove(userId);
       _latest.remove(userId);
-      _seedOrdering.remove(userId);
+      // Seed order is keyed by the saved setup choices and account session.
       _highlyRatedCache.remove(userId);
     } else {
       _refreshRequired.clear();

@@ -209,8 +209,19 @@ class HomeSavedFilmRailState extends State<HomeSavedFilmRail> {
         service: widget.service ??
             context.read<HomeWatchlistDataService?>() ??
             const HomeWatchlistDataService());
+    final auth = context.watch<AuthProvider>();
     _controller!
-        .setActive(widget.active ?? TickerMode.valuesOf(context).enabled);
+      ..setActive(widget.active ?? TickerMode.valuesOf(context).enabled)
+      ..sync(auth.dbUser, auth.cachedUserWatchProviderIds);
+  }
+
+  @override
+  void didUpdateWidget(covariant HomeSavedFilmRail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active != oldWidget.active) {
+      _controller!
+          .setActive(widget.active ?? TickerMode.valuesOf(context).enabled);
+    }
   }
 
   Future<void> refresh() async => _controller?.refresh();
@@ -223,11 +234,7 @@ class HomeSavedFilmRailState extends State<HomeSavedFilmRail> {
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
     final controller = _controller!;
-    controller.setActive(widget.active ?? TickerMode.valuesOf(context).enabled);
-    controller.sync(auth.dbUser, auth.cachedUserWatchProviderIds,
-        activityVersion: auth.activityVersion);
     return ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
@@ -245,10 +252,9 @@ class HomeSavedFilmRailState extends State<HomeSavedFilmRail> {
     final user = context.read<AuthProvider>().dbUser;
     if (user == null) return const SizedBox.shrink();
     final controller = _controller!;
-    final saved = homeSavedFilms(user);
     final pending = (widget.loading && !user.hasLibrarySnapshot) ||
         (controller.loading && controller.picks.isEmpty);
-    if (!pending && saved.isEmpty) return const SizedBox.shrink();
+    if (!pending && !controller.hasSavedFilms) return const SizedBox.shrink();
     final picks = controller.picks;
     return Padding(
         padding: widget.embedded

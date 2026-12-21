@@ -50,11 +50,11 @@ class CommunityWatchlistButtonState extends State<CommunityWatchlistButton> {
               ?.where((i) => i.movieId != entry.movieId)
         ]);
       }
+      auth.markChanged(ActivityArea.watchlist);
       if (mounted) setState(() => _saved = true);
       if (mounted &&
           widget.item.movieId != null &&
           auth.dbUser?.id == user.id) {
-        auth.markActivityChanged();
         await showWatchlistSaveFeedback(context,
             owner: user.id,
             movie: WatchlistMovieDetails(

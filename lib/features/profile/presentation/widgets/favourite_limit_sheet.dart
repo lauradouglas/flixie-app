@@ -77,7 +77,7 @@ Future<bool> showFavouriteManagerSheet(
           .toList(growable: false),
     );
   }
-  auth.markActivityChanged();
+  auth.markChanged(ActivityArea.recommendations);
 
   ScaffoldMessenger.of(context).showFlixieToast(
     FlixieToast(

@@ -90,7 +90,7 @@ class _HomeContinueWatchingCueState extends State<HomeContinueWatchingCue> {
                   final restored = await controller.service.undo(change,
                       isCurrent: () => auth.dbUser?.id == change.userId);
                   if (auth.dbUser?.id != change.userId) return;
-                  auth.markActivityChanged();
+                  auth.markChanged(ActivityArea.showProgress);
                   if (messenger.mounted) {
                     messenger.showFlixieToast(FlixieToast(
                         type: restored == change.revisions.length
@@ -101,7 +101,7 @@ class _HomeContinueWatchingCueState extends State<HomeContinueWatchingCue> {
                             : 'Restored $restored episodes. Others changed or couldn’t be reached.')));
                   }
                 })));
-    auth.markActivityChanged();
+    auth.markChanged(ActivityArea.showProgress);
   }
 
   Future<void> _more() async {
@@ -177,7 +177,8 @@ class _HomeContinueWatchingCueState extends State<HomeContinueWatchingCue> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>(), controller = _controller!;
-    controller.sync(auth.dbUser?.id, widget.show.showId, auth.activityVersion,
+    controller.sync(auth.dbUser?.id, widget.show.showId,
+        auth.revisionFor(ActivityArea.showProgress),
         summary: widget.show);
     return ListenableBuilder(
         listenable: controller,

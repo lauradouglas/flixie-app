@@ -33,8 +33,8 @@ Future<void> homeFirstCardsJourney(WidgetTester tester,
       profileLoader: (id) async => libraryProfile(id),
       termsStatusLoader: () async => true);
   final plans = WatchRequestCache();
-  final fullProgress = Completer<http.Response>();
-  final details = Completer<http.Response>();
+  final diary = Completer<http.Response>();
+  final groups = Completer<http.Response>();
   final requests = <Uri>[];
   http.Response json(Object? data) => http.Response(jsonEncode(data), 200,
       headers: {'content-type': 'application/json'});
@@ -53,14 +53,13 @@ Future<void> homeFirstCardsJourney(WidgetTester tester,
     requests.add(request.url);
     if (request.method != 'GET') throw StateError('Fixture forbids writes');
     if (request.url.path == '/trending/movie/day') {
-      return request.url.queryParameters['summary'] == 'true'
-          ? json(cards)
-          : await details.future;
+      return json(cards);
     }
     if (request.url.path.endsWith('/shows/continue-watching')) {
-      return request.url.queryParameters['limit'] == '1'
-          ? json([first])
-          : await fullProgress.future;
+      return json([first, second]);
+    }
+    if (request.url.path.endsWith('/movie/watches')) {
+      return diary.future;
     }
     if (request.url.path.endsWith('/watchlists')) {
       return json({
@@ -72,7 +71,7 @@ Future<void> homeFirstCardsJourney(WidgetTester tester,
       return json({'items': [], 'nextCursor': null});
     }
     if (request.url.path == '/groups/home/watch-plans') {
-      return json({'groups': []});
+      return groups.future;
     }
     return json([]);
   });
@@ -95,26 +94,20 @@ Future<void> homeFirstCardsJourney(WidgetTester tester,
     for (var i = 0; i < 15; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(fullProgress.isCompleted, false);
-    expect(details.isCompleted, false);
+    expect(diary.isCompleted, false);
+    expect(groups.isCompleted, false);
     expect(find.text('Alien'), findsWidgets);
     final next = find.byKey(const ValueKey('continue-next-15621'));
     expect(next, findsOneWidget);
     expect(tester.widget<FilledButton>(next).onPressed, isNotNull,
-        reason:
-            'Fresh progress enables Watched before unrelated shows resolve');
-    expect(find.byKey(const ValueKey('continue-watching-all')), findsNothing,
-        reason: 'A preview cannot advertise a complete list count');
+        reason: 'Fresh progress enables Watched while diary and plans load');
+    expect(requests.where((uri) => uri.path == '/trending/movie/day'),
+        hasLength(1));
     expect(
         requests
             .where((uri) => uri.path.endsWith('/shows/continue-watching'))
             .map((uri) => uri.queryParameters['limit']),
-        ['1', '10']);
-    fullProgress.complete(json([first, second]));
-    details.complete(json(cards.reversed.toList()));
-    for (var i = 0; i < 5; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+        ['10']);
     final all = find.byKey(const ValueKey('continue-watching-all'));
     expect(all, findsOneWidget);
     await tester.ensureVisible(all);
@@ -123,8 +116,8 @@ Future<void> homeFirstCardsJourney(WidgetTester tester,
     expect(find.text('Spider-Man'), findsWidgets);
     expect(tester.takeException(), isNull);
   } finally {
-    if (!fullProgress.isCompleted) fullProgress.complete(json([]));
-    if (!details.isCompleted) details.complete(json([]));
+    if (!diary.isCompleted) diary.complete(json([]));
+    if (!groups.isCompleted) groups.complete(json({'groups': []}));
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
     ApiClient.useClientForTesting(null);

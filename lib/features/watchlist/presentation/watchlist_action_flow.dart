@@ -107,7 +107,7 @@ class WatchlistActionFlow {
       currentWatchlist.add(added);
 
       authProvider.updateUserList(movieWatchlist: currentWatchlist);
-      authProvider.markActivityChanged();
+      authProvider.markChanged(ActivityArea.watchlist);
       _watchlist.addMovie(added);
 
       if (context.mounted) {
@@ -215,7 +215,7 @@ class WatchlistActionFlow {
                 analytics.ratingSaved(source: 'watchlist').catchError((_) {}));
           }
           if (context.mounted) {
-            context.read<AuthProvider>().markActivityChanged();
+            context.read<AuthProvider>().markWatchLogged(libraryUpdated: false);
           }
         },
       ),
@@ -324,7 +324,7 @@ class WatchlistActionFlow {
         movieWatchlist: currentWatchlist,
         watchedMovies: currentWatched,
       );
-      authProvider.markActivityChanged();
+      authProvider.markWatchLogged(libraryUpdated: true);
 
       // Update local state
       _watchlist.removeMovies({item.movieId});
@@ -375,6 +375,7 @@ class WatchlistActionFlow {
 
       // Update provider
       authProvider.updateUserList(movieWatchlist: currentWatchlist);
+      authProvider.markChanged(ActivityArea.watchlist);
 
       _watchlist.removeMovies({item.movieId});
 
@@ -437,7 +438,8 @@ class WatchlistActionFlow {
           if (currentWatched != null) {
             authProvider.updateUserList(watchedMovies: currentWatched);
           }
-          authProvider.markActivityChanged();
+          authProvider.markChanged(ActivityArea.diary,
+              {ActivityArea.recommendations, ActivityArea.challenges});
           if (context.mounted) {
             await showWatchLogFeedback(context,
                 entry: committed.entry,
@@ -514,6 +516,7 @@ class WatchlistActionFlow {
           .where((item) => !idsToRemove.contains(item.movieId))
           .toList();
       authProvider.updateUserList(movieWatchlist: updatedWatchlist);
+      authProvider.markChanged(ActivityArea.watchlist);
       if (!context.mounted) return;
       _watchlist.removeMovies(idsToRemove);
       ScaffoldMessenger.of(context).showFlixieToast(
@@ -597,7 +600,7 @@ class WatchlistActionFlow {
       }
 
       authProvider.updateUserList(favoriteMovies: updatedFavorites);
-      authProvider.markActivityChanged();
+      authProvider.markChanged(ActivityArea.recommendations);
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showFlixieToast(

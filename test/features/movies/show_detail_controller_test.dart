@@ -20,6 +20,8 @@ class ShowAuth extends ChangeNotifier implements AuthProvider {
   int changes = 0, updates = 0;
   void notifyOnly() => notifyListeners();
   @override
+  int get activityVersion => changes;
+  @override
   void markActivityChanged() => changes++;
   @override
   void updateUserList(

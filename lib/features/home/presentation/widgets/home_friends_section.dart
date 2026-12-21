@@ -51,7 +51,7 @@ class HomeFriendsSectionState extends State<HomeFriendsSection> {
     if (identical(auth, _auth)) return;
     _auth?.removeListener(_activityChanged);
     _auth = auth;
-    _activityVersion = auth?.activityVersion;
+    _activityVersion = auth?.revisionFor(ActivityArea.social);
     auth?.addListener(_activityChanged);
   }
 
@@ -61,8 +61,8 @@ class HomeFriendsSectionState extends State<HomeFriendsSection> {
       if (mounted && _items.isNotEmpty) setState(() => _items = []);
       return;
     }
-    if (_activityVersion != _auth?.activityVersion) {
-      _activityVersion = _auth?.activityVersion;
+    if (_activityVersion != _auth?.revisionFor(ActivityArea.social)) {
+      _activityVersion = _auth?.revisionFor(ActivityArea.social);
       refresh();
     }
   }

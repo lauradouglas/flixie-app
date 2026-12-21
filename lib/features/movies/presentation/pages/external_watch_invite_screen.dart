@@ -133,7 +133,9 @@ class _ExternalWatchInviteScreenState extends State<ExternalWatchInviteScreen> {
     await PendingWatchInviteStore.beginLog(requestId, viewer);
     await GuestDiaryStore.instance.finish(draft.id, viewer);
     if (!mounted || _viewer != viewer) return;
-    context.read<AuthProvider>().markActivityChanged();
+    context
+        .read<AuthProvider>()
+        .markWatchLogged(libraryUpdated: false, plans: true);
     GuestAccess.clear();
     context.go('/watch-entry-saved/$requestId', extra: {
       'movieTitle': draft.title,

@@ -14,7 +14,7 @@ void main() {
     useApiFixture(MockClient((request) async {
       reads++;
       expect(request.url.path, '/users/fixture-viewer/watchlists');
-      expect(request.url.queryParameters, isEmpty);
+      expect(request.url.queryParameters, {'membershipOnly': 'true'});
       return http.Response(
           jsonEncode({
             'movieWatchlistWithWatchedStatus': [

@@ -428,7 +428,16 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Legacy watch-history edits and review submissions share this signal.
+  /// Explicit changes publish their own revisions before notifying listeners.
   void markActivityChanged() {
+    if (ScopedActivity._changes[this]?.version != _activityVersion + 1) {
+      _recordChanges(ActivityArea.diary, const {
+        ActivityArea.profile,
+        ActivityArea.recommendations,
+        ActivityArea.challenges
+      });
+    }
     MilestoneCache.instance.invalidate();
     MilestoneBadgeCache.instance.invalidate();
     _accountCache.invalidateActivity();
@@ -1615,5 +1624,59 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 class _AuthStatusNotifier extends ChangeNotifier {
   void notify() {
     notifyListeners();
+  }
+}
+
+/// Home can follow just the relevant revisions. Existing listeners still
+/// receive one activity notification. Recovery refreshes all areas.
+enum ActivityArea {
+  watchlist,
+  diary,
+  showProgress,
+  seasonRatings,
+  recommendations,
+  social,
+  plans,
+  challenges,
+  profile
+}
+
+extension ScopedActivity on AuthProvider {
+  static final _changes =
+      Expando<({int version, Map<ActivityArea, int> revisions})>();
+
+  int revisionFor(ActivityArea area) {
+    final state = _changes[this];
+    return state?.version == activityVersion
+        ? state!.revisions[area]!
+        : activityVersion;
+  }
+
+  void markChanged(ActivityArea area, [Set<ActivityArea> related = const {}]) {
+    _recordChanges(area, related);
+    markActivityChanged();
+  }
+
+  /// A log can affect progress and availability together. Reconcile the
+  /// library only on paths that did not patch the authenticated user locally.
+  void markWatchLogged({required bool libraryUpdated, bool plans = false}) {
+    markChanged(ActivityArea.diary, {
+      ActivityArea.watchlist,
+      ActivityArea.recommendations,
+      ActivityArea.challenges,
+      if (!libraryUpdated) ActivityArea.profile,
+      if (plans) ActivityArea.plans,
+    });
+  }
+
+  void _recordChanges(ActivityArea area, Set<ActivityArea> related) {
+    final next = activityVersion + 1;
+    _changes[this] = (
+      version: next,
+      revisions: {
+        for (final key in ActivityArea.values)
+          key: key == area || related.contains(key) ? next : revisionFor(key),
+      }
+    );
   }
 }

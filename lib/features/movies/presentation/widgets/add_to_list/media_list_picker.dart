@@ -241,7 +241,7 @@ class _MediaListPickerBodyState extends State<_MediaListPickerBody> {
               : UserService.removeMovieFromList(userId, id, movieId));
           removeMembership.remove(id);
         }
-        auth.markActivityChanged();
+        auth.markChanged(ActivityArea.social);
         if (messenger.mounted) {
           messenger.showFlixieToast(FlixieToast(
               type: FlixieToastType.success,

@@ -1,4 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import '../../support/api_fixture.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/models/show.dart';
@@ -121,6 +126,40 @@ void main() {
     await controller.load();
     expect(controller.reminder!.seasonNumber, 1);
   });
+  test(
+      'a pending reminder uses one season status and ignores unrelated activity',
+      () async {
+    await offer();
+    final auth = ReminderAuth();
+    final pending = (await store.pending(owner))!;
+    final calls = <Uri>[];
+    useApiFixture(MockClient((request) async {
+      calls.add(request.url);
+      return http.Response(
+          jsonEncode({
+            'showId': pending.showId,
+            'seasonNumber': pending.seasonNumber,
+            'showTitle': 'Sharp Objects',
+            'eligible': true
+          }),
+          200);
+    }));
+    final controller = SeasonRatingReminderController(auth: auth, store: store);
+    addTearDown(controller.dispose);
+    addTearDown(auth.dispose);
+    await controller.load();
+    expect(controller.reminder?.showTitle, 'Sharp Objects');
+    auth.markChanged(ActivityArea.watchlist);
+    auth.markChanged(ActivityArea.diary);
+    await Future<void>.delayed(Duration.zero);
+    expect(calls.single.path,
+        '/shows/${pending.showId}/season-ratings/1/reminder');
+    expect(calls.single.queryParameters, {'userId': owner});
+    auth.markChanged(ActivityArea.showProgress);
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, hasLength(2));
+  });
+
   for (final kind in ['rated', 'incomplete', 'not-rateable']) {
     test('current $kind season is suppressed before it can be shown', () async {
       await offer();

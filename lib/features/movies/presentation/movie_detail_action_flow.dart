@@ -159,13 +159,14 @@ class MovieDetailActionFlow {
                             [],
                   },
                 }));
-          authProvider.markActivityChanged();
           _tasteReady();
           authProvider.updateUserList(movieWatchlist: currentWatchlist);
+          authProvider.markChanged(ActivityArea.watchlist);
         } else {
           // Removed
           currentWatchlist.removeWhere((item) => item.movieId == movieId);
           authProvider.updateUserList(movieWatchlist: currentWatchlist);
+          authProvider.markChanged(ActivityArea.watchlist);
           // Offer to mark as watched if not already
           if (context.mounted && offerUndo && !data.isWatched && isCurrent) {
             final markWatched = await showFlixiePromptSheet<bool>(
@@ -340,7 +341,7 @@ class MovieDetailActionFlow {
               !updatedFavorites.any((f) => f.movieId == movieId)) {
             updatedFavorites.add(addedFavorite);
           }
-          authProvider.markActivityChanged();
+          authProvider.markChanged(ActivityArea.recommendations);
           _tasteReady();
         } else {
           // Removed
@@ -479,7 +480,7 @@ class MovieDetailActionFlow {
                             : recommendation == 'recommend');
                     if (!isCurrent || !sheet.mounted) return;
                     data.change(() => data.userRating = rating);
-                    auth.markActivityChanged();
+                    auth.markChanged(ActivityArea.recommendations);
                     _tasteReady();
                     analytics
                         ?.ratingAdded(
@@ -608,7 +609,7 @@ class MovieDetailActionFlow {
                     watchedAt: DateTime.now().toIso8601String(),
                   ));
               authProvider.updateUserList(watchedMovies: updatedWatched);
-              authProvider.markActivityChanged();
+              authProvider.markWatchLogged(libraryUpdated: true);
               _tasteReady();
               didSubmit = true;
               // Offer watchlist removal if applicable
@@ -649,6 +650,7 @@ class MovieDetailActionFlow {
                   authProvider.updateUserList(
                       movieWatchlist: updatedWatchlist,
                       watchedMovies: updatedWatched);
+                  authProvider.markChanged(ActivityArea.watchlist);
                 }
               }
             } else {
@@ -672,6 +674,10 @@ class MovieDetailActionFlow {
               );
               invite = updatedWatch.externalInvite;
               didSubmit = true;
+              if (isCurrent && authProvider.dbUser?.id == userId) {
+                authProvider.markChanged(ActivityArea.diary,
+                    {ActivityArea.recommendations, ActivityArea.challenges});
+              }
             }
             if (entry == null) {
               await analytics.watchLogged(
@@ -737,7 +743,7 @@ class MovieDetailActionFlow {
             if (didSubmit) {
               logger.w('Watch saved; a follow-up refresh was unavailable: $e');
               if (context.mounted && isCurrent) {
-                authProvider.markActivityChanged();
+                authProvider.markWatchLogged(libraryUpdated: false);
                 _tasteReady();
               }
               return;
@@ -832,7 +838,8 @@ class MovieDetailActionFlow {
                 .where((movie) => movie.movieId != movieId)
                 .toList());
       }
-      auth.markActivityChanged();
+      auth.markChanged(ActivityArea.diary,
+          {ActivityArea.recommendations, ActivityArea.challenges});
       _tasteReady();
       await data.loadWatchHistory(userId, movieId);
       if (context.mounted && isCurrent) {
@@ -912,7 +919,7 @@ class MovieDetailActionFlow {
                 ...data.reviews.where((item) => item.id != review.id)
               ]);
           auth.invalidateCachedReviews();
-          auth.markActivityChanged();
+          auth.markChanged(ActivityArea.recommendations);
           _tasteReady();
         },
       ),

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flixie_app/core/auth/startup_trace.dart';
 import 'package:flixie_app/models/user.dart';
@@ -21,33 +20,45 @@ class HomeWatchlistController extends ChangeNotifier {
   final DateTime Function() _now;
   List<HomeWatchlistPick> picks = const [];
   List<WatchlistMovieDetails> _saved = const [];
+  bool get hasSavedFilms => _saved.isNotEmpty;
   Set<int>? _selected;
-  String? _key, _owner;
+  String? _owner;
+  Object? _movies, _watched;
+  bool? _hasLibrary;
   String _region = 'GB';
   bool loading = false, checked = false;
   bool _disposed = false, _active = true;
   int _generation = 0;
 
-  /// Called during build: clear invalid context synchronously, fetch afterward.
-  void sync(User? user, Set<int>? providers, {int activityVersion = 0}) {
-    final saved =
-        user == null ? <WatchlistMovieDetails>[] : homeSavedFilms(user);
-    final ids = providers?.toList();
-    ids?.sort();
+  // Auth replaces immutable library lists on edits. Unrelated notifications
+  // keep those references, avoiding a walk through the library during build.
+  void sync(User? user, Set<int>? providers) {
     final region = user?.watchProviderRegion ?? 'GB';
-    final key = jsonEncode([
-      user?.id,
-      region,
-      user?.hasLibrarySnapshot,
-      ids,
-      activityVersion,
-      for (final m in saved) [m.id, m.title, m.posterPath, m.releaseDate],
-    ]);
-    if (_key == key) return;
     final sameContext = _owner == user?.id &&
         _region == region &&
         setEquals(_selected, providers);
-    _key = key;
+    if (sameContext &&
+        identical(_movies, user?.movieWatchlist) &&
+        identical(_watched, user?.watchedMovies) &&
+        _hasLibrary == user?.hasLibrarySnapshot) {
+      return;
+    }
+    _movies = user?.movieWatchlist;
+    _watched = user?.watchedMovies;
+    _hasLibrary = user?.hasLibrarySnapshot;
+    final saved =
+        user == null ? <WatchlistMovieDetails>[] : homeSavedFilms(user);
+    if (sameContext &&
+        listEquals(saved.map((m) => m.id).toList(),
+            _saved.map((m) => m.id).toList()) &&
+        saved.indexed.every((pair) {
+          final previous = _saved[pair.$1], movie = pair.$2;
+          return previous.title == movie.title &&
+              previous.posterPath == movie.posterPath &&
+              previous.releaseDate == movie.releaseDate;
+        })) {
+      return;
+    }
     _generation++;
     _owner = user?.id;
     _region = region;
@@ -92,59 +103,31 @@ class HomeWatchlistController extends ChangeNotifier {
     final owner = _owner!, region = _region, saved = _saved;
     loading = true;
     notifyListeners();
-    var selected = _selected;
-    if (selected == null) {
-      try {
-        selected = await _service
-            .selectedProviders(owner)
-            .timeout(const Duration(seconds: 4));
-      } catch (_) {
-        selected = {};
-      }
-      if (!_current(generation)) return;
-    }
-    final candidates = homeWatchlistCandidates(saved, now: _now());
-    final evidence = <int, HomeWatchlistEvidence>{};
-    var scanning = true;
-    void publish() {
-      if (!scanning || !_current(generation)) return;
-      final ready = selectHomeWatchlistPicks(saved, evidence,
-          selectedProviders: selected!, now: _now());
-      if (ready.isEmpty) return;
-      final first = picks.isEmpty;
-      picks = List.unmodifiable(ready);
-      if (first) StartupTrace.mark('home-watchlist-first-picks');
-      notifyListeners();
-    }
-
-    Future<void> scan() async {
-      for (var start = 0; start < candidates.length; start += 3) {
-        if (!scanning || !_current(generation)) return;
-        await Future.wait(candidates.skip(start).take(3).map((movie) async {
-          try {
-            final data = await _service.evidence(movie.id, region);
-            if (scanning && _current(generation)) {
-              evidence[movie.id] = data;
-              publish();
-            }
-          } catch (_) {
-            // Unknown is not proof of either availability or unavailability.
-          }
-        }));
-      }
-    }
-
+    final now = _now();
+    final candidates = homeWatchlistCandidates(saved, now: now);
+    final ids = candidates.map((movie) => movie.id).toList();
     try {
-      await StartupTrace.run('home-watchlist-enrichment',
-          () => scan().timeout(const Duration(seconds: 8)));
-    } on TimeoutException {
-      // Publish completed lookups; do not leave the rail in an endless shimmer.
-    } finally {
-      scanning = false;
+      if (ids.isNotEmpty) {
+        final data = await StartupTrace.run(
+            'home-watchlist-enrichment',
+            () => _service
+                .load(owner, region, ids)
+                .timeout(const Duration(seconds: 8)));
+        if (!_current(generation)) return;
+        final first = picks.isEmpty;
+        final wanted = ids.toSet();
+        picks = List.unmodifiable(selectHomeWatchlistPicks(
+            saved.where((m) => wanted.contains(m.id)).toList(), data.evidence,
+            selectedProviders: _selected ?? data.providers, now: now));
+        if (first && picks.isNotEmpty) {
+          StartupTrace.mark('home-watchlist-first-picks');
+        }
+      }
+    } catch (_) {
+      if (!_current(generation)) return;
+      // A failed batch cannot substantiate a regional availability claim.
+      picks = const [];
     }
-    if (!_current(generation)) return;
-    picks = List.unmodifiable(selectHomeWatchlistPicks(saved, evidence,
-        selectedProviders: selected, now: _now()));
     loading = false;
     checked = true;
     notifyListeners();

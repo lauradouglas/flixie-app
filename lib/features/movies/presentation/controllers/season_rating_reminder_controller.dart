@@ -1,11 +1,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
-import 'package:flixie_app/models/show.dart';
 import '../../data/season_rating_reminder_service.dart';
 import '../../data/season_rating_reminder_store.dart';
 import '../../models/season_rating_reminder.dart';
-import '../../models/season_rating.dart';
 
 class SeasonRatingReminderController extends ChangeNotifier {
   SeasonRatingReminderController(
@@ -14,7 +12,7 @@ class SeasonRatingReminderController extends ChangeNotifier {
       this.service = const SeasonRatingReminderService()})
       : store = store ?? SeasonRatingReminderStore.shared {
     _owner = auth.dbUser?.id;
-    _activity = auth.activityVersion;
+    _activity = _revision;
     auth.addListener(_authChanged);
     this.store.addListener(_storeChanged);
   }
@@ -39,9 +37,16 @@ class SeasonRatingReminderController extends ChangeNotifier {
     if (!saving) unawaited(load());
   }
 
+  int get _revision {
+    final progress = auth.revisionFor(ActivityArea.showProgress);
+    final ratings = auth.revisionFor(ActivityArea.seasonRatings);
+    return progress > ratings ? progress : ratings;
+  }
+
   void _authChanged() {
     if (_owner != auth.dbUser?.id) {
       _owner = auth.dbUser?.id;
+      _activity = _revision;
       _generation++;
       _read++;
       saving = false;
@@ -49,8 +54,8 @@ class SeasonRatingReminderController extends ChangeNotifier {
       _hidden.clear();
       _notify();
       unawaited(load());
-    } else if (_activity != auth.activityVersion) {
-      _activity = auth.activityVersion;
+    } else if (_activity != _revision) {
+      _activity = _revision;
       if (!saving) unawaited(load());
     }
   }
@@ -66,36 +71,18 @@ class SeasonRatingReminderController extends ChangeNotifier {
         _notify();
         return;
       }
-      // No catalogue scan: these two reads exist only for one local candidate.
-      final result = await Future.wait<Object>([
-        service.show(owner, pending.showId),
-        service.ratings(owner, pending.showId),
-      ]).timeout(const Duration(seconds: 10));
+      final confirmed = await service
+          .check(owner, pending)
+          .timeout(const Duration(seconds: 10));
       if (!_current(generation, owner) || read != _read) return;
-      final show = result[0] as TvShow;
-      final ratings = result[1] as SeasonRatings;
-      final season = ratings.seasons
-          .where((s) => s.seasonNumber == pending.seasonNumber)
-          .firstOrNull;
-      if (show.id != pending.showId ||
-          ratings.showId != pending.showId ||
-          !isSeasonComplete(show, pending.seasonNumber) ||
-          season == null ||
-          !season.canRate ||
-          season.userRating != null) {
+      if (confirmed == null) {
         reminder = null;
         _hidden.add(pending.key);
         _notify();
         await store.retire(owner, pending);
         return;
       }
-      reminder = SeasonRatingReminder(
-          showId: show.id,
-          showTitle: show.name,
-          seasonNumber: pending.seasonNumber,
-          episodeIds: pending.episodeIds,
-          completedAt: pending.completedAt,
-          posterPath: show.posterPath ?? pending.posterPath);
+      reminder = confirmed;
       _notify();
     } catch (_) {
       if (_current(generation, owner) && read == _read) {
@@ -134,7 +121,9 @@ class SeasonRatingReminderController extends ChangeNotifier {
       _hidden.add(value.key);
       reminder = null;
       await store.retire(owner, value);
-      if (_current(generation, owner)) auth.markActivityChanged();
+      if (_current(generation, owner)) {
+        auth.markChanged(ActivityArea.seasonRatings);
+      }
     } finally {
       if (_current(generation, owner)) {
         saving = false;

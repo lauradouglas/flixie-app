@@ -608,7 +608,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           });
         }
         authProvider.updateUserList(showWatchlist: entries);
-        authProvider.markActivityChanged();
+        authProvider.markChanged(ActivityArea.watchlist);
       } catch (_) {
         if (current()) _home.setWatchlistMembership(key, saved);
       } finally {
@@ -647,10 +647,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         currentWatchlist.removeWhere((item) => item.movieId == movieId);
         currentWatchlist.add(added);
         if (!current()) return;
-        authProvider.markActivityChanged();
       }
       if (!current()) return;
       authProvider.updateUserList(movieWatchlist: currentWatchlist);
+      authProvider.markChanged(ActivityArea.watchlist);
       if (current() && context.mounted) {
         if (!inWatchlist) {
           await showWatchlistSaveFeedback(context,
@@ -1892,7 +1892,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         );
       }
       if (context.mounted && current()) {
-        auth.markActivityChanged();
+        auth.markChanged(ActivityArea.watchlist);
         if (!currentlyInWatchlist) {
           await showWatchlistSaveFeedback(context,
               owner: userId,
@@ -2066,7 +2066,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           if (!mounted || !context.mounted || auth.dbUser?.id != userId) return;
           watchSaved = true;
           RecommendationService.invalidateCache(userId: userId);
-          auth.markActivityChanged();
+          auth.markWatchLogged(libraryUpdated: false);
           if (mounted) {
             _home.removeRecommendation(movieId);
             _home.setWatchlistMembership(movieId, false);
@@ -2107,7 +2107,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           initialRecommended: reviewRecommended,
           onSubmitted: (_) {
             auth.invalidateCachedReviews();
-            auth.markActivityChanged();
+            auth.markChanged(ActivityArea.recommendations);
           },
         ),
       );
