@@ -83,6 +83,7 @@ class ShowService {
     required int showId,
     required int episodeId,
     required bool watched,
+    bool recordWatchDate = true,
     String? watchedAt,
     int? rating,
   }) async {
@@ -90,6 +91,7 @@ class ShowService {
       '/users/$userId/shows/$showId/episodes/$episodeId/progress',
       body: {
         'watched': watched,
+        if (watched && !recordWatchDate) 'recordWatchDate': false,
         if (watchedAt != null) 'watchedAt': watchedAt,
         if (rating != null) 'rating': rating,
       },

@@ -210,6 +210,9 @@ void main() {
     await flow.catchUpToEpisode(episodes.last, includeSelected: false);
     await tester.pump();
     expect(requests.length, 3);
+    for (final request in requests) {
+      expect(jsonDecode(request.body)['recordWatchDate'], false);
+    }
     expect(data.show!.episodes.take(4).every((e) => e.watched), true);
     expect(data.show!.episodes.last.watched, false);
     expect(data.show!.episodes.first.watchedAt, oldDate);

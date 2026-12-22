@@ -7,6 +7,10 @@ import 'widgets/title_rating_editor.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import 'controllers/show_detail_controller.dart';
+import 'package:flixie_app/core/api/api_client.dart';
+import 'package:flixie_app/core/widgets/account_prompt_guard.dart';
+import '../models/episode_catch_up.dart';
+import 'widgets/episode_catch_up_sheet.dart';
 import 'controllers/season_ratings_controller.dart';
 import '../data/season_rating_reminder_store.dart';
 import '../models/season_rating.dart';
@@ -367,6 +371,80 @@ class ShowDetailActionFlow {
     }
   }
 
+  Future<void> openEpisodeCatchUp([TvEpisode? target]) async {
+    final show = _data.show, viewer = _viewer;
+    if (!mounted ||
+        viewer == null ||
+        show == null ||
+        !show.supportsEpisodeCatchUp ||
+        _data.progressBusy) {
+      return;
+    }
+    final catalogue = EpisodeCatchUp(show);
+    if (catalogue.bySeason.isEmpty ||
+        (target != null && catalogue.through(target.id) == null)) {
+      _showSnack(
+          'Episode dates or details are missing. Try refreshing the show.',
+          type: FlixieToastType.warning);
+      return;
+    }
+    final range = await showFlixiePromptSheet<EpisodeRange>(
+        context: context,
+        maxHeightFraction: .87,
+        maxWidth: 540,
+        builder: (_) => AccountPromptGuard(
+            owner: viewer,
+            child: EpisodeCatchUpSheet(
+                catalogue: catalogue,
+                initialSeason:
+                    target?.seasonNumber ?? _data.selectedSeasonNumber ?? 1,
+                initialEpisodeId: target?.id)));
+    if (!mounted || range == null) return;
+    if (!identical(_data.show, show) || _data.progressBusy) {
+      _showSnack('Progress changed. Review the episodes again.',
+          type: FlixieToastType.warning);
+      return;
+    }
+    await _saveRange(range);
+  }
+
+  Future<void> _saveRange(EpisodeRange range,
+      {EpisodeCatchUpReceipt? undo}) async {
+    if (!mounted) return;
+    try {
+      final result = await _data.saveRange(range, undo: undo);
+      if (!context.mounted || !mounted || result == null) return;
+      final count = result.episodeIds.length;
+      final partial = undo != null && count != undo.episodeIds.length;
+      final next = range.next;
+      final following = next == null
+          ? ''
+          : '\nUp next · S${next.seasonNumber} E${next.episodeNumber}';
+      final message = undo == null
+          ? '$count ${count == 1 ? 'episode' : 'episodes'} marked watched$following'
+          : partial
+              ? 'Restored $count. Later edits were kept.'
+              : 'Episode progress restored';
+      HapticFeedback.lightImpact();
+      ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
+          content: Text(message),
+          type: partial ? FlixieToastType.warning : FlixieToastType.success,
+          duration: const Duration(seconds: 10),
+          action: undo == null
+              ? SnackBarAction(
+                  label: 'Undo',
+                  onPressed: () => _saveRange(range, undo: result))
+              : null));
+    } catch (error) {
+      if (!mounted) return;
+      _showSnack(
+          error is ApiException && error.statusCode == 409
+              ? 'Progress changed. Review the episodes again.'
+              : 'Couldn’t confirm progress. Check your episodes and try again.',
+          type: FlixieToastType.error);
+    }
+  }
+
   Future<void> setSeasonWatched(TvSeason season, bool watched) async {
     if (!await GuestAccess.require(context,
         title: 'Keep track of what you watch',
@@ -448,7 +526,12 @@ class ShowDetailActionFlow {
   Future<void> applySeasonProgress(String userId, int showId, int seasonNumber,
       List<TvEpisode> episodes, bool watched,
       {bool undo = false, bool recordWatchDate = true}) async {
-    if (!mounted || _data.updatingSeasonNumbers.contains(seasonNumber)) return;
+    if (!mounted ||
+        _data.updatingRange ||
+        _data.updatingSeasonNumbers.contains(seasonNumber)) {
+      return;
+    }
+    _data.clearTickUndo();
     if (episodes.any((e) => _data.updatingEpisodeIds.contains(e.id))) return;
     _data.change(() => _data.updatingSeasonNumbers.add(seasonNumber));
     final analytics = context.read<AnalyticsController?>();
@@ -463,6 +546,7 @@ class ShowDetailActionFlow {
           showId: showId,
           episodeId: episode.id,
           watched: watched,
+          recordWatchDate: undo ? episode.watchedAt != null : recordWatchDate,
           watchedAt: watched
               ? (undo
                       ? episode.watchedAt
@@ -538,7 +622,8 @@ class ShowDetailActionFlow {
   }
 
   Future<void> setEpisodeWatched(TvEpisode episode, bool watched,
-      {bool undo = false}) async {
+      {bool undo = false, bool inlineUndo = false}) async {
+    if (!mounted || _data.updatingRange) return;
     if (!await GuestAccess.require(context,
         title: 'Keep track of what you watch',
         path: '/shows/${_data.showId}',
@@ -558,11 +643,14 @@ class ShowDetailActionFlow {
     if (!mounted ||
         userId == null ||
         showId == null ||
+        _data.updatingRange ||
         _data.updatingEpisodeIds.contains(episode.id) ||
         _data.updatingSeasonNumbers.contains(episode.seasonNumber)) {
       return;
     }
 
+    if (inlineUndo) ScaffoldMessenger.of(context).clearSnackBars();
+    _data.clearTickUndo();
     _data.change(() => _data.updatingEpisodeIds.add(episode.id));
     final before = _data.show!;
     final auth = _data.auth;
@@ -572,6 +660,7 @@ class ShowDetailActionFlow {
         showId: showId,
         episodeId: episode.id,
         watched: watched,
+        recordWatchDate: !undo || episode.watchedAt != null,
         watchedAt: watched
             ? (undo ? episode.watchedAt : DateTime.now())
                 ?.toUtc()
@@ -599,6 +688,14 @@ class ShowDetailActionFlow {
       HapticFeedback.selectionClick();
       context.read<AuthProvider>().markChanged(ActivityArea.showProgress);
       _tasteReady();
+      if (inlineUndo &&
+          !undo &&
+          _data.selectedSeasonNumber == episode.seasonNumber) {
+        _data.offerTickUndo(() =>
+            setEpisodeWatched(episode, !watched, undo: true, inlineUndo: true));
+        return;
+      }
+      if (inlineUndo && undo) return;
       if (context.mounted && mounted) {
         ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
           type: FlixieToastType.success,

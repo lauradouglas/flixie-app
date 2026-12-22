@@ -8,6 +8,7 @@ import 'package:flixie_app/models/show_list.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import '../../data/show_detail_service.dart';
+import '../../models/episode_catch_up.dart';
 import '../../models/title_video.dart';
 
 enum ShowDetailAction { watchlist, favorite }
@@ -53,6 +54,72 @@ class ShowDetailController extends ChangeNotifier {
   int? selectedSeasonNumber;
   final Set<int> updatingEpisodeIds = {};
   final Set<int> updatingSeasonNumbers = {};
+  bool updatingRange = false;
+  bool get progressBusy =>
+      updatingRange ||
+      updatingEpisodeIds.isNotEmpty ||
+      updatingSeasonNumbers.isNotEmpty ||
+      detailsLoading;
+  Timer? _undoTimer;
+  VoidCallback? undoTick;
+  void clearTickUndo() {
+    _undoTimer?.cancel();
+    undoTick = null;
+  }
+
+  void offerTickUndo(VoidCallback undo) {
+    clearTickUndo();
+    change(() => undoTick = undo);
+    _undoTimer =
+        Timer(const Duration(seconds: 10), () => change(clearTickUndo));
+  }
+
+  Future<EpisodeCatchUpReceipt?> saveRange(EpisodeRange range,
+      {EpisodeCatchUpReceipt? undo}) async {
+    final viewer = auth.dbUser?.id, original = show;
+    final generation = _generation;
+    if (viewer == null ||
+        original == null ||
+        !original.supportsEpisodeCatchUp ||
+        progressBusy ||
+        _disposed ||
+        range.changes.isEmpty) {
+      return null;
+    }
+    change(() {
+      clearTickUndo();
+      updatingRange = true;
+    });
+    try {
+      final receipt =
+          await service.catchUp(viewer, original.id, range, undo: undo);
+      // Home still needs fresh progress if the viewer left the show mid-save.
+      if (auth.dbUser?.id == viewer) auth.markActivityChanged();
+      if (!owns(generation, viewer)) return null;
+      change(() {
+        show = original.withEpisodeProgress({
+          for (final e in range.changes)
+            if (receipt.episodeIds.contains(e.id))
+              e.id: e.withWatched(undo == null, null)
+        });
+        if (undo == null) selectedSeasonNumber = range.end.seasonNumber;
+      });
+      if (undo != null && receipt.episodeIds.length != undo.episodeIds.length) {
+        await retrySection('episodes');
+      }
+      return receipt;
+    } catch (_) {
+      if (owns(generation, viewer)) {
+        // A lost reply or stale preview must not leave optimistic marks behind.
+        auth.markActivityChanged();
+        await retrySection('episodes');
+      }
+      rethrow;
+    } finally {
+      if (owns(generation, viewer)) change(() => updatingRange = false);
+    }
+  }
+
   bool detailsLoading = true;
   final detailErrors = <String>{},
       pendingDetails = <String>{},
@@ -73,6 +140,8 @@ class ShowDetailController extends ChangeNotifier {
   }
 
   void _reset() {
+    clearTickUndo();
+    updatingRange = false;
     _generation++;
     _listsGeneration++;
     show = null;
@@ -111,6 +180,8 @@ class ShowDetailController extends ChangeNotifier {
 
   Future<void> load(String rawId) async {
     if (_disposed) return;
+    if (updatingRange && _rawId == rawId && _viewer == auth.dbUser?.id) return;
+    clearTickUndo();
     if (_rawId != rawId || _viewer != auth.dbUser?.id) _reset();
     _rawId = rawId;
     _viewer = auth.dbUser?.id;
@@ -307,6 +378,7 @@ class ShowDetailController extends ChangeNotifier {
   @override
   void dispose() {
     if (_disposed) return;
+    clearTickUndo();
     _disposed = true;
     _generation++;
     auth.removeListener(_onAuthChanged);

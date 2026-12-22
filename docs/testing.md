@@ -1,5 +1,29 @@
 # Regression testing
 
+## Mark watched up to an episode across seasons — 22 December 2026
+
+Open a show’s Episodes tab as a member. The full detail response must
+advertise `episodeProgressCapabilities.catchUp`. Older servers retain the
+original episode and season actions. The new row opens an unselected grid.
+An episode’s detail shortcut preselects that episode. Neither action writes
+until the viewer confirms the preview.
+
+```sh
+flutter test test/features/movies/episode_catch_up_test.dart test/features/movies/show_detail_screen_test.dart test/features/movies/show_detail_action_flow_test.dart
+scripts/test-patrol.sh -d <dedicated-test-device> -t patrol_test/show_detail_test.dart
+```
+
+The tests use fictional viewer data. A jump from S1 to S22 E5 of Grey’s
+Anatomy adds 453 undated watches with empty history. With E2 already marked,
+only 452 are added and Undo preserves E2. Check that an individual checkbox
+still saves immediately and Undo sits beside the count. A stale preview
+reloads progress. Switching accounts dismisses the picker. Tests cover
+spoilers, missing dates, specials, landscape, tablets and enlarged text.
+
+For a local server and fictional Casey, see `docs/episode-catch-up.md` and
+`scripts/seed-dev-episode-catch-up.ts` in FlixieBE. Patrol reinstalls the app
+on its dedicated test device and uses an isolated HTTP fixture.
+
 ## Watched action in film swipes — 13 December 2026
 
 The follow-up adds the standard watch editor to Tune your picks. The current
