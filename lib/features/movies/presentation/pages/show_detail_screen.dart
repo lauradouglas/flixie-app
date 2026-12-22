@@ -465,6 +465,9 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
   Widget _buildSeasonsAndEpisodesSection(TvShow show) => ShowEpisodesSection(
       show: show,
       selectedSeason: _data.selectedSeasonNumber,
+      onCatchUp: () => _flow.openEpisodeCatchUp(),
+      updatingRange: _data.updatingRange,
+      undoTick: _data.undoTick,
       updatingSeasons: _data.updatingSeasonNumbers,
       updatingEpisodes: _data.updatingEpisodeIds,
       hideSpoilers: _hideEpisodeSpoilers,
@@ -473,11 +476,15 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
       loaded: _data.loadedDetails.contains('episodes'),
       failed: _data.detailErrors.contains('episodes'),
       onRetry: () => _data.retrySection('episodes'),
-      onSeasonSelected: (season) =>
-          setState(() => _data.selectedSeasonNumber = season),
+      onSeasonSelected: (season) => setState(() {
+            _data.clearTickUndo();
+            _data.selectedSeasonNumber = season;
+          }),
       onSpoilersChanged: _setHideEpisodeSpoilers,
       onSeasonWatched: _flow.setSeasonWatched,
-      onEpisodeWatched: _flow.setEpisodeWatched,
+      onEpisodeWatched: (episode, watched) => _flow.setEpisodeWatched(
+          episode, watched,
+          inlineUndo: show.supportsEpisodeCatchUp),
       onOpenEpisode: _showEpisodeSheet);
 
   Widget _buildEpisodeProgressBanner(TvShow show) {
@@ -489,7 +496,8 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
     return ShowViewingTimeline(
       show: show,
       hideSpoilers: _hideEpisodeSpoilers,
-      busy: next != null && _data.updatingEpisodeIds.contains(next.id),
+      busy: _data.updatingRange ||
+          next != null && _data.updatingEpisodeIds.contains(next.id),
       onMarkWatched:
           next == null ? null : () => _flow.setEpisodeWatched(next, true),
       onOpenEpisode: _showEpisodeSheet,
@@ -605,6 +613,12 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
                 TvShowEpisodeProgress(show).isReleased(e))
             .length;
     showShowEpisodeSheet(context, episode,
+        onCatchUpThrough: show?.supportsEpisodeCatchUp == true &&
+                episode.seasonNumber > 0 &&
+                (episode.seasonNumber > 1 || episode.episodeNumber > 1) &&
+                !_data.progressBusy
+            ? () => flow.openEpisodeCatchUp(episode)
+            : null,
         hideSpoilers: _hideEpisodeSpoilers && !episode.watched,
         earlierUnwatched: earlier,
         onCatchUp: (include) =>

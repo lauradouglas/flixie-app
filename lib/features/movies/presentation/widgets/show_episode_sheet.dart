@@ -10,6 +10,7 @@ void showShowEpisodeSheet(BuildContext context, TvEpisode episode,
     {required VoidCallback onToggleWatched,
     bool hideSpoilers = false,
     int earlierUnwatched = 0,
+    VoidCallback? onCatchUpThrough,
     ValueChanged<bool>? onCatchUp}) {
   final still = hideSpoilers ? null : showImageUrl(episode.stillPath, 'w780');
   var includeSelected = false;
@@ -137,6 +138,17 @@ void showShowEpisodeSheet(BuildContext context, TvEpisode episode,
                         ],
                       ),
                       const SizedBox(height: 18),
+                      if (onCatchUpThrough != null && released) ...[
+                        TextButton.icon(
+                          icon: const Icon(Icons.done_all_rounded),
+                          label: const Text('Mark watched up to here'),
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+                            onCatchUpThrough();
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       if (earlierUnwatched > 0 && onCatchUp != null) ...[
                         Text('Already seen the earlier episodes?',
                             style: TextStyle(

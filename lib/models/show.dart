@@ -40,6 +40,7 @@ class TvShow {
   final TvShowFriendSummary? friendSummary;
   final List<WatchProvider> watchProviders;
   final int? watchedEpisodeCount;
+  final bool supportsEpisodeCatchUp;
   final int? episodeRuntime;
 
   const TvShow({
@@ -81,6 +82,7 @@ class TvShow {
     this.friendSummary,
     this.watchProviders = const [],
     this.watchedEpisodeCount,
+    this.supportsEpisodeCatchUp = false,
     this.episodeRuntime,
   });
 
@@ -89,6 +91,7 @@ class TvShow {
     return TvShow(
         id: id,
         name: name,
+        supportsEpisodeCatchUp: supportsEpisodeCatchUp,
         firstAirDate: firstAirDate,
         lastAirDate: lastAirDate,
         overview: overview,
@@ -155,6 +158,8 @@ class TvShow {
 
     return TvShow(
       id: _intValue(json['id']) ?? 0,
+      supportsEpisodeCatchUp: json['episodeProgressCapabilities'] is Map &&
+          json['episodeProgressCapabilities']['catchUp'] == true,
       name: _stringValue(json['name'] ?? json['title']) ?? 'Unknown Show',
       firstAirDate:
           _stringValue(json['firstAirDate'] ?? json['first_air_date']),

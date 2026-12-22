@@ -21,6 +21,8 @@ class TvDetailFixture {
   int seasonCount = 1;
   Completer<http.Response>? progressGate;
   bool failProgress = false;
+  Map<String, dynamic>? showDetails;
+  http.Response Function(http.Request)? onCatchUp;
   final watched = <int, bool>{1: false, 2: false, 3: false};
   final writes = <http.Request>[];
   Iterable<http.Request> get progressWrites =>
@@ -29,6 +31,9 @@ class TvDetailFixture {
   late final http.Client client = MockClient((request) async {
     if (request.method != 'GET') {
       writes.add(request);
+      if (request.url.path.endsWith('/episode-catch-up')) {
+        return onCatchUp!(request);
+      }
       final match =
           RegExp(r'/episodes/(\d+)/progress').firstMatch(request.url.path);
       if (match != null) {
@@ -45,6 +50,11 @@ class TvDetailFixture {
     }
     reads.add(request);
     if (request.url.path == '/shows/id/101') {
+      if (showDetails != null &&
+          request.url.queryParameters['summary'] != 'true') {
+        return http.Response(jsonEncode(showDetails), 200,
+            headers: {'content-type': 'application/json; charset=utf-8'});
+      }
       return http.Response(
           jsonEncode({
             'id': 101,
@@ -221,6 +231,7 @@ void main() {
     await tester.pumpWidget(tvDetailApp(fixture));
     await tester.pumpAndSettle();
     await openTvEpisodes(tester);
+    expect(find.byKey(const ValueKey('show-episode-catch-up')), findsNothing);
     expect(find.text('Pilot reveal'), findsNothing);
     expect(find.text('Title hidden'), findsNWidgets(3));
     final first = find.byType(ShowEpisodeCard).first;

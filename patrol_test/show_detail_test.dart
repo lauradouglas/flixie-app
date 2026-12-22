@@ -2,10 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/show_episode_card.dart';
+import '../test/features/movies/episode_catch_up_test.dart'
+    show verifyEpisodeCatchUp;
 import '../test/features/movies/show_detail_screen_test.dart'
     show TvDetailFixture, tvDetailApp, openTvEpisodes, scrollTvControlIntoView;
 
 void main() {
+  patrolTest('TV catch-up preview, save and Undo across seasons',
+      ($) => verifyEpisodeCatchUp($.tester));
+
   patrolTest('TV watchlist at favourites capacity and episode save Undo',
       ($) async {
     final fixture = TvDetailFixture()..install();

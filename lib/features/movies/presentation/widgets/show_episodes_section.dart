@@ -24,7 +24,13 @@ class ShowEpisodesSection extends StatelessWidget {
       required this.onSpoilersChanged,
       required this.onSeasonWatched,
       required this.onEpisodeWatched,
+      this.onCatchUp,
+      this.undoTick,
+      this.updatingRange = false,
       required this.onOpenEpisode});
+  final VoidCallback? onCatchUp;
+  final VoidCallback? undoTick;
+  final bool updatingRange;
   final TvShow show;
   final int? selectedSeason;
   final Set<int> updatingSeasons;
@@ -64,25 +70,14 @@ class ShowEpisodesSection extends StatelessWidget {
     final released = episodes.where(progress.isReleased).toList();
     final complete =
         released.isNotEmpty && released.every((episode) => episode.watched);
-    final busy = updatingSeasons.contains(selected.seasonNumber);
+    final busy =
+        updatingRange || updatingSeasons.contains(selected.seasonNumber);
+    final canCatchUp = show.supportsEpisodeCatchUp && onCatchUp != null;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(children: [
-          for (final season in show.seasons)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: FlixiePill.choice(
-                label: Text(season.seasonNumber == 0
-                    ? 'Specials'
-                    : 'Season ${season.seasonNumber}'),
-                selected: selected.seasonNumber == season.seasonNumber,
-                showCheckmark: false,
-                onSelected: (_) => onSeasonSelected(season.seasonNumber),
-              ),
-            ),
-        ]),
-      ),
+      _SeasonChoices(
+          seasons: show.seasons,
+          selected: selected.seasonNumber,
+          onSelected: updatingRange ? null : onSeasonSelected),
       const SizedBox(height: 12),
       SwitchListTile.adaptive(
         contentPadding: EdgeInsets.zero,
@@ -90,9 +85,47 @@ class ShowEpisodesSection extends StatelessWidget {
         value: hideSpoilers,
         onChanged: savingSpoilers ? null : onSpoilersChanged,
       ),
+      if (canCatchUp) ...[
+        const SizedBox(height: 8),
+        Material(
+          color: context.colors.surface,
+          borderRadius: BorderRadius.circular(12),
+          child: ListTile(
+            key: const ValueKey('show-episode-catch-up'),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            leading: updatingRange
+                ? const SizedBox.square(
+                    dimension: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : Icon(Icons.done_all_rounded,
+                    color: context.colors.primaryText, size: 26),
+            title: Text(
+                updatingRange ? 'Saving progress…' : 'Mark watched up to…',
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700)),
+            subtitle: Text('Includes earlier seasons',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: context.colors.light)),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            enabled: !loading &&
+                !failed &&
+                !updatingRange &&
+                updatingSeasons.isEmpty &&
+                updatingEpisodes.isEmpty,
+            onTap: onCatchUp,
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       Row(
         children: [
           Expanded(
+            flex: canCatchUp ? 3 : 1,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -107,15 +140,33 @@ class ShowEpisodesSection extends StatelessWidget {
                     style:
                         TextStyle(color: context.colors.light, fontSize: 12)),
                 const SizedBox(height: 4),
-                Text(
-                    '${selected.watchedEpisodeCount} of ${selected.resolvedEpisodeCount} watched',
-                    style:
-                        TextStyle(color: context.colors.light, fontSize: 12)),
+                Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 6,
+                    children: [
+                      Text(
+                          '${selected.watchedEpisodeCount} of ${selected.resolvedEpisodeCount} watched',
+                          style: TextStyle(
+                              color: context.colors.light, fontSize: 12)),
+                      if (canCatchUp)
+                        Visibility(
+                            visible: undoTick != null,
+                            maintainSize: true,
+                            maintainAnimation: true,
+                            maintainState: true,
+                            child: TextButton(
+                                style: TextButton.styleFrom(
+                                    padding: EdgeInsets.zero,
+                                    minimumSize: const Size(48, 48)),
+                                onPressed: undoTick,
+                                child: const Text('Undo'))),
+                    ]),
               ],
             ),
           ),
           const SizedBox(width: 16),
           Flexible(
+            flex: canCatchUp ? 2 : 1,
             child: Align(
               alignment: Alignment.centerRight,
               child: TextButton(
@@ -154,6 +205,70 @@ class ShowEpisodesSection extends StatelessWidget {
             onToggleWatched: () => onEpisodeWatched(episode, !episode.watched)),
     ]);
   }
+}
+
+class _SeasonChoices extends StatefulWidget {
+  const _SeasonChoices(
+      {required this.seasons,
+      required this.selected,
+      required this.onSelected});
+
+  final List<TvSeason> seasons;
+  final int selected;
+  final ValueChanged<int>? onSelected;
+
+  @override
+  State<_SeasonChoices> createState() => _SeasonChoicesState();
+}
+
+class _SeasonChoicesState extends State<_SeasonChoices> {
+  final _selected = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _revealSelection();
+  }
+
+  @override
+  void didUpdateWidget(_SeasonChoices oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selected != oldWidget.selected) _revealSelection();
+  }
+
+  // A jump from season 1 to 22 should reveal the chip without scrolling
+  // the surrounding show page away from the episode list.
+  void _revealSelection() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _selected.currentContext;
+      if (target == null || !mounted) return;
+      Scrollable.of(target, axis: Axis.horizontal)
+          .position
+          .ensureVisible(target.findRenderObject()!, alignment: .5);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(children: [
+          for (final season in widget.seasons)
+            Padding(
+              key: widget.selected == season.seasonNumber ? _selected : null,
+              padding: const EdgeInsets.only(right: 8),
+              child: FlixiePill.choice(
+                label: Text(season.seasonNumber == 0
+                    ? 'Specials'
+                    : 'Season ${season.seasonNumber}'),
+                selected: widget.selected == season.seasonNumber,
+                showCheckmark: false,
+                onSelected: widget.onSelected == null
+                    ? null
+                    : (_) => widget.onSelected!(season.seasonNumber),
+              ),
+            ),
+        ]),
+      );
 }
 
 class ShowEpisodeLoadingState extends StatelessWidget {

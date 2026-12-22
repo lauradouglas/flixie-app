@@ -1,4 +1,6 @@
 import 'package:flixie_app/models/show.dart';
+import 'package:flixie_app/core/api/api_client.dart';
+import '../models/episode_catch_up.dart';
 import 'package:flixie_app/models/show_list.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/watch_provider.dart';
@@ -10,6 +12,39 @@ import 'title_video_service.dart';
 /// Injectable access to the existing TV APIs; cache ownership stays in services.
 class ShowDetailService {
   const ShowDetailService();
+  Future<EpisodeCatchUpReceipt> catchUp(
+      String viewer, int showId, EpisodeRange range,
+      {EpisodeCatchUpReceipt? undo}) async {
+    final expected = undo?.episodeIds ?? range.changes.map((e) => e.id).toSet();
+    final data = await ApiClient.post(
+        '/users/$viewer/shows/$showId/episode-catch-up',
+        logRequestBody: false,
+        timeout: const Duration(seconds: 45),
+        body: {
+          'episodeIds': expected.toList(),
+          if (undo == null) ...{
+            'action': 'mark',
+            'seasonNumber': range.end.seasonNumber,
+            'episodeNumber': range.end.episodeNumber,
+            'episodeId': range.end.id,
+          } else ...{
+            'action': 'undo',
+            'revision': undo.revision
+          }
+        });
+    if (data is! Map || data['episodeIds'] is! List)
+      throw const FormatException();
+    final applied = (data['episodeIds'] as List).cast<int>().toSet();
+    final revision = undo?.revision ?? data['revision'];
+    if (!expected.containsAll(applied) ||
+        (undo == null && applied.length != expected.length) ||
+        revision is! String ||
+        DateTime.tryParse(revision) == null) {
+      throw const FormatException();
+    }
+    return EpisodeCatchUpReceipt(applied, revision);
+  }
+
   Future<List<TitleVideo>> extras(int id, String region) =>
       const TitleVideoService().get(id, isShow: true, region: region);
   Future<TvShow> summary(int id) => ShowService.getShowSummary(id);
