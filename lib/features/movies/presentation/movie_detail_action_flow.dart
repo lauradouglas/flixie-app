@@ -925,7 +925,11 @@ class MovieDetailActionFlow {
                 review,
                 ...data.reviews.where((item) => item.id != review.id)
               ]);
-          if (!data.loadedSections.contains('reviews')) {
+          // A companion review can be posted without an open detail page.
+          // Only a count supplied by the summary needs another request.
+          if (initialReview == null &&
+              data.friendSummary?.reviewCount != null &&
+              !data.loadedSections.contains('reviews')) {
             unawaited(data.loadFriendSummary(movieId));
           }
           auth.invalidateCachedReviews();

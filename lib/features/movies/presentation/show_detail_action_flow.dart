@@ -962,7 +962,8 @@ class ShowDetailActionFlow {
         onSubmitted: (review) {
           if (!context.mounted || !mounted) return;
           _data.addReview(review);
-          if (!_data.loadedDetails.contains('reviews')) {
+          if (_data.friendSummary?.reviewCount != null &&
+              !_data.loadedDetails.contains('reviews')) {
             unawaited(_data.retrySection('friend activity'));
           }
           final auth = context.read<AuthProvider>();
