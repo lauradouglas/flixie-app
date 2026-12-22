@@ -5,6 +5,7 @@ import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flixie_app/features/movies/models/episode_catch_up.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/episode_catch_up_sheet.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/show_episode_card.dart';
+import 'package:flixie_app/features/movies/presentation/widgets/show_episodes_section.dart';
 import 'package:flixie_app/models/show.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -232,6 +233,42 @@ void main() {
     expect(EpisodeCatchUp(TvShow.fromJson(data)).through(2205), isNull);
     seasons[2].remove('catalogueEpisodeCount');
     expect(EpisodeCatchUp(TvShow.fromJson(data)).through(2205), isNull);
+  });
+  testWidgets('retry restores the episode picker after a partial show response',
+      (tester) async {
+    final fixture = TvDetailFixture()
+      ..showDetails = {
+        'id': 101,
+        'name': 'Grey’s Anatomy',
+        'numberOfSeasons': 23,
+        'seasons': [],
+        'episodeMetadataUnavailable': true,
+      };
+    fixture.install();
+    addTearDown(fixture.dispose);
+    int reads({bool summary = false}) => fixture.reads
+        .where((r) =>
+            r.url.path == '/shows/id/101' &&
+            (r.url.queryParameters['summary'] == 'true') == summary)
+        .length;
+    await tester.pumpWidget(tvDetailApp(fixture));
+    await tester.pump();
+    expect(reads(), 1);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    await openTvEpisodes(tester);
+    expect(reads(), 2);
+    expect(find.text('Episode details unavailable'), findsNothing);
+    final retry = find.descendant(
+        of: find.byType(ShowEpisodesSection), matching: find.text('Retry'));
+    expect(retry, findsOneWidget);
+    fixture.showDetails = _series();
+    await _tap(tester, retry);
+    expect(reads(), 3);
+    expect(reads(summary: true), 1);
+    await _openPicker(tester);
+    expect(_writes(fixture), isEmpty);
+    await tester.pumpWidget(const SizedBox());
   });
   testWidgets('catch up across seasons with one write and one Undo',
       verifyEpisodeCatchUp);

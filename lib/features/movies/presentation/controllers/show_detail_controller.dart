@@ -292,9 +292,35 @@ class ShowDetailController extends ChangeNotifier {
           (value) => reviews = List.unmodifiable(value));
     }
 
+    // A successful show response can still report a temporary catalogue
+    // outage. Retry that read once per load, never a watch or Undo request.
+    var canRetryMetadata = true;
+    Future<TvShow> fetchEpisodes() async {
+      final version = _sectionVersions['episodes'];
+      bool active() => current() && version == _sectionVersions['episodes'];
+      var value = await service.details(id, user?.id);
+      if (!active() || !value.episodeMetadataUnavailable) return value;
+      if (show == null) {
+        change(() {
+          show = value;
+          isLoading = false;
+        });
+        warmReviews();
+      }
+      if (canRetryMetadata) {
+        canRetryMetadata = false;
+        await Future<void>.delayed(const Duration(seconds: 1));
+        if (!active()) return value;
+        value = await service.details(id, user?.id);
+      }
+      if (value.episodeMetadataUnavailable) {
+        throw StateError('Episode metadata is temporarily unavailable');
+      }
+      return value;
+    }
+
     final summary = service.summary(id);
-    final details = section('episodes', () => service.details(id, user?.id),
-        (TvShow value) {
+    final details = section('episodes', fetchEpisodes, (TvShow value) {
       show = value;
       error = null;
       isLoading = false;

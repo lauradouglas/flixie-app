@@ -41,6 +41,7 @@ class TvShow {
   final List<WatchProvider> watchProviders;
   final int? watchedEpisodeCount;
   final bool supportsEpisodeCatchUp;
+  final bool episodeMetadataUnavailable;
   final int? episodeRuntime;
 
   const TvShow({
@@ -83,6 +84,7 @@ class TvShow {
     this.watchProviders = const [],
     this.watchedEpisodeCount,
     this.supportsEpisodeCatchUp = false,
+    this.episodeMetadataUnavailable = false,
     this.episodeRuntime,
   });
 
@@ -92,6 +94,7 @@ class TvShow {
         id: id,
         name: name,
         supportsEpisodeCatchUp: supportsEpisodeCatchUp,
+        episodeMetadataUnavailable: episodeMetadataUnavailable,
         firstAirDate: firstAirDate,
         lastAirDate: lastAirDate,
         overview: overview,
@@ -160,6 +163,7 @@ class TvShow {
       id: _intValue(json['id']) ?? 0,
       supportsEpisodeCatchUp: json['episodeProgressCapabilities'] is Map &&
           json['episodeProgressCapabilities']['catchUp'] == true,
+      episodeMetadataUnavailable: json['episodeMetadataUnavailable'] == true,
       name: _stringValue(json['name'] ?? json['title']) ?? 'Unknown Show',
       firstAirDate:
           _stringValue(json['firstAirDate'] ?? json['first_air_date']),

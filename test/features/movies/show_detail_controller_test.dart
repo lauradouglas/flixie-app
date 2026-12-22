@@ -176,6 +176,54 @@ void main() {
     expect(data.show!.name, 'Full');
     expect(service.calls['reviews'], 1);
   });
+  testWidgets(
+      'one temporary catalogue failure recovers without a manual refresh',
+      (tester) async {
+    final loading = data.load('1');
+    service.summaries[1]!.complete(const TvShow(id: 1, name: 'Summary'));
+    service.full['1:viewer']!.complete(const TvShow(
+        id: 1, name: 'Unavailable', episodeMetadataUnavailable: true));
+    await tester.pump();
+    expect(data.detailsLoading, isTrue);
+    expect(data.loadedDetails, isNot(contains('episodes')));
+    service.full['1:viewer'] = Completer<TvShow>()
+      ..complete(const TvShow(
+          id: 1,
+          name: 'Recovered',
+          seasons: [TvSeason(id: 10, seasonNumber: 1, name: 'Season 1')]));
+    await tester.pump(const Duration(seconds: 2));
+    await loading;
+    expect(service.calls['details'], 2);
+    expect(data.show!.seasons.single.id, 10);
+    expect(data.detailErrors, isEmpty);
+    expect(data.loadedDetails, contains('episodes'));
+
+    service.full['1:viewer'] = Completer<TvShow>()
+      ..complete(const TvShow(
+          id: 1, name: 'Unavailable', episodeMetadataUnavailable: true));
+    final refreshing = data.load('1');
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await refreshing;
+    expect(data.detailErrors, contains('episodes'));
+    expect(data.show!.seasons.single.id, 10);
+    expect(service.calls['details'], 4);
+  });
+  testWidgets('switching viewers cancels the pending episode retry',
+      (tester) async {
+    final loading = data.load('1');
+    service.summaries[1]!.complete(const TvShow(id: 1, name: 'Summary'));
+    service.full['1:viewer']!.complete(const TvShow(
+        id: 1, name: 'Unavailable', episodeMetadataUnavailable: true));
+    await tester.pump();
+    auth.select('other');
+    service.full['1:other']!.complete(const TvShow(id: 1, name: 'New viewer'));
+    await tester.pump(const Duration(seconds: 2));
+    await loading;
+    expect(data.show!.name, 'New viewer');
+    expect(service.calls['details'], 2);
+    expect(data.detailErrors, isEmpty);
+  });
   test('section retry fetches only failed cast and clears the error', () async {
     service.creditsFail = true;
     final loading = data.load('1');

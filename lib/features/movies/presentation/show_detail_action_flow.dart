@@ -802,6 +802,8 @@ class ShowDetailActionFlow {
             friendSummary: current.friendSummary,
             watchProviders: current.watchProviders,
             watchedEpisodeCount: current.watchedEpisodeCount,
+            supportsEpisodeCatchUp: current.supportsEpisodeCatchUp,
+            episodeMetadataUnavailable: current.episodeMetadataUnavailable,
             episodeRuntime: current.episodeRuntime,
           );
         }
