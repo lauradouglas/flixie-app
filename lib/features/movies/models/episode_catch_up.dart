@@ -13,19 +13,26 @@ class EpisodeCatchUp {
       final number = season.seasonNumber;
       final items = show.episodesForSeason(number).toList()
         ..sort((a, b) => a.episodeNumber.compareTo(b.episodeNumber));
+      final expected = season.catalogueEpisodeCount;
       if (number != bySeason.length + 1 ||
           items.isEmpty ||
+          (expected != null && expected != items.length) ||
           (season.episodeCount != null &&
               season.episodeCount != items.length)) {
         incomplete = true;
         return;
       }
-      for (final (index, episode) in items.indexed) {
+      // Combined episodes can skip a broadcast number. Only allow a jump
+      // when the independent catalogue count confirms the full season.
+      var previous = 0;
+      for (final episode in items) {
         final day = episode.airDate ?? '';
         if (episode.id <= 0 ||
             !seen.add(episode.id) ||
             episode.seasonNumber != number ||
-            episode.episodeNumber != index + 1 ||
+            episode.episodeNumber <= previous ||
+            ((previous == 0 || expected == null) &&
+                episode.episodeNumber != previous + 1) ||
             day.length != 10 ||
             DateTime.tryParse('${day}T00:00:00Z')
                     ?.toIso8601String()
@@ -35,6 +42,7 @@ class EpisodeCatchUp {
           return;
         }
         if (day.compareTo(today) > 0) return;
+        previous = episode.episodeNumber;
         (bySeason[number] ??= []).add(episode);
         _ordered.add(episode);
       }

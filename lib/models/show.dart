@@ -308,6 +308,10 @@ class TvSeason {
   final String? posterPath;
   final String? airDate;
   final int? episodeCount;
+
+  /// Expected number of entries from the show catalogue, independent of
+  /// how many episode records were returned by the season endpoint.
+  final int? catalogueEpisodeCount;
   final bool episodeCountConfirmed;
   final int watchedEpisodeCount;
   final List<TvEpisode> episodes;
@@ -320,6 +324,7 @@ class TvSeason {
     this.posterPath,
     this.airDate,
     this.episodeCount,
+    this.catalogueEpisodeCount,
     this.episodeCountConfirmed = true,
     this.watchedEpisodeCount = 0,
     this.episodes = const [],
@@ -333,6 +338,7 @@ class TvSeason {
       posterPath: posterPath,
       airDate: airDate,
       episodeCount: episodeCount,
+      catalogueEpisodeCount: catalogueEpisodeCount,
       episodeCountConfirmed: episodeCountConfirmed,
       watchedEpisodeCount: updated.where((e) => e.watched).length,
       episodes: updated);
@@ -371,6 +377,7 @@ class TvSeason {
       posterPath: _stringValue(json['posterPath'] ?? json['poster_path']),
       airDate: _stringValue(json['airDate'] ?? json['air_date']),
       episodeCount: resolvedEpisodeCount,
+      catalogueEpisodeCount: _intValue(json['catalogueEpisodeCount']),
       episodeCountConfirmed: _intValue(
               json['episodeCount'] ?? json['userProgress']?['episodeCount']) !=
           null,

@@ -188,6 +188,51 @@ void main() {
     (gap['seasons'] as List).first['episodeCount'] = 4;
     expect(EpisodeCatchUp(TvShow.fromJson(gap)).bySeason, isEmpty);
   });
+  test('combined episodes keep their catalogue numbers through S22 E5', () {
+    final data = _series(lengths: const [
+      9,
+      27,
+      25,
+      16,
+      24,
+      23,
+      22,
+      24,
+      24,
+      24,
+      24,
+      24,
+      24,
+      24,
+      25,
+      21,
+      17,
+      20,
+      20,
+      10,
+      18,
+      18
+    ], watched: {});
+    final seasons = data['seasons'] as List;
+    for (final pair in {3: 23, 6: 2, 8: 2}.entries) {
+      final season = seasons[pair.key - 1];
+      final episodes = season['episodes'] as List;
+      episodes.removeAt(pair.value - 1);
+      season['episodeCount'] = episodes.length;
+      season['catalogueEpisodeCount'] = episodes.length;
+    }
+    final range = EpisodeCatchUp(TvShow.fromJson(data)).through(2205)!;
+    expect(range.changes.length, 447);
+    expect(range.next!.id, 2206);
+    expect(range.changes.map((e) => e.id),
+        containsAllInOrder([322, 324, 601, 603, 801, 803, 2205]));
+    expect(range.changes.map((e) => e.id),
+        isNot(anyElement(isIn([323, 602, 802]))));
+    seasons[2]['catalogueEpisodeCount'] = 25;
+    expect(EpisodeCatchUp(TvShow.fromJson(data)).through(2205), isNull);
+    seasons[2].remove('catalogueEpisodeCount');
+    expect(EpisodeCatchUp(TvShow.fromJson(data)).through(2205), isNull);
+  });
   testWidgets('catch up across seasons with one write and one Undo',
       verifyEpisodeCatchUp);
   testWidgets('jump from season 1 to S22 E5 and reveal the selected season',
