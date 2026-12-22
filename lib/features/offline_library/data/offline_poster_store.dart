@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flixie_app/core/utils/request_batches.dart';
 import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 
 /// Public portrait artwork has a separate bounded cache. Offline readers only
@@ -24,23 +25,43 @@ class OfflinePosterStore {
     }
   }
 
+  // Remember only successful lookups for the current working set. Aborted or
+  // missing artwork is eligible for another attempt on a later refresh.
+  final _prepared = <String>{};
+  int _generation = 0;
+
   Future<void> warm(Iterable<String?> paths, bool Function() isCurrent) async {
-    final urls = paths.map(url).whereType<String>().toSet().take(200);
-    for (final key in urls) {
-      if (!isCurrent()) return;
-      try {
-        if (await _cache.getFileFromCache(key) == null) {
-          await _cache.downloadFile(key).timeout(const Duration(seconds: 10));
-        }
-        if (!isCurrent()) {
-          await _cache.removeFile(key);
-          return;
-        }
-      } catch (_) {
-        return;
-      } // Stop on a connection failure instead of retrying 200 images.
-    }
+    if (!isCurrent()) return;
+    final generation = ++_generation;
+    final urls = paths.map(url).whereType<String>().toSet().take(200).toSet();
+    _prepared.retainAll(urls);
+    bool current() => generation == _generation && isCurrent();
+    var failed = false;
+    await runRequestBatches(urls.difference(_prepared).toList(),
+        isCurrent: () => !failed && current(),
+        run: (key) async {
+          try {
+            final cached = await _cache.getFileFromCache(key);
+            if (!current() || failed) return;
+            if (cached == null) {
+              await _cache
+                  .downloadFile(key)
+                  .timeout(const Duration(seconds: 10));
+              if (!current()) {
+                if (!isCurrent()) await _cache.removeFile(key);
+                return;
+              }
+            }
+            _prepared.add(key);
+          } catch (_) {
+            failed = true;
+          }
+        });
   }
 
-  Future<void> clear() => _cache.emptyCache();
+  Future<void> clear() {
+    _generation++;
+    _prepared.clear();
+    return _cache.emptyCache();
+  }
 }

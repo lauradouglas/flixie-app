@@ -1,6 +1,5 @@
 import 'package:flixie_app/features/profile/data/user_service.dart';
-import 'package:flixie_app/features/movies/data/movie_service.dart';
-import 'package:flixie_app/features/movies/data/show_service.dart';
+import 'package:flixie_app/features/watchlist/data/watchlist_batches.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import '../models/offline_library_snapshot.dart';
@@ -12,9 +11,15 @@ class OfflineLibraryDataService {
       UserService.getUserMovieWatches(userId);
   Future<List<WatchProvider>> selectedProviders(String userId) =>
       UserService.getUserWatchProviders(userId);
-  Future<List<WatchProvider>> providers(
-          OfflineSavedTitle title, String region) =>
-      title.isShow
-          ? ShowService.getShowWatchProviders(title.id, region)
-          : MovieService().getMovieWatchProviders(title.id, region);
+  Future<Map<String, List<WatchProvider>>> providers(
+      List<OfflineSavedTitle> titles, String region) async {
+    final offers = await readProviderBatch(region, [
+      for (final title in titles)
+        (mediaType: title.isShow ? 'show' : 'movie', id: title.id),
+    ]);
+    return {
+      for (final entry in offers.entries)
+        '${entry.key.mediaType}:${entry.key.id}': entry.value,
+    };
+  }
 }

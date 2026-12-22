@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:flixie_app/features/watchlist/data/watchlist_batches.dart';
+import 'package:flixie_app/models/movie_watch_entry.dart';
 import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import '../../data/offline_library_store.dart';
@@ -35,13 +38,14 @@ class OfflineLibraryController extends ChangeNotifier
   OfflineLibrarySnapshot? _snapshot;
   Timer? _timer;
   int _generation = 0, _writeRevision = 0;
-  int? _signature, _diaryActivity;
+  int? _signature, _savedSignature, _diaryActivity, _watchlistActivity;
+  Future<void>? _restoration;
   bool _disposed = false, _foreground = true, _suspended = false;
   bool syncing = false;
   bool restoring = false;
   String? notice;
   int providersDone = 0, providersTotal = 0;
-  final Map<int, Object> _providerSources = {};
+  Map<String, Object> _providerSources = {};
   OfflineLibrarySnapshot? get snapshot => _owns(_generation) &&
           (_auth?.dbUser == null || _auth!.dbUser!.id == _snapshot?.userId)
       ? _snapshot
@@ -72,7 +76,10 @@ class OfflineLibraryController extends ChangeNotifier
       _timer?.cancel();
       _snapshot = null;
       _signature = null;
+      _savedSignature = null;
+      _restoration = null;
       _diaryActivity = null;
+      _watchlistActivity = null;
       _providerSources.clear();
       _suspended = false;
       syncing = false;
@@ -82,19 +89,27 @@ class OfflineLibraryController extends ChangeNotifier
         unawaited(store.clear(scope, previous).catchError((Object _) {}));
       }
       if (identity != null) {
-        unawaited(_restore(identity, generation));
+        _restoration = _restore(identity, generation);
       }
       scheduleMicrotask(_changed);
     }
     final user = auth.dbUser;
     if (!canRefresh || user?.hasLibrarySnapshot != true || _suspended) return;
+    int offers(Map<int, List<WatchProvider>> values) =>
+        Object.hashAllUnordered(values.entries
+            .map((e) => Object.hash(e.key, identityHashCode(e.value))));
     final signature = Object.hash(
-        user,
-        auth.activityVersion,
-        user!.watchProviderRegion,
-        Object.hashAll(auth.cachedWatchProvidersByMovieId.entries
-            .map((e) => Object.hash(e.key, identityHashCode(e.value)))),
-        Object.hashAll(auth.cachedUserWatchProviderIds ?? const <int>{}));
+        user!.id,
+        user.movieWatchlist,
+        user.showWatchlist,
+        auth.revisionFor(ActivityArea.watchlist),
+        auth.revisionFor(ActivityArea.diary),
+        user.watchProviderRegion,
+        auth.cachedWatchProviderRegion,
+        offers(auth.cachedWatchProvidersByMovieId),
+        offers(auth.cachedWatchProvidersByShowId),
+        Object.hashAllUnordered(
+            auth.cachedUserWatchProviderIds ?? const <int>{}));
     if (signature == _signature) return;
     _signature = signature;
     _timer?.cancel();
@@ -109,88 +124,131 @@ class OfflineLibraryController extends ChangeNotifier
     _changed();
   }
 
-  Future<void> _save(OfflineLibrarySnapshot next, int generation) async {
+  Future<bool> _save(OfflineLibrarySnapshot next, bool Function() valid) async {
     final revision = ++_writeRevision;
-    bool current() =>
-        _owns(generation) && revision == _writeRevision && !_suspended;
+    bool current() => revision == _writeRevision && valid();
     await store.write(next, isCurrent: current);
-    if (!current()) return;
+    if (!current()) return false;
     _snapshot = next;
     _changed();
+    return true;
   }
 
-  Future<void> _capture(User user, int generation) async {
+  // Auth replaces library collections. A fresh profile can also return
+  // equivalent rows with new identities, so compare the saved fields before
+  // persisting a second copy with a misleading new timestamp.
+  bool _sameTitles(List<OfflineSavedTitle> a, List<OfflineSavedTitle> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      final x = a[i], y = b[i];
+      if (x.id != y.id ||
+          x.isShow != y.isShow ||
+          x.title != y.title ||
+          x.posterPath != y.posterPath ||
+          x.releaseDate != y.releaseDate ||
+          !listEquals(x.genres, y.genres)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  OfflineLibrarySnapshot _capture(User user, Map<String, Object> sources) {
     final previous = snapshot;
+    final auth = _auth!;
     final region = user.watchProviderRegion;
     final titles = OfflineSavedTitle.fromUser(user);
+    final sameRegion = previous?.region == region;
     final keys = titles.map((e) => e.key).toSet();
-    final sameOwner = previous?.userId == user.id;
     final availability = <String, OfflineAvailability>{
-      if (sameOwner)
+      if (sameRegion)
         for (final e in previous!.availability.entries)
           if (keys.contains(e.key) && e.value.region == region) e.key: e.value,
     };
-    final cachedOffers = _auth!.cachedWatchProviderRegion == region
-        ? _auth!.cachedWatchProvidersByMovieId
-        : const <int, List<WatchProvider>>{};
-    for (final e in cachedOffers.entries) {
-      final key = 'movie:${e.key}';
-      if (!keys.contains(key)) continue;
-      if (_providerSources[e.key] != e.value ||
-          !availability.containsKey(key)) {
-        availability[key] = OfflineAvailability(
-            region: region,
-            savedAt: DateTime.now(),
-            offers: List.unmodifiable(e.value));
-        _providerSources[e.key] = e.value;
+    var changed =
+        !sameRegion || availability.length != previous!.availability.length;
+    if (auth.cachedWatchProviderRegion == region) {
+      void merge(String type, Map<int, List<WatchProvider>> offers) {
+        for (final entry in offers.entries) {
+          final key = '$type:${entry.key}';
+          if (!keys.contains(key)) continue;
+          sources[key] = entry.value;
+          if (identical(_providerSources[key], entry.value) &&
+              availability.containsKey(key)) {
+            continue;
+          }
+          availability[key] = OfflineAvailability(
+              region: region,
+              savedAt: DateTime.now(),
+              offers: List.unmodifiable(entry.value));
+          changed = true;
+        }
       }
+
+      merge('movie', auth.cachedWatchProvidersByMovieId);
+      merge('show', auth.cachedWatchProvidersByShowId);
     }
-    await _save(
-        OfflineLibrarySnapshot(
-            identity: _identity!,
-            scope: scope,
-            userId: user.id,
-            region: region,
-            savedAt: DateTime.now(),
-            titles: List.unmodifiable(titles),
-            diary: sameOwner ? previous!.diary : const [],
-            externalCompanionNames: sameOwner ? previous!.guestNames : const {},
-            diarySavedAt: sameOwner ? previous!.diarySavedAt : null,
-            availability: Map.unmodifiable(availability),
-            selectedProviderIds: Set.unmodifiable(_auth!
-                    .cachedUserWatchProviderIds ??
-                (sameOwner ? previous!.selectedProviderIds : const <int>{}))),
-        generation);
+    final selected = auth.cachedUserWatchProviderIds ??
+        previous?.selectedProviderIds ??
+        const <int>{};
+    if (!changed &&
+        previous != null &&
+        setEquals(previous.selectedProviderIds, selected) &&
+        _sameTitles(previous.titles, titles)) {
+      return previous;
+    }
+    return OfflineLibrarySnapshot(
+        identity: _identity!,
+        scope: scope,
+        userId: user.id,
+        region: region,
+        savedAt: DateTime.now(),
+        titles: List.unmodifiable(titles),
+        diary: previous?.diary ?? const [],
+        externalCompanionNames: previous?.externalCompanionNames ?? const {},
+        diarySavedAt: previous?.diarySavedAt,
+        availability: Map.unmodifiable(availability),
+        selectedProviderIds: Set.unmodifiable(selected));
   }
 
   Future<void> _automatic() async {
     if (!canRefresh || !_foreground || _suspended || syncing) return;
-    final generation = _generation;
-    final user = _auth!.dbUser;
-    if (user?.hasLibrarySnapshot != true) return;
-    try {
-      final last = snapshot?.diarySavedAt;
-      if (_diaryActivity != _auth!.activityVersion ||
-          last == null ||
-          DateTime.now().difference(last) > const Duration(hours: 6)) {
-        await refresh(providerLimit: 20);
-      } else {
-        await _capture(user!, generation);
-      }
-    } catch (_) {
-      if (_owns(generation)) {
-        notice = 'Couldn’t update the saved copy. Your previous copy is kept.';
-        _changed();
-      }
-    }
+    final auth = _auth!;
+    final user = auth.dbUser;
+    if (user == null || !user.hasLibrarySnapshot) return;
+    final last = snapshot?.diarySavedAt;
+    final expired = last == null ||
+        DateTime.now().difference(last) > const Duration(hours: 6);
+    final needsDiary =
+        expired || _diaryActivity != auth.revisionFor(ActivityArea.diary);
+    if (!needsDiary && _savedSignature == _signature) return;
+    await _refresh(
+        includeDiary: needsDiary,
+        compareDiary: needsDiary &&
+            !expired &&
+            _diaryActivity != null &&
+            auth.activityIncludesRefreshedProfile,
+        includeProviders: needsDiary ||
+            _watchlistActivity != auth.revisionFor(ActivityArea.watchlist) ||
+            snapshot?.region != user.watchProviderRegion,
+        providerLimit: 20);
   }
 
-  Future<void> refresh(
-      {bool includeProviders = true, int? providerLimit}) async {
+  Future<void> refresh({bool includeProviders = true, int? providerLimit}) =>
+      _refresh(
+          includeDiary: true,
+          includeProviders: includeProviders,
+          providerLimit: providerLimit);
+
+  Future<void> _refresh(
+      {required bool includeDiary,
+      bool compareDiary = false,
+      required bool includeProviders,
+      int? providerLimit}) async {
     if (!canRefresh || syncing || !_foreground) return;
     _suspended = false;
     final generation = _generation, auth = _auth!;
-    final initialActivity = auth.activityVersion;
+    final initialSignature = _signature;
     syncing = true;
     notice = null;
     providersDone = 0;
@@ -198,89 +256,65 @@ class OfflineLibraryController extends ChangeNotifier
     _changed();
     try {
       if (!await auth.ensureLibraryLoaded() || !_owns(generation)) return;
+      await _restoration;
       final user = auth.dbUser;
-      if (user == null || !user.hasLibrarySnapshot) return;
-      final activity = auth.activityVersion;
-      bool current() =>
+      if (!_owns(generation) || user == null || !user.hasLibrarySnapshot) {
+        return;
+      }
+      final diaryRevision = auth.revisionFor(ActivityArea.diary);
+      final watchlistRevision = auth.revisionFor(ActivityArea.watchlist);
+      final region = user.watchProviderRegion;
+      final signature = _signature;
+      bool valid() =>
           _owns(generation) &&
-          _foreground &&
+          canRefresh &&
           auth.dbUser?.id == user.id &&
-          auth.activityVersion == activity;
-      await _capture(user, generation);
+          auth.dbUser?.watchProviderRegion == region &&
+          auth.revisionFor(ActivityArea.diary) == diaryRevision &&
+          auth.revisionFor(ActivityArea.watchlist) == watchlistRevision;
+      bool current() => valid() && _foreground;
       if (!current()) return;
-      try {
-        final diary =
-            await service.diary(user.id).timeout(const Duration(seconds: 20));
-        if (!current()) return;
-        await _save(
-            snapshot!.copyWith(
-                diary: List.unmodifiable(
-                    diary.where((e) => e.userId == user.id && !e.removed)),
-                diarySavedAt: DateTime.now()),
-            generation);
-        _diaryActivity = activity;
-      } catch (_) {
-        if (current()) {
+      final sources = <String, Object>{};
+      var next = _capture(user, sources);
+      var freshDiary = false;
+      if (includeDiary) {
+        try {
+          final diary =
+              await service.diary(user.id).timeout(const Duration(seconds: 20));
+          if (!current()) return;
+          final entries = List<MovieWatchEntry>.unmodifiable(
+              diary.where((e) => e.userId == user.id && !e.removed));
+          // A recovered session bumps every revision, even without an edit.
+          // Check remote changes (including notes and deletions) off the UI
+          // isolate, without rewriting an identical copy or changing its age.
+          final unchanged = compareDiary &&
+              next.diary.length == entries.length &&
+              await compute(sameDiaryEntries, (next.diary, entries),
+                  debugLabel: 'Offline diary comparison');
+          if (!current()) return;
+          if (!unchanged) {
+            final now = DateTime.now();
+            next =
+                next.copyWith(savedAt: now, diary: entries, diarySavedAt: now);
+          }
+          freshDiary = true;
+        } catch (_) {
+          if (!current()) return;
           notice =
               'The diary couldn’t refresh. The previous diary copy is kept.';
         }
       }
-      if (!current()) return;
-      if (includeProviders) {
-        final selected = await service.selectedProviders(user.id);
-        if (!current()) return;
-        await _save(
-            snapshot!.copyWith(
-                selectedProviderIds: selected.map((e) => e.id).toSet()),
-            generation);
-        final titles = providerLimit == null
-            ? snapshot!.titles
-            : snapshot!.titles
-                .where((title) {
-                  final saved = snapshot!.availability[title.key];
-                  return saved == null ||
-                      saved.region != user.watchProviderRegion ||
-                      DateTime.now().difference(saved.savedAt) >
-                          const Duration(days: 1);
-                })
-                .take(providerLimit)
-                .toList(growable: false);
-        providersTotal = titles.length;
-        for (var i = 0; i < titles.length; i += 4) {
-          if (!current()) return;
-          final batch = titles.skip(i).take(4);
-          final results = await Future.wait(batch.map((title) async {
-            try {
-              final offers = await service
-                  .providers(title, user.watchProviderRegion)
-                  .timeout(const Duration(seconds: 12));
-              return MapEntry(
-                  title.key,
-                  OfflineAvailability(
-                      region: user.watchProviderRegion,
-                      savedAt: DateTime.now(),
-                      offers: offers));
-            } catch (_) {
-              return null;
-            }
-          }));
-          if (!current()) return;
-          final completed = results
-              .whereType<MapEntry<String, OfflineAvailability>>()
-              .toList();
-          await _save(
-              snapshot!.copyWith(availability: {
-                ...snapshot!.availability,
-                ...Map.fromEntries(completed)
-              }),
-              generation);
-          providersDone += batch.length;
-          if (completed.length != batch.length) {
-            notice =
-                'Some provider details couldn’t update. Existing details are kept.';
-            break; // A connection failure must not trigger requests for the whole library.
-          }
-        }
+
+      // Keep a durable copy even when the next network read fails or the app
+      // closes partway through a long manual scan.
+      if (!identical(next, snapshot) && !await _save(next, valid)) return;
+      if (!valid()) return;
+      _providerSources = sources;
+      _savedSignature = signature;
+      _watchlistActivity = watchlistRevision;
+      if (freshDiary) _diaryActivity = diaryRevision;
+      if (includeProviders && current()) {
+        await _prepareProviders(next, providerLimit, valid);
       }
       if (!current()) return;
       final saved = snapshot!;
@@ -296,14 +330,77 @@ class OfflineLibraryController extends ChangeNotifier
       if (_owns(generation)) {
         syncing = false;
         _changed();
-        if (initialActivity != auth.activityVersion &&
-            !_suspended &&
-            _foreground) {
+        if (initialSignature != _signature && !_suspended && _foreground) {
           _timer?.cancel();
           _timer = Timer(debounce, _automatic);
         }
       }
     }
+  }
+
+  Future<void> _prepareProviders(
+      OfflineLibrarySnapshot saved, int? limit, bool Function() valid) async {
+    final previousIds = _auth!.cachedUserWatchProviderIds;
+    final selected = await service.selectedProviders(saved.userId);
+    if (!valid() || !_foreground) return;
+    final selectedIds = selected.map((e) => e.id).toSet();
+    final now = DateTime.now();
+    final titles = limit == null
+        ? saved.titles
+        : saved.titles
+            .where((title) {
+              final offer = saved.availability[title.key];
+              return offer == null ||
+                  now.difference(offer.savedAt) > const Duration(days: 1);
+            })
+            .take(limit)
+            .toList(growable: false);
+    providersTotal = titles.length;
+    final updates = <String, OfflineAvailability>{};
+    for (var i = 0; i < titles.length; i += watchlistBatchSize) {
+      if (!valid() || !_foreground) break;
+      final page = titles.skip(i).take(watchlistBatchSize).toList();
+      Map<String, List<WatchProvider>> results;
+      try {
+        results = await service
+            .providers(page, saved.region)
+            .timeout(const Duration(seconds: 12));
+      } catch (_) {
+        results = const {};
+      }
+      if (!valid()) return;
+      if (!_foreground) break;
+      final savedAt = DateTime.now();
+      for (final title in page) {
+        final offers = results[title.key];
+        if (offers == null) continue;
+        updates[title.key] = OfflineAvailability(
+            region: saved.region,
+            savedAt: savedAt,
+            offers: List.unmodifiable(offers));
+      }
+      providersDone += page.length;
+      _changed();
+      if (page.any((title) => !results.containsKey(title.key))) {
+        notice =
+            'Some provider details couldn’t update. Existing details are kept.';
+        break;
+      }
+    }
+    if (!valid()) return;
+    final currentIds = _auth!.cachedUserWatchProviderIds;
+    final ids = currentIds != null && !setEquals(currentIds, previousIds)
+        ? currentIds
+        : selectedIds;
+    if (updates.isEmpty && setEquals(ids, saved.selectedProviderIds)) return;
+    // Merge confirmed results once, including any completed pages when a later
+    // page fails. A missing title never replaces a previously confirmed offer.
+    await _save(
+        saved.copyWith(
+            selectedProviderIds: Set.unmodifiable(ids),
+            availability:
+                Map.unmodifiable({...saved.availability, ...updates})),
+        valid);
   }
 
   Future<void> clear() async {
@@ -313,6 +410,8 @@ class OfflineLibraryController extends ChangeNotifier
     _suspended = true;
     _writeRevision++;
     _generation++;
+    _providerSources.clear();
+    _savedSignature = null;
     _snapshot = null;
     syncing = false;
     restoring = false;
@@ -329,7 +428,7 @@ class OfflineLibraryController extends ChangeNotifier
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
-    if (!_foreground) _timer?.cancel();
+    _timer?.cancel();
     if (_foreground && !_suspended) _timer = Timer(debounce, _automatic);
   }
 

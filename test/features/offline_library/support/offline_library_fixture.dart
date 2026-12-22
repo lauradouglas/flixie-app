@@ -104,11 +104,17 @@ class OfflineFixtureAuth extends ChangeNotifier implements AuthProvider {
   @override
   int activityVersion = 0;
   @override
+  bool activityIncludesRefreshedProfile = false;
+  @override
   String? cachedWatchProviderRegion = 'GB';
   @override
   Map<int, List<WatchProvider>> cachedWatchProvidersByMovieId = {};
   @override
   Set<int>? cachedUserWatchProviderIds = {8};
+  @override
+  Map<int, List<WatchProvider>> cachedWatchProvidersByShowId = {};
+  @override
+  void markActivityChanged() => activityVersion++;
   @override
   Future<bool> ensureLibraryLoaded() async =>
       account?.hasLibrarySnapshot == true;
@@ -122,6 +128,7 @@ class OfflineFixtureService extends OfflineLibraryDataService {
   bool failDiary = false, failProviders = false;
   int diaryReads = 0, activeProviders = 0, maxActiveProviders = 0;
   final providerReads = <String>[];
+  final providerPageSizes = <int>[];
   @override
   Future<List<MovieWatchEntry>> diary(String userId) async {
     diaryReads++;
@@ -134,9 +141,10 @@ class OfflineFixtureService extends OfflineLibraryDataService {
   Future<List<WatchProvider>> selectedProviders(String userId) async =>
       [offlineOffer()];
   @override
-  Future<List<WatchProvider>> providers(
-      OfflineSavedTitle title, String region) async {
-    providerReads.add('${title.key}:$region');
+  Future<Map<String, List<WatchProvider>>> providers(
+      List<OfflineSavedTitle> titles, String region) async {
+    providerPageSizes.add(titles.length);
+    providerReads.addAll(titles.map((title) => '${title.key}:$region'));
     activeProviders++;
     if (activeProviders > maxActiveProviders) {
       maxActiveProviders = activeProviders;
@@ -144,9 +152,12 @@ class OfflineFixtureService extends OfflineLibraryDataService {
     try {
       await providerGate?.future;
       if (failProviders) throw StateError('Fictional provider failure');
-      return title.id == 129
-          ? []
-          : [offlineOffer(type: title.isShow ? 'rent' : 'flatrate')];
+      return {
+        for (final title in titles)
+          title.key: title.id == 129
+              ? []
+              : [offlineOffer(type: title.isShow ? 'rent' : 'flatrate')],
+      };
     } finally {
       activeProviders--;
     }

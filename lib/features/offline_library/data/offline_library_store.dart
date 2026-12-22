@@ -27,6 +27,15 @@ class OfflineLibraryStore {
     return File(p.join(directory.path, 'offline-library-v1', '$key.json'));
   }
 
+  // Send only the immutable snapshot or the file bytes to the worker. The
+  // directory provider, identity checks and atomic rename stay on this queue.
+  static Uint8List _encode(OfflineLibrarySnapshot snapshot) =>
+      utf8.encode(jsonEncode(snapshot.toJson()));
+
+  static OfflineLibrarySnapshot _decode(Uint8List bytes) =>
+      OfflineLibrarySnapshot.fromJson(
+          jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>);
+
   Future<OfflineLibrarySnapshot?> read(String scope, String identity) =>
       _serial(() async {
         if (kIsWeb) return null;
@@ -35,8 +44,8 @@ class OfflineLibraryStore {
           if (!await file.exists() || await file.length() > maxBytes) {
             return null;
           }
-          final snapshot = OfflineLibrarySnapshot.fromJson(
-              jsonDecode(await file.readAsString()) as Map<String, dynamic>);
+          final snapshot = await compute(_decode, await file.readAsBytes(),
+              debugLabel: 'Offline library decode');
           return snapshot.scope == scope && snapshot.identity == identity
               ? snapshot
               : null;
@@ -49,7 +58,9 @@ class OfflineLibraryStore {
           {required bool Function() isCurrent}) =>
       _serial(() async {
         if (kIsWeb || !isCurrent()) return;
-        final bytes = utf8.encode(jsonEncode(snapshot.toJson()));
+        final bytes = await compute(_encode, snapshot,
+            debugLabel: 'Offline library encode');
+        if (!isCurrent()) return;
         if (bytes.length > maxBytes) {
           throw const FormatException('Saved library is too large');
         }
