@@ -193,10 +193,24 @@ class _HomeContinueWatchingCueState extends State<HomeContinueWatchingCue> {
               controller.error == null;
           final nextId = snapshot == null ? quick?.episodeId : next?.id;
           final nextCode = snapshot == null
-              ? 'S${quick?.seasonNumber} E${quick?.episodeNumber}'
+              ? quick == null
+                  ? null
+                  : 'S${quick.seasonNumber} E${quick.episodeNumber}'
               : next == null
                   ? null
                   : HomeEpisodeProgress.code(next);
+          final String nextLabel;
+          if (controller.cached) {
+            // A saved episode is a hint only. Logging requires fresh progress.
+            nextLabel = quick?.released() == true
+                ? 'Up next · $nextCode (saved)'
+                : 'Saved progress · awaiting refresh';
+          } else if (ready) {
+            nextLabel =
+                nextId == null ? 'You’re up to date' : 'Up next · $nextCode';
+          } else {
+            nextLabel = 'Your confirmed progress';
+          }
           if (ready || controller.cached) {
             final owner = auth.dbUser?.id;
             final renderedKey =
@@ -279,13 +293,7 @@ class _HomeContinueWatchingCueState extends State<HomeContinueWatchingCue> {
                                   progress: total == 0 ? null : watched / total,
                                   progressLabel:
                                       '$watched of $total episodes logged',
-                                  nextLabel: ready
-                                      ? nextId == null
-                                          ? 'You’re up to date'
-                                          : 'Up next · $nextCode'
-                                      : controller.cached
-                                          ? 'Saved progress · awaiting refresh'
-                                          : 'Your confirmed progress',
+                                  nextLabel: nextLabel,
                                   onOptions:
                                       controller.saving ? null : _options,
                                 );

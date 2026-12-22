@@ -38,7 +38,27 @@ void main() {
           'movie': {'id': 329865, 'title': 'Arrival'},
         }
       ];
-      final shows = [quickShow.toJson()];
+      // A different device may have logged E3 while this app was closed.
+      final shows = [
+        if (first == 'saved TV')
+          {
+            ...quickShow.toJson(),
+            'watchedEpisodes': 3,
+            'completionPercent': 30,
+            'quickProgress': {
+              ...quickShow.quickProgress!.toJson(),
+              'seasonWatchedEpisodes': 3,
+              'nextEpisode': {
+                'id': 4,
+                'seasonNumber': 1,
+                'episodeNumber': 4,
+                'airDate': '2020-01-08',
+              },
+            },
+          }
+        else
+          quickShow.toJson(),
+      ];
       if (first == 'diary') diaryRead.complete(f.response(diary));
       if (first == 'TV') tvRead.complete(f.response(shows));
       f.handleRequest = (request) {
@@ -81,8 +101,13 @@ void main() {
         expect(find.byType(StartupProjectionFrame), findsNothing,
             reason: 'A usable first card can release the launch cover');
         if (first == 'saved TV') {
-          expect(inTop('Saved progress · awaiting refresh'), findsOneWidget);
+          expect(inTop('Up next · S1 E3 (saved)'), findsOneWidget);
           expect(find.text('Watched S1 E3'), findsNothing);
+          // Hold the list response for ten seconds from launch.
+          await t.pump(const Duration(milliseconds: 7400));
+          expect(inTop('Up next · S1 E3 (saved)'), findsOneWidget);
+          expect(find.textContaining('Watched S1'), findsNothing);
+          expect(find.text('I’ve watched more'), findsNothing);
         } else {
           expect(
               find
@@ -98,7 +123,13 @@ void main() {
         await t.pump();
         await t.pump(const Duration(milliseconds: 300));
         expect(inTop('The Newsroom'), findsOneWidget);
-        expect(inTop('Watched S1 E3'), findsOneWidget);
+        final freshCode = first == 'saved TV' ? 'S1 E4' : 'S1 E3';
+        expect(inTop('Up next · $freshCode'), findsOneWidget);
+        expect(inTop('Watched $freshCode'), findsOneWidget);
+        expect(find.text('Up next · S1 E3 (saved)'), findsNothing);
+        if (first == 'saved TV') {
+          expect(find.text('Watched S1 E3'), findsNothing);
+        }
         expect(inTop('Arrival'), findsNothing);
         expect(find.byKey(const ValueKey('home-diary-recent')), findsOneWidget);
         f.watchSoonGate!.complete();

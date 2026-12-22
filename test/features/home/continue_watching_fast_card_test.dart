@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:flixie_app/models/continue_watching_show.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/home/data/home_continue_watching_data_service.dart';
@@ -54,30 +55,45 @@ void main() {
       await t.pumpWidget(const SizedBox.shrink());
     });
   }
-  testWidgets('cached card exposes no write actions or catalogue read',
-      (t) async {
-    final auth = GuidanceAuth(), service = CountingEpisodes();
-    addTearDown(auth.dispose);
-    await t.pumpWidget(MultiProvider(
-        providers: [
-          ChangeNotifierProvider<AuthProvider>.value(value: auth),
-          Provider<HomeContinueWatchingDataService>.value(value: service),
-        ],
-        child: MaterialApp(
-            theme: AppTheme.darkTheme,
-            home: Scaffold(
-                body: SingleChildScrollView(
-                    child: HomePersonalSection(
-                        loading: true,
-                        latestDiary: null,
-                        continueWatching: [quickShow.asCached()],
-                        onContinue: (_) {},
-                        onLog: (_) {}))))));
-    await t.pumpAndSettle();
-    expect(find.text('The Newsroom'), findsOneWidget);
-    expect(find.text('Saved progress · awaiting refresh'), findsOneWidget);
-    expect(find.textContaining('Watched S1'), findsNothing);
-    expect(find.text('I’ve watched more'), findsNothing);
-    expect(service.reads, 0);
-  });
+  for (final saved in ['released', 'missing', 'future']) {
+    testWidgets(
+        'cached $saved episode stays read-only without a catalogue read',
+        (t) async {
+      final data = quickShow.toJson();
+      if (saved == 'missing') data.remove('quickProgress');
+      if (saved == 'future') {
+        data['quickProgress']['nextEpisode']['airDate'] = '2999-01-01';
+      }
+      final show = ContinueWatchingShow.fromJson(data).asCached();
+      final auth = GuidanceAuth(), service = CountingEpisodes();
+      addTearDown(auth.dispose);
+      await t.pumpWidget(MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
+            Provider<HomeContinueWatchingDataService>.value(value: service),
+          ],
+          child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              home: Scaffold(
+                  body: SingleChildScrollView(
+                      child: HomePersonalSection(
+                          loading: true,
+                          latestDiary: null,
+                          continueWatching: [show],
+                          onContinue: (_) {},
+                          onLog: (_) {}))))));
+      await t.pumpAndSettle();
+      expect(find.text('The Newsroom'), findsOneWidget);
+      if (saved == 'released') {
+        expect(find.text('Up next · S1 E3 (saved)'), findsOneWidget);
+      } else {
+        expect(find.text('Saved progress · awaiting refresh'), findsOneWidget);
+        expect(find.textContaining('Up next'), findsNothing);
+      }
+      expect(find.textContaining('Watched S1'), findsNothing);
+      expect(find.text('I’ve watched more'), findsNothing);
+      expect(service.reads, 0);
+      expect(service.writes, isEmpty);
+    });
+  }
 }
