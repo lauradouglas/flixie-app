@@ -58,15 +58,8 @@ class FixtureAuth extends TestAuth {
 
 class FixtureData extends WatchlistDataService {
   final catalogues = <String>[];
-  final shows = <int>[];
   final fits = <List<int>>[];
   Completer<void>? fitGate;
-
-  @override
-  Future<List<WatchProvider>> getShowProviders(int id, String region) async {
-    shows.add(id);
-    return [];
-  }
 
   @override
   Future<dynamic> getExperienceFits(
@@ -319,10 +312,10 @@ void main() {
       controller.updateFilters((f) => f.servicesOnly = true);
       await runView();
       await runView();
-      expect(auth.providerRequests, hasLength(15));
+      expect(auth.providerRequests, hasLength(12));
       expect(auth.providerRequests.expand((page) => page),
           orderedEquals(auth.ids));
-      expect(data.shows, [1]);
+      expect(auth.showProviderRequests, [1]);
       expect(data.catalogues, [auth.owner]);
       expect(data.requests, isEmpty, reason: 'No visible cards need friends');
       expect(controller.hasPendingEnrichment, isFalse);
@@ -330,16 +323,16 @@ void main() {
       auth.ids = [...auth.ids, 301];
       controller.onUserChanged();
       await runView();
-      expect(auth.providerRequests, hasLength(16));
+      expect(auth.providerRequests, hasLength(13));
       expect(auth.providerRequests.last, [301]);
       expect(data.catalogues, hasLength(1));
-      expect(data.shows, [1]);
+      expect(auth.showProviderRequests, [1]);
       auth.owner = 'new-owner';
       auth.ids = [301];
       controller.onUserChanged();
       await runView();
       expect(data.catalogues, ['fixture-robin', 'new-owner']);
-      expect(data.shows, [1, 1]);
+      expect(auth.showProviderRequests, [1, 1]);
     });
 
     test(

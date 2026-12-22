@@ -22,6 +22,10 @@ class TestAuth extends ChangeNotifier implements AuthProvider {
 
   User? _user;
   final providerRequests = <List<int>>[];
+  final showProviderRequests = <int>[];
+  @override
+  Map<int, List<WatchProvider>> get cachedWatchProvidersByShowId =>
+      {for (final id in showProviderRequests) id: []};
   Future<void>? providerGate;
   @override
   int activityVersion = 0;
@@ -55,8 +59,12 @@ class TestAuth extends ChangeNotifier implements AuthProvider {
   @override
   Set<int> get cachedUserWatchProviderIds => {};
   @override
-  Future<void> ensureWatchProviderCache({Iterable<int>? movieIds}) async {
-    providerRequests.add(movieIds?.toList() ?? []);
+  Future<void> ensureWatchProviderCache(
+      {Iterable<int>? movieIds, Iterable<int> showIds = const []}) async {
+    if (movieIds != null && movieIds.isNotEmpty) {
+      providerRequests.add(movieIds.toList());
+    }
+    showProviderRequests.addAll(showIds);
     await providerGate;
   }
 

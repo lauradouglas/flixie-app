@@ -13,7 +13,7 @@ class WatchlistOpportunityService {
   const WatchlistOpportunityService();
   Future<WatchlistOpportunityBatch> load(List<int> ids) async {
     final data = await ApiClient.post('/users/me/watchlist-opportunities',
-        body: {'movieIds': ids});
+        logRequestBody: false, body: {'movieIds': ids});
     return WatchlistOpportunityBatch(
         (data['items'] as List)
             .map((row) =>

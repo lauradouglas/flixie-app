@@ -12,6 +12,7 @@ import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/models/watched_movie.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
 import '../models/watchlist_snapshot.dart';
+import 'watchlist_batches.dart';
 
 /// API access used by Watchlist loading. Inject a fake for controller tests.
 class WatchlistDataService {
@@ -76,8 +77,8 @@ class WatchlistDataService {
   Future<List<TvShow>> getShows(List<int> ids) =>
       ShowService.getShowsByIds(ids);
   Future<TvShow> getShow(int id) => ShowService.getShowById(id);
-  Future<List<WatchProvider>> getShowProviders(int id, String region) =>
-      ShowService.getShowWatchProviders(id, region);
+  Future<ClearedFilms> clearWatched(List<int> movieIds) =>
+      clearWatchedBatch(movieIds);
 
   Future<WatchlistMovie> addToWatchlist(String userId, int movieId) =>
       UserService.addToWatchlist(userId, movieId);

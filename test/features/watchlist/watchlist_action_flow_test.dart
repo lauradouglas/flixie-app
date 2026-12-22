@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import '../../support/api_fixture.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import '../movies/movie_detail_action_flow_test.dart' show ActionAnalytics;
@@ -7,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/watchlist/data/watchlist_data_service.dart';
+import 'package:flixie_app/features/watchlist/data/watchlist_batches.dart';
+import 'package:flixie_app/features/watchlist/models/watchlist_snapshot.dart';
+import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/features/watchlist/presentation/controllers/watchlist_controller.dart';
 import 'package:flixie_app/features/watchlist/presentation/watchlist_action_flow.dart';
 import 'package:flixie_app/models/favorite_movie.dart';
@@ -63,66 +70,120 @@ class ShowData extends WatchlistDataService {
 
 class ClearData extends WatchlistDataService {
   final gate = Completer<void>();
-  final calls = <int>[];
+  final calls = <List<int>>[];
 
   @override
-  Future<WatchlistMovie> removeFromWatchlist(String userId, int movieId) async {
-    calls.add(movieId);
+  Future<WatchlistSnapshot> getSavedTitles(String owner) async {
+    refreshes++;
+    return WatchlistSnapshot([
+      for (final id in [3, for (var i = 26; i <= 50; i++) i, 52])
+        WatchlistMovie(id: '$id', userId: owner, movieId: id)
+    ], [], {
+      for (var i = 26; i <= 50; i++) i
+    });
+  }
+
+  int refreshes = 0;
+  @override
+  Future<ClearedFilms> clearWatched(List<int> movieIds) async {
+    calls.add(movieIds);
     await gate.future;
-    if (movieId == 3) throw StateError('offline');
-    return WatchlistMovie(
-        id: '$movieId', userId: userId, movieId: movieId, removed: true);
+    if (movieIds.first == 26) {
+      throw const ApiException(statusCode: 0, message: 'offline');
+    }
+    return (
+      removed: movieIds.where((id) => id != 3).toSet(),
+      skipped: movieIds.where((id) => id == 3).toSet()
+    );
   }
 }
 
+Future<(ActionAuth, WatchlistController)> openClear(
+    WidgetTester tester, WatchlistDataService data, int count) async {
+  final auth = ActionAuth();
+  final viewer = auth.current.id;
+
+  final analytics = ActionAnalytics();
+  auth.current = auth.current.copyWith(movieWatchlist: [
+    for (var i = 1; i <= count + 1; i++)
+      WatchlistMovie(id: '$i', userId: viewer, movieId: i)
+  ], watchedMovies: [
+    for (var i = 1; i <= count; i++)
+      WatchedMovie(id: '$i', userId: viewer, movieId: i)
+  ], watchedShows: const [], showWatchlist: const []);
+  final controller =
+      WatchlistController(auth: auth, service: data, scheduleAfterFrame: (_) {})
+        ..loadWatchlist();
+  auth.addListener(controller.onUserChanged);
+  addTearDown(() {
+    controller.dispose();
+    auth.dispose();
+    analytics.dispose();
+  });
+  await tester.pumpWidget(MultiProvider(
+      providers: [
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ChangeNotifierProvider<AnalyticsController>.value(value: analytics),
+      ],
+      child: MaterialApp(
+          home: Scaffold(
+              body: Builder(
+                  builder: (context) => TextButton(
+                      onPressed: () => WatchlistActionFlow(
+                              context: context,
+                              watchlist: controller,
+                              service: data)
+                          .clearWatchedMovies(),
+                      child: const Text('Clear')))))));
+  await tester.tap(find.text('Clear'));
+  await tester.pumpAndSettle();
+  return (auth, controller);
+}
+
 void main() {
+  testWidgets(
+      'clearing 300 watched films sends 12 confirmed batches and preserves history',
+      (tester) async {
+    final requests = <http.Request>[];
+    final pages = <List<int>>[];
+    useApiFixture(MockClient((request) async {
+      requests.add(request);
+      final ids = (jsonDecode(request.body)['movieIds'] as List).cast<int>();
+      pages.add(ids);
+      return http.Response(
+          jsonEncode({'removedMovieIds': ids, 'skippedMovieIds': []}), 200,
+          headers: {'content-type': 'application/json'});
+    }));
+    final (auth, controller) =
+        await openClear(tester, const WatchlistDataService(), 300);
+    expect(requests, isEmpty);
+    await tester.tap(find.text('Clear watched'));
+    await tester.pumpAndSettle();
+    expect(requests, hasLength(12));
+    expect(requests.map((r) => r.method), everyElement('POST'));
+    expect(requests.map((r) => r.url.path),
+        everyElement('/users/me/watchlist/clear-watched'));
+    expect(pages.map((page) => page.length), List.filled(12, 25));
+    expect(pages.expand((page) => page), List.generate(300, (i) => i + 1));
+    expect(controller.movieIds, {301});
+    expect(auth.current.movieWatchlist!.single.movieId, 301);
+    expect(auth.current.watchedMovies, hasLength(300));
+    expect(auth.updates, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final switchUser in [false, true]) {
     testWidgets(
         switchUser
             ? 'clear watched stops after switching accounts'
             : 'clear watched bounds requests and keeps failures, unwatched titles and history',
         (tester) async {
-      final auth = ActionAuth();
-      final viewer = auth.current.id;
       final data = ClearData();
-      final analytics = ActionAnalytics();
-      auth.current = auth.current.copyWith(movieWatchlist: [
-        for (var i = 1; i <= 11; i++)
-          WatchlistMovie(id: '$i', userId: viewer, movieId: i)
-      ], watchedMovies: [
-        for (var i = 1; i <= 10; i++)
-          WatchedMovie(id: '$i', userId: viewer, movieId: i)
-      ], watchedShows: const [], showWatchlist: const []);
-      final controller = WatchlistController(
-          auth: auth, service: data, scheduleAfterFrame: (_) {})
-        ..loadWatchlist();
-      auth.addListener(controller.onUserChanged);
-      addTearDown(() {
-        controller.dispose();
-        auth.dispose();
-        analytics.dispose();
-      });
-      await tester.pumpWidget(MultiProvider(
-          providers: [
-            ChangeNotifierProvider<AuthProvider>.value(value: auth),
-            ChangeNotifierProvider<AnalyticsController>.value(value: analytics),
-          ],
-          child: MaterialApp(
-              home: Scaffold(
-                  body: Builder(
-                      builder: (context) => TextButton(
-                          onPressed: () => WatchlistActionFlow(
-                                  context: context,
-                                  watchlist: controller,
-                                  service: data)
-                              .clearWatchedMovies(),
-                          child: const Text('Clear')))))));
-      await tester.tap(find.text('Clear'));
-      await tester.pumpAndSettle();
+      final (auth, controller) = await openClear(tester, data, 51);
       expect(data.calls, isEmpty);
       await tester.tap(find.text('Clear watched'));
       await tester.pumpAndSettle();
-      expect(data.calls, [1, 2, 3, 4]);
+      expect(data.calls.single, List.generate(25, (i) => i + 1));
       if (switchUser) {
         auth.current = auth.current.copyWith(id: 'different-owner');
         auth.notifyOnly();
@@ -130,15 +191,23 @@ void main() {
       data.gate.complete();
       await tester.pumpAndSettle();
       if (switchUser) {
-        expect(data.calls, [1, 2, 3, 4]);
+        expect(data.calls.single, List.generate(25, (i) => i + 1));
         expect(auth.updates, 0);
+        expect(data.refreshes, 0);
       } else {
-        expect(data.calls, List.generate(10, (i) => i + 1));
+        expect(data.refreshes, 1);
+        expect(data.calls.map((batch) => batch.length), [25, 25, 1]);
+        expect(
+            data.calls.expand((page) => page), List.generate(51, (i) => i + 1));
         expect(auth.updates, 1);
-        expect(auth.current.movieWatchlist!.map((e) => e.movieId), [3, 11]);
-        expect(controller.movieIds, {3, 11});
-        expect(auth.current.watchedMovies, hasLength(10));
-        expect(find.textContaining('Couldn’t remove 1'), findsOneWidget);
+        final retained = [3, for (var i = 26; i <= 50; i++) i, 52];
+        expect(auth.current.movieWatchlist!.map((e) => e.movieId), retained);
+        expect(controller.movieIds, retained.toSet());
+        expect(controller.user!.watchedMovies!.map((w) => w.movieId),
+            isNot(contains(3)));
+        expect(auth.current.watchedMovies, hasLength(51));
+        expect(find.textContaining('Skipped 1'), findsOneWidget);
+        expect(find.textContaining('Couldn’t remove 25'), findsOneWidget);
       }
       await tester.pumpWidget(const SizedBox.shrink());
     });

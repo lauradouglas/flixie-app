@@ -15,6 +15,7 @@ import 'package:flixie_app/models/watchlist_movie.dart';
 import 'package:flixie_app/models/user.dart';
 
 import '../../data/watchlist_data_service.dart';
+import '../../data/watchlist_batches.dart';
 import '../../models/watchlist_filters.dart';
 import '../../models/watchlist_show_entry.dart';
 import '../../models/watchlist_snapshot.dart';
@@ -422,7 +423,6 @@ class WatchlistController extends ChangeNotifier {
   int _watchProviderAvailabilityRequest = 0;
   final Map<int, List<FriendRecommendationItem>> _recommendationsByMovieId = {};
   int _recommendationsRequest = 0;
-  int _showProvidersRequest = 0;
   int _showDetailsRequest = 0;
   final Map<int, TvShow> _showDetails = {};
   bool _loadingFriends = false;
@@ -456,7 +456,6 @@ class WatchlistController extends ChangeNotifier {
     _loadingShowWatchProviderAvailability = false;
     ++_recommendationsRequest;
     ++_watchProviderAvailabilityRequest;
-    ++_showProvidersRequest;
   }
 
   // Cards need both lookups. A filter only needs its own lookup offscreen.
@@ -509,9 +508,15 @@ class WatchlistController extends ChangeNotifier {
         final generation = _enrichmentGeneration;
         final titles = <String>{};
         final providers = <Object>[], friends = <Object>[];
+        // Keep the initial card page small. Full service filters can use the
+        // complete provider batch without fetching friends for hidden titles.
+        final limit = (_filters.servicesOnly || _filters.tab == 1) &&
+                !_filters.friendsOnly
+            ? watchlistBatchSize
+            : 20;
         for (final entry in _pendingEnrichment.entries) {
           final (key, lookup) = entry.key;
-          if (titles.length >= 20 && !titles.contains(key)) break;
+          if (titles.length >= limit && !titles.contains(key)) break;
           titles.add(key);
           _inFlight.add(entry.key);
           (lookup == _Lookup.providers ? providers : friends).add(entry.value);
@@ -519,11 +524,8 @@ class WatchlistController extends ChangeNotifier {
         for (final job in _inFlight) {
           _pendingEnrichment.remove(job);
         }
-        final movies = providers.whereType<WatchlistMovie>().toList();
-        final shows = providers.whereType<WatchlistShowEntry>().toList();
         await Future.wait([
-          if (movies.isNotEmpty) _loadWatchProviderAvailability(movies),
-          if (shows.isNotEmpty) _loadShowWatchProviderAvailability(shows),
+          if (providers.isNotEmpty) _loadWatchProviderAvailability(providers),
           if (friends.isNotEmpty)
             _loadFriendRecommendations(
                 friends.whereType<WatchlistMovie>().toList(),
@@ -722,7 +724,6 @@ class WatchlistController extends ChangeNotifier {
         _friendsByShowId.clear();
         _movieWatchProviders.clear();
         _showWatchProviders.clear();
-        ++_showProvidersRequest;
         ++_watchProviderAvailabilityRequest;
         filterWatchlist();
         _loading = false;
@@ -851,47 +852,68 @@ class WatchlistController extends ChangeNotifier {
     }
   }
 
-  Future<void> _loadWatchProviderAvailability(
-      List<WatchlistMovie> watchlist) async {
+  Future<void> _loadWatchProviderAvailability(List<Object> titles) async {
     final request = ++_watchProviderAvailabilityRequest;
     final auth = _auth;
     final account = auth.dbUser;
     if (account == null) return;
     bool current() =>
-        !_disposed && request == _watchProviderAvailabilityRequest;
-    final ids = watchlist
-        .map((e) => e.movieId)
+        !_disposed &&
+        request == _watchProviderAvailabilityRequest &&
+        auth.dbUser?.id == account.id &&
+        auth.dbUser?.watchProviderRegion == account.watchProviderRegion;
+    final movies = titles
+        .whereType<WatchlistMovie>()
+        .map((item) => item.movieId)
         .where((id) => !_movieWatchProviders.containsKey(id))
         .toSet();
-    if (ids.isEmpty && _savedProviderRead != null) return;
+    final shows = titles
+        .whereType<WatchlistShowEntry>()
+        .map((item) => item.showId)
+        .where((id) => !_showWatchProviders.containsKey(id))
+        .toSet();
+    if (movies.isEmpty && shows.isEmpty && _savedProviderRead != null) return;
+
+    void readCache() {
+      final movieOffers = auth.cachedWatchProvidersByMovieId;
+      for (final id in movies) {
+        final offers = movieOffers[id];
+        if (offers == null || !_movieIds.contains(id)) continue;
+        _movieWatchProviders[id] = offers;
+        _canWatchNowByMovieId[id] = offers.any((provider) =>
+            provider.isIncludedOffer && _isUserProvider(provider));
+      }
+      if (shows.isEmpty) return;
+      final showOffers = auth.cachedWatchProvidersByShowId;
+      for (final id in shows) {
+        final offers = showOffers[id];
+        if (offers != null && _showIds.contains(id)) {
+          _showWatchProviders[id] = offers;
+        }
+      }
+    }
+
+    _change(() {
+      readCache();
+      _loadingWatchProviderAvailability = movies.isNotEmpty &&
+          (movies.any((id) => !_movieWatchProviders.containsKey(id)) ||
+              auth.cachedUserWatchProviderIds == null);
+      _loadingShowWatchProviderAvailability = shows.isNotEmpty;
+    });
     try {
-      final cached = auth.cachedWatchProvidersByMovieId;
-      _change(() {
-        _movieWatchProviders.addEntries(ids
-            .where(cached.containsKey)
-            .map((id) => MapEntry(id, cached[id]!)));
-        _loadingWatchProviderAvailability =
-            ids.any((id) => !cached.containsKey(id)) ||
-                auth.cachedUserWatchProviderIds == null;
-      });
-      await auth.ensureWatchProviderCache(movieIds: ids);
+      await auth.ensureWatchProviderCache(movieIds: movies, showIds: shows);
       if (!current()) return;
       await _loadSavedProviders(account.id);
-      if (!current()) return;
-      final providers = auth.cachedWatchProvidersByMovieId;
-      _change(() {
-        for (final id in ids) {
-          final offers = providers[id];
-          if (offers == null || !_movieIds.contains(id)) continue;
-          _movieWatchProviders[id] = offers;
-          _canWatchNowByMovieId[id] = offers.any((provider) =>
-              provider.isIncludedOffer && _isUserProvider(provider));
-        }
-        _loadingWatchProviderAvailability = false;
-      });
-    } catch (e) {
-      debugPrint('Error loading watch provider availability: $e');
-      if (current()) _change(() => _loadingWatchProviderAvailability = false);
+    } catch (error) {
+      apiLogger.w('Watchlist availability unavailable: $error');
+    } finally {
+      if (current()) {
+        _change(() {
+          readCache();
+          _loadingWatchProviderAvailability = false;
+          _loadingShowWatchProviderAvailability = false;
+        });
+      }
     }
   }
 
@@ -943,52 +965,6 @@ class WatchlistController extends ChangeNotifier {
             .toList();
         filterWatchlist();
       });
-    }
-  }
-
-  Future<void> _loadShowWatchProviderAvailability(
-    List<WatchlistShowEntry> watchlist,
-  ) async {
-    final request = ++_showProvidersRequest;
-    final auth = _auth;
-    final account = auth.dbUser;
-    if (account == null) return;
-    bool current() => !_disposed && request == _showProvidersRequest;
-    final ids = watchlist
-        .map((item) => item.showId)
-        .where((id) => !_showWatchProviders.containsKey(id))
-        .toList();
-    if (ids.isEmpty && _savedProviderRead != null) return;
-    _change(() => _loadingShowWatchProviderAvailability = true);
-    try {
-      if (auth.cachedUserWatchProviderIds == null) {
-        await auth.ensureWatchProviderCache(movieIds: const []);
-      }
-      if (!current()) return;
-      await _loadSavedProviders(account.id);
-      for (var start = 0; start < ids.length; start += 6) {
-        if (!current()) return;
-        final chunk = await Future.wait(ids.skip(start).take(6).map((id) async {
-          try {
-            return MapEntry(
-                id,
-                await _service.getShowProviders(
-                    id, account.watchProviderRegion));
-          } catch (_) {
-            return null;
-          }
-        }));
-        if (!current()) return;
-        _change(() => _showWatchProviders.addEntries(chunk
-            .whereType<MapEntry<int, List<WatchProvider>>>()
-            .where((e) => _showIds.contains(e.key))));
-      }
-    } catch (error) {
-      apiLogger.w('Watchlist show availability unavailable: $error');
-    } finally {
-      if (current()) {
-        _change(() => _loadingShowWatchProviderAvailability = false);
-      }
     }
   }
 

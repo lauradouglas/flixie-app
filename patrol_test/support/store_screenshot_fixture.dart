@@ -515,7 +515,13 @@ class StoreScreenshotAuth extends TestAuth {
               .toList(),
       };
   @override
-  Future<void> ensureWatchProviderCache({Iterable<int>? movieIds}) async {}
+  Map<int, List<WatchProvider>> get cachedWatchProvidersByShowId => {
+        15621: screenshotProviders(15621, region: americanEnglish ? 'US' : 'GB')
+            .map(WatchProvider.fromJson).toList(),
+      };
+  @override
+  Future<void> ensureWatchProviderCache(
+      {Iterable<int>? movieIds, Iterable<int> showIds = const []}) async {}
 }
 
 class StoreScreenshotFixture {

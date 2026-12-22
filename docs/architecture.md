@@ -212,9 +212,9 @@ Full-list checks start only when a shortcut is selected (or its explicit retry
 is used), then share their results across shortcuts during that page visit.
 Opening and ordinary resume do not start an unrequested scan; labels omit
 unknown counts and do not report an unstarted check as a failure. Requested
-checks run up to two four-film requests together, the current API limit per
-request. Edits prune removed films and queue only additions, including during
-a scan. Account, country and subscription changes invalidate previous results.
+checks run up to two requests of 25 films together using the authenticated
+`/users/me/watchlist-opportunities` endpoint. Edits prune removed films and
+queue only additions, including during a scan. Account, country and subscription changes invalidate previous results.
 Watch soon is hidden while a
 shortcut is active. New-arrival history is private backend state, independent
 of push opt-in. See `../FlixieBE/docs/watchlist-opportunities.md` for source-time
@@ -236,11 +236,15 @@ actions wait locally for the real favourites collection before updating it.
 Auth replaces edited library collections. Watchlist compares those references
 and tracks watchlist, diary and show-progress revisions for saved-title reads.
 Visible cards request friends and providers in pages of 20. Offscreen filters
-request only the data the filter needs. Movie and show pages share the viewer's
-saved services, and the account cache publishes one notification per loaded
-movie page. Experience filters check up to two batches of 25 titles at a time
-and reuse results across edits to the same viewer's list. Clearing watched
-films sends up to four deletes together and keeps failed entries for retry.
+request only the data the filter needs. Regional offers for movies and shows
+share one POST to `/media/watch-providers/batch` per page, with up to 25 titles
+for a full services scan. Results are keyed by media type and ID. Only confirmed
+offers, including empty groups, enter the cache. Unknown results can be retried.
+The account cache publishes once per page. Experience filters check up to two
+batches of 25 titles at a time and reuse results across edits. Clear watched
+submits only confirmed IDs to `/users/me/watchlist/clear-watched` in sequential
+groups of 25. Only acknowledged removals update membership directly. Skipped or
+uncertain responses trigger one saved-title refresh without touching the diary.
 
 Watch soon is owned by Watchlist: `data/watch_soon_service.dart` accesses the
 private actor-bound API; `presentation/controllers/watch_soon_controller.dart`

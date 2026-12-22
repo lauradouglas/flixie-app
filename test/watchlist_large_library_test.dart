@@ -11,7 +11,7 @@ import 'package:http/testing.dart';
 import 'package:flixie_app/core/auth/auth_prefetch_coordinator.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/movies/data/show_service.dart';
-import 'package:flixie_app/models/watch_provider.dart';
+import 'package:flixie_app/core/storage/movie_cache_service.dart';
 import 'package:flixie_app/features/watchlist/presentation/controllers/watchlist_controller.dart';
 
 http.Response jsonResponse(Object value, [int status = 200]) =>
@@ -25,32 +25,46 @@ class QuietAuthService extends Fake implements AuthService {
   Future<String> refreshIdToken() async => 'fixture-token';
 }
 
-class SlowProviders extends MovieService {
-  var active = 0;
-  var maxActive = 0;
+class ProviderServer {
   final requested = <int>[];
+  final sizes = <int>[];
+  int active = 0, peak = 0, subscriptions = 0;
+  final bool slow;
+  ProviderServer({this.slow = false});
 
-  @override
-  Future<List<WatchProvider>> getMovieWatchProviders(
-      int id, String region) async {
-    requested.add(id);
+  Future<http.Response> handle(http.Request request) async {
+    if (request.url.path == '/users/viewer/watch-providers' ||
+        request.url.path == '/users/fixture/watch-providers') {
+      expect(request.method, 'GET');
+      subscriptions++;
+      return jsonResponse({'watchProviders': []});
+    }
+    expect(request.method, 'POST');
+    expect(request.url.path, '/media/watch-providers/batch');
+    final body = jsonDecode(request.body);
+    expect(body['region'], 'GB');
+    final titles = (body['titles'] as List).cast<Map<String, dynamic>>();
+    expect(titles.every((t) => t['mediaType'] == 'movie'), isTrue);
+    requested.addAll(titles.map((t) => t['id'] as int));
+    sizes.add(titles.length);
     active++;
-    if (active > maxActive) maxActive = active;
-    // Cross the previous ten-second whole-library cutoff on the first batch.
-    if (id <= 5) await Future<void>.delayed(const Duration(seconds: 11));
+    if (active > peak) peak = active;
+    if (slow && sizes.length == 1) {
+      await Future<void>.delayed(const Duration(seconds: 11));
+    }
     active--;
-    if (id == 17) throw Exception('A single unavailable provider lookup');
-    return [];
-  }
-}
-
-class CountingProviders extends MovieService {
-  final ids = <int>[];
-  @override
-  Future<List<WatchProvider>> getMovieWatchProviders(
-      int id, String region) async {
-    ids.add(id);
-    return [];
+    return jsonResponse({
+      'region': 'GB',
+      'items': [
+        for (final title in titles)
+          {
+            ...title,
+            'providers': slow && title['id'] == 17
+                ? null
+                : {'stream': [], 'buy': [], 'rent': []}
+          }
+      ]
+    });
   }
 }
 
@@ -71,12 +85,13 @@ class CountingTitle extends WatchlistMovie {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => MovieCacheService().clearCache());
   test(
       '300-film service filter shares one subscription GET and never serializes the library',
       () async {
-    final movies = CountingProviders();
-    final auth =
-        AuthProvider(QuietAuthService(), movies, prefetchAfterAuth: false);
+    final server = ProviderServer();
+    final auth = AuthProvider(QuietAuthService(), MovieService(),
+        prefetchAfterAuth: false);
     addTearDown(auth.dispose);
     final titles = List.generate(300, (i) => CountingTitle(i + 1));
     auth.updateCachedUser(User(
@@ -98,7 +113,6 @@ void main() {
       changes++;
       controller.onUserChanged();
     });
-    var reads = 0;
     await http.runWithClient(() async {
       controller.loadWatchlist();
       controller.updateFilters((f) => f.servicesOnly = true);
@@ -107,17 +121,13 @@ void main() {
         await Future<void>.delayed(Duration.zero);
       }
       expect(controller.hasPendingEnrichment, isFalse);
-      expect(movies.ids, List.generate(300, (i) => i + 1));
-      expect(reads, 1);
-      expect(changes, 15);
+      expect(server.requested, List.generate(300, (i) => i + 1));
+      expect(server.sizes, List.filled(12, 25));
+      expect(server.subscriptions, 1);
+      expect(changes, 12);
       expect(titles.map((e) => e.serializations), everyElement(0));
       expect(controller.movieWatchProviders, hasLength(300));
-    },
-        () => MockClient((request) async {
-              expect(request.url.path, '/users/fixture/watch-providers');
-              reads++;
-              return jsonResponse({'watchProviders': []});
-            }));
+    }, () => MockClient(server.handle));
   });
 
   test('editing a 400-title list does not eagerly fetch all providers',
@@ -156,8 +166,8 @@ void main() {
   test(
       '400 providers continue beyond ten seconds with bounded work and partial success',
       () async {
-    final service = SlowProviders();
-    final coordinator = AuthPrefetchCoordinator(movieService: service);
+    final server = ProviderServer(slow: true);
+    final coordinator = AuthPrefetchCoordinator(movieService: MovieService());
     final published = <int>{};
     await http.runWithClient(() async {
       final result = await coordinator.fetchWatchProviders(
@@ -166,17 +176,14 @@ void main() {
         published.addAll(batch.keys);
         expect(subscriptions, isEmpty);
       });
-      expect(service.requested, List.generate(400, (i) => i + 1));
-      expect(service.maxActive, lessThanOrEqualTo(5));
+      expect(server.requested, List.generate(400, (i) => i + 1));
+      expect(server.peak, 1);
+      expect(server.sizes, List.filled(16, 25));
       expect(result.providersByMovieId.length, 399);
       expect(published, containsAll([1, 5, 399, 400]));
       expect(published, isNot(contains(17)));
       expect(result.providersByMovieId[400], isEmpty);
-    },
-        () => MockClient((request) async {
-              expect(request.url.path, '/users/viewer/watch-providers');
-              return jsonResponse({'watchProviders': []});
-            }));
+    }, () => MockClient(server.handle));
   });
 
   for (final shows in [false, true]) {

@@ -35,22 +35,22 @@ void main() {
     final ids = List.generate(300, (i) => i + 1);
     controller.sync('viewer', ids, 'GB', [337, 8]);
     await controller.ensureLoaded();
-    expect(service.batches, hasLength(75));
+    expect(service.batches, hasLength(12));
     expect(controller.count(WatchlistOpportunityKind.onServices), '150');
     controller.sync('viewer', [...ids, 301, 301], 'GB', [8, 337]);
     await controller.ensureLoaded();
-    expect(service.batches, hasLength(76));
+    expect(service.batches, hasLength(13));
     expect(service.batches.last, [301]);
     expect(controller.count(WatchlistOpportunityKind.onServices), '151');
     controller.sync('viewer', ids.reversed, 'GB', [337, 8]);
     await controller.ensureLoaded();
-    expect(service.batches, hasLength(76));
+    expect(service.batches, hasLength(13));
     expect(controller.items.containsKey(301), isFalse);
     expect(controller.count(WatchlistOpportunityKind.onServices), '150');
     controller.sync('viewer', ids, 'GB', [8]);
     expect(controller.items, isEmpty);
     await controller.ensureLoaded();
-    expect(service.batches, hasLength(151));
+    expect(service.batches, hasLength(25));
   });
 
   test('two batches in flight share retained IDs and skip removed films',
@@ -59,20 +59,21 @@ void main() {
     final service = FakeOpportunities()..gate = gate;
     final controller = WatchlistOpportunityController(service: service);
     addTearDown(controller.dispose);
-    controller.sync('viewer', [1, 2, 3, 4, 5, 6, 7, 8, 9], 'GB', [8]);
+    controller.sync('viewer', List.generate(51, (i) => i + 1), 'GB', [8]);
     final scan = controller.ensureLoaded();
     await Future<void>.delayed(Duration.zero);
     expect(service.batches, hasLength(2));
-    controller.sync('viewer', [2, 3, 4, 5, 6, 7, 8, 10], 'GB', [8]);
+    controller.sync('viewer', [for (var i = 2; i <= 50; i++) i, 52], 'GB', [8]);
     service.gate = null;
     gate.complete(WatchlistOpportunityBatch([
-      for (var i = 1; i <= 8; i++)
+      for (var i = 1; i <= 50; i++)
         WatchlistOpportunity(movieId: i, onServices: true)
     ], 'GB', true));
     await scan;
-    expect(service.batches.last, [10]);
+    expect(service.batches.last, [52]);
     expect(service.batches, hasLength(3));
-    expect(controller.items.keys, unorderedEquals([2, 3, 4, 5, 6, 7, 8, 10]));
+    expect(controller.items.keys,
+        unorderedEquals([for (var i = 2; i <= 50; i++) i, 52]));
   });
 
   test(
@@ -80,11 +81,11 @@ void main() {
       () async {
     final service = FakeOpportunities();
     final controller = WatchlistOpportunityController(service: service);
-    controller.sync('viewer', List.generate(11, (i) => i + 1), 'GB', [337]);
+    controller.sync('viewer', List.generate(53, (i) => i + 1), 'GB', [337]);
     await controller.ensureLoaded();
     await Future<void>.delayed(Duration.zero);
-    expect(service.batches.map((b) => b.length), [4, 4, 3]);
-    expect(controller.count(WatchlistOpportunityKind.onServices), '6');
+    expect(service.batches.map((b) => b.length), [25, 25, 3]);
+    expect(controller.count(WatchlistOpportunityKind.onServices), '27');
     expect(controller.matching(WatchlistOpportunityKind.cinema), {2});
     expect(controller.matching(WatchlistOpportunityKind.newOnServices), {1});
     controller.sync('viewer', [1, 2], 'US', [8]);
@@ -134,15 +135,15 @@ void main() {
     expect(controller.requested, isFalse);
     expect(controller.complete(WatchlistOpportunityKind.cinema), isFalse);
     await controller.ensureLoaded();
-    expect(service.batches, hasLength(25));
+    expect(service.batches, hasLength(4));
     await controller.ensureLoaded();
-    expect(service.batches, hasLength(25),
+    expect(service.batches, hasLength(4),
         reason: 'Other shortcuts reuse this scan');
     controller.sync('other', [348], 'GB', [337]);
     await Future<void>.delayed(Duration.zero);
     expect(controller.items, isEmpty);
     expect(controller.requested, isFalse);
-    expect(service.batches, hasLength(25));
+    expect(service.batches, hasLength(4));
     controller.dispose();
   });
 }

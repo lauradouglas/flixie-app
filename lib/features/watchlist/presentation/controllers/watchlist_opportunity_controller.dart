@@ -2,6 +2,7 @@ import 'package:flixie_app/core/utils/app_logger.dart';
 import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
+import '../../data/watchlist_batches.dart';
 import '../../data/watchlist_opportunity_service.dart';
 import '../../models/watchlist_opportunity.dart';
 
@@ -85,13 +86,13 @@ class WatchlistOpportunityController extends ChangeNotifier {
       if (!_current(generation)) return;
       _notify();
       while (_current(generation) && _pending.isNotEmpty) {
-        // The endpoint rejects more than four movies. Run at most two
-        // requests together and let edits update the remaining queue.
-        final wave = _pending.take(8).toList();
+        // Bound concurrency and let edits update the remaining queue.
+        final wave = _pending.take(2 * watchlistBatchSize).toList();
         _pending.removeAll(wave);
         await Future.wait([
-          _check(wave.take(4).toList(), generation),
-          if (wave.length > 4) _check(wave.sublist(4), generation),
+          _check(wave.take(watchlistBatchSize).toList(), generation),
+          if (wave.length > watchlistBatchSize)
+            _check(wave.sublist(watchlistBatchSize), generation),
         ]);
         if (_current(generation) && _pending.isNotEmpty) _notify();
       }
@@ -118,6 +119,7 @@ class WatchlistOpportunityController extends ChangeNotifier {
           _items[item.movieId] = item;
         }
       }
+      _errors.addAll(ids.where((id) => current(id) && !_items.containsKey(id)));
     } catch (error, stack) {
       if (!_current(generation)) return;
       _errors.addAll(ids.where(current));
