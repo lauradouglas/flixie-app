@@ -301,11 +301,14 @@ class MovieService {
 
   Future<FriendSummaryResponse> getFriendSummary(int movieId) async {
     apiLogger.d('Fetching friend summary for movie $movieId');
-    final data = await _get('/movies/$movieId/friend-summary');
+    final data = await _get('/movies/$movieId/friend-summary',
+        queryParams: const {'includeReviewCount': 'true'});
     return FriendSummaryResponse.fromJson(data as Map<String, dynamic>);
   }
 
   // ---- Cache management ----
+
+  void evictMovieCore(int movieId) => _cache.evictMovieCore(movieId);
 
   /// Evict a single movie from cache so the next fetch hits the API.
   void evictMovie(int movieId) => _cache.evictMovie(movieId);

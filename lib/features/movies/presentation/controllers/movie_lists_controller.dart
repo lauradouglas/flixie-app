@@ -154,10 +154,8 @@ class MovieListsProvider extends ChangeNotifier {
           collaboratorIds: collaboratorIds,
         ),
       );
-      // PATCH returns a deliberately small list record. Refresh the collection
-      // so counts and poster previews are not temporarily replaced with zeroes.
-      lists = await UserService.getMovieLists(userId);
-      _publish();
+      // The editor refreshes once after any collaborator changes.
+      invalidateListMetadata(userId);
       return true;
     } catch (e) {
       error = _friendlyError(e);
@@ -221,13 +219,16 @@ class MovieListsProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> addShowToList(String listId, int showId) async {
+  Future<bool> addShowToList(String listId, int showId,
+      {bool refreshItems = true}) async {
     if (_disposed) return false;
     try {
       await UserService.addShowToList(userId, listId, showId);
       if (_disposed) return false;
       _invalidateItems(listId);
-      await loadListMovies(listId);
+      // The membership picker owns no item rows. The list-detail add sheet
+      // still needs the full rows to disable titles as they are added.
+      if (refreshItems) await loadListMovies(listId);
       return true;
     } catch (e) {
       error = _friendlyError(e);

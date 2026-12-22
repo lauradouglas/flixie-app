@@ -26,6 +26,7 @@ class FriendSummaryRating {
 }
 
 class FriendSummaryResponse {
+  final int? reviewCount;
   final int friendCount;
   final double? averageRating;
   final int watchedCount;
@@ -37,6 +38,7 @@ class FriendSummaryResponse {
   final List<FriendSummaryRating> lowestRatings;
 
   const FriendSummaryResponse({
+    this.reviewCount,
     required this.friendCount,
     this.averageRating,
     required this.watchedCount,
@@ -50,6 +52,7 @@ class FriendSummaryResponse {
 
   factory FriendSummaryResponse.fromJson(Map<String, dynamic> json) {
     return FriendSummaryResponse(
+      reviewCount: json['reviewCount'] as int?,
       friendCount: (json['friendCount'] as num).toInt(),
       averageRating: (json['averageRating'] as num?)?.toDouble(),
       watchedCount: (json['watchedCount'] as num).toInt(),

@@ -2,6 +2,7 @@ import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/show.dart';
 import 'package:flixie_app/features/movies/data/season_rating_reminder_store.dart';
 import '../models/home_episode_progress.dart';
+import '../../movies/data/episode_batch_service.dart';
 
 class HomeContinueWatchingDataService {
   const HomeContinueWatchingDataService();
@@ -22,6 +23,14 @@ class HomeContinueWatchingDataService {
         supportsQuickActions: capabilities is Map &&
             capabilities['undated'] == true &&
             capabilities['conditionalUndo'] == true);
+  }
+
+  Future<String> logBatch(String userId, int showId, List<TvEpisode> episodes,
+      {DateTime? watchedAt}) async {
+    final receipt = await EpisodeBatchService.save(userId, showId, episodes,
+        watched: true, watchedAt: watchedAt);
+    invalidate();
+    return receipt.revision;
   }
 
   Future<String> log(String userId, int showId, int episodeId,
@@ -47,21 +56,34 @@ class HomeContinueWatchingDataService {
   /// The server's revision guard preserves any subsequent edits elsewhere.
   Future<int> undo(HomeEpisodeUndo change,
       {required bool Function() isCurrent}) async {
-    var restored = 0;
     final restoredIds = <int>[];
-    for (final entry in change.revisions.entries) {
-      if (!isCurrent()) break;
+    final batch = change.batch;
+    if (batch != null) {
+      if (!isCurrent()) return 0;
       try {
-        final data = await ApiClient.patch(
-            '/users/${change.userId}/shows/${change.showId}/episodes/${entry.key}/progress',
-            body: {'watched': false, 'expectedUpdatedAt': entry.value});
-        if (data is Map && data['applied'] == true) {
-          restored++;
-          restoredIds.add(entry.key);
-          invalidate();
-        }
+        final receipt = await EpisodeBatchService.save(
+            change.userId, change.showId, batch,
+            watched: false, undoRevision: change.revisions.values.first);
+        restoredIds.addAll(receipt.episodeIds);
+        invalidate();
       } catch (_) {
-        // Only confirmed restores contribute to the result.
+        // Never replay an uncertain Undo as unconditional writes.
+        return 0;
+      }
+    } else {
+      for (final entry in change.revisions.entries) {
+        if (!isCurrent()) break;
+        try {
+          final data = await ApiClient.patch(
+              '/users/${change.userId}/shows/${change.showId}/episodes/${entry.key}/progress',
+              body: {'watched': false, 'expectedUpdatedAt': entry.value});
+          if (data is Map && data['applied'] == true) {
+            restoredIds.add(entry.key);
+            invalidate();
+          }
+        } catch (_) {
+          // Only confirmed restores contribute to the result.
+        }
       }
     }
     if (restoredIds.isNotEmpty && isCurrent()) {
@@ -69,6 +91,6 @@ class HomeContinueWatchingDataService {
           change.userId, change.showId, restoredIds,
           isCurrent: isCurrent);
     }
-    return restored;
+    return restoredIds.length;
   }
 }

@@ -44,6 +44,27 @@ void main() {
         BorderRadius.circular(6));
   });
 
+  testWidgets('missing show artwork reads a public summary without episodes',
+      (tester) async {
+    final reads = <Uri>[];
+    useApiFixture(MockClient((request) async {
+      reads.add(request.url);
+      return http.Response(
+          '{"id": 101, "name": "Alien: Earth", "posterPath": "/earth.jpg"}',
+          200);
+    }));
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: const Scaffold(
+            body:
+                ReviewEditorMediaHeader(showId: 101, title: 'Alien: Earth'))));
+    await tester.pumpAndSettle();
+    expect(reads.single.path, '/shows/id/101');
+    expect(reads.single.queryParameters, {'summary': 'true'});
+    expect((tester.widget<Image>(find.byType(Image)).image as NetworkImage).url,
+        endsWith('/earth.jpg'));
+  });
+
   testWidgets('provided artwork is used without a metadata request',
       (tester) async {
     await tester.pumpWidget(MaterialApp(

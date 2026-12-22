@@ -25,7 +25,11 @@ class FriendsMovies extends DelayedMovies {
   Future<FriendSummaryResponse> getFriendSummary(int id) async {
     summaryReads++;
     return const FriendSummaryResponse(
-        friendCount: 0, watchedCount: 0, favouriteCount: 0, watchlistCount: 0);
+        reviewCount: 7,
+        friendCount: 0,
+        watchedCount: 0,
+        favouriteCount: 0,
+        watchlistCount: 0);
   }
 
   @override
@@ -59,7 +63,7 @@ class DetailActions extends WatchlistActionsController {
 
 void main() {
   test(
-      'friends start with core; hidden work warms after core; no unused friend read',
+      'friends start with core; Overview warms after core; visible review count loads once',
       () async {
     final auth = ShowAuth();
     final service = FriendsMovies();
@@ -79,7 +83,12 @@ void main() {
     service.core[348]!.complete(const Movie(id: 348, title: 'Alien'));
     await load;
     expect(controller.movie!.title, 'Alien');
+    expect(controller.reviewCount, 7);
+    expect(controller.needsReviewFallback, isFalse);
+    expect(service.reviewCalls, 0);
+    await Future.wait([controller.ensureReviews(), controller.ensureReviews()]);
     expect(service.reviewCalls, 1);
+    expect(controller.reviewCount, 0);
     expect(service.imageCalls, 1);
     expect(service.unusedReads, 0);
     expect(controller.friendSummaryLoading, false);

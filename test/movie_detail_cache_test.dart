@@ -10,6 +10,24 @@ import 'package:flixie_app/models/movie_credits.dart';
 import 'package:flixie_app/models/review.dart';
 
 void main() {
+  test('post-watch score refresh preserves credits, recommendations and offers',
+      () {
+    final cache = MovieCacheService();
+    addTearDown(cache.clearCache);
+    cache.cacheMovie(const Movie(id: 348, title: 'Alien'));
+    cache.cacheCredits(
+        348, const MovieCredits(castMembers: [], crewMembers: []));
+    cache.cacheRecommendations(348, []);
+    cache.cacheWatchProviders(348, 'GB', []);
+    final before = cache.revision;
+    MovieService().evictMovieCore(348);
+    expect(cache.revision, greaterThan(before));
+    expect(cache.getMovie(348), isNull);
+    expect(cache.getCredits(348), isNotNull);
+    expect(cache.getRecommendations(348), isNotNull);
+    expect(cache.getWatchProviders(348, 'GB'), isNotNull);
+  });
+
   test(
       'a long browsing session retains recently viewed titles within all bounds',
       () {

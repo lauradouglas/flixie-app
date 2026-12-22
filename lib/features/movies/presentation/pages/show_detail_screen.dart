@@ -202,6 +202,7 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
           await _flow.showSeasonRatingSheet(_seasonRatings, season);
         }
       case 'read-reviews':
+        _data.ensureReviews();
         setState(() => _selectedTab = _ShowDetailTab.reviews);
       case 'review':
         await _flow.showWriteReviewSheet();
@@ -235,7 +236,10 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
     final show = _data.show!;
     return RefreshIndicator(
       color: _primary,
-      onRefresh: _load,
+      onRefresh: () {
+        _data.service.invalidateViewerProviders();
+        return _load();
+      },
       child: SafeArea(
           top: false,
           bottom: false,
@@ -281,17 +285,17 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
               SliverPersistentHeader(
                 pinned: true,
                 delegate: _ShowTabsHeaderDelegate(
-                  reviewCount: context.read<AuthProvider>().dbUser != null &&
-                          !_data.reviewsLoading &&
-                          !_data.reviewsFailed
-                      ? _data.reviews.length
-                      : null,
+                  reviewCount: _data.reviewCount,
                   selected: _selectedTab,
+                  onReviewsVisible:
+                      _data.needsReviewFallback ? _data.ensureReviews : null,
+                  generation: _data.generation,
                   onSelected: (tab) {
                     if (_selectedTab == tab) return;
                     context
                         .read<AnalyticsController?>()
                         ?.detailTabSelected(contentType: 'show', tab: tab.name);
+                    if (tab == _ShowDetailTab.reviews) _data.ensureReviews();
                     setState(() => _selectedTab = tab);
                     if (tab == _ShowDetailTab.ratings &&
                         _seasonRatings.data == null &&
@@ -866,7 +870,13 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
 
 class _ShowTabsHeaderDelegate extends SliverPersistentHeaderDelegate {
   const _ShowTabsHeaderDelegate(
-      {required this.selected, required this.onSelected, this.reviewCount});
+      {required this.selected,
+      required this.onSelected,
+      this.reviewCount,
+      required this.onReviewsVisible,
+      required this.generation});
+  final VoidCallback? onReviewsVisible;
+  final int generation;
 
   final int? reviewCount;
   final _ShowDetailTab selected;
@@ -920,6 +930,8 @@ class _ShowTabsHeaderDelegate extends SliverPersistentHeaderDelegate {
                     button: true,
                     child: entry.key == _ShowDetailTab.reviews
                         ? ReviewCountLabel(
+                            key: ValueKey(generation),
+                            onVisible: onReviewsVisible,
                             count: reviewCount,
                             style: TextStyle(
                                 color: active
@@ -945,7 +957,9 @@ class _ShowTabsHeaderDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(covariant _ShowTabsHeaderDelegate oldDelegate) =>
+      oldDelegate.generation != generation ||
       oldDelegate.selected != selected ||
+      oldDelegate.onReviewsVisible != onReviewsVisible ||
       oldDelegate.reviewCount != reviewCount;
 }
 

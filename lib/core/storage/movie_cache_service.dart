@@ -165,10 +165,14 @@ class MovieCacheService {
 
   // ---- Cache Management ----
 
-  /// Remove cached data for a single movie (movie, credits, recommendations).
-  void evictMovie(int movieId) {
+  /// A watch or rating affects the film score, not cast, offers or similar films.
+  void evictMovieCore(int movieId) {
     _revision++;
     _movieCache.remove(movieId);
+  }
+
+  void evictMovie(int movieId) {
+    evictMovieCore(movieId);
     _creditsCache.remove(movieId);
     _recommendationsCache.remove(movieId);
     _watchProvidersCache.removeWhere((key, _) => key.startsWith('$movieId:'));

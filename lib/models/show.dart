@@ -41,6 +41,7 @@ class TvShow {
   final List<WatchProvider> watchProviders;
   final int? watchedEpisodeCount;
   final bool supportsEpisodeCatchUp;
+  final bool supportsEpisodeBatch;
   final int? episodeRuntime;
 
   const TvShow({
@@ -83,6 +84,7 @@ class TvShow {
     this.watchProviders = const [],
     this.watchedEpisodeCount,
     this.supportsEpisodeCatchUp = false,
+    this.supportsEpisodeBatch = false,
     this.episodeRuntime,
   });
 
@@ -92,6 +94,7 @@ class TvShow {
         id: id,
         name: name,
         supportsEpisodeCatchUp: supportsEpisodeCatchUp,
+        supportsEpisodeBatch: supportsEpisodeBatch,
         firstAirDate: firstAirDate,
         lastAirDate: lastAirDate,
         overview: overview,
@@ -158,6 +161,8 @@ class TvShow {
 
     return TvShow(
       id: _intValue(json['id']) ?? 0,
+      supportsEpisodeBatch: json['episodeProgressCapabilities'] is Map &&
+          json['episodeProgressCapabilities']['exactBatch'] == true,
       supportsEpisodeCatchUp: json['episodeProgressCapabilities'] is Map &&
           json['episodeProgressCapabilities']['catchUp'] == true,
       name: _stringValue(json['name'] ?? json['title']) ?? 'Unknown Show',
@@ -648,6 +653,7 @@ class TvShowCredits {
 }
 
 class TvShowFriendSummary {
+  final int? reviewCount;
   final int friendCount;
   final int watchedCount;
   final int ratedCount;
@@ -663,6 +669,7 @@ class TvShowFriendSummary {
   final List<TvShowFriend> friends;
 
   const TvShowFriendSummary({
+    this.reviewCount,
     this.friendCount = 0,
     this.watchedCount = 0,
     this.ratedCount = 0,
@@ -680,6 +687,7 @@ class TvShowFriendSummary {
 
   factory TvShowFriendSummary.fromJson(Map<String, dynamic> json) {
     return TvShowFriendSummary(
+      reviewCount: _intValue(json['reviewCount']),
       friendCount: _intValue(json['friendCount']) ?? 0,
       watchedCount:
           _intValue(json['watchedCount'] ?? json['friendsWatched']) ?? 0,

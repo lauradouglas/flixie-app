@@ -57,10 +57,31 @@ class ShowService {
   }
 
   static Future<TvShow> getShowSummary(int id) async {
+    final cached = cachedSummary(id);
+    if (cached != null) return cached;
+    final generation = _summaryGeneration;
     final data =
         await ApiClient.get('/shows/id/$id', queryParams: {'summary': 'true'});
     if (data is! Map<String, dynamic>) throw StateError('Show unavailable');
-    return TvShow.fromJson(data);
+    final show = TvShow.fromJson(data);
+    if (generation == _summaryGeneration &&
+        show.id == id &&
+        show.seasons.isEmpty &&
+        show.episodes.isEmpty &&
+        show.friendSummary == null &&
+        show.friendActivity.isEmpty &&
+        show.watchedEpisodeCount == null) {
+      _rememberSummary(show);
+    }
+    return show;
+  }
+
+  static void _rememberSummary(TvShow show) {
+    if (show.name == 'Unknown Show') return;
+    _summaries[show.id] = (show: show, at: DateTime.now());
+    while (_summaries.length > 200) {
+      _summaries.remove(_summaries.keys.first);
+    }
   }
 
   static Future<TvShow> getShowById(int id,
@@ -176,12 +197,7 @@ class ShowService {
           for (final id in chunk) {
             final show = found[id];
             if (generation == _summaryGeneration) {
-              if (show != null && show.name != 'Unknown Show') {
-                _summaries[id] = (show: show, at: DateTime.now());
-                while (_summaries.length > 200) {
-                  _summaries.remove(_summaries.keys.first);
-                }
-              }
+              if (show != null) _rememberSummary(show);
               _summaryLoads.remove(id);
             }
             pending[id]!
@@ -307,7 +323,8 @@ class ShowService {
       <String, ({DateTime fetchedAt, List<WatchProvider> providers})>{};
 
   static Future<TvShowFriendSummary?> getFriendSummary(int showId) async {
-    final data = await ApiClient.get('/shows/$showId/friend-summary');
+    final data = await ApiClient.get('/shows/$showId/friend-summary',
+        queryParams: const {'includeReviewCount': 'true'});
     return data is Map<String, dynamic>
         ? TvShowFriendSummary.fromJson(data)
         : null;

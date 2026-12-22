@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/utils/request_batches.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/features/profile/data/user_service.dart';
@@ -150,11 +151,13 @@ class _MediaListPickerBodyState extends State<_MediaListPickerBody> {
     final toRemove = _initialListIds.difference(_selectedListIds).toList();
     final failed = <String>[];
 
-    for (final listId in toAdd) {
-      if (!mounted) return;
+    final auth = context.read<AuthProvider>();
+    bool current() => mounted && auth.dbUser?.id == provider.userId;
+    await runRequestBatches(toAdd, isCurrent: current, run: (listId) async {
       final ok = await (widget.isShow
-          ? provider.addShowToList(listId, widget.mediaId)
+          ? provider.addShowToList(listId, widget.mediaId, refreshItems: false)
           : provider.addMovieToList(listId, widget.mediaId));
+      if (!current()) return;
       if (ok) {
         _initialListIds.add(listId);
         if (!_committedRemovedIds.remove(listId)) {
@@ -166,12 +169,12 @@ class _MediaListPickerBodyState extends State<_MediaListPickerBody> {
       } else {
         failed.add(listId);
       }
-    }
-    for (final listId in toRemove) {
-      if (!mounted) return;
+    });
+    await runRequestBatches(toRemove, isCurrent: current, run: (listId) async {
       final ok = await (widget.isShow
           ? provider.removeShowFromList(listId, widget.mediaId)
           : provider.removeMovieFromList(listId, widget.mediaId));
+      if (!current()) return;
       if (ok) {
         _initialListIds.remove(listId);
         if (!_committedAddedIds.remove(listId)) {
@@ -183,9 +186,9 @@ class _MediaListPickerBodyState extends State<_MediaListPickerBody> {
       } else {
         failed.add(listId);
       }
-    }
+    });
 
-    if (!mounted) return;
+    if (!mounted || !current()) return;
     setState(() => _saving = false);
     if (failed.isNotEmpty) {
       final listNames = failed
@@ -219,8 +222,8 @@ class _MediaListPickerBodyState extends State<_MediaListPickerBody> {
       return;
     }
     final messenger = ScaffoldMessenger.of(context);
-    final auth = context.read<AuthProvider>();
     final userId = provider.userId;
+    final isShow = widget.isShow;
     final movieId = widget.mediaId;
     final restoreMembership = List<String>.of(_committedRemovedIds);
     final removeMembership = List<String>.of(_committedAddedIds);
@@ -230,17 +233,20 @@ class _MediaListPickerBodyState extends State<_MediaListPickerBody> {
       undoRunning = true;
       try {
         for (final id in List<String>.of(restoreMembership)) {
-          await (widget.isShow
+          if (auth.dbUser?.id != userId) return;
+          await (isShow
               ? UserService.addShowToList(userId, id, movieId)
               : UserService.addMovieToList(userId, id, movieId));
           restoreMembership.remove(id);
         }
         for (final id in List<String>.of(removeMembership)) {
-          await (widget.isShow
+          if (auth.dbUser?.id != userId) return;
+          await (isShow
               ? UserService.removeShowFromList(userId, id, movieId)
               : UserService.removeMovieFromList(userId, id, movieId));
           removeMembership.remove(id);
         }
+        if (auth.dbUser?.id != userId) return;
         auth.markChanged(ActivityArea.social);
         if (messenger.mounted) {
           messenger.showFlixieToast(FlixieToast(

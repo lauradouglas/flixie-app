@@ -64,6 +64,16 @@ class Library extends PickCollectionService {
   }
 }
 
+class RecordingStore extends PickCollectionStore {
+  final checkpoints = <Map<String, dynamic>>[];
+
+  @override
+  Future<void> write(Map<String, dynamic> data) async {
+    checkpoints.add(data['rows'] as Map<String, dynamic>);
+    await super.write(data);
+  }
+}
+
 class RecoveringStore extends PickCollectionStore {
   bool fail = true;
   @override
@@ -138,6 +148,28 @@ void main() {
     expect(library.requests.map((r) => r.$2),
         ['movie:348', 'movie:329865', 'show:72750']);
     expect(member.complete, true);
+  });
+  test(
+      'each new draft checkpoints the previous success and the last save survives restart',
+      () async {
+    final store = RecordingStore();
+    final api = Library();
+    final c = PickCollectionController(post, store: store, service: api);
+    addTearDown(c.dispose);
+    await c.load('fictional-a');
+    await c.selectAll();
+    store.checkpoints.clear();
+    await c.save(
+        actor: 'fictional-a', active: () => true, watchlist: {}, watched: {});
+    expect(store.checkpoints, hasLength(4));
+    for (var i = 0; i < api.requests.length; i++) {
+      final key = api.requests[i].$2;
+      expect(store.checkpoints[i][key]['attempted'], true);
+      expect(store.checkpoints[i][key]['draftId'], api.requests[i].$5);
+      expect(store.checkpoints[i + 1][key]['done'], true);
+    }
+    final (restored, _) = await start('fictional-a');
+    expect(restored.saved, 3);
   });
   test(
       'lost reply retry uses identical watch payload and skips acknowledged titles',

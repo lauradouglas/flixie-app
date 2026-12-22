@@ -2,6 +2,7 @@ import 'package:flixie_app/core/api/api_client.dart';
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/movies/presentation/controllers/watch_composer_controller.dart';
+import 'package:flixie_app/models/group_member.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'fixture.dart';
@@ -17,7 +18,44 @@ WatchComposerController create(ComposerFixture api,
   return c;
 }
 
+class LargeGroupFixture extends ComposerFixture {
+  @override
+  Future<List<GroupMember>> members(String id) async => [
+        for (var i = 0; i < 11; i++)
+          GroupMember(
+              groupId: id,
+              memberId: 'member-$i',
+              role: 'MEMBER',
+              inviteStatus: 'ACCEPTED')
+      ];
+}
+
 void main() {
+  test(
+      'switching away from a large group stops queued provider reads after four members',
+      () async {
+    final api = LargeGroupFixture();
+    final gate = Completer<List<WatchProvider>>();
+    for (var i = 0; i < 11; i++) {
+      api.pendingUsers['member-$i'] = gate;
+    }
+    final c = create(api);
+    await settle();
+    final first = c.providers.selectGroup('large');
+    await settle();
+    expect(api.userReads.keys.where((id) => id.startsWith('member-')),
+        hasLength(4));
+    await c.providers.selectGroup(null);
+    gate.complete(ComposerFixture.offers(8));
+    await first;
+    expect(api.userReads.keys.where((id) => id.startsWith('member-')),
+        hasLength(4));
+    expect(c.providers.groupCounts, isEmpty);
+    await c.providers.selectGroup('large');
+    expect(c.providers.groupMemberCount, 11);
+    expect(c.providers.groupCounts[8], 11);
+  });
+
   test('duplicate group plan keeps draft and exposes actionable error',
       () async {
     final api = ComposerFixture();

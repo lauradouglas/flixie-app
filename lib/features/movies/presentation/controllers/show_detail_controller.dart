@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/show.dart';
-import 'package:flixie_app/models/show_list.dart';
+import 'package:flixie_app/models/movie_list.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import '../../data/show_detail_service.dart';
@@ -36,10 +36,30 @@ class ShowDetailController extends ChangeNotifier {
   List<TvShowCredit> cast = [];
   List<TvShowCredit> crew = [];
   List<Review> reviews = [];
+  int? get reviewCount => _viewer == null
+      ? null
+      : !reviewsLoading && !reviewsFailed
+          ? reviews.length
+          : friendSummary?.reviewCount;
+  bool get needsReviewFallback =>
+      _viewer != null &&
+      !pendingDetails.contains('friend activity') &&
+      reviewCount == null;
   bool reviewsLoading = true;
   bool reviewsFailed = false;
+  Future<void> Function()? _loadReviews;
+  bool _reviewsRequested = false;
+
+  Future<void> ensureReviews() async {
+    if (_disposed || auth.dbUser?.id != _viewer || _viewer == null) return;
+    _reviewsRequested = true;
+    final load = _loadReviews;
+    _loadReviews = null;
+    await load?.call();
+  }
+
   TvShowFriendSummary? friendSummary;
-  List<ShowList> myListsContainingShow = [];
+  List<MovieList> myListsContainingShow = [];
   Set<int> userProviderIds = {};
   Set<String> userProviderMatchKeys = {};
   bool isLoading = true;
@@ -151,6 +171,8 @@ class ShowDetailController extends ChangeNotifier {
     cast = [];
     crew = [];
     reviews = [];
+    _reviewsRequested = false;
+    _loadReviews = null;
     watchProviders = [];
     friendSummary = null;
     myListsContainingShow = [];
@@ -271,6 +293,10 @@ class ShowDetailController extends ChangeNotifier {
       }
     }
 
+    _loadReviews = user == null
+        ? null
+        : () => section('reviews', () => service.reviews(id, user.id),
+            (value) => reviews = List.unmodifiable(value));
     Future<void>? reviewsTask;
     Future<void>? extrasTask;
     void warmReviews() {
@@ -288,8 +314,7 @@ class ShowDetailController extends ChangeNotifier {
         reviewsLoading = false;
         return;
       }
-      reviewsTask ??= section('reviews', () => service.reviews(id, user.id),
-          (value) => reviews = List.unmodifiable(value));
+      if (_reviewsRequested) reviewsTask ??= ensureReviews();
     }
 
     final summary = service.summary(id);

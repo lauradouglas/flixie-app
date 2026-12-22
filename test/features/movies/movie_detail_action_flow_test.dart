@@ -19,6 +19,8 @@ import 'package:flixie_app/features/movies/presentation/movie_detail_action_flow
 import 'package:flixie_app/features/watchlist/presentation/controllers/watchlist_actions_controller.dart';
 import 'package:flixie_app/models/favorite_movie.dart';
 import 'package:flixie_app/models/movie.dart';
+import 'package:flixie_app/features/movies/data/movie_service.dart';
+import '../../support/api_fixture.dart';
 import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/models/watched_movie.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
@@ -124,6 +126,7 @@ void main() {
       MultiProvider(
           providers: [
             ChangeNotifierProvider<AuthProvider>.value(value: auth),
+            Provider<MovieService>.value(value: data.service),
             if (analytics != null)
               ChangeNotifierProvider<AnalyticsController>.value(
                   value: analytics)
@@ -146,6 +149,11 @@ void main() {
                                 TextButton(
                                     onPressed: () => MovieDetailActionFlow(
                                             context: context, data: data)
+                                        .showLogWatchSheet(),
+                                    child: const Text('Log title')),
+                                TextButton(
+                                    onPressed: () => MovieDetailActionFlow(
+                                            context: context, data: data)
                                         .showRatingSheet(),
                                     child: const Text('Rate title')),
                                 TextButton(
@@ -159,6 +167,55 @@ void main() {
                                         .toggleFavorite(offerUndo: false),
                                     child: const Text('Toggle favourite')),
                               ]))))));
+
+  testWidgets(
+      'logging a rewatch uses one history read for the refreshed detail and reflection',
+      (tester) async {
+    final (auth, data, _) = await fixture();
+    data.movie =
+        const Movie(id: 1, title: 'The Odyssey', releaseDate: '2026-01-01');
+    var historyReads = 0;
+    final saved = {
+      'id': 'second',
+      'userId': 'fictional-viewer',
+      'movieId': 1,
+      'watchedAt': '2026-11-15',
+      'removed': false
+    };
+    useApiFixture(MockClient((request) async {
+      final path = request.url.path;
+      if (path.endsWith('/movie/1/watches')) {
+        historyReads++;
+        return http.Response(
+            jsonEncode([
+              saved,
+              {...saved, 'id': 'first', 'watchedAt': '2026-08-12'}
+            ]),
+            200);
+      }
+      if (path.endsWith('/log-watch') || path.endsWith('/movie/watched/1')) {
+        return http.Response(jsonEncode(saved), 200);
+      }
+      if (path == '/groups/home/watch-plans') {
+        return http.Response('{"groups":[]}', 200);
+      }
+      if (path.startsWith('/friends/')) {
+        return http.Response('{"friendships":[]}', 200);
+      }
+      return http.Response('[]', 200);
+    }));
+    await tester.pumpWidget(app(auth, data));
+    await tester.tap(find.text('Log title'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save watch'));
+    await tester.tap(find.text('Save watch'));
+    await tester.pumpAndSettle();
+    expect(
+        data.movieWatchHistory.map((entry) => entry.id), ['second', 'first']);
+    expect(find.text('Skip reflection'), findsOneWidget);
+    expect(historyReads, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets(
       'rating preference reports only a successful save, including retry',
