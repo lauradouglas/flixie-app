@@ -50,7 +50,20 @@ class ShowDetailService {
       const TitleVideoService().get(id, isShow: true, region: region);
   Future<TvShow> summary(int id) => ShowService.getShowSummary(id);
   Future<TvShow> details(int id, String? viewer) => ShowService.getShowById(id,
-      userId: viewer, includeFriendSummary: false, includeTrailers: false);
+      userId: viewer,
+      seasonIndex: true,
+      includeFriendSummary: false,
+      includeTrailers: false);
+
+  Future<TvSeason> season(int showId, TvSeason index) async {
+    final data =
+        await ApiClient.get('/shows/$showId/seasons/${index.seasonNumber}');
+    if (data is! Map<String, dynamic> || data['showId'] != showId) {
+      throw StateError('Season unavailable');
+    }
+    return index.resolve(data);
+  }
+
   Future<List<WatchProvider>> providers(int id, String region) =>
       ShowService.getShowWatchProviders(id, region);
   Future<TvShowCredits> credits(int id) => ShowService.getShowCredits(id);

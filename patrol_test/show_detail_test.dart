@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:patrol/patrol.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/show_episode_card.dart';
 import '../test/features/movies/episode_catch_up_test.dart'
-    show verifyEpisodeCatchUp;
+    show verifyEpisodeCatchUp, verifySeasonRecovery;
 import '../test/features/movies/show_detail_screen_test.dart'
     show TvDetailFixture, tvDetailApp, openTvEpisodes, scrollTvControlIntoView;
 
 void main() {
+  patrolTest('TV retries a missing season without losing earlier progress',
+      ($) => verifySeasonRecovery($.tester));
   patrolTest('TV catch-up preview, save and Undo across seasons',
       ($) => verifyEpisodeCatchUp($.tester));
 

@@ -65,12 +65,14 @@ class ShowService {
 
   static Future<TvShow> getShowById(int id,
       {String? userId,
+      bool seasonIndex = false,
       bool includeFriendSummary = true,
       bool includeTrailers = true}) async {
     final data = await ApiClient.get(
       '/shows/id/$id',
       queryParams: {
         if (userId != null) 'userId': userId,
+        if (seasonIndex) 'seasonIndex': 'true',
         if (!includeFriendSummary) 'includeFriendSummary': 'false',
         if (!includeTrailers) 'includeTrailers': 'false',
       },

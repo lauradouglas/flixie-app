@@ -381,8 +381,11 @@ class ShowDetailActionFlow {
       return;
     }
     final catalogue = EpisodeCatchUp(show);
-    if (catalogue.bySeason.isEmpty ||
-        (target != null && catalogue.through(target.id) == null)) {
+    final lazy = show.seasons.any((s) => s.episodesPending);
+    TvShow? reviewed = show;
+    if (!lazy &&
+        (catalogue.bySeason.isEmpty ||
+            (target != null && catalogue.through(target.id) == null))) {
       _showSnack(
           'Episode dates or details are missing. Try refreshing the show.',
           type: FlixieToastType.warning);
@@ -396,11 +399,25 @@ class ShowDetailActionFlow {
             owner: viewer,
             child: EpisodeCatchUpSheet(
                 catalogue: catalogue,
+                availableSeasons: lazy
+                    ? [
+                        for (final s in show.seasons)
+                          if (s.seasonNumber > 0) s.seasonNumber
+                      ]
+                    : null,
+                prepare: !lazy
+                    ? null
+                    : (number, active) async {
+                        final result = await _data.prepareCatchUp(
+                            number, () => mounted && active());
+                        if (result != null && active()) reviewed = _data.show;
+                        return result;
+                      },
                 initialSeason:
                     target?.seasonNumber ?? _data.selectedSeasonNumber ?? 1,
                 initialEpisodeId: target?.id)));
     if (!mounted || range == null) return;
-    if (!identical(_data.show, show) || _data.progressBusy) {
+    if (!identical(_data.show, reviewed) || _data.progressBusy) {
       _showSnack('Progress changed. Review the episodes again.',
           type: FlixieToastType.warning);
       return;
@@ -586,6 +603,7 @@ class ShowDetailActionFlow {
         _data.show = confirmed;
         _data.updatingSeasonNumbers.remove(seasonNumber);
       });
+      if (applied.isNotEmpty) _data.loadNextAfterProgress();
     }
     if (applied.isNotEmpty) {
       await SeasonRatingReminderStore.shared.observe(userId, before, confirmed,
@@ -673,7 +691,10 @@ class ShowDetailActionFlow {
         episode.id: episode.withWatched(watched,
             watched ? (undo ? episode.watchedAt : DateTime.now()) : null)
       });
-      if (mounted) _data.change(() => _data.show = confirmed);
+      if (mounted) {
+        _data.change(() => _data.show = confirmed);
+        _data.loadNextAfterProgress();
+      }
       await SeasonRatingReminderStore.shared.observe(userId, before, confirmed,
           allowNew: watched && !undo,
           isCurrent: () => auth.dbUser?.id == userId);

@@ -70,6 +70,15 @@ class ShowData extends ShowDetailService {
   final summaries = <int, Completer<TvShow>>{};
   final full = <String, Completer<TvShow>>{};
   final calls = <String, int>{};
+  final seasonReads = <int, Completer<TvSeason>>{};
+  @override
+  Future<TvSeason> season(int showId, TvSeason index) {
+    call('season-${index.seasonNumber}');
+    return seasonReads
+        .putIfAbsent(index.seasonNumber, () => Completer())
+        .future;
+  }
+
   bool creditsFail = false, listsFail = false;
   Completer<List<ShowList>>? listsGate;
   void call(String name) => calls.update(name, (n) => n + 1, ifAbsent: () => 1);
@@ -148,6 +157,82 @@ void main() {
     data.dispose();
     auth.dispose();
   });
+  test(
+      'a 23-season index requests the active season first and ignores stale responses',
+      () async {
+    final loading = data.load('1');
+    service.summaries[1]!.complete(const TvShow(id: 1, name: 'Public'));
+    service.full['1:viewer']!.complete(TvShow.fromJson({
+      'id': 1,
+      'name': 'Grey’s Anatomy',
+      'seasons': [
+        for (var s = 1; s <= 23; s++)
+          {
+            'id': s,
+            'seasonNumber': s,
+            'episodeCount': 2,
+            'catalogueEpisodeCount': 2,
+            'episodesPending': true,
+            'watchedEpisodeCount': s < 22
+                ? 2
+                : s == 22
+                    ? 1
+                    : 0,
+            if (s == 22)
+              'progress': [
+                {
+                  'episodeId': 2201,
+                  'episodeNumber': 1,
+                  'watched': true,
+                  'watchedAt': '2026-01-01',
+                  'rating': 8
+                }
+              ]
+          }
+      ],
+    }));
+    await loading;
+    expect(data.selectedSeasonNumber, 22);
+    expect(service.seasonReads.keys, [22]);
+    final index = data.show!.seasons[21];
+    final response = {
+      'id': 22,
+      'seasonNumber': 22,
+      'catalogueEpisodeCount': 2,
+      'episodes': [
+        for (var e = 1; e <= 2; e++)
+          {
+            'id': 2200 + e,
+            'episodeNumber': e,
+            'seasonNumber': 22,
+            'airDate': '2025-01-01'
+          }
+      ]
+    };
+    expect(
+        () => index.resolve({...response, 'episodes': []}), throwsStateError);
+    final same = data.selectSeason(22);
+    expect(service.calls['season-22'], 1);
+    final late = data.selectSeason(23);
+    service.seasonReads[22]!.complete(index.resolve(response));
+    expect(await same, isTrue);
+    expect(data.selectedSeasonNumber, 23);
+    final progress = TvShowEpisodeProgress(data.show!);
+    expect(progress.watchedCount, 43);
+    expect(progress.nextReleased?.id, 2202);
+    expect(progress.loggedEpisodes.single.userRating, 8);
+    expect(progress.loggedEpisodes.single.watchedAt?.year, 2026);
+    expect(progress.isCaughtUp, isFalse);
+    auth.select('other');
+    service.full['1:other']!
+        .complete(const TvShow(id: 1, name: 'Other viewer'));
+    service.seasonReads[23]!.complete(index.resolve(response));
+    expect(await late, isFalse);
+    await flush();
+    expect(data.show!.name, 'Other viewer');
+    expect(data.show!.seasons, isEmpty);
+  });
+
   test(
       'summary is useful while full detail is pending; late summary cannot overwrite full',
       () async {
