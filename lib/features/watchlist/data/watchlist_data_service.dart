@@ -70,7 +70,8 @@ class WatchlistDataService {
           isCurrent: isCurrent, onProgress: onProgress);
 
   Future<List<WatchProvider>> getSavedProviders(String userId) =>
-      UserService.getUserWatchProviders(userId);
+      UserService.getViewerWatchProviders(userId);
+  void invalidateSavedProviders() => UserService.clearViewerProviders();
   TvShow? cachedShow(int id) => ShowService.cachedSummary(id);
   Future<List<TvShow>> getShows(List<int> ids) =>
       ShowService.getShowsByIds(ids);

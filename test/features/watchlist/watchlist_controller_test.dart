@@ -57,6 +57,35 @@ class FixtureAuth extends TestAuth {
 }
 
 class FixtureData extends WatchlistDataService {
+  final catalogues = <String>[];
+  final shows = <int>[];
+  final fits = <List<int>>[];
+  Completer<void>? fitGate;
+
+  @override
+  Future<List<WatchProvider>> getShowProviders(int id, String region) async {
+    shows.add(id);
+    return [];
+  }
+
+  @override
+  Future<dynamic> getExperienceFits(
+      {required Map<String, dynamic> body}) async {
+    final titles = (body['titles'] as List).cast<Map<String, dynamic>>();
+    fits.add([for (final title in titles) title['id'] as int]);
+    await fitGate?.future;
+    return {
+      'results': [
+        for (final title in titles)
+          {
+            ...title,
+            'eligible': true,
+            if (title['id'] == 1) 'unknownAvoids': ['violence'],
+          }
+      ]
+    };
+  }
+
   Completer<Set<int>>? availabilityGate;
   bool availabilityFails = false;
   @override
@@ -69,7 +98,10 @@ class FixtureData extends WatchlistDataService {
   Completer<void>? gate;
 
   @override
-  Future<List<WatchProvider>> getSavedProviders(String userId) async => [];
+  Future<List<WatchProvider>> getSavedProviders(String userId) async {
+    catalogues.add(userId);
+    return [];
+  }
 
   @override
   Future<Map<int, FriendRecommendationResponse>> getMovieFriends(
@@ -131,7 +163,8 @@ void main() {
       auth.dispose();
     });
 
-    test('preview counts combine draft controls with live filters and search', () {
+    test('preview counts combine draft controls with live filters and search',
+        () {
       final draft = controller.filters..maxRuntime = 120;
       expect(controller.previewFilterCount(draft), 1);
       expect(controller.visibleItems, hasLength(3));
@@ -267,6 +300,93 @@ void main() {
               .whereType<WatchlistMovie>()
               .map((item) => item.movie!.title),
           ['Alien', 'Spider-Man', 'The Odyssey']);
+    });
+
+    Future<void> runView() async {
+      controller.prepareEnrichment(controller.visibleItems);
+      while (frames.isNotEmpty) {
+        frames.removeAt(0)();
+      }
+      await drain();
+    }
+
+    test(
+        'services check 300 films once, share a catalogue with shows and only fetch additions',
+        () async {
+      auth.ids = List.generate(300, (i) => i + 1);
+      auth.includeShow = true;
+      controller.loadWatchlist();
+      controller.updateFilters((f) => f.servicesOnly = true);
+      await runView();
+      await runView();
+      expect(auth.providerRequests, hasLength(15));
+      expect(auth.providerRequests.expand((page) => page),
+          orderedEquals(auth.ids));
+      expect(data.shows, [1]);
+      expect(data.catalogues, [auth.owner]);
+      expect(data.requests, isEmpty, reason: 'No visible cards need friends');
+      expect(controller.hasPendingEnrichment, isFalse);
+
+      auth.ids = [...auth.ids, 301];
+      controller.onUserChanged();
+      await runView();
+      expect(auth.providerRequests, hasLength(16));
+      expect(auth.providerRequests.last, [301]);
+      expect(data.catalogues, hasLength(1));
+      expect(data.shows, [1]);
+      auth.owner = 'new-owner';
+      auth.ids = [301];
+      controller.onUserChanged();
+      await runView();
+      expect(data.catalogues, ['fixture-robin', 'new-owner']);
+      expect(data.shows, [1, 1]);
+    });
+
+    test(
+        'friends filter avoids offscreen provider reads and still enriches visible cards',
+        () async {
+      auth.ids = List.generate(300, (i) => i + 1);
+      controller.loadWatchlist();
+      controller.updateFilters((f) => f.friendsOnly = true);
+      await runView();
+      expect(data.requests.expand((batch) => batch), orderedEquals(auth.ids));
+      expect(auth.providerRequests, isEmpty);
+      expect(data.catalogues, isEmpty);
+      controller.scheduleEnrichment(controller.allWatchlist.take(20));
+      await runView();
+      expect(auth.providerRequests.single, auth.ids.take(20));
+      expect(data.requests, hasLength(15));
+      expect(controller.completedEnrichment, hasLength(20));
+    });
+
+    test('experience fit checks run in pairs and edits only check new titles',
+        () async {
+      auth.ids = List.generate(60, (i) => i + 1);
+      controller.loadWatchlist();
+      final gate = data.fitGate = Completer<void>();
+      controller.updateFilters((f) => f.findingToday = true);
+      await drain();
+      expect(data.fits.map((e) => e.length), [25, 25]);
+      gate.complete();
+      await drain();
+      expect(data.fits.map((e) => e.length), [25, 25, 10]);
+      expect(controller.visibleItems, hasLength(60));
+      expect(controller.hasUncheckedExclusions, isTrue);
+      controller.removeMovies({1});
+      await drain();
+      expect(data.fits, hasLength(3));
+      expect(controller.hasUncheckedExclusions, isFalse);
+      controller.addMovie(const WatchlistMovie(
+          id: 'a',
+          userId: 'fixture-robin',
+          movieId: 348,
+          movie: WatchlistMovieDetails(id: 348, title: 'Alien')));
+      await drain();
+      expect(data.fits.last, [348]);
+      expect(controller.visibleItems, hasLength(60));
+      controller.updateFilters((f) => f.request = 'funny');
+      await drain();
+      expect(data.fits, hasLength(7));
     });
 
     test('queued work from a previous viewer never starts', () async {

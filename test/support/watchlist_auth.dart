@@ -12,7 +12,15 @@ class TestAuth extends ChangeNotifier implements AuthProvider {
   @override
   bool get activityIncludesRefreshedProfile => false;
 
-  List<int> ids = [1];
+  // Like AuthProvider, keep library references stable between edits.
+  List<int> _ids = [1];
+  List<int> get ids => _ids;
+  set ids(List<int> value) {
+    _ids = value;
+    _user = null;
+  }
+
+  User? _user;
   final providerRequests = <List<int>>[];
   Future<void>? providerGate;
   @override
@@ -20,7 +28,7 @@ class TestAuth extends ChangeNotifier implements AuthProvider {
   @override
   int friendDataVersion = 0;
   @override
-  User get dbUser => User(
+  User get dbUser => _user ??= User(
       id: 'viewer',
       username: 'Me',
       email: '',

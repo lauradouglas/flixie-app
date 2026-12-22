@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:flixie_app/core/api/api_client.dart';
+import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/watchlist/data/watchlist_data_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/watchlist/models/watchlist_snapshot.dart';
@@ -40,6 +41,12 @@ Map<String, dynamic> savedTitles({bool empty = false}) => {
 
 class OpeningAuth extends TestAuth {
   User current = account;
+  @override
+  void markActivityChanged() {
+    activityVersion++;
+    notifyListeners();
+  }
+
   @override
   User get dbUser => current;
 }
@@ -137,6 +144,25 @@ void main() {
     expect(controller.visibleItems, isEmpty);
     expect(controller.loadError, isNull);
     expect(data.owners, hasLength(2));
+  });
+
+  test(
+      'unrelated activity neither invalidates a pending read nor reloads saved titles',
+      () async {
+    auth.addListener(controller.onUserChanged);
+    controller.loadWatchlist();
+    auth.markChanged(ActivityArea.social);
+    data.respond(0);
+    await drain();
+    expect(controller.allWatchlist.single.movieId, 348);
+    auth.markChanged(ActivityArea.plans);
+    auth.markChanged(ActivityArea.recommendations);
+    expect(data.owners, hasLength(1));
+    auth.markChanged(ActivityArea.watchlist);
+    expect(data.owners, hasLength(2));
+    data.respond(1, empty: true);
+    await drain();
+    expect(controller.allWatchlist, isEmpty);
   });
 
   test('a delayed read cannot restore another account’s titles', () async {

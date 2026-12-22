@@ -306,21 +306,24 @@ class AuthAccountCache {
           onChanged: onChanged);
     }
     if (!current()) return;
+    final subscriptions = _cachedUserWatchProviderIds;
     final future = _prefetchCoordinator.fetchWatchProviders(
       userId,
       missing,
       region: region,
       isCurrent: current,
-      onProgress: (providers, userProviderIds) {
-        if (!current()) return;
-        _cachedWatchProvidersByMovieId.addAll(providers);
-        _cachedUserWatchProviderIds = userProviderIds;
-        onChanged();
+      // Keep partial results available to readers, but publish only one
+      // account-wide notification per page, not one per five films.
+      onProgress: (providers, _) {
+        if (current()) _cachedWatchProvidersByMovieId.addAll(providers);
       },
     ).then((value) {
       if (!current()) return;
       _cachedWatchProvidersByMovieId.addAll(value.providersByMovieId);
-      _cachedUserWatchProviderIds = value.userProviderIds;
+      // A settings edit while the page was loading wins over its older read.
+      if (identical(subscriptions, _cachedUserWatchProviderIds)) {
+        _cachedUserWatchProviderIds = value.userProviderIds;
+      }
       onChanged();
     });
     _watchProviderCacheFuture = future;

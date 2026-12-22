@@ -6,7 +6,6 @@ import '../../models/watchlist_opportunity.dart';
 import '../controllers/watchlist_opportunity_controller.dart';
 import '../widgets/watchlist_opportunity_shortcuts.dart';
 import '../widgets/watch_soon_section.dart';
-import '../controllers/watch_soon_controller.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import '../widgets/guest_picks_recovery_button.dart';
 import '../widgets/watchlist_tablet_gallery.dart';
@@ -175,7 +174,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
     }
     _opportunities.sync(
         auth.dbUser?.id,
-        _watchlist.allWatchlist.map((m) => m.movieId),
+        _watchlist.movieIds,
         auth.dbUser?.watchProviderRegion ?? 'GB',
         auth.cachedUserWatchProviderIds);
     if (mounted) setState(() {});
@@ -248,7 +247,6 @@ class _WatchlistScreenState extends State<WatchlistScreen>
         TickerMode.valuesOf(context).enabled) {
       _watchlist.refreshWatchlist();
       _opportunities.refreshIfRequested();
-      context.read<WatchSoonController?>()?.refresh();
     }
   }
 

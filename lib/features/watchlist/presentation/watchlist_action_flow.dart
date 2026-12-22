@@ -19,6 +19,7 @@ import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/utils/app_logger.dart';
 import 'package:flixie_app/core/utils/favourite_limits.dart';
+import 'package:flixie_app/core/utils/request_batches.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/add_to_list_sheet.dart';
@@ -504,40 +505,44 @@ class WatchlistActionFlow {
       return;
     }
 
-    try {
-      await Future.wait(watchedItems.map(
-        (item) => _service.removeFromWatchlist(user.id, item.movieId),
-      ));
-      await analytics.watchlistItemRemoved(source: 'watchlist');
-      await analytics.movieRemovedFromWatchlist();
-      if (!context.mounted || authProvider.dbUser?.id != user.id) return;
-      final idsToRemove = watchedItems.map((item) => item.movieId).toSet();
-      final updatedWatchlist = _watchlist.allWatchlist
-          .where((item) => !idsToRemove.contains(item.movieId))
+    bool current() => context.mounted && authProvider.dbUser?.id == user.id;
+    final removed = <int>{};
+    await runRequestBatches(watchedItems, isCurrent: current,
+        run: (item) async {
+      try {
+        await _service.removeFromWatchlist(user.id, item.movieId);
+        removed.add(item.movieId);
+      } catch (_) {
+        // Keep failed titles saved so the next attempt only retries them.
+      }
+    });
+    if (!current()) return;
+    if (removed.isNotEmpty) {
+      final updated = _watchlist.allWatchlist
+          .where((item) => !removed.contains(item.movieId))
           .toList();
-      authProvider.updateUserList(movieWatchlist: updatedWatchlist);
+      authProvider.updateUserList(movieWatchlist: updated);
       authProvider.markChanged(ActivityArea.watchlist);
-      if (!context.mounted) return;
-      _watchlist.removeMovies(idsToRemove);
-      ScaffoldMessenger.of(context).showFlixieToast(
-        FlixieToast(
-          type: FlixieToastType.success,
-          content: Text(
-            '${watchedItems.length} watched ${watchedItems.length == 1 ? 'film' : 'films'} removed from your watchlist',
-          ),
-          backgroundColor: context.colors.surfaceElevated,
-        ),
-      );
-    } catch (e) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showFlixieToast(
-        FlixieToast(
-          type: FlixieToastType.error,
-          content: const Text('Failed to clear watched films'),
-          backgroundColor: context.colors.danger,
-        ),
-      );
+      if (!current()) return;
+      _watchlist.removeMovies(removed);
+      unawaited(analytics.watchlistItemRemoved(source: 'watchlist'));
+      unawaited(analytics.movieRemovedFromWatchlist());
     }
+    if (!context.mounted) return;
+    final failed = watchedItems.length - removed.length;
+    ScaffoldMessenger.of(context).showFlixieToast(
+      FlixieToast(
+        type: failed == 0 ? FlixieToastType.success : FlixieToastType.error,
+        content: Text(removed.isEmpty
+            ? 'Failed to clear watched films'
+            : failed > 0
+                ? 'Removed ${removed.length}. Couldn’t remove $failed. Try again.'
+                : '${removed.length} watched ${removed.length == 1 ? 'film' : 'films'} removed from your watchlist'),
+        backgroundColor: failed == 0
+            ? context.colors.surfaceElevated
+            : context.colors.danger,
+      ),
+    );
   }
 
   Future<void> addToFavourites(WatchlistMovie item) async {

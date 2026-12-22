@@ -1,4 +1,5 @@
 import 'support/watchlist_opportunity_fixture.dart';
+import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
 import 'package:flixie_app/features/watchlist/presentation/widgets/watchlist_movie_row.dart';
 import 'support/watchlist_auth.dart';
 export 'support/watchlist_auth.dart' show TestAuth;
@@ -282,10 +283,15 @@ void main() {
     addTearDown(auth.dispose);
     var batches = 0;
     var savedReads = 0;
+    var priorityReads = 0;
     final savedQueries = <Map<String, String>>[];
     await http.runWithClient(() async {
-      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
-          value: auth, child: const MaterialApp(home: WatchlistScreen())));
+      final priorities = WatchSoonController()..syncUser('viewer', 0);
+      addTearDown(priorities.dispose);
+      await tester.pumpWidget(MultiProvider(providers: [
+        ChangeNotifierProvider<AuthProvider>.value(value: auth),
+        ChangeNotifierProvider<WatchSoonController>.value(value: priorities),
+      ], child: const MaterialApp(home: WatchlistScreen())));
       await tester.pumpAndSettle();
       expect(batches, 1);
       for (var i = 0; i < 10; i++) {
@@ -315,6 +321,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(batches, 6);
       expect(savedReads, 1);
+      expect(priorityReads, 1);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
@@ -323,6 +330,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(savedReads, 2);
+      expect(priorityReads, 2, reason: "Watch Soon has one resume observer");
       expect(batches, 7);
       expect(savedQueries, List.filled(2, {'includeDetails': 'true'}));
       expect(tester.takeException(), isNull);
@@ -330,6 +338,10 @@ void main() {
         () => MockClient((request) async {
               final opportunity = watchlistOpportunityFixtureResponse(request);
               if (opportunity != null) return opportunity;
+              if (request.url.path == '/users/me/watch-soon') {
+                priorityReads++;
+                return response({'items': []});
+              }
               if (request.url.path == '/users/viewer/watchlists') {
                 savedReads++;
                 savedQueries.add(request.url.queryParameters);

@@ -52,8 +52,7 @@ class AuthPrefetchCoordinator {
     void Function(Map<int, List<WatchProvider>>, Set<int>)? onProgress,
   }) async {
     final ids = movieIds.toSet().toList(growable: false);
-    final userProviders =
-        await UserService.getViewerWatchProviders(userId, refresh: true);
+    final userProviders = await UserService.getViewerWatchProviders(userId);
     final providersByMovieId = <int, List<WatchProvider>>{};
 
     final userProviderIds =

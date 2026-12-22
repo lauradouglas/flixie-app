@@ -1,4 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flixie_app/core/analytics/flixie_analytics.dart';
+import '../movies/movie_detail_action_flow_test.dart' show ActionAnalytics;
+import 'watchlist_partial_library_actions_test.dart' show ActionAuth;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
@@ -57,7 +61,89 @@ class ShowData extends WatchlistDataService {
   }
 }
 
+class ClearData extends WatchlistDataService {
+  final gate = Completer<void>();
+  final calls = <int>[];
+
+  @override
+  Future<WatchlistMovie> removeFromWatchlist(String userId, int movieId) async {
+    calls.add(movieId);
+    await gate.future;
+    if (movieId == 3) throw StateError('offline');
+    return WatchlistMovie(
+        id: '$movieId', userId: userId, movieId: movieId, removed: true);
+  }
+}
+
 void main() {
+  for (final switchUser in [false, true]) {
+    testWidgets(
+        switchUser
+            ? 'clear watched stops after switching accounts'
+            : 'clear watched bounds requests and keeps failures, unwatched titles and history',
+        (tester) async {
+      final auth = ActionAuth();
+      final viewer = auth.current.id;
+      final data = ClearData();
+      final analytics = ActionAnalytics();
+      auth.current = auth.current.copyWith(movieWatchlist: [
+        for (var i = 1; i <= 11; i++)
+          WatchlistMovie(id: '$i', userId: viewer, movieId: i)
+      ], watchedMovies: [
+        for (var i = 1; i <= 10; i++)
+          WatchedMovie(id: '$i', userId: viewer, movieId: i)
+      ], watchedShows: const [], showWatchlist: const []);
+      final controller = WatchlistController(
+          auth: auth, service: data, scheduleAfterFrame: (_) {})
+        ..loadWatchlist();
+      auth.addListener(controller.onUserChanged);
+      addTearDown(() {
+        controller.dispose();
+        auth.dispose();
+        analytics.dispose();
+      });
+      await tester.pumpWidget(MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
+            ChangeNotifierProvider<AnalyticsController>.value(value: analytics),
+          ],
+          child: MaterialApp(
+              home: Scaffold(
+                  body: Builder(
+                      builder: (context) => TextButton(
+                          onPressed: () => WatchlistActionFlow(
+                                  context: context,
+                                  watchlist: controller,
+                                  service: data)
+                              .clearWatchedMovies(),
+                          child: const Text('Clear')))))));
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(data.calls, isEmpty);
+      await tester.tap(find.text('Clear watched'));
+      await tester.pumpAndSettle();
+      expect(data.calls, [1, 2, 3, 4]);
+      if (switchUser) {
+        auth.current = auth.current.copyWith(id: 'different-owner');
+        auth.notifyOnly();
+      }
+      data.gate.complete();
+      await tester.pumpAndSettle();
+      if (switchUser) {
+        expect(data.calls, [1, 2, 3, 4]);
+        expect(auth.updates, 0);
+      } else {
+        expect(data.calls, List.generate(10, (i) => i + 1));
+        expect(auth.updates, 1);
+        expect(auth.current.movieWatchlist!.map((e) => e.movieId), [3, 11]);
+        expect(controller.movieIds, {3, 11});
+        expect(auth.current.watchedMovies, hasLength(10));
+        expect(find.textContaining('Couldn’t remove 1'), findsOneWidget);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    });
+  }
+
   for (final failsFirst in [false, true]) {
     testWidgets(
         failsFirst

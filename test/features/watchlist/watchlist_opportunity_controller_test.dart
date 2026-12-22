@@ -27,6 +27,54 @@ class FakeOpportunities extends WatchlistOpportunityService {
 }
 
 void main() {
+  test('300 films reuse checks on edits and discard results on service changes',
+      () async {
+    final service = FakeOpportunities();
+    final controller = WatchlistOpportunityController(service: service);
+    addTearDown(controller.dispose);
+    final ids = List.generate(300, (i) => i + 1);
+    controller.sync('viewer', ids, 'GB', [337, 8]);
+    await controller.ensureLoaded();
+    expect(service.batches, hasLength(75));
+    expect(controller.count(WatchlistOpportunityKind.onServices), '150');
+    controller.sync('viewer', [...ids, 301, 301], 'GB', [8, 337]);
+    await controller.ensureLoaded();
+    expect(service.batches, hasLength(76));
+    expect(service.batches.last, [301]);
+    expect(controller.count(WatchlistOpportunityKind.onServices), '151');
+    controller.sync('viewer', ids.reversed, 'GB', [337, 8]);
+    await controller.ensureLoaded();
+    expect(service.batches, hasLength(76));
+    expect(controller.items.containsKey(301), isFalse);
+    expect(controller.count(WatchlistOpportunityKind.onServices), '150');
+    controller.sync('viewer', ids, 'GB', [8]);
+    expect(controller.items, isEmpty);
+    await controller.ensureLoaded();
+    expect(service.batches, hasLength(151));
+  });
+
+  test('two batches in flight share retained IDs and skip removed films',
+      () async {
+    final gate = Completer<WatchlistOpportunityBatch>();
+    final service = FakeOpportunities()..gate = gate;
+    final controller = WatchlistOpportunityController(service: service);
+    addTearDown(controller.dispose);
+    controller.sync('viewer', [1, 2, 3, 4, 5, 6, 7, 8, 9], 'GB', [8]);
+    final scan = controller.ensureLoaded();
+    await Future<void>.delayed(Duration.zero);
+    expect(service.batches, hasLength(2));
+    controller.sync('viewer', [2, 3, 4, 5, 6, 7, 8, 10], 'GB', [8]);
+    service.gate = null;
+    gate.complete(WatchlistOpportunityBatch([
+      for (var i = 1; i <= 8; i++)
+        WatchlistOpportunity(movieId: i, onServices: true)
+    ], 'GB', true));
+    await scan;
+    expect(service.batches.last, [10]);
+    expect(service.batches, hasLength(3));
+    expect(controller.items.keys, unorderedEquals([2, 3, 4, 5, 6, 7, 8, 10]));
+  });
+
   test(
       'checks are bounded, counts are known matches and settings reset old results',
       () async {

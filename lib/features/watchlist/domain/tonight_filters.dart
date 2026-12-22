@@ -19,14 +19,16 @@ enum WatchlistMood {
 
 class ExperienceFit {
   ExperienceFit.fromJson(Map<String, dynamic> json)
-      : eligible = json['eligible'] == true,
+      : hasUncheckedExclusions =
+            (json['unknownAvoids'] as List? ?? []).isNotEmpty,
+        eligible = json['eligible'] == true,
         tier = json['tier'] as String? ?? 'unknown',
         source = json['source'] as String? ?? 'none',
         score = (json['score'] as num?)?.toDouble() ?? 0,
         personalScore = (json['personalScore'] as num?)?.toDouble() ?? 0,
         popularity = (json['popularity'] as num?)?.toDouble() ?? 0,
         reasons = (json['reasons'] as List? ?? []).whereType<String>().toList();
-  final bool eligible;
+  final bool eligible, hasUncheckedExclusions;
   final String tier, source;
   final double score, personalScore, popularity;
   final List<String> reasons;

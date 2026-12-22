@@ -12,6 +12,7 @@ import 'package:flixie_app/core/auth/auth_prefetch_coordinator.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/movies/data/show_service.dart';
 import 'package:flixie_app/models/watch_provider.dart';
+import 'package:flixie_app/features/watchlist/presentation/controllers/watchlist_controller.dart';
 
 http.Response jsonResponse(Object value, [int status = 200]) =>
     http.Response(jsonEncode(value), status,
@@ -43,8 +44,82 @@ class SlowProviders extends MovieService {
   }
 }
 
+class CountingProviders extends MovieService {
+  final ids = <int>[];
+  @override
+  Future<List<WatchProvider>> getMovieWatchProviders(
+      int id, String region) async {
+    ids.add(id);
+    return [];
+  }
+}
+
+class CountingTitle extends WatchlistMovie {
+  CountingTitle(int number)
+      : super(
+            id: '$number',
+            userId: 'fixture',
+            movieId: number,
+            movie: WatchlistMovieDetails(id: number, title: 'Film $number'));
+  int serializations = 0;
+  @override
+  Map<String, dynamic> toJson() {
+    serializations++;
+    return super.toJson();
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test(
+      '300-film service filter shares one subscription GET and never serializes the library',
+      () async {
+    final movies = CountingProviders();
+    final auth =
+        AuthProvider(QuietAuthService(), movies, prefetchAfterAuth: false);
+    addTearDown(auth.dispose);
+    final titles = List.generate(300, (i) => CountingTitle(i + 1));
+    auth.updateCachedUser(User(
+        id: 'fixture',
+        username: 'Viewer',
+        email: '',
+        iconColorId: 0,
+        completedSetup: true,
+        darkMode: true,
+        watchedMovies: const [],
+        watchedShows: const [],
+        showWatchlist: const [],
+        movieWatchlist: titles));
+    final controller =
+        WatchlistController(auth: auth, scheduleAfterFrame: scheduleMicrotask);
+    addTearDown(controller.dispose);
+    var changes = 0;
+    auth.addListener(() {
+      changes++;
+      controller.onUserChanged();
+    });
+    var reads = 0;
+    await http.runWithClient(() async {
+      controller.loadWatchlist();
+      controller.updateFilters((f) => f.servicesOnly = true);
+      controller.prepareEnrichment(controller.visibleItems);
+      for (var i = 0; i < 100 && controller.hasPendingEnrichment; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(controller.hasPendingEnrichment, isFalse);
+      expect(movies.ids, List.generate(300, (i) => i + 1));
+      expect(reads, 1);
+      expect(changes, 15);
+      expect(titles.map((e) => e.serializations), everyElement(0));
+      expect(controller.movieWatchProviders, hasLength(300));
+    },
+        () => MockClient((request) async {
+              expect(request.url.path, '/users/fixture/watch-providers');
+              reads++;
+              return jsonResponse({'watchProviders': []});
+            }));
+  });
+
   test('editing a 400-title list does not eagerly fetch all providers',
       () async {
     final auth = AuthProvider(QuietAuthService(), MovieService(),

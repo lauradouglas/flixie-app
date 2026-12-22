@@ -161,6 +161,35 @@ void main() {
     expect(cache.cachedWatchProvidersByMovieId, isEmpty);
   });
 
+  test('provider progress publishes once per page and preserves newer settings',
+      () async {
+    final loader = ProviderLoader();
+    final cache = AuthAccountCache(loader);
+    var changes = 0;
+    final page = cache.ensureWatchProviders(
+        userId: 'robin',
+        region: 'GB',
+        movieIds: List.generate(20, (i) => i + 1),
+        isCurrent: () => true,
+        onChanged: () => changes++);
+    final all = <int, List<WatchProvider>>{};
+    for (var i = 0; i < 20; i += 5) {
+      final batch = <int, List<WatchProvider>>{
+        for (var j = 1; j <= 5; j++) i + j: []
+      };
+      all.addAll(batch);
+      loader.progress.single!(batch, {8});
+    }
+    expect(cache.cachedWatchProvidersByMovieId, hasLength(20));
+    expect(changes, 0);
+    cache.updateCachedUserWatchProviderIds({337});
+    loader.pending.single
+        .complete((providersByMovieId: all, userProviderIds: {8}));
+    await page;
+    expect(changes, 1);
+    expect(cache.cachedUserWatchProviderIds, {337});
+  });
+
   test(
       'overlapping provider callers share work and request only missing titles',
       () async {

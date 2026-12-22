@@ -212,8 +212,10 @@ Full-list checks start only when a shortcut is selected (or its explicit retry
 is used), then share their results across shortcuts during that page visit.
 Opening and ordinary resume do not start an unrequested scan; labels omit
 unknown counts and do not report an unstarted check as a failure. Requested
-checks use sequential four-film batches and reject old account,
-country, service and collection generations. Watch soon is hidden while a
+checks run up to two four-film requests together, the current API limit per
+request. Edits prune removed films and queue only additions, including during
+a scan. Account, country and subscription changes invalidate previous results.
+Watch soon is hidden while a
 shortcut is active. New-arrival history is private backend state, independent
 of push opt-in. See `../FlixieBE/docs/watchlist-opportunities.md` for source-time
 confirmation, quiet baselines, regional release windows and local fixtures.
@@ -231,13 +233,23 @@ Full favourites/diary hydration continues independently; an edit during that
 hydration discards the old response and joins a fresh read. Watchlist favourite
 actions wait locally for the real favourites collection before updating it.
 
+Auth replaces edited library collections. Watchlist compares those references
+and tracks watchlist, diary and show-progress revisions for saved-title reads.
+Visible cards request friends and providers in pages of 20. Offscreen filters
+request only the data the filter needs. Movie and show pages share the viewer's
+saved services, and the account cache publishes one notification per loaded
+movie page. Experience filters check up to two batches of 25 titles at a time
+and reuse results across edits to the same viewer's list. Clearing watched
+films sends up to four deletes together and keeps failed entries for retry.
+
 Watch soon is owned by Watchlist: `data/watch_soon_service.dart` accesses the
 private actor-bound API; `presentation/controllers/watch_soon_controller.dart`
 shares saved priorities between title actions, Watchlist and Home. The root
 AuthProvider proxy clears account state synchronously and rejects stale results.
 Reads start when the account is ready, in parallel with a bounded account/API-
 environment-scoped presentation copy owned by `data/watch_soon_store.dart`, then
-refresh on activity/resume or explicit refresh. A ready priority does not await
+refresh on activity or explicit refresh. The controller owns the single resume
+refresh even while the Watchlist screen is open. A ready priority does not await
 diary/TV readiness. Logout, mutations and authoritative watchlist membership
 invalidate obsolete copies. See `home-loading.md` for limits and timing evidence.
 Priorities are
