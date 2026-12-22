@@ -315,6 +315,8 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   List<WatchRequest>? get cachedWatchRequests =>
       _accountCache.cachedWatchRequests;
   bool get isPrefetching => _isPrefetching;
+  Map<int, List<WatchProvider>> get cachedWatchProvidersByShowId =>
+      _accountCache.cachedWatchProvidersByShowId;
   Map<int, List<WatchProvider>> get cachedWatchProvidersByMovieId =>
       _accountCache.cachedWatchProvidersByMovieId;
   String? get cachedWatchProviderRegion =>
@@ -857,13 +859,15 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Loads missing provider entries through the account cache's shared request.
-  Future<void> ensureWatchProviderCache({Iterable<int>? movieIds}) async {
+  Future<void> ensureWatchProviderCache(
+      {Iterable<int>? movieIds, Iterable<int> showIds = const []}) async {
     final user = _dbUser;
     if (user == null) return;
     final session = _sessionGeneration;
     await _accountCache.ensureWatchProviders(
       userId: user.id,
       region: user.watchProviderRegion,
+      showIds: showIds,
       movieIds: movieIds ??
           user.movieWatchlist
               ?.where((item) => item.removed != true)

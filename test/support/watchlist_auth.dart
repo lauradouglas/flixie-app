@@ -12,15 +12,27 @@ class TestAuth extends ChangeNotifier implements AuthProvider {
   @override
   bool get activityIncludesRefreshedProfile => false;
 
-  List<int> ids = [1];
+  // Like AuthProvider, keep library references stable between edits.
+  List<int> _ids = [1];
+  List<int> get ids => _ids;
+  set ids(List<int> value) {
+    _ids = value;
+    _user = null;
+  }
+
+  User? _user;
   final providerRequests = <List<int>>[];
+  final showProviderRequests = <int>[];
+  @override
+  Map<int, List<WatchProvider>> get cachedWatchProvidersByShowId =>
+      {for (final id in showProviderRequests) id: []};
   Future<void>? providerGate;
   @override
   int activityVersion = 0;
   @override
   int friendDataVersion = 0;
   @override
-  User get dbUser => User(
+  User get dbUser => _user ??= User(
       id: 'viewer',
       username: 'Me',
       email: '',
@@ -47,8 +59,12 @@ class TestAuth extends ChangeNotifier implements AuthProvider {
   @override
   Set<int> get cachedUserWatchProviderIds => {};
   @override
-  Future<void> ensureWatchProviderCache({Iterable<int>? movieIds}) async {
-    providerRequests.add(movieIds?.toList() ?? []);
+  Future<void> ensureWatchProviderCache(
+      {Iterable<int>? movieIds, Iterable<int> showIds = const []}) async {
+    if (movieIds != null && movieIds.isNotEmpty) {
+      providerRequests.add(movieIds.toList());
+    }
+    showProviderRequests.addAll(showIds);
     await providerGate;
   }
 

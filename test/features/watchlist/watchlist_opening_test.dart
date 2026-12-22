@@ -27,6 +27,20 @@ Future<void> watchlistOpeningJourney(WidgetTester tester,
     if (request.url.path.endsWith('/friend-recommendations')) {
       return response({'items': []});
     }
+    if (request.method == 'POST' &&
+        request.url.path == '/media/watch-providers/batch') {
+      final body = jsonDecode(request.body);
+      return response({
+        'region': body['region'],
+        'items': [
+          for (final item in body['titles'])
+            {
+              ...item as Map,
+              'providers': {'stream': [], 'rent': [], 'buy': []}
+            }
+        ]
+      });
+    }
     if (request.method != 'GET') {
       throw StateError('Unexpected fixture write: ${request.url.path}');
     }
@@ -59,7 +73,8 @@ Future<void> watchlistOpeningJourney(WidgetTester tester,
   await tester.pump();
   await tester.pump();
   expect(find.byKey(const ValueKey('watchlist-cards')), findsOneWidget);
-  final bodyReadyAfterMs = tester.binding.clock.now().difference(readyAt).inMilliseconds;
+  final bodyReadyAfterMs =
+      tester.binding.clock.now().difference(readyAt).inMilliseconds;
   expect(fixture.auth.libraryReady, isFalse);
   expect(fixture.auth.dbUser!.favoriteMovies, isNull);
   expect(fixture.auth.dbUser!.watchedMovies, isNull);

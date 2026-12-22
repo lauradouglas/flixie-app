@@ -341,21 +341,31 @@ class ShowService {
     int showId,
     String region,
   ) async {
-    final cacheKey = '$region:$showId';
-    final cached = _providerCache[cacheKey];
-    if (cached != null &&
-        DateTime.now().difference(cached.fetchedAt) <
-            const Duration(hours: 1)) {
-      return cached.providers;
-    }
-
+    final cached = cachedShowWatchProviders(showId, region);
+    if (cached != null) return cached;
     final data = await ApiClient.get('/shows/$showId/$region/watch/providers');
     final providers = parseWatchProviderOffers(data);
+    cacheShowWatchProviders(showId, region, providers);
+    return providers;
+  }
+
+  static List<WatchProvider>? cachedShowWatchProviders(
+      int showId, String region) {
+    final cached = _providerCache['$region:$showId'];
+    return cached != null &&
+            DateTime.now().difference(cached.fetchedAt) <
+                const Duration(hours: 1)
+        ? cached.providers
+        : null;
+  }
+
+  static void cacheShowWatchProviders(
+      int showId, String region, List<WatchProvider> providers) {
+    final cacheKey = '$region:$showId';
     if (_providerCache.length >= 256) {
       _providerCache.remove(_providerCache.keys.first);
     }
     _providerCache[cacheKey] =
         (fetchedAt: DateTime.now(), providers: providers);
-    return providers;
   }
 }

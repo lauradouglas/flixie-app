@@ -68,6 +68,8 @@ class RuntimeDatabaseAuth extends TestAuth {
   final User user;
   final AuthPrefetchCoordinator _prefetch;
   final _providers = <int, List<WatchProvider>>{};
+  @override
+  final cachedWatchProvidersByShowId = <int, List<WatchProvider>>{};
   Set<int> _userProviders = {};
   Future<void>? _inFlight;
 
@@ -81,19 +83,26 @@ class RuntimeDatabaseAuth extends TestAuth {
   Set<int> get cachedUserWatchProviderIds => _userProviders;
 
   @override
-  Future<void> ensureWatchProviderCache({Iterable<int>? movieIds}) async {
+  Future<void> ensureWatchProviderCache(
+      {Iterable<int>? movieIds, Iterable<int> showIds = const []}) async {
     if (_inFlight != null) await _inFlight;
     final missing = (movieIds ?? const <int>[])
         .where((id) => !_providers.containsKey(id))
         .toSet();
-    if (missing.isEmpty) return;
+    final shows = showIds
+        .where((id) => !cachedWatchProvidersByShowId.containsKey(id))
+        .toSet();
+    if (missing.isEmpty && shows.isEmpty) return;
     providerRequests.add(missing.toList());
-    final future = _prefetch.fetchWatchProviders(user.id, missing,
-        region: user.watchProviderRegion, onProgress: (providers, userIds) {
-      _providers.addAll(providers);
-      _userProviders = userIds;
+    final future = _prefetch
+        .fetchWatchProviders(user.id, missing,
+            region: user.watchProviderRegion, showIds: shows)
+        .then((value) {
+      _providers.addAll(value.providersByMovieId);
+      cachedWatchProvidersByShowId.addAll(value.providersByShowId);
+      _userProviders = value.userProviderIds;
       notifyListeners();
-    }).then((_) {});
+    });
     _inFlight = future;
     try {
       await future;

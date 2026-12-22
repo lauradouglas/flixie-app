@@ -1,8 +1,13 @@
-import 'package:flixie_app/models/notification.dart';
 import 'dart:async';
+
+import 'package:flixie_app/core/api/api_client.dart';
+import 'package:flixie_app/models/notification.dart';
 
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
+import 'package:flixie_app/features/movies/data/show_service.dart';
+import 'package:flixie_app/features/watchlist/data/watchlist_batches.dart';
+import 'package:flixie_app/core/storage/movie_cache_service.dart';
 import 'package:flixie_app/features/profile/data/notification_service.dart';
 import 'package:flixie_app/features/profile/data/user_service.dart';
 import 'package:flixie_app/core/utils/app_logger.dart';
@@ -16,9 +21,7 @@ class AuthPrefetchCoordinator {
     required MovieService movieService,
     FriendActionsController? friendActionsController,
     ProfileLookupController? profileLookupController,
-  }) : _movieService = movieService;
-
-  final MovieService _movieService;
+  });
 
   Future<AuthPrefetchSnapshot> prefetch(
     String userId, {
@@ -43,50 +46,74 @@ class AuthPrefetchCoordinator {
   Future<
       ({
         Map<int, List<WatchProvider>> providersByMovieId,
+        Map<int, List<WatchProvider>> providersByShowId,
         Set<int> userProviderIds,
       })> fetchWatchProviders(
     String userId,
     Iterable<int> movieIds, {
     required String region,
+    Iterable<int> showIds = const [],
     bool Function()? isCurrent,
     void Function(Map<int, List<WatchProvider>>, Set<int>)? onProgress,
   }) async {
-    final ids = movieIds.toSet().toList(growable: false);
-    final userProviders =
-        await UserService.getViewerWatchProviders(userId, refresh: true);
-    final providersByMovieId = <int, List<WatchProvider>>{};
-
+    final userProviders = await UserService.getViewerWatchProviders(userId);
     final userProviderIds =
         userProviders.map((provider) => provider.id).toSet();
-    if (isCurrent == null || isCurrent()) {
-      onProgress?.call({}, userProviderIds);
-    }
-    for (var start = 0; start < ids.length; start += 5) {
-      if (isCurrent != null && !isCurrent()) break;
-      final end = (start + 5).clamp(0, ids.length);
-      final results = await Future.wait(
-        ids.sublist(start, end).map((movieId) async {
-          try {
-            return MapEntry(
-              movieId,
-              await _movieService.getMovieWatchProviders(movieId, region),
-            );
-          } catch (_) {
-            return null; // Failure is not a successfully cached empty result.
-          }
-        }),
-      );
-      final batch = Map<int, List<WatchProvider>>.fromEntries(
-          results.whereType<MapEntry<int, List<WatchProvider>>>());
-      providersByMovieId.addAll(batch);
-      if (isCurrent == null || isCurrent()) {
-        onProgress?.call(batch, userProviderIds);
+    final movies = <int, List<WatchProvider>>{};
+    final shows = <int, List<WatchProvider>>{};
+    final cache = MovieCacheService();
+    final revision = cache.revision;
+    final missing = <ProviderTitle>[];
+    for (final id in movieIds.toSet()) {
+      final offers = cache.getWatchProviders(id, region);
+      if (offers == null) {
+        missing.add((mediaType: 'movie', id: id));
+      } else {
+        movies[id] = offers;
       }
     }
-
+    for (final id in showIds.toSet()) {
+      final offers = ShowService.cachedShowWatchProviders(id, region);
+      if (offers == null) {
+        missing.add((mediaType: 'show', id: id));
+      } else {
+        shows[id] = offers;
+      }
+    }
+    bool current() => isCurrent?.call() ?? true;
+    if (current()) onProgress?.call(Map.of(movies), userProviderIds);
+    for (var start = 0; start < missing.length; start += watchlistBatchSize) {
+      if (!current()) break;
+      final page = missing.skip(start).take(watchlistBatchSize).toList();
+      try {
+        final results = await readProviderBatch(region, page);
+        if (!current()) break;
+        final added = <int, List<WatchProvider>>{};
+        for (final entry in results.entries) {
+          final id = entry.key.id;
+          if (entry.key.mediaType == 'show') {
+            shows[id] = entry.value;
+            ShowService.cacheShowWatchProviders(id, region, entry.value);
+          } else {
+            added[id] = entry.value;
+            if (cache.revision == revision) {
+              cache.cacheWatchProviders(id, region, entry.value);
+            }
+          }
+        }
+        movies.addAll(added);
+        onProgress?.call(added, userProviderIds);
+      } on ApiException catch (error) {
+        if (error.statusCode == 401 || error.statusCode == 403) rethrow;
+        // Leave a failed page unknown and continue independent pages.
+      } on FormatException {
+        // A malformed or wrong-region page is not a confirmed empty result.
+      }
+    }
     return (
-      providersByMovieId: providersByMovieId,
-      userProviderIds: userProviders.map((provider) => provider.id).toSet(),
+      providersByMovieId: movies,
+      providersByShowId: shows,
+      userProviderIds: userProviderIds
     );
   }
 

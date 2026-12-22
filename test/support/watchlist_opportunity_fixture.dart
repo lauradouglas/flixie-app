@@ -5,9 +5,13 @@ import 'package:http/http.dart' as http;
 http.Response? watchlistOpportunityFixtureResponse(http.Request request,
     {String region = 'GB'}) {
   if (request.url.path != '/users/me/watchlist-opportunities') return null;
-  if (request.method != 'POST') throw StateError('Expected POST for opportunity fixtures.');
+  if (request.method != 'POST') {
+    throw StateError('Expected POST for opportunity fixtures.');
+  }
   final ids = (jsonDecode(request.body)['movieIds'] as List).cast<int>();
-  if (ids.isEmpty || ids.length > 4) throw StateError('Expected a bounded fixture batch.');
+  if (ids.isEmpty || ids.length > 25) {
+    throw StateError('Expected a bounded fixture batch.');
+  }
   return http.Response(
       jsonEncode({
         'region': region,

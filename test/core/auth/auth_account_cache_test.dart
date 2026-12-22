@@ -10,6 +10,7 @@ import 'package:flixie_app/models/watch_provider.dart';
 
 typedef Providers = ({
   Map<int, List<WatchProvider>> providersByMovieId,
+  Map<int, List<WatchProvider>> providersByShowId,
   Set<int> userProviderIds
 });
 
@@ -22,6 +23,7 @@ class ProviderLoader implements AuthPrefetchCoordinator {
     String userId,
     Iterable<int> movieIds, {
     required String region,
+    Iterable<int> showIds = const [],
     bool Function()? isCurrent,
     void Function(Map<int, List<WatchProvider>>, Set<int>)? onProgress,
   }) {
@@ -161,6 +163,38 @@ void main() {
     expect(cache.cachedWatchProvidersByMovieId, isEmpty);
   });
 
+  test('provider progress publishes once per page and preserves newer settings',
+      () async {
+    final loader = ProviderLoader();
+    final cache = AuthAccountCache(loader);
+    var changes = 0;
+    final page = cache.ensureWatchProviders(
+        userId: 'robin',
+        region: 'GB',
+        movieIds: List.generate(20, (i) => i + 1),
+        isCurrent: () => true,
+        onChanged: () => changes++);
+    final all = <int, List<WatchProvider>>{};
+    for (var i = 0; i < 20; i += 5) {
+      final batch = <int, List<WatchProvider>>{
+        for (var j = 1; j <= 5; j++) i + j: []
+      };
+      all.addAll(batch);
+      loader.progress.single!(batch, {8});
+    }
+    expect(cache.cachedWatchProvidersByMovieId, hasLength(20));
+    expect(changes, 0);
+    cache.updateCachedUserWatchProviderIds({337});
+    loader.pending.single.complete((
+      providersByShowId: <int, List<WatchProvider>>{},
+      providersByMovieId: all,
+      userProviderIds: {8}
+    ));
+    await page;
+    expect(changes, 1);
+    expect(cache.cachedUserWatchProviderIds, {337});
+  });
+
   test(
       'overlapping provider callers share work and request only missing titles',
       () async {
@@ -176,6 +210,7 @@ void main() {
     final second = load({348, 550});
     expect(loader.calls.length, 1);
     loader.pending[0].complete((
+      providersByShowId: <int, List<WatchProvider>>{},
       providersByMovieId: <int, List<WatchProvider>>{348: []},
       userProviderIds: {8}
     ));
@@ -183,6 +218,7 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(loader.calls[1].movies, {550});
     loader.pending[1].complete((
+      providersByShowId: <int, List<WatchProvider>>{},
       providersByMovieId: <int, List<WatchProvider>>{550: []},
       userProviderIds: {8}
     ));
@@ -210,6 +246,7 @@ void main() {
     final next = load('sam', 11);
     loader.progress[0]!({348: []}, {8});
     loader.pending[0].complete((
+      providersByShowId: <int, List<WatchProvider>>{},
       providersByMovieId: <int, List<WatchProvider>>{348: []},
       userProviderIds: {8}
     ));
@@ -221,6 +258,7 @@ void main() {
     expect(loader.calls.length, 2,
         reason: 'old completion must not clear new single-flight work');
     loader.pending[1].complete((
+      providersByShowId: <int, List<WatchProvider>>{},
       providersByMovieId: <int, List<WatchProvider>>{11: []},
       userProviderIds: {9}
     ));
@@ -242,6 +280,7 @@ void main() {
     final gb = load('GB');
     final us = load('US');
     loader.pending[0].complete((
+      providersByShowId: <int, List<WatchProvider>>{},
       providersByMovieId: <int, List<WatchProvider>>{348: []},
       userProviderIds: {8}
     ));
@@ -250,6 +289,7 @@ void main() {
     expect(cache.cachedWatchProvidersByMovieId, isEmpty);
     expect(loader.calls[1].region, 'US');
     loader.pending[1].complete((
+      providersByShowId: <int, List<WatchProvider>>{},
       providersByMovieId: <int, List<WatchProvider>>{348: []},
       userProviderIds: {9}
     ));

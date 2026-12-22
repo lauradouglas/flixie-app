@@ -40,6 +40,7 @@ class AuthAccountCache {
   List<WatchRequest>? _cachedWatchRequests;
   final _cachedWatchProvidersByMovieId =
       LruCache<int, List<WatchProvider>>(300);
+  final _cachedWatchProvidersByShowId = LruCache<int, List<WatchProvider>>(256);
   Set<int>? _cachedUserWatchProviderIds;
   String? _cachedWatchProviderRegion;
   String? get cachedWatchProviderRegion => _cachedWatchProviderRegion;
@@ -57,6 +58,8 @@ class AuthAccountCache {
   List<WatchRequest>? get cachedWatchRequests => _cachedWatchRequests;
   Map<int, List<WatchProvider>> get cachedWatchProvidersByMovieId =>
       _cachedWatchProvidersByMovieId.snapshot;
+  Map<int, List<WatchProvider>> get cachedWatchProvidersByShowId =>
+      _cachedWatchProvidersByShowId.snapshot;
   Set<int>? get cachedUserWatchProviderIds =>
       _cachedUserWatchProviderIds == null
           ? null
@@ -77,6 +80,7 @@ class AuthAccountCache {
     _dismissedNotificationIds.clear();
     _cachedWatchRequests = null;
     _cachedWatchProvidersByMovieId.clear();
+    _cachedWatchProvidersByShowId.clear();
     _cachedUserWatchProviderIds = null;
     _cachedWatchProviderRegion = null;
     _watchProviderCacheFuture = null;
@@ -260,6 +264,7 @@ class AuthAccountCache {
     if (_cachedWatchProviderRegion != region) {
       if (!preserveUnspecified || _cachedWatchProviderRegion != null) {
         _cachedWatchProvidersByMovieId.clear();
+        _cachedWatchProvidersByShowId.clear();
         _cachedUserWatchProviderIds = null;
       }
       _cachedWatchProviderRegion = region;
@@ -277,6 +282,7 @@ class AuthAccountCache {
     required String userId,
     required String region,
     required Iterable<int> movieIds,
+    Iterable<int> showIds = const [],
     required bool Function() isCurrent,
     required void Function() onChanged,
   }) async {
@@ -293,7 +299,14 @@ class AuthAccountCache {
     final missing = requestedIds
         .where((id) => _cachedWatchProvidersByMovieId[id] == null)
         .toSet();
-    if (missing.isEmpty && _cachedUserWatchProviderIds != null) return;
+    final missingShows = showIds
+        .where((id) => _cachedWatchProvidersByShowId[id] == null)
+        .toSet();
+    if (missing.isEmpty &&
+        missingShows.isEmpty &&
+        _cachedUserWatchProviderIds != null) {
+      return;
+    }
     final pending = _watchProviderCacheFuture;
     if (pending != null) {
       await pending;
@@ -302,25 +315,31 @@ class AuthAccountCache {
           userId: userId,
           region: region,
           movieIds: requestedIds,
+          showIds: showIds,
           isCurrent: isCurrent,
           onChanged: onChanged);
     }
     if (!current()) return;
+    final subscriptions = _cachedUserWatchProviderIds;
     final future = _prefetchCoordinator.fetchWatchProviders(
       userId,
       missing,
+      showIds: missingShows,
       region: region,
       isCurrent: current,
-      onProgress: (providers, userProviderIds) {
-        if (!current()) return;
-        _cachedWatchProvidersByMovieId.addAll(providers);
-        _cachedUserWatchProviderIds = userProviderIds;
-        onChanged();
+      // Keep partial results available to readers, but publish only one
+      // account-wide notification per page.
+      onProgress: (providers, _) {
+        if (current()) _cachedWatchProvidersByMovieId.addAll(providers);
       },
     ).then((value) {
       if (!current()) return;
       _cachedWatchProvidersByMovieId.addAll(value.providersByMovieId);
-      _cachedUserWatchProviderIds = value.userProviderIds;
+      _cachedWatchProvidersByShowId.addAll(value.providersByShowId);
+      // A settings edit while the page was loading wins over its older read.
+      if (identical(subscriptions, _cachedUserWatchProviderIds)) {
+        _cachedUserWatchProviderIds = value.userProviderIds;
+      }
       onChanged();
     });
     _watchProviderCacheFuture = future;

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -16,10 +15,15 @@ import 'package:flixie_app/models/watchlist_movie.dart';
 import 'package:flixie_app/models/user.dart';
 
 import '../../data/watchlist_data_service.dart';
+import '../../data/watchlist_batches.dart';
 import '../../models/watchlist_filters.dart';
 import '../../models/watchlist_show_entry.dart';
 import '../../models/watchlist_snapshot.dart';
 import '../watchlist_selection.dart';
+
+enum _Lookup { providers, friends }
+
+typedef _Job = (String, _Lookup);
 
 /// Owns Watchlist data, filtering and bounded visible-card enrichment.
 /// The screen owns navigation, sheets and Flutter text/scroll controllers.
@@ -39,7 +43,13 @@ class WatchlistController extends ChangeNotifier {
   String? _savedTitlesOwner;
   int _savedTitlesGeneration = 0;
   Future<void>? _savedTitlesInFlight;
-  int? _savedTitlesActivity;
+  (int, int, int)? _savedTitlesActivity;
+
+  (int, int, int) get _savedActivity => (
+        _auth.revisionFor(ActivityArea.watchlist),
+        _auth.revisionFor(ActivityArea.diary),
+        _auth.revisionFor(ActivityArea.showProgress),
+      );
 
   /// Feature-local watched flags never stand in for AuthProvider's full diary.
   User? get user {
@@ -60,7 +70,7 @@ class WatchlistController extends ChangeNotifier {
     final owner = _auth.dbUser?.id;
     if (owner == null || _disposed) return Future.value();
     final generation = ++_savedTitlesGeneration;
-    final activity = _auth.activityVersion;
+    final activity = _savedActivity;
     _savedTitlesActivity = activity;
     final authSnapshot = _listSnapshot(_auth);
     _savedTitlesOwner = owner;
@@ -72,7 +82,7 @@ class WatchlistController extends ChangeNotifier {
         if (_disposed ||
             generation != _savedTitlesGeneration ||
             _auth.dbUser?.id != owner ||
-            activity != _auth.activityVersion ||
+            activity != _savedActivity ||
             authSnapshot != _listSnapshot(_auth)) {
           return;
         }
@@ -201,6 +211,9 @@ class WatchlistController extends ChangeNotifier {
     _allWatchlist = [];
     _allShowWatchlist = [];
     _auth = auth;
+    _enrichmentOwner = null;
+    _recommendationSnapshot = null;
+    _experienceRequestKey = null;
     loadWatchlist();
   }
 
@@ -223,18 +236,21 @@ class WatchlistController extends ChangeNotifier {
   void addMovie(WatchlistMovie item) {
     _allWatchlist.removeWhere((entry) => entry.movieId == item.movieId);
     _allWatchlist.add(item);
+    _syncMembership();
     filterWatchlist();
     retryEnrichment(item);
   }
 
   void removeMovies(Set<int> ids) {
     _allWatchlist.removeWhere((item) => ids.contains(item.movieId));
+    _syncMembership();
     filterWatchlist();
   }
 
   void removeShow(int id) {
     _allShowWatchlist =
         _allShowWatchlist.where((item) => item.showId != id).toList();
+    _syncMembership();
     filterWatchlist();
   }
 
@@ -279,6 +295,25 @@ class WatchlistController extends ChangeNotifier {
   List<WatchlistMovie> _allWatchlist = [];
   List<WatchlistShowEntry> _allShowWatchlist = [];
   bool _loading = true;
+  Set<int> _movieIds = UnmodifiableSetView(<int>{});
+  Set<int> get movieIds => _movieIds;
+  Set<int> _showIds = const {};
+  int _membershipRevision = 0;
+
+  void _syncMembership() {
+    final movies = _allWatchlist.map((e) => e.movieId).toSet();
+    final shows = _allShowWatchlist.map((e) => e.showId).toSet();
+    if (setEquals(_movieIds, movies) && setEquals(_showIds, shows)) return;
+    _membershipRevision++;
+    _movieIds = UnmodifiableSetView(movies);
+    _showIds = shows;
+    _movieWatchProviders.removeWhere((id, _) => !movies.contains(id));
+    _showWatchProviders.removeWhere((id, _) => !shows.contains(id));
+    _canWatchNowByMovieId.removeWhere((id, _) => !movies.contains(id));
+    _recommendationsByMovieId.removeWhere((id, _) => !movies.contains(id));
+    _friendsByShowId.removeWhere((id, _) => !shows.contains(id));
+  }
+
   String? _loadError;
 
   String? _experienceMessage;
@@ -286,6 +321,8 @@ class WatchlistController extends ChangeNotifier {
   bool _experienceLoading = false;
   String? _experienceError, _experienceRequestKey;
   int _experienceGeneration = 0;
+  Record? _experienceCriteria;
+  int? _experienceMembership;
   final Map<String, ExperienceFit> _experienceFits = {};
   bool get usesExperience =>
       _filters.findingToday ||
@@ -302,17 +339,22 @@ class WatchlistController extends ChangeNotifier {
     if (_disposed || !usesExperience || requestKey != _experienceRequestKey) {
       return;
     }
-    final generation = ++_experienceGeneration;
+    final generation = _experienceGeneration;
+    bool current() =>
+        !_disposed &&
+        generation == _experienceGeneration &&
+        _experienceRequestKey == requestKey;
     _change(() {
       _experienceLoading = true;
       _experienceError = null;
-      _experienceFits.clear();
     });
     final titles = <Map<String, dynamic>>[
-      for (final item in _allWatchlist)
-        {'id': item.movieId, 'mediaType': 'movie'},
-      for (final item in _allShowWatchlist)
-        {'id': item.showId, 'mediaType': 'show'},
+      for (final id in _movieIds)
+        if (!_experienceFits.containsKey('movie:$id'))
+          {'id': id, 'mediaType': 'movie'},
+      for (final id in _showIds)
+        if (!_experienceFits.containsKey('show:$id'))
+          {'id': id, 'mediaType': 'show'},
     ];
     final preferences = {
       'mood': _filters.mood.id,
@@ -321,58 +363,52 @@ class WatchlistController extends ChangeNotifier {
       'includePossible': true,
       'includeUnknownContent': false
     };
-    final fits = <String, ExperienceFit>{};
-    String? message;
-    var unchecked = false;
     try {
-      for (var i = 0; i < titles.length; i += 25) {
-        final data = await _service.getExperienceFits(body: {
-          ...preferences,
-          'titles': titles.sublist(i, min(i + 25, titles.length))
-        });
-        if (_disposed ||
-            generation != _experienceGeneration ||
-            requestKey != _experienceRequestKey) {
-          return;
-        }
-        message = data['message'] as String?;
-        for (final row in data['results'] as List) {
-          unchecked |= (row['unknownAvoids'] as List? ?? []).isNotEmpty;
-          fits['${row['mediaType']}:${row['id']}'] =
-              ExperienceFit.fromJson(Map<String, dynamic>.from(row));
+      // The API accepts up to 25 titles. Keep only two batches in flight.
+      for (var i = 0; i < titles.length; i += 50) {
+        final results = await Future.wait([
+          for (var j = i; j < min(i + 50, titles.length); j += 25)
+            _service.getExperienceFits(body: {
+              ...preferences,
+              'titles': titles.sublist(j, min(j + 25, titles.length))
+            }),
+        ]);
+        if (!current()) return;
+        for (final data in results) {
+          _experienceMessage = data['message'] as String?;
+          for (final row in data['results'] as List) {
+            _experienceFits['${row['mediaType']}:${row['id']}'] =
+                ExperienceFit.fromJson(Map<String, dynamic>.from(row));
+          }
         }
       }
-      if (_disposed || generation != _experienceGeneration) return;
-      _change(() {
-        _experienceMessage = message;
-        _hasUncheckedExclusions = unchecked;
-        _experienceFits.addAll(fits);
-        _experienceLoading = false;
-      });
     } catch (_) {
-      if (_disposed || generation != _experienceGeneration) return;
-      _change(() {
-        _experienceLoading = false;
-        _experienceError =
-            'Couldn’t find your picks right now. Your choices are saved.';
-      });
+      if (!current()) return;
+      _experienceError =
+          'Couldn’t find your picks right now. Your choices are saved.';
     }
-    filterWatchlist();
+    if (!current()) return;
+    _change(() {
+      _hasUncheckedExclusions =
+          _experienceFits.values.any((fit) => fit.hasUncheckedExclusions);
+      _experienceLoading = false;
+    });
   }
 
   List<WatchProvider> _savedProviders = [];
   List<WatchProvider> _searchProviders = [];
 
-  bool _matchesTonightServices(List<WatchProvider> offers) {
-    if (!_filters.servicesOnly) return true;
-    final ids = _filters.providerIds ?? _userWatchProviderIds;
-    return matchesWatchServices(offers,
+  bool Function(List<WatchProvider>) _serviceMatcher(WatchlistFilters filters) {
+    if (!filters.servicesOnly) return (_) => true;
+    final ids = filters.providerIds ?? _userWatchProviderIds;
+    final names = [..._savedProviders, ..._searchProviders]
+        .where((provider) => ids.contains(provider.id))
+        .map((provider) => provider.matchKey)
+        .toSet();
+    return (offers) => matchesWatchServices(offers,
         selectedIds: ids,
-        selectedNames: [..._savedProviders, ..._searchProviders]
-            .where((p) => ids.contains(p.id))
-            .map((p) => p.matchKey)
-            .toSet(),
-        includeRentals: _filters.includeRentals);
+        selectedNames: names,
+        includeRentals: filters.includeRentals);
   }
 
   // Active filters
@@ -387,52 +423,80 @@ class WatchlistController extends ChangeNotifier {
   int _watchProviderAvailabilityRequest = 0;
   final Map<int, List<FriendRecommendationItem>> _recommendationsByMovieId = {};
   int _recommendationsRequest = 0;
-  int _showProvidersRequest = 0;
   int _showDetailsRequest = 0;
   final Map<int, TvShow> _showDetails = {};
   bool _loadingFriends = false;
   final Map<int, List<FriendRecommendationItem>> _friendsByShowId = {};
 
-  String? _watchlistSnapshot;
-  String? _recommendationSnapshot;
-  String? _subscriptionSnapshot;
+  Record? _watchlistSnapshot;
+  Record? _recommendationSnapshot;
+  Set<int>? _subscriptionSnapshot;
   bool _refreshing = false;
-  final Map<String, Object> _pendingEnrichment = {};
-  final Set<String> _scheduledEnrichment = {};
+  final Map<_Job, Object> _pendingEnrichment = {};
+  final Set<_Job> _scheduled = {};
+  final Set<_Job> _finished = {};
+  final Set<_Job> _inFlight = {};
   final Set<String> _completedEnrichment = {};
-  final Set<String> _inFlightEnrichment = {};
-  bool get hasPendingEnrichment =>
-      _scheduledEnrichment.any((key) => !_completedEnrichment.contains(key));
+  bool get hasPendingEnrichment => _scheduled.length > _finished.length;
   bool _enrichmentRunning = false;
   int _enrichmentGeneration = 0;
-  String? _enrichmentView;
+  Record? _enrichmentView;
   String? _enrichmentOwner;
 
   void resetEnrichment() {
     _enrichmentGeneration++;
+    _enrichmentView = null;
     _pendingEnrichment.clear();
-    _scheduledEnrichment.clear();
+    _scheduled.clear();
+    _finished.clear();
+    _inFlight.clear();
     _completedEnrichment.clear();
+    _loadingFriends = false;
+    _loadingWatchProviderAvailability = false;
+    _loadingShowWatchProviderAvailability = false;
     ++_recommendationsRequest;
     ++_watchProviderAvailabilityRequest;
-    ++_showProvidersRequest;
   }
 
-  void scheduleEnrichment(Iterable<Object> items) {
-    final fresh = items
-        .where((item) => _scheduledEnrichment.add(experienceKey(item)))
-        .toList();
+  // Cards need both lookups. A filter only needs its own lookup offscreen.
+  void scheduleEnrichment(Iterable<Object> items,
+      {bool providers = true, bool friends = true}) {
+    final fresh = <_Job, Object>{};
+    for (final item in items) {
+      final key = experienceKey(item);
+      if (providers && _scheduled.add((key, _Lookup.providers))) {
+        final cached = item is WatchlistMovie
+            ? _movieWatchProviders.containsKey(item.movieId)
+            : _showWatchProviders
+                .containsKey((item as WatchlistShowEntry).showId);
+        if (cached && _savedProviderRead != null) {
+          _finished.add((key, _Lookup.providers));
+          if (_finished.contains((key, _Lookup.friends))) {
+            _completedEnrichment.add(key);
+          }
+        } else {
+          fresh[(key, _Lookup.providers)] = item;
+        }
+      }
+      if (friends && _scheduled.add((key, _Lookup.friends))) {
+        fresh[(key, _Lookup.friends)] = item;
+      }
+    }
     if (fresh.isEmpty) return;
     final generation = _enrichmentGeneration;
+    final view = _enrichmentView;
     _scheduleAfterFrame(() {
-      if (_disposed || generation != _enrichmentGeneration) return;
-      final previouslyQueued = Map<String, Object>.of(_pendingEnrichment);
-      _pendingEnrichment.clear();
-      for (final item in fresh) {
-        _pendingEnrichment[experienceKey(item)] = item;
+      if (_disposed ||
+          generation != _enrichmentGeneration ||
+          view != _enrichmentView) {
+        return;
       }
-      _pendingEnrichment.addAll(previouslyQueued);
-      _drainEnrichment();
+      final previous = Map.of(_pendingEnrichment);
+      _pendingEnrichment
+        ..clear()
+        ..addAll(fresh)
+        ..addAll(previous);
+      unawaited(_drainEnrichment());
     });
   }
 
@@ -442,22 +506,42 @@ class WatchlistController extends ChangeNotifier {
     try {
       while (!_disposed && _pendingEnrichment.isNotEmpty) {
         final generation = _enrichmentGeneration;
-        final batch = _pendingEnrichment.values.take(20).toList();
-        for (final item in batch) {
-          _pendingEnrichment.remove(experienceKey(item));
+        final titles = <String>{};
+        final providers = <Object>[], friends = <Object>[];
+        // Keep the initial card page small. Full service filters can use the
+        // complete provider batch without fetching friends for hidden titles.
+        final limit = (_filters.servicesOnly || _filters.tab == 1) &&
+                !_filters.friendsOnly
+            ? watchlistBatchSize
+            : 20;
+        for (final entry in _pendingEnrichment.entries) {
+          final (key, lookup) = entry.key;
+          if (titles.length >= limit && !titles.contains(key)) break;
+          titles.add(key);
+          _inFlight.add(entry.key);
+          (lookup == _Lookup.providers ? providers : friends).add(entry.value);
         }
-        _inFlightEnrichment.addAll(batch.map(experienceKey));
-        final movies = batch.whereType<WatchlistMovie>().toList();
-        final shows = batch.whereType<WatchlistShowEntry>().toList();
+        for (final job in _inFlight) {
+          _pendingEnrichment.remove(job);
+        }
         await Future.wait([
-          if (movies.isNotEmpty) _loadWatchProviderAvailability(movies),
-          if (shows.isNotEmpty) _loadShowWatchProviderAvailability(shows),
-          _loadFriendRecommendations(movies, shows: shows),
+          if (providers.isNotEmpty) _loadWatchProviderAvailability(providers),
+          if (friends.isNotEmpty)
+            _loadFriendRecommendations(
+                friends.whereType<WatchlistMovie>().toList(),
+                shows: friends.whereType<WatchlistShowEntry>().toList()),
         ]);
-        _inFlightEnrichment.removeAll(batch.map(experienceKey));
-        if (!_disposed && generation == _enrichmentGeneration) {
-          _change(() => _completedEnrichment.addAll(batch.map(experienceKey)));
-        }
+        if (_disposed || generation != _enrichmentGeneration) continue;
+        _change(() {
+          _finished.addAll(_inFlight);
+          _inFlight.clear();
+          for (final key in titles) {
+            if (_finished.contains((key, _Lookup.friends)) &&
+                _finished.contains((key, _Lookup.providers))) {
+              _completedEnrichment.add(key);
+            }
+          }
+        });
       }
     } finally {
       _enrichmentRunning = false;
@@ -466,7 +550,12 @@ class WatchlistController extends ChangeNotifier {
 
   void retryEnrichment(Object item) {
     final key = experienceKey(item);
-    _scheduledEnrichment.remove(key);
+    for (final lookup in _Lookup.values) {
+      final job = (key, lookup);
+      if (_inFlight.contains(job)) continue;
+      _scheduled.remove(job);
+      _finished.remove(job);
+    }
     _completedEnrichment.remove(key);
     scheduleEnrichment([item]);
     _change(() {});
@@ -488,33 +577,25 @@ class WatchlistController extends ChangeNotifier {
     }
     if (_refreshing) return;
     final ids = auth.cachedUserWatchProviderIds;
-    final subscriptionSnapshot =
-        jsonEncode(ids == null ? null : (ids.toList()..sort()));
-    if (subscriptionSnapshot != _subscriptionSnapshot) {
-      _subscriptionSnapshot = subscriptionSnapshot;
-      if (ids != null) {
-        // A membership change must immediately stop matching a removed service,
-        // including any previous name fallback. Availability itself is unchanged.
-        _userWatchProviderIds = {...ids};
-        _userWatchProviderMatchKeys = {};
-        _canWatchNowByMovieId.clear();
-        filterWatchlist();
+    if (!setEquals(ids, _subscriptionSnapshot)) {
+      final reloadNames =
+          _savedProviderRead != null && ids != null && ids.isNotEmpty;
+      _subscriptionSnapshot = ids?.toSet();
+      _savedProviderRead = null;
+      _userWatchProviderIds = {...?ids};
+      _userWatchProviderMatchKeys = {};
+      _savedProviders = [];
+      _canWatchNowByMovieId.clear();
+      final owner = auth.dbUser?.id;
+      if (reloadNames && owner != null) {
+        unawaited(_loadSavedProviders(owner).then((_) {
+          if (!_disposed && _auth.dbUser?.id == owner) _change(() {});
+        }));
       }
+      filterWatchlist();
     }
-    // Shared availability is published in bounded batches. Paint completed
-    // cards immediately instead of waiting for the entire library.
-    final cachedProviders = auth.cachedWatchProvidersByMovieId;
-    var providersChanged = false;
-    for (final item in _allWatchlist) {
-      final providers = cachedProviders[item.movieId];
-      if (providers != null &&
-          !identical(_movieWatchProviders[item.movieId], providers)) {
-        _movieWatchProviders[item.movieId] = providers;
-        _canWatchNowByMovieId.remove(item.movieId);
-        providersChanged = true;
-      }
-    }
-    if (providersChanged) filterWatchlist();
+    // Provider work is published by the requesting page on completion.
+    // No library walk is needed for an unrelated account notification.
     if (_listSnapshot(auth) != _watchlistSnapshot) {
       if (_hasSavedTitles(auth.dbUser)) {
         _savedTitlesGeneration++;
@@ -532,23 +613,32 @@ class WatchlistController extends ChangeNotifier {
       filterWatchlist();
     }
     if ((_savedTitles != null || _savedTitlesInFlight != null) &&
-        _savedTitlesActivity != auth.activityVersion) {
-      _savedTitlesActivity = auth.activityVersion;
+        _savedTitlesActivity != _savedActivity) {
+      _savedTitlesActivity = _savedActivity;
       unawaited(_readSavedTitles(force: true));
     }
   }
 
-  String _listSnapshot(AuthProvider auth) => jsonEncode([
-        auth.dbUser?.id,
-        auth.dbUser?.movieWatchlist?.map((item) => item.toJson()).toList(),
-        auth.dbUser?.showWatchlist,
-        auth.dbUser?.watchedMovies?.map((item) => item.toJson()).toList(),
-        auth.dbUser?.watchedShows,
-        auth.dbUser?.watchProviderRegion,
-      ]);
+  // AuthProvider replaces edited collections and retains the others on
+  // profile copies. List identity gives a constant-time change check.
+  Record _listSnapshot(AuthProvider auth) {
+    final account = auth.dbUser;
+    return (
+      account?.id,
+      account?.movieWatchlist,
+      account?.showWatchlist,
+      account?.watchedMovies,
+      account?.watchedShows,
+      account?.watchProviderRegion
+    );
+  }
 
-  String _friendSnapshot(AuthProvider auth) =>
-      '${auth.dbUser?.id}:${auth.activityVersion}:${auth.friendDataVersion}';
+  Record _friendSnapshot(AuthProvider auth) => (
+        auth.dbUser?.id,
+        auth.friendDataVersion,
+        auth.revisionFor(ActivityArea.social),
+        auth.revisionFor(ActivityArea.recommendations),
+      );
 
   Future<void> refreshWatchlist() async {
     if (_refreshing) return;
@@ -561,6 +651,8 @@ class WatchlistController extends ChangeNotifier {
     }
     try {
       _experienceRequestKey = null;
+      _savedProviderRead = null;
+      _service.invalidateSavedProviders();
       await _readSavedTitles(force: true);
     } catch (_) {
       if (!_disposed) {
@@ -574,53 +666,64 @@ class WatchlistController extends ChangeNotifier {
 
   void loadWatchlist() {
     final account = _auth.dbUser;
-    _savedTitlesOwner = account?.id;
-    if (account != null && !_hasSavedTitles(account) && _savedTitles == null) {
-      _watchlistSnapshot = _listSnapshot(_auth);
-      _change(() {
-        _loading = true;
-        _loadError = null;
-      });
-      unawaited(_readSavedTitles());
-      return;
-    }
-    if (_availabilityDate != null && _availabilityOwner != _auth.dbUser?.id) {
-      unawaited(setAvailabilityDate(_availabilityDate));
-    }
+    final authProvider = _auth;
     final detailsRequest = ++_showDetailsRequest;
     resetEnrichment();
-    final authProvider = _auth;
-    _loadError = null;
-    final owner =
-        '${authProvider.dbUser?.id}:${authProvider.dbUser?.watchProviderRegion}';
+    final owner = '${account?.id}:${account?.watchProviderRegion}';
     if (_enrichmentOwner != owner) {
       _enrichmentOwner = owner;
+      _experienceGeneration++;
+      _experienceRequestKey = null;
+      _experienceFits.clear();
+      _filters.opportunityMovieIds = null;
+      _subscriptionSnapshot = _auth.cachedUserWatchProviderIds?.toSet();
+      _savedProviderRead = null;
       _movieWatchProviders.clear();
       _showWatchProviders.clear();
       _canWatchNowByMovieId.clear();
-      _userWatchProviderIds = {};
+      _userWatchProviderIds = {...?_subscriptionSnapshot};
       _userWatchProviderMatchKeys = {};
       _savedProviders = [];
+      _recommendationsByMovieId.clear();
+      _friendsByShowId.clear();
+      _syncMembership();
     }
-    if (_recommendationSnapshot != _friendSnapshot(authProvider)) {
+    _savedTitlesOwner = account?.id;
+    _watchlistSnapshot = _listSnapshot(authProvider);
+    _loadError = null;
+    if (account != null && !_hasSavedTitles(account) && _savedTitles == null) {
+      _change(() => _loading = true);
+      unawaited(_readSavedTitles());
+      return;
+    }
+    if (_availabilityDate != null && _availabilityOwner != account?.id) {
+      unawaited(setAvailabilityDate(_availabilityDate));
+    }
+    if (_refreshing) {
+      _movieWatchProviders.clear();
+      _showWatchProviders.clear();
+      _canWatchNowByMovieId.clear();
+    }
+    if (_refreshing ||
+        _recommendationSnapshot != _friendSnapshot(authProvider)) {
       _recommendationSnapshot = _friendSnapshot(authProvider);
       _recommendationsByMovieId.clear();
       _friendsByShowId.clear();
     }
-    _watchlistSnapshot = _listSnapshot(authProvider);
-    final userWatchlist = user?.movieWatchlist;
-    final userShowWatchlist = user?.showWatchlist;
+    final selectionUser = user;
+    final userWatchlist = selectionUser?.movieWatchlist;
+    final userShowWatchlist = selectionUser?.showWatchlist;
 
     if (userWatchlist == null && userShowWatchlist == null) {
       ++_recommendationsRequest;
       _change(() {
         _allWatchlist = [];
         _allShowWatchlist = [];
+        _syncMembership();
         _recommendationsByMovieId.clear();
         _friendsByShowId.clear();
         _movieWatchProviders.clear();
         _showWatchProviders.clear();
-        ++_showProvidersRequest;
         ++_watchProviderAvailabilityRequest;
         filterWatchlist();
         _loading = false;
@@ -653,16 +756,7 @@ class WatchlistController extends ChangeNotifier {
       _change(() {
         _allWatchlist = watchlist;
         _allShowWatchlist = showWatchlist;
-        if (watchlist.isEmpty) {
-          _movieWatchProviders.clear();
-          _canWatchNowByMovieId.clear();
-        } else {
-          final currentMovieIds = watchlist.map((item) => item.movieId).toSet();
-          _movieWatchProviders
-              .removeWhere((movieId, _) => !currentMovieIds.contains(movieId));
-          _canWatchNowByMovieId
-              .removeWhere((movieId, _) => !currentMovieIds.contains(movieId));
-        }
+        _syncMembership();
         filterWatchlist();
         _loading = false;
       });
@@ -687,17 +781,19 @@ class WatchlistController extends ChangeNotifier {
       _friendsByShowId.clear();
     }
     _recommendationSnapshot = snapshot;
-    // Drop removed films immediately, including while another batch is in flight.
-    final ids = watchlist.map((item) => item.movieId).toSet();
-    _change(() => _recommendationsByMovieId.removeWhere(
-        (id, _) => !_allWatchlist.any((item) => item.movieId == id)));
-    final showIds =
-        (shows ?? _allShowWatchlist).map((item) => item.showId).toSet();
-    _change(() {
-      _loadingFriends = true;
-      _friendsByShowId.removeWhere(
-          (id, _) => !_allShowWatchlist.any((item) => item.showId == id));
-    });
+    // A single edit should not repeat a friends filter across the library.
+    final ids = watchlist
+        .map((item) => item.movieId)
+        .where((id) =>
+            !_filters.friendsOnly || !_recommendationsByMovieId.containsKey(id))
+        .toSet();
+    final showIds = (shows ?? _allShowWatchlist)
+        .map((item) => item.showId)
+        .where(
+            (id) => !_filters.friendsOnly || !_friendsByShowId.containsKey(id))
+        .toSet();
+    if (ids.isEmpty && showIds.isEmpty) return;
+    _change(() => _loadingFriends = true);
     bool current() => !_disposed && request == _recommendationsRequest;
     Future<Map<int, FriendRecommendationResponse>> safe(
         Future<Map<int, FriendRecommendationResponse>> future) async {
@@ -715,101 +811,109 @@ class WatchlistController extends ChangeNotifier {
         target.addEntries(
             results.entries.map((e) => MapEntry(e.key, e.value.friends)));
       });
-      filterWatchlist();
     }
 
     await Future.wait([
-      safe(_service.getMovieFriends(ids,
-          isCurrent: current,
-          onProgress: (results) =>
-              publish(results, _recommendationsByMovieId))),
-      safe(_service.getShowFriends(showIds,
-          isCurrent: current,
-          onProgress: (results) => publish(results, _friendsByShowId))),
+      if (ids.isNotEmpty)
+        safe(_service.getMovieFriends(ids,
+            isCurrent: current,
+            onProgress: (results) =>
+                publish(results, _recommendationsByMovieId))),
+      if (showIds.isNotEmpty)
+        safe(_service.getShowFriends(showIds,
+            isCurrent: current,
+            onProgress: (results) => publish(results, _friendsByShowId))),
     ]);
     if (!current()) return;
     _change(() => _loadingFriends = false);
-    filterWatchlist();
   }
 
-  Future<void> _loadWatchProviderAvailability(
-      List<WatchlistMovie> watchlist) async {
-    final requestId = ++_watchProviderAvailabilityRequest;
-    final authProvider = _auth;
-    final user = authProvider.dbUser;
-    if (user == null) {
-      if (!_disposed) {
-        _change(() {
-          _userWatchProviderIds = {};
-          _userWatchProviderMatchKeys = {};
-          _movieWatchProviders.clear();
-          _canWatchNowByMovieId.clear();
-          _loadingWatchProviderAvailability = false;
-        });
+  Future<List<WatchProvider>>? _savedProviderRead;
+
+  // Movies and shows share one catalogue, including concurrent first pages.
+  // Preserve name matching when an offer uses a replacement provider ID.
+  Future<void> _loadSavedProviders(String owner) async {
+    final read = _savedProviderRead ??= _service.getSavedProviders(owner);
+    try {
+      final saved = await read;
+      if (_disposed ||
+          !identical(read, _savedProviderRead) ||
+          owner != _auth.dbUser?.id) {
+        return;
       }
-      return;
+      _userWatchProviderIds = {...?_auth.cachedUserWatchProviderIds};
+      _savedProviders = saved;
+      _userWatchProviderMatchKeys = saved
+          .where((provider) => _userWatchProviderIds.contains(provider.id))
+          .map((provider) => provider.matchKey)
+          .toSet();
+    } catch (_) {
+      if (identical(read, _savedProviderRead)) _savedProviderRead = null;
+    }
+  }
+
+  Future<void> _loadWatchProviderAvailability(List<Object> titles) async {
+    final request = ++_watchProviderAvailabilityRequest;
+    final auth = _auth;
+    final account = auth.dbUser;
+    if (account == null) return;
+    bool current() =>
+        !_disposed &&
+        request == _watchProviderAvailabilityRequest &&
+        auth.dbUser?.id == account.id &&
+        auth.dbUser?.watchProviderRegion == account.watchProviderRegion;
+    final movies = titles
+        .whereType<WatchlistMovie>()
+        .map((item) => item.movieId)
+        .where((id) => !_movieWatchProviders.containsKey(id))
+        .toSet();
+    final shows = titles
+        .whereType<WatchlistShowEntry>()
+        .map((item) => item.showId)
+        .where((id) => !_showWatchProviders.containsKey(id))
+        .toSet();
+    if (movies.isEmpty && shows.isEmpty && _savedProviderRead != null) return;
+
+    void readCache() {
+      final movieOffers = auth.cachedWatchProvidersByMovieId;
+      for (final id in movies) {
+        final offers = movieOffers[id];
+        if (offers == null || !_movieIds.contains(id)) continue;
+        _movieWatchProviders[id] = offers;
+        _canWatchNowByMovieId[id] = offers.any((provider) =>
+            provider.isIncludedOffer && _isUserProvider(provider));
+      }
+      if (shows.isEmpty) return;
+      final showOffers = auth.cachedWatchProvidersByShowId;
+      for (final id in shows) {
+        final offers = showOffers[id];
+        if (offers != null && _showIds.contains(id)) {
+          _showWatchProviders[id] = offers;
+        }
+      }
     }
 
+    _change(() {
+      readCache();
+      _loadingWatchProviderAvailability = movies.isNotEmpty &&
+          (movies.any((id) => !_movieWatchProviders.containsKey(id)) ||
+              auth.cachedUserWatchProviderIds == null);
+      _loadingShowWatchProviderAvailability = shows.isNotEmpty;
+    });
     try {
-      final movieIds = watchlist.map((w) => w.movieId).toSet();
-      final availability =
-          authProvider.ensureWatchProviderCache(movieIds: movieIds);
-      final cachedProviders = authProvider.cachedWatchProvidersByMovieId;
-      final hasMissingProviders = movieIds.any(
-        (movieId) => !cachedProviders.containsKey(movieId),
-      );
-      final needsUserProviders =
-          authProvider.cachedUserWatchProviderIds == null;
-      _change(() {
-        _movieWatchProviders.addEntries(movieIds
-            .where(cachedProviders.containsKey)
-            .map((id) => MapEntry(id, cachedProviders[id]!)));
-        _userWatchProviderIds =
-            authProvider.cachedUserWatchProviderIds ?? const {};
-        _loadingWatchProviderAvailability =
-            hasMissingProviders || needsUserProviders;
-      });
-
-      await availability;
-
-      // The availability feed can occasionally use a newer provider record
-      // than the saved-provider catalogue. Keep names as a fallback for that
-      // case (for example, an updated HBO Max record/logo).
-      final savedProviders = await _service
-          .getSavedProviders(user.id)
-          .catchError((_) => _savedProviders);
-
-      if (_disposed || requestId != _watchProviderAvailabilityRequest) return;
-
-      final providers = authProvider.cachedWatchProvidersByMovieId;
-      final userProviderIds =
-          authProvider.cachedUserWatchProviderIds ?? const <int>{};
-      _change(() {
-        _userWatchProviderIds = {
-          ...userProviderIds,
-        };
-        _savedProviders = savedProviders;
-        _userWatchProviderMatchKeys = savedProviders
-            .where((provider) => _userWatchProviderIds.contains(provider.id))
-            .map((provider) => provider.matchKey)
-            .toSet();
-        _movieWatchProviders.addEntries(movieIds
-            .where(providers.containsKey)
-            .map((id) => MapEntry(id, providers[id]!)));
-        _canWatchNowByMovieId
-            .addEntries(_movieWatchProviders.entries.map((entry) => MapEntry(
-                  entry.key,
-                  entry.value.any((provider) =>
-                      provider.isIncludedOffer && _isUserProvider(provider)),
-                )));
-        _loadingWatchProviderAvailability = false;
-      });
-
-      filterWatchlist();
-    } catch (e) {
-      debugPrint('Error loading watch provider availability: $e');
-      if (_disposed || requestId != _watchProviderAvailabilityRequest) return;
-      _change(() => _loadingWatchProviderAvailability = false);
+      await auth.ensureWatchProviderCache(movieIds: movies, showIds: shows);
+      if (!current()) return;
+      await _loadSavedProviders(account.id);
+    } catch (error) {
+      apiLogger.w('Watchlist availability unavailable: $error');
+    } finally {
+      if (current()) {
+        _change(() {
+          readCache();
+          _loadingWatchProviderAvailability = false;
+          _loadingShowWatchProviderAvailability = false;
+        });
+      }
     }
   }
 
@@ -864,71 +968,6 @@ class WatchlistController extends ChangeNotifier {
     }
   }
 
-  Future<void> _loadShowWatchProviderAvailability(
-    List<WatchlistShowEntry> watchlist,
-  ) async {
-    final request = ++_showProvidersRequest;
-    if (watchlist.isEmpty) {
-      if (!_disposed && request == _showProvidersRequest) {
-        _change(() {
-          _showWatchProviders.clear();
-          _loadingShowWatchProviderAvailability = false;
-        });
-      }
-      return;
-    }
-    final authProvider = _auth;
-    final user = authProvider.dbUser;
-    if (user == null) return;
-    _change(() {
-      _loadingShowWatchProviderAvailability = true;
-    });
-    try {
-      await authProvider.ensureWatchProviderCache(movieIds: const []);
-      final region = user.watchProviderRegion;
-      final entries = <MapEntry<int, List<WatchProvider>>>[];
-      // Bound network work; never launch an unbounded request per saved show.
-      for (var start = 0; start < watchlist.length; start += 6) {
-        if (_disposed || request != _showProvidersRequest) return;
-        final chunk =
-            await Future.wait(watchlist.skip(start).take(6).map((item) async {
-          try {
-            return MapEntry(item.showId,
-                await _service.getShowProviders(item.showId, region));
-          } catch (_) {
-            return null;
-          }
-        }));
-        if (_disposed || request != _showProvidersRequest) return;
-        entries.addAll(chunk.whereType<MapEntry<int, List<WatchProvider>>>());
-        _change(() => _showWatchProviders
-            .addEntries(chunk.whereType<MapEntry<int, List<WatchProvider>>>()));
-        filterWatchlist();
-      }
-      final savedProviders = await _service
-          .getSavedProviders(user.id)
-          .catchError((_) => _savedProviders);
-      if (_disposed || request != _showProvidersRequest) return;
-      _change(() {
-        _userWatchProviderIds = {
-          ...?authProvider.cachedUserWatchProviderIds,
-        };
-        _savedProviders = savedProviders;
-        _userWatchProviderMatchKeys = savedProviders
-            .where((provider) => _userWatchProviderIds.contains(provider.id))
-            .map((provider) => provider.matchKey)
-            .toSet();
-        _showWatchProviders.addEntries(entries);
-        _loadingShowWatchProviderAvailability = false;
-      });
-      filterWatchlist();
-    } catch (_) {
-      if (!_disposed && request == _showProvidersRequest) {
-        _change(() => _loadingShowWatchProviderAvailability = false);
-      }
-    }
-  }
-
   bool isAvailableOnUserProviders(int movieId) {
     final cached = _canWatchNowByMovieId[movieId];
     if (cached != null) return cached;
@@ -946,18 +985,33 @@ class WatchlistController extends ChangeNotifier {
       _experienceError = null;
       _experienceFits.clear();
     }
-    final key = jsonEncode([
-      _filters.mood.id,
-      _filters.avoid.toList()..sort(),
-      _filters.request,
-      _auth.dbUser?.id,
-      _allWatchlist.map((e) => e.movieId).toList(),
-      _allShowWatchlist.map((e) => e.showId).toList()
-    ]);
-    if (usesExperience && key != _experienceRequestKey) {
-      _experienceRequestKey = key;
-      _experienceFits.clear();
-      Future.microtask(() => _loadExperience(key));
+    if (usesExperience) {
+      final criteria = (
+        _auth.dbUser?.id,
+        _filters.mood,
+        (_filters.avoid.toList()..sort()).join(','),
+        _filters.request
+      );
+      final reset =
+          _experienceRequestKey == null || _experienceCriteria != criteria;
+      if (reset || _experienceMembership != _membershipRevision) {
+        if (reset) {
+          _experienceFits.clear();
+          _experienceMessage = null;
+          _hasUncheckedExclusions = false;
+        } else {
+          final keys = {
+            for (final id in _movieIds) 'movie:$id',
+            for (final id in _showIds) 'show:$id'
+          };
+          _experienceFits.removeWhere((key, _) => !keys.contains(key));
+        }
+        _experienceMembership = _membershipRevision;
+        _experienceCriteria = criteria;
+        final key = (++_experienceGeneration).toString();
+        _experienceRequestKey = key;
+        Future.microtask(() => _loadExperience(key));
+      }
     }
     _change(() {});
   }
@@ -1056,7 +1110,7 @@ class WatchlistController extends ChangeNotifier {
         experienceFits: _experienceFits,
         usesExperience: usesExperience,
         fitsExperience: _fitsExperience,
-        matchesServices: _matchesTonightServices,
+        matchesServices: _serviceMatcher(filters),
         canWatchMovie: isAvailableOnUserProviders,
         isUserProvider: _isUserProvider,
       );
@@ -1064,7 +1118,8 @@ class WatchlistController extends ChangeNotifier {
   List<Object> get visibleItems => _selection.visibleItems;
 
   void prepareEnrichment(List<Object> items) {
-    final enrichmentView = jsonEncode([
+    final view = (
+      _membershipRevision,
       _filters.media,
       _filters.tab,
       _filters.friendsOnly,
@@ -1075,22 +1130,23 @@ class WatchlistController extends ChangeNotifier {
       _filters.minRating,
       _filters.year,
       _filters.maxRuntime,
-      _filters.release?.name,
-      _filters.mood.id,
+      _filters.release,
+      _filters.mood,
       _filters.request,
-    ]);
-    if (_enrichmentView != enrichmentView) {
-      _enrichmentView = enrichmentView;
-      // Cancel queued offscreen work from the previous search/filter.
+    );
+    if (_enrichmentView != view) {
+      _enrichmentView = view;
       _pendingEnrichment.clear();
-      _scheduledEnrichment.removeWhere((key) =>
-          !_completedEnrichment.contains(key) &&
-          !_inFlightEnrichment.contains(key));
+      _scheduled.retainWhere(
+          (job) => _finished.contains(job) || _inFlight.contains(job));
+      final providers = _filters.tab == 1 || _filters.servicesOnly;
+      if (_filters.friendsOnly || providers) {
+        scheduleEnrichment([
+          if (_filters.media != 2) ..._allWatchlist,
+          if (_filters.media != 1) ..._allShowWatchlist,
+        ], providers: providers, friends: _filters.friendsOnly);
+      }
     }
-    if (_filters.friendsOnly || _filters.tab == 1 || _filters.servicesOnly) {
-      scheduleEnrichment([..._allWatchlist, ..._allShowWatchlist]);
-    } else {
-      scheduleEnrichment(items.take(20));
-    }
+    scheduleEnrichment(items.take(20));
   }
 }
