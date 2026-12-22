@@ -19,6 +19,7 @@ import 'package:flixie_app/features/guest/data/first_open_store.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import 'package:flixie_app/features/home/data/recommendation_service.dart';
 import 'package:flixie_app/features/home/data/trending_service.dart';
+import 'package:flixie_app/features/home/data/continue_watching_store.dart';
 import 'package:flixie_app/features/home/data/home_watchlist_data_service.dart';
 import 'package:flixie_app/features/home/models/home_watchlist_pick.dart';
 import 'package:flixie_app/models/watch_provider.dart';
@@ -294,6 +295,9 @@ class StartupHandoffFixture {
             Provider<HomeWatchlistDataService>(
                 create: (_) => availability ?? _StartupHomeOffers()),
             ChangeNotifierProvider<AuthProvider>.value(value: auth),
+            // Keep the serialized read/write queue inside this simulated launch.
+            Provider<ContinueWatchingStore>(
+                create: (_) => ContinueWatchingStore()),
             ChangeNotifierProvider<AnalyticsController>.value(value: analytics),
             ChangeNotifierProvider<WatchRequestCache>.value(value: cache),
             ChangeNotifierProxyProvider<AuthProvider, WatchSoonController>(

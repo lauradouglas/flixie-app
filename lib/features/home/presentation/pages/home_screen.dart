@@ -31,6 +31,7 @@ import '../widgets/in_cinemas_section.dart';
 import '../models/home_image_urls.dart';
 import '../widgets/trending_carousel.dart';
 import '../widgets/compact_trending_carousel.dart';
+import '../../data/continue_watching_store.dart';
 import '../controllers/home_controller.dart';
 import '../controllers/home_watch_plans_controller.dart';
 import '../widgets/home_session_updates.dart';
@@ -169,6 +170,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     StartupTrace.mark('home.mounted');
     _home = HomeController(
       auth: context.read<AuthProvider>(),
+      continueStore: context.read<ContinueWatchingStore?>(),
       watchPlans: HomeWatchPlansController(context.read<WatchRequestCache>()),
       firstHomeReveal: _initialHomeReveal.future,
       onTrendingReady: (movies, user) {
