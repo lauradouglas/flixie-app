@@ -42,6 +42,7 @@ class TvShow {
   final int? watchedEpisodeCount;
   final bool supportsEpisodeBatch;
   final bool supportsEpisodeCatchUp;
+  final bool episodeMetadataUnavailable;
   final int? episodeRuntime;
 
   const TvShow({
@@ -85,16 +86,30 @@ class TvShow {
     this.watchedEpisodeCount,
     this.supportsEpisodeBatch = false,
     this.supportsEpisodeCatchUp = false,
+    this.episodeMetadataUnavailable = false,
     this.episodeRuntime,
   });
 
-  TvShow withEpisodeProgress(Map<int, TvEpisode> changes) {
+  TvShow withEpisodeProgress(Map<int, TvEpisode> changes,
+      {TvSeason? loadedSeason}) {
+    final updatedSeasons = [
+      for (final season in seasons)
+        if (season.seasonNumber == loadedSeason?.seasonNumber)
+          loadedSeason!
+        else if (season.episodes
+            .any((episode) => changes.containsKey(episode.id)))
+          season.withEpisodes(
+              season.episodes.map((e) => changes[e.id] ?? e).toList())
+        else
+          season
+    ];
     TvEpisode update(TvEpisode episode) => changes[episode.id] ?? episode;
     return TvShow(
         id: id,
         name: name,
         supportsEpisodeBatch: supportsEpisodeBatch,
         supportsEpisodeCatchUp: supportsEpisodeCatchUp,
+        episodeMetadataUnavailable: episodeMetadataUnavailable,
         firstAirDate: firstAirDate,
         lastAirDate: lastAirDate,
         overview: overview,
@@ -123,10 +138,7 @@ class TvShow {
         genres: genres,
         networks: networks,
         createdBy: createdBy,
-        seasons: seasons
-            .map((season) =>
-                season.withEpisodes(season.episodes.map(update).toList()))
-            .toList(),
+        seasons: updatedSeasons,
         episodes: episodes.map(update).toList(),
         cast: cast,
         crew: crew,
@@ -134,7 +146,9 @@ class TvShow {
         friendActivity: friendActivity,
         friendSummary: friendSummary,
         watchProviders: watchProviders,
-        watchedEpisodeCount: null);
+        watchedEpisodeCount: updatedSeasons.any((s) => s.episodesPending)
+            ? updatedSeasons.fold<int>(0, (n, s) => n + s.watchedEpisodeCount)
+            : null);
   }
 
   factory TvShow.fromJson(Map<String, dynamic> json) {
@@ -165,6 +179,7 @@ class TvShow {
           json['episodeProgressCapabilities']['exactBatch'] == true,
       supportsEpisodeCatchUp: json['episodeProgressCapabilities'] is Map &&
           json['episodeProgressCapabilities']['catchUp'] == true,
+      episodeMetadataUnavailable: json['episodeMetadataUnavailable'] == true,
       name: _stringValue(json['name'] ?? json['title']) ?? 'Unknown Show',
       firstAirDate:
           _stringValue(json['firstAirDate'] ?? json['first_air_date']),
@@ -321,6 +336,10 @@ class TvSeason {
   final int watchedEpisodeCount;
   final List<TvEpisode> episodes;
 
+  // Only an explicit index row needs a fetch. Empty legacy seasons are complete.
+  final Map<int, Map<String, dynamic>>? pendingProgress;
+  bool get episodesPending => pendingProgress != null;
+
   const TvSeason({
     required this.id,
     required this.seasonNumber,
@@ -331,9 +350,31 @@ class TvSeason {
     this.episodeCount,
     this.catalogueEpisodeCount,
     this.episodeCountConfirmed = true,
+    this.pendingProgress,
     this.watchedEpisodeCount = 0,
     this.episodes = const [],
   });
+
+  TvSeason resolve(Map<String, dynamic> data) {
+    final detail = TvSeason.fromJson(data,
+        progressByEpisodeId: pendingProgress ?? const {});
+    final items = detail.episodes;
+    if (detail.id != id ||
+        detail.seasonNumber != seasonNumber ||
+        detail.episodesPending ||
+        data['episodes'] is! List ||
+        items.length != catalogueEpisodeCount ||
+        detail.catalogueEpisodeCount != catalogueEpisodeCount ||
+        items.any((e) =>
+            e.seasonNumber != seasonNumber ||
+            e.id <= 0 ||
+            e.episodeNumber <= 0) ||
+        items.map((e) => e.id).toSet().length != items.length ||
+        items.map((e) => e.episodeNumber).toSet().length != items.length) {
+      throw StateError('Season details changed');
+    }
+    return withEpisodes(items);
+  }
 
   TvSeason withEpisodes(List<TvEpisode> updated) => TvSeason(
       id: id,
@@ -382,6 +423,8 @@ class TvSeason {
       posterPath: _stringValue(json['posterPath'] ?? json['poster_path']),
       airDate: _stringValue(json['airDate'] ?? json['air_date']),
       episodeCount: resolvedEpisodeCount,
+      pendingProgress:
+          json['episodesPending'] == true ? localProgressByEpisodeId : null,
       catalogueEpisodeCount: _intValue(json['catalogueEpisodeCount']),
       episodeCountConfirmed: _intValue(
               json['episodeCount'] ?? json['userProgress']?['episodeCount']) !=
@@ -509,11 +552,42 @@ class TvShowEpisodeProgress {
     return airDate == null || !airDate.isAfter(now);
   }
 
-  int get releasedCount => allEpisodes.isEmpty
-      ? _show.resolvedEpisodeCount
-      : releasedEpisodes.length;
+  late final pending = _show.seasons.where((s) => s.episodesPending).toList();
+
+  // Saved positions remain useful even before their public titles are loaded.
+  // These lightweight records never enter the list of actionable episodes.
+  Iterable<TvEpisode> get loggedEpisodes sync* {
+    yield* allEpisodes.where((e) => e.watched);
+    for (final season in pending) {
+      for (final item in season.pendingProgress!.entries) {
+        final number = _intValue(item.value['episodeNumber']);
+        if (number == null || number <= 0 || item.value['watched'] != true) {
+          continue;
+        }
+        yield TvEpisode(
+            id: item.key,
+            seasonNumber: season.seasonNumber,
+            episodeNumber: number,
+            name: '',
+            watched: true,
+            watchedAt:
+                DateTime.tryParse(_stringValue(item.value['watchedAt']) ?? ''));
+      }
+    }
+  }
+
+  int get releasedCount => pending.isNotEmpty
+      ? releasedEpisodes.length +
+          pending.fold<int>(0, (n, s) => n + s.watchedEpisodeCount)
+      : allEpisodes.isEmpty
+          ? _show.resolvedEpisodeCount
+          : releasedEpisodes.length;
 
   int get watchedCount {
+    if (pending.isNotEmpty) {
+      return releasedEpisodes.where((e) => e.watched).length +
+          pending.fold<int>(0, (n, s) => n + s.watchedEpisodeCount);
+    }
     if (releasedEpisodes.isNotEmpty) {
       return releasedEpisodes.where((episode) => episode.watched).length;
     }
@@ -523,14 +597,24 @@ class TvShowEpisodeProgress {
   int get remainingCount =>
       (releasedCount - watchedCount).clamp(0, releasedCount);
   bool get hasStarted => watchedCount > 0;
-  bool get isCaughtUp => releasedCount > 0 && watchedCount >= releasedCount;
+  bool get isCaughtUp =>
+      !pending.any(_hasGap) &&
+      releasedCount > 0 &&
+      watchedCount >= releasedCount;
 
-  TvEpisode? get nextReleased =>
-      releasedEpisodes.where((episode) => !episode.watched).firstOrNull;
-  TvEpisode? get nextScheduled =>
-      allEpisodes.where((episode) => !isReleased(episode)).firstOrNull;
+  bool _hasGap(TvSeason season) =>
+      season.resolvedEpisodeCount == 0 ||
+      season.watchedEpisodeCount < season.resolvedEpisodeCount;
+  bool _knownNext(TvEpisode episode) =>
+      !pending.any((s) => s.seasonNumber < episode.seasonNumber && _hasGap(s));
+  TvEpisode? get nextReleased => releasedEpisodes
+      .where((episode) => !episode.watched && _knownNext(episode))
+      .firstOrNull;
+  TvEpisode? get nextScheduled => allEpisodes
+      .where((episode) => !isReleased(episode) && _knownNext(episode))
+      .firstOrNull;
 
-  bool get watchedRecently => allEpisodes.any((episode) =>
+  bool get watchedRecently => loggedEpisodes.any((episode) =>
       episode.watched &&
       episode.watchedAt != null &&
       !episode.watchedAt!.isAfter(now) &&
@@ -559,6 +643,7 @@ class TvShowEpisodeProgress {
     if (isCaughtUp) {
       return _show.status == 'Ended' ? 'Show completed' : 'All caught up';
     }
+    if (pending.any(_hasGap) && nextScheduled == null) return 'Your episodes';
     return nextScheduled != null
         ? 'Coming soon'
         : 'Episode details unavailable';

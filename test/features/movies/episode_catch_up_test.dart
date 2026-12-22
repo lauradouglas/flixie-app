@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/features/movies/models/episode_catch_up.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/episode_catch_up_sheet.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/show_episode_card.dart';
+import 'package:flixie_app/features/movies/presentation/widgets/show_episodes_section.dart';
 import 'package:flixie_app/models/show.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -128,6 +130,93 @@ Future<void> verifyEpisodeCatchUp(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
 }
 
+Future<void> verifySeasonRecovery(WidgetTester tester) async {
+  final series = _series(lengths: List.filled(23, 3), watched: {});
+  final rows = series['seasons'] as List;
+  final requests = <int>[];
+  final failOnce = {2, 3};
+  final fixture = TvDetailFixture()
+    ..showDetails = {
+      ...series,
+      'seasons': [
+        for (var i = 1; i <= 23; i++)
+          {
+            'id': i,
+            'seasonNumber': i,
+            'episodeCount': 3,
+            'catalogueEpisodeCount': 3,
+            'episodesPending': true,
+            'watchedEpisodeCount': i == 1 ? 1 : 0,
+            if (i == 1)
+              'progress': [
+                {
+                  'episodeId': 102,
+                  'episodeNumber': 2,
+                  'watched': true,
+                  'rating': 8
+                }
+              ]
+          }
+      ]
+    }
+    ..onSeason = (n) {
+      requests.add(n);
+      if (failOnce.remove(n)) {
+        return http.Response('{"message":"Unavailable"}', 503);
+      }
+      return http.Response(
+          jsonEncode({
+            ...rows[n - 1] as Map,
+            'showId': 101,
+            'catalogueEpisodeCount': 3,
+          }),
+          200);
+    }
+    ..onCatchUp = (request) => http.Response(
+        jsonEncode({
+          'episodeIds': jsonDecode(request.body)['episodeIds'],
+          'revision': _revision
+        }),
+        200);
+  fixture.install();
+  addTearDown(fixture.dispose);
+  await tester.pumpWidget(tvDetailApp(fixture));
+  await tester.pumpAndSettle();
+  await openTvEpisodes(tester);
+  expect(requests, [1]);
+  expect(
+      fixture.reads
+          .where((r) => r.url.queryParameters['seasonIndex'] == 'true'),
+      hasLength(1));
+  expect(find.text('Spoiler 1.2'), findsOneWidget);
+  Finder chip(int n) => find.widgetWithText(FlixiePill, 'Season $n');
+  await _tap(tester, chip(2));
+  expect(find.text('Season 2 couldn’t load.'), findsOneWidget);
+  await _tap(tester, chip(1));
+  expect(find.text('Spoiler 1.2'), findsOneWidget);
+  expect(requests, [1, 2]);
+  failOnce.add(2);
+  await _tap(tester, chip(2));
+  await _tap(tester, find.byKey(const ValueKey('retry-show-season')));
+  expect(requests, [1, 2, 2, 2]);
+  expect(find.byType(ShowEpisodeCard), findsNWidgets(3));
+  await _openPicker(tester);
+  await _tap(tester, find.byKey(const ValueKey('catch-up-season')));
+  await tester.tap(find.text('4').hitTestable().last);
+  await tester.pumpAndSettle();
+  expect(find.text('Retry missing seasons'), findsOneWidget);
+  expect(find.byKey(const ValueKey('confirm-episode-catch-up')), findsNothing);
+  expect(_writes(fixture), isEmpty);
+  await _tap(tester, find.text('Retry missing seasons'));
+  expect(requests, [1, 2, 2, 2, 4, 3, 3]);
+  await _tap(tester, find.byKey(const ValueKey('catch-up-episode-401')));
+  await _tap(tester, find.text('Mark 9 episodes watched'));
+  expect(jsonDecode(_writes(fixture).single.body)['episodeIds'],
+      [101, 103, 201, 202, 203, 301, 302, 303, 401]);
+  expect(tester.takeException(), isNull);
+  await tester.pumpWidget(const SizedBox());
+}
+
 const _seasonLengths = [
   9,
   27,
@@ -233,6 +322,44 @@ void main() {
     seasons[2].remove('catalogueEpisodeCount');
     expect(EpisodeCatchUp(TvShow.fromJson(data)).through(2205), isNull);
   });
+  testWidgets('retry restores the episode picker after a partial show response',
+      (tester) async {
+    final fixture = TvDetailFixture()
+      ..showDetails = {
+        'id': 101,
+        'name': 'Grey’s Anatomy',
+        'numberOfSeasons': 23,
+        'seasons': [],
+        'episodeMetadataUnavailable': true,
+      };
+    fixture.install();
+    addTearDown(fixture.dispose);
+    int reads({bool summary = false}) => fixture.reads
+        .where((r) =>
+            r.url.path == '/shows/id/101' &&
+            (r.url.queryParameters['summary'] == 'true') == summary)
+        .length;
+    await tester.pumpWidget(tvDetailApp(fixture));
+    await tester.pump();
+    expect(reads(), 1);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    await openTvEpisodes(tester);
+    expect(reads(), 2);
+    expect(find.text('Episode details unavailable'), findsNothing);
+    final retry = find.descendant(
+        of: find.byType(ShowEpisodesSection), matching: find.text('Retry'));
+    expect(retry, findsOneWidget);
+    fixture.showDetails = _series();
+    await _tap(tester, retry);
+    expect(reads(), 3);
+    expect(reads(summary: true), 1);
+    await _openPicker(tester);
+    expect(_writes(fixture), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('retry only the missing season and keep prior progress',
+      verifySeasonRecovery);
   testWidgets('catch up across seasons with one write and one Undo',
       verifyEpisodeCatchUp);
   testWidgets('jump from season 1 to S22 E5 and reveal the selected season',

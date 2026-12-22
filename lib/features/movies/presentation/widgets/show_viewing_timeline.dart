@@ -25,7 +25,7 @@ class ShowViewingTimeline extends StatelessWidget {
     final clock = now ?? DateTime.now();
     final progress = TvShowEpisodeProgress(show, now: clock);
     final episode = progress.nextReleased ?? progress.nextScheduled;
-    final logged = progress.allEpisodes.where((e) => e.watched).toList();
+    final logged = progress.loggedEpisodes.toList();
     final dated = logged
         .where((e) => e.watchedAt != null && !e.watchedAt!.isAfter(clock))
         .toList()
@@ -65,13 +65,18 @@ class ShowViewingTimeline extends StatelessWidget {
           border: Border.all(color: context.colors.tabBarBorder),
           borderRadius: BorderRadius.circular(14)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [Expanded(child: Text(title,
-            style: TextStyle(
-                color: context.colors.white,
-                fontSize: 22,
-                height: 1.2,
-                fontWeight: FontWeight.w700))),
-          ContextGuideButton(key: ValueKey(show.id), guide: ContextGuide.tv, onStart: onViewEpisodes),
+        Row(children: [
+          Expanded(
+              child: Text(title,
+                  style: TextStyle(
+                      color: context.colors.white,
+                      fontSize: 22,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700))),
+          ContextGuideButton(
+              key: ValueKey(show.id),
+              guide: ContextGuide.tv,
+              onStart: onViewEpisodes),
         ]),
         if (returning)
           Padding(

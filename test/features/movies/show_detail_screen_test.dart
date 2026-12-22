@@ -23,6 +23,7 @@ class TvDetailFixture {
   bool failProgress = false;
   Map<String, dynamic>? showDetails;
   http.Response Function(http.Request)? onCatchUp;
+  FutureOr<http.Response> Function(int number)? onSeason;
   final watched = <int, bool>{1: false, 2: false, 3: false};
   final writes = <http.Request>[];
   Iterable<http.Request> get progressWrites =>
@@ -49,6 +50,9 @@ class TvDetailFixture {
       return http.Response('{}', 200);
     }
     reads.add(request);
+    if (request.url.path.startsWith('/shows/101/seasons/')) {
+      return onSeason!(int.parse(request.url.pathSegments.last));
+    }
     if (request.url.path == '/shows/id/101') {
       if (showDetails != null &&
           request.url.queryParameters['summary'] != 'true') {
