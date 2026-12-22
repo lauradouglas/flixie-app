@@ -1,6 +1,19 @@
+import 'package:collection/collection.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
 import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/models/watch_provider.dart';
+
+bool sameDiaryEntries((List<MovieWatchEntry>, List<MovieWatchEntry>) pair) {
+  final (previous, next) = pair;
+  if (previous.length != next.length) return false;
+  for (var i = 0; i < next.length; i++) {
+    if (!const DeepCollectionEquality()
+        .equals(previous[i].toJson(), next[i].toJson())) {
+      return false;
+    }
+  }
+  return true;
+}
 
 class OfflineSavedTitle {
   const OfflineSavedTitle(
@@ -196,7 +209,8 @@ class OfflineLibrarySnapshot {
   }
 
   OfflineLibrarySnapshot copyWith(
-          {List<MovieWatchEntry>? diary,
+          {DateTime? savedAt,
+          List<MovieWatchEntry>? diary,
           DateTime? diarySavedAt,
           Map<String, OfflineAvailability>? availability,
           Set<int>? selectedProviderIds}) =>
@@ -205,7 +219,7 @@ class OfflineLibrarySnapshot {
           scope: scope,
           userId: userId,
           region: region,
-          savedAt: savedAt,
+          savedAt: savedAt ?? this.savedAt,
           titles: titles,
           diary: diary ?? this.diary,
           externalCompanionNames: diary == null

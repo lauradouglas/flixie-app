@@ -20,7 +20,10 @@ from up to 100 saved titles and 100 recent diary entries, with a dedicated cache
 configured for 200 objects. Posters remain complete 2:3 portraits. The OS may
 reclaim image cache files; missing artwork falls back without hiding the title.
 The offline poster reader only reads existing files and does not start downloads.
-Poster warming stops at a connection failure and when the account/app changes.
+Poster warming checks up to four paths at once. It remembers successfully
+prepared URLs for the current working set, so repeat refreshes only check new
+or previously unsuccessful paths. A failed wave stops further downloads.
+Backgrounding, account changes and clearing the copy invalidate pending work.
 
 Provider information includes monetization types, country and save time. Failed
 lookups retain old evidence; a confirmed empty result remains different from an
@@ -35,18 +38,35 @@ Film and show IDs occupy separate keys even when their numbers collide.
 `offline_library` feature. It restores the previous copy independently of backend
 profile loading and never grants an authenticated session. Existing library
 hydration continues to own its startup timing. Once a complete library is loaded,
-a short debounced task captures it and refreshes the diary after activity or when
-needed; it does not gate Home. Provider entries already loaded by the app are
-captured only if their cached country matches the user's country.
-The automatic refresh also prepares up to 20 missing/day-old provider records,
-in batches of four. This gives a useful offline copy without starting a full
-large-watchlist availability scan on every Home visit.
+a short debounced task captures it without gating Home. Unchanged resumes
+within the six-hour freshness window skip writes. Diary revisions, a missing
+copy or six-hour expiry trigger a diary read. When session recovery advances
+all revisions, the app compares the fetched diary to the saved one on a worker
+isolate. This preserves remote edits without rewriting identical entries.
+Watchlist-only edits can prepare
+availability without rereading the diary. The API offers full history and a
+latest-entry preview. Refresh uses the full history to preserve older edits,
+removals and rewatches.
 
-Settings → Offline library → Update saved copy explicitly prepares the full
-watchlist/diary, selected services and film/show provider information in batches
-of four. A failed provider batch stops the scan and keeps previous evidence.
-Backgrounding and identity changes prevent further batches. No backend migration
-or new endpoint is needed; the data service uses existing reads only.
+Automatic refresh reuses cached movie and show offers from the same country
+and checks up to 20 missing or day-old entries. Settings → Offline library →
+Update saved copy checks the entire watchlist. Both paths use the existing
+`POST /media/watch-providers/batch` read endpoint. Each request includes up
+to 25 film or show IDs with their media types. Only one page runs at a time.
+
+The controller saves the library and diary together before fetching offers.
+It merges confirmed results in memory and makes at most one further write.
+If a page fails or the app backgrounds, completed pages are retained and the
+scan stops. Account, region and activity checks prevent stale results from
+replacing newer data. Snapshot JSON encoding and decoding run on worker
+isolates on native platforms. The store serializes atomic file replacements
+and deletes so late writes cannot restore a cleared copy.
+
+Run `flutter test test/features/offline_library/offline_library_performance_test.dart`
+for a fictional 300-title, 500-entry diary with a real temporary store. The test
+asserts request and write counts. It reports frame build times and ticker gaps
+in microseconds for local comparisons. These measurements use a Flutter test
+engine with simulated network responses.
 
 ## Offline entry and account boundaries
 
