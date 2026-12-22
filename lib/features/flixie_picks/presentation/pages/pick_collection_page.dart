@@ -127,8 +127,8 @@ class _PickCollectionViewState extends State<PickCollectionView> {
           watchlist: saved,
           watched: details.watches.keys.toSet());
       if (!_active(owner)) return;
-      auth.markActivityChanged();
-      unawaited(auth.refreshLibrary().catchError((Object _) => false));
+      await auth.refreshLibrary().catchError((Object _) => false);
+      if (auth.dbUser?.id == owner) auth.markChanged(ActivityArea.watchlist);
     } catch (_) {
       if (_active(owner)) {
         setState(() => _error =

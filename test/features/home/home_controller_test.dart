@@ -32,6 +32,7 @@ class SessionAuth extends ChangeNotifier implements AuthProvider {
   @override
   List<MovieShort>? cachedTrending;
   int profiles = 0;
+  Completer<void>? profileGate;
   @override
   Future<bool> ensureLibraryLoaded() async {
     libraryReads++;
@@ -51,6 +52,8 @@ class SessionAuth extends ChangeNotifier implements AuthProvider {
     notifyListeners();
   }
 
+  @override
+  void markActivityChanged() => activity();
   void activity({bool refreshed = false}) {
     activityIncludesRefreshedProfile = refreshed;
     activityVersion++;
@@ -60,6 +63,7 @@ class SessionAuth extends ChangeNotifier implements AuthProvider {
   @override
   Future<void> refreshUserData() async {
     profiles++;
+    if (profileGate != null) await profileGate!.future;
     notifyListeners();
   }
 
@@ -88,10 +92,6 @@ class Data extends HomeDataService {
   }
 
   Future<List<MovieShort>> Function(bool)? trendingRequest;
-  Future<List<MovieShort>> Function(bool)? detailsRequest;
-  @override
-  Future<List<MovieShort>> trendingDetails({bool refresh = false}) =>
-      detailsRequest?.call(refresh) ?? Future.value([]);
   Future<List<MovieShort>> Function(String, bool)? recommendationRequest;
   Future<List<FriendMediaInteraction>> Function(String, int)? friendRequest;
   @override
@@ -109,7 +109,8 @@ class Data extends HomeDataService {
   @override
   Future<List<ContinueWatchingShow>> continueWatching(String id,
       {int limit = 10}) async {
-    if (limit == 1) calls.add('continue:$id');
+    expect(limit, 10);
+    calls.add('continue:$id');
     return [];
   }
 
@@ -637,6 +638,39 @@ void main() {
         reason: 'optional completion never notifies trending');
   });
 
+  test('a pull updates Home while the full profile is still pending', () async {
+    await home.load();
+    await flush();
+    data.calls.clear();
+    final profile = auth.profileGate = Completer<void>();
+    data.trendingRequest = (_) async => [odyssey];
+    var done = false;
+    final pull = home
+        .load(refreshRecommendations: true, showFullLoading: false)
+        .then((_) {
+      done = true;
+    });
+    await flush();
+    try {
+      expect(auth.profiles, 1);
+      expect(
+          data.calls,
+          containsAll([
+            'continue:first',
+            'trending:true',
+            'recommendations:first:true',
+            'diary:first',
+            'watchlist:first'
+          ]));
+      expect(home.trending.value.data, [odyssey]);
+      expect(done, isTrue);
+      expect(auth.libraryReads, 1, reason: 'one profile read covers the pull');
+    } finally {
+      profile.complete();
+      await pull;
+    }
+  });
+
   test('late full-load results cannot overwrite a newer refresh', () async {
     final oldTrending = Completer<List<MovieShort>>();
     final oldRecommendations = Completer<List<MovieShort>>();
@@ -762,24 +796,23 @@ void main() {
     expect(auth.profiles, 2, reason: 'manual refresh remains explicit');
   });
 
-  test('failed optional Trending details retry on the next Home visit',
+  test(
+      'watchlist changes leave trending, diary, recommendations and progress alone',
       () async {
-    var reads = 0;
-    data.detailsRequest = (_) {
-      reads++;
-      return reads == 1
-          ? Future.error(StateError('fictional offline'))
-          : Future.value([alien]);
-    };
-    await home.load();
-    await flush();
-    expect(home.trending.value.data, [alien]);
-    expect(home.trending.value.error, isNull);
-    home.dispose();
-    home = HomeController(auth: auth, watchPlans: Plans(cache), service: data);
     home.start();
     await flush();
-    expect(reads, 2);
+    final plans = (home.watchPlans as Plans).loads.length;
+    data.calls.clear();
+    auth.markChanged(ActivityArea.watchlist);
+    await flush();
+    expect(auth.profiles, 0);
+    expect(data.calls.where((c) => !c.startsWith('watchlist:')), isEmpty);
+    expect((home.watchPlans as Plans).loads, hasLength(plans));
+    expect(home.trending.value.data, [alien]);
+    data.calls.clear();
+    auth.markChanged(ActivityArea.showProgress);
+    await flush();
+    expect(data.calls, ['continue:first']);
     expect(home.trending.value.data, [alien]);
   });
 

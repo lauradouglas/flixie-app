@@ -47,8 +47,13 @@ class _BuildTastePageState extends State<BuildTastePage> {
           isCurrent: () => mounted && auth.dbUser?.id == id,
           onSaved: () {
             if (auth.dbUser?.id != id) return;
-            auth.markActivityChanged();
-            unawaited(auth.refreshLibrary().catchError((Object _) => false));
+            unawaited(
+                auth.refreshLibrary().catchError((Object _) => false).then((_) {
+              if (auth.dbUser?.id == id) {
+                auth.markChanged(
+                    ActivityArea.recommendations, {ActivityArea.watchlist});
+              }
+            }));
           })
         ..addListener(_changed);
       WidgetsBinding.instance.addPostFrameCallback((_) {

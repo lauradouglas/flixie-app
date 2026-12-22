@@ -38,7 +38,8 @@ class CuratedListsHomeSectionState extends State<CuratedListsHomeSection> {
     super.didChangeDependencies();
     final auth = context.watch<AuthProvider?>();
     _auth = auth;
-    final owner = auth?.dbUser?.id, activity = auth?.activityVersion ?? 0;
+    final owner = auth?.dbUser?.id,
+        activity = auth?.revisionFor(ActivityArea.challenges) ?? 0;
     if (!_started || _owner != owner || _activity != activity) {
       _started = true;
       _owner = owner;
@@ -53,42 +54,18 @@ class CuratedListsHomeSectionState extends State<CuratedListsHomeSection> {
     final generation = ++_generation, owner = _owner;
     setState(() => _loading = true);
     try {
-      final now = DateTime.now();
-      final lists = (await widget.service.lists(homepage: true))
-          .where((list) => list.endsAt == null || now.isBefore(list.endsAt!))
-          .take(2)
-          .toList();
-      // Archive cards support an active promotion; they never create a Home
-      // section on their own or accompany an upcoming challenge.
-      if (lists.any((list) => list.openAt(now)) && lists.length < 2) {
-        for (var page = 1; page <= 1000 && lists.length < 2; page++) {
-          List<CuratedList> archive;
-          try {
-            archive = await widget.service.lists(page: page);
-          } catch (_) {
-            // Optional history must not hide the promoted challenge.
-            break;
-          }
-          for (final list in archive) {
-            if (list.endsAt != null &&
-                !now.isBefore(list.endsAt!) &&
-                !lists.any((shown) => shown.id == list.id)) {
-              lists.add(list);
-              if (lists.length == 2) break;
-            }
-          }
-          if (archive.length < 25) break;
-        }
+      final lists =
+          (await widget.service.lists(homepage: true)).take(2).toList();
+      if (!mounted || generation != _generation || owner != _auth?.dbUser?.id) {
+        return;
       }
-      final progress = <String, CuratedProgress>{};
+      var progress = <String, CuratedProgress>{};
       if (owner != null) {
-        await Future.wait(lists.map((list) async {
-          try {
-            progress[list.id] = await widget.service.progress(list.id);
-          } catch (_) {
-            /* Public list remains available if private progress cannot load. */
-          }
-        }));
+        try {
+          progress = await widget.service.homeProgress(lists);
+        } catch (_) {
+          // The public promotion remains usable during a private read failure.
+        }
       }
       if (!mounted || generation != _generation || owner != _auth?.dbUser?.id) {
         return;

@@ -8,13 +8,18 @@ import 'package:flixie_app/models/watchlist_movie.dart';
 import '../../support/film_guidance_fixture.dart';
 
 class HeldAvailability extends HomeWatchlistDataService {
-  final reads =
-      <({int id, String region, Completer<HomeWatchlistEvidence> result})>[];
+  final reads = <({
+    List<int> ids,
+    String region,
+    Completer<HomeWatchlistEvidence> result
+  })>[];
   @override
-  Future<HomeWatchlistEvidence> evidence(int id, String region) {
+  Future<HomeAvailability> load(
+      String owner, String region, List<int> ids) async {
     final result = Completer<HomeWatchlistEvidence>();
-    reads.add((id: id, region: region, result: result));
-    return result.future;
+    reads.add((ids: ids, region: region, result: result));
+    final row = await result.future;
+    return (providers: {1}, evidence: {for (final id in ids) id: row});
   }
 }
 
@@ -24,9 +29,7 @@ final available = HomeWatchlistEvidence(offers: [
 ], releases: const []);
 
 void main() {
-  testWidgets(
-      'one ready film appears while other availability is still pending',
-      (t) async {
+  testWidgets('one batch publishes only the three confirmed picks', (t) async {
     final service = HeldAvailability();
     final controller = HomeWatchlistController(service: service);
     addTearDown(controller.dispose);
@@ -40,11 +43,11 @@ void main() {
     ]);
     controller.sync(user, {1});
     await t.pump();
-    expect(service.reads.length, 3);
+    expect(service.reads.single.ids, [1, 2, 3, 4]);
     service.reads.first.result.complete(available);
     await t.pump();
-    expect(controller.picks.single.movie.id, 1);
-    expect(controller.loading, true);
+    expect(controller.picks.map((p) => p.movie.id), [1, 2, 3]);
+    expect(controller.loading, false);
     controller.sync(null, null);
     expect(controller.picks, isEmpty);
     for (final read
@@ -53,6 +56,24 @@ void main() {
     }
     await t.pump();
     expect(controller.picks, isEmpty);
+  });
+
+  testWidgets('repeated pulls share a pending saved film lookup', (t) async {
+    final service = HeldAvailability();
+    final controller = HomeWatchlistController(service: service);
+    addTearDown(controller.dispose);
+    controller.sync(guideUser('casey'), {1});
+    await t.pump();
+    final pull = controller.refresh();
+    final next = controller.refresh();
+    final count = service.reads.length;
+    for (final read in service.reads) {
+      read.result.complete(available);
+    }
+    await t.pump();
+    await Future.wait([pull, next]);
+    expect(count, 1);
+    expect(controller.picks.single.movie.id, 348);
   });
 
   testWidgets('account and region changes reject stale availability',
@@ -96,10 +117,11 @@ void main() {
     service.reads.last.result.complete(available);
     await t.pump();
     expect(controller.picks.single.movie.title, 'Alien');
-    controller.sync(user, {1}, activityVersion: 1);
+    controller.sync(user, {1});
     expect(controller.picks.single.movie.title, 'Alien');
     await t.pump();
-    controller.sync(user, {8}, activityVersion: 1);
+    expect(service.reads, hasLength(1));
+    controller.sync(user, {8});
     expect(controller.picks, isEmpty);
     await t.pump();
     controller.sync(user.copyWith(movieWatchlist: <WatchlistMovie>[]), {8});
@@ -132,8 +154,7 @@ void main() {
     controller.dispose();
   });
 
-  testWidgets('metadata work uses three-film batches and stops at 24 saves',
-      (t) async {
+  testWidgets('one request covers at most 24 candidates', (t) async {
     final service = HeldAvailability();
     final controller = HomeWatchlistController(service: service);
     addTearDown(controller.dispose);
@@ -147,17 +168,10 @@ void main() {
     ]);
     controller.sync(user, {1});
     await t.pump();
-    expect(service.reads.length, 3);
-    for (var batch = 0; batch < 8; batch++) {
-      final pending =
-          service.reads.where((r) => !r.result.isCompleted).toList();
-      expect(pending.length, 3);
-      for (final read in pending) {
-        read.result.complete(available);
-      }
-      await t.pump();
-    }
-    expect(service.reads.length, 24);
+    expect(service.reads.single.ids, hasLength(24));
+    service.reads.single.result.complete(available);
+    await t.pump();
+    expect(service.reads, hasLength(1));
     expect(controller.checked, true);
     expect(controller.picks.length, 3);
   });

@@ -178,7 +178,7 @@ class ShowDetailActionFlow {
             nextInWatchlist,
           ),
         )
-        ..markActivityChanged();
+        ..markChanged(ActivityArea.watchlist);
       _tasteReady();
       final savedState = _data.inWatchlist;
       ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
@@ -282,7 +282,7 @@ class ShowDetailActionFlow {
                   nextIsFavorite,
                 ),
         )
-        ..markActivityChanged();
+        ..markChanged(ActivityArea.recommendations);
       _tasteReady();
       final savedState = _data.isFavorite;
       ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
@@ -509,7 +509,7 @@ class ShowDetailActionFlow {
           isCurrent: () => auth.dbUser?.id == userId);
     }
     if (!context.mounted || !mounted) return;
-    context.read<AuthProvider>().markActivityChanged();
+    context.read<AuthProvider>().markChanged(ActivityArea.showProgress);
     _tasteReady();
     final failed = episodes.length - applied.length;
     if (applied.isEmpty) {
@@ -597,7 +597,7 @@ class ShowDetailActionFlow {
             Future<void>.value());
       }
       HapticFeedback.selectionClick();
-      context.read<AuthProvider>().markActivityChanged();
+      context.read<AuthProvider>().markChanged(ActivityArea.showProgress);
       _tasteReady();
       if (context.mounted && mounted) {
         ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
@@ -838,7 +838,7 @@ class ShowDetailActionFlow {
           _data.addReview(review);
           final auth = context.read<AuthProvider>();
           auth.invalidateCachedReviews();
-          auth.markActivityChanged();
+          auth.markChanged(ActivityArea.recommendations);
           _tasteReady();
         },
       ),

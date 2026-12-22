@@ -69,7 +69,7 @@ class _PickLogWatchButtonState extends State<PickLogWatchButton> {
                         externalCompanionName: details.externalCompanionName,
                       ));
                   if (mounted && auth.dbUser?.id == owner) {
-                    auth.markActivityChanged();
+                    auth.markWatchLogged(libraryUpdated: false);
                   }
                 },
               )));

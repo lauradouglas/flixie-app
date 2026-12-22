@@ -208,7 +208,9 @@ class WatchRequestCompletionFlow extends WatchRequestActionContext {
                   );
                 }
                 if (!context.mounted || !controller.owns) return;
-                context.read<AuthProvider>().markActivityChanged();
+                context
+                    .read<AuthProvider>()
+                    .markWatchLogged(libraryUpdated: false, plans: true);
                 if (!request.isCompleted && state.request.isCompleted) {
                   await analytics.watchPlanCompleted(
                     watchPlanId: state.request.id,

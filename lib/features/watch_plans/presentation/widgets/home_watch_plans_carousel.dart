@@ -30,7 +30,7 @@ class HomeWatchPlansCarousel extends StatelessWidget {
         key: ValueKey((viewer, cache)),
         viewer: viewer,
         cache: cache,
-        revision: auth.activityVersion,
+        revision: auth.revisionFor(ActivityArea.plans),
         onCreate: onCreate,
         horizontalPadding: horizontalPadding);
   }

@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'package:flixie_app/models/movie_short.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/core/api/api_client.dart';
@@ -13,14 +12,12 @@ import 'continue_watching_summary_test.dart' show quickShow;
 
 class ProgressData extends Data {
   Future<List<ContinueWatchingShow>> Function(String)? request;
-  Future<List<ContinueWatchingShow>> Function(String)? fullRequest;
   @override
   Future<List<ContinueWatchingShow>> continueWatching(String id,
       {int limit = 10}) {
-    if (limit == 1) calls.add('continue:$id');
-    return (limit == 10 ? fullRequest?.call(id) : null) ??
-        request?.call(id) ??
-        Future.value([quickShow]);
+    expect(limit, 10);
+    calls.add('continue:$id');
+    return request?.call(id) ?? Future.value([quickShow]);
   }
 }
 
@@ -50,42 +47,36 @@ void main() {
     plans.dispose();
   });
 
-  test('fresh first card and trending render before held full progress/details',
+  test('trending stays usable while one complete progress read is held',
       () async {
     final full = Completer<List<ContinueWatchingShow>>();
-    final details = Completer<List<MovieShort>>();
-    data.fullRequest = (_) => full.future;
+    data.request = (_) => full.future;
     data.trendingRequest = (_) async => [alien, odyssey];
-    data.detailsRequest = (_) => details.future;
     await home.load();
     await flush();
     expect(home.trending.value.data.map((movie) => movie.id), [13, 14]);
     expect(home.trending.value.loading, false);
-    expect(home.continueWatching.value.data.single.isCached, false);
-    expect(home.continueWatching.value.data.single.quickProgress, isNotNull);
-    expect(home.continueWatching.value.loading, true,
-        reason: 'one preview card does not claim the complete list is loaded');
-    expect(await store.read('first'), isNull,
-        reason: 'partial lists must not replace complete saved progress');
-    details.complete([odyssey, alien]);
-    await flush();
-    expect(home.trending.value.data.map((movie) => movie.id), [13, 14],
-        reason: 'late enrichment must not move the current carousel card');
+    expect(home.continueWatching.value.loading, true);
+    expect(await store.read('first'), isNull);
     full.complete([quickShow]);
     await flush();
+    expect(home.continueWatching.value.data.single.quickProgress, isNotNull);
+    expect(home.continueWatching.value.data.single.isCached, false);
     expect(home.continueWatching.value.loading, false);
     expect((await store.read('first'))!.single.showId, quickShow.showId);
+    expect(data.calls.where((c) => c.startsWith('continue:')), hasLength(1));
+    expect(data.calls.where((c) => c.startsWith('trending:')), hasLength(1));
   });
 
-  test('a failed full list keeps a fresh first card usable', () async {
-    data.fullRequest =
-        (_) => Future.error(StateError('fictional metadata outage'));
+  test('a failed refresh keeps the preceding card read-only', () async {
     await home.load();
     await flush();
-    expect(home.continueWatching.value.data.single.isCached, false);
+    data.request = (_) => Future.error(StateError('fictional metadata outage'));
+    await home.refreshContinueWatching();
+    expect(home.continueWatching.value.data.single.isCached, true);
     expect(home.continueWatching.value.error, isNotNull);
     expect(home.continueWatching.value.loading, false);
-    expect(await store.read('first'), isNull);
+    expect((await store.read('first'))!.single.showId, quickShow.showId);
   });
 
   test('progress starts before reveal/library and does not wait for diary',

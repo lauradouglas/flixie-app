@@ -1,11 +1,13 @@
 Home's available-now watchlist highlights are owned by
 `home_watchlist_data_service.dart`, `home_watchlist_controller.dart`,
 `home_watchlist_pick.dart` and `home_watchlist_selection.dart` in the Home
-feature. The rail checks at most 24 recent-release candidates, three films at
-a time, through existing regional-info and watch-provider caches. It publishes
-three ranked picks progressively as qualifying metadata resolves (eight-second
-metadata budget) and never gates
-the initial Home reveal. Only explicitly included/free offers on selected services, or recent regional
+feature. The rail sends up to 24 saved IDs and the viewer's region in one
+authenticated request to `/users/me/home-watchlist-picks`. The API verifies
+ownership and returns regional releases and selected offers. The app ranks
+the results once and publishes up to three picks. The eight-second timeout
+never gates the initial Home reveal or pull-to-refresh. Repeated pulls share
+a pending lookup while the viewer, saved films, region and providers match.
+Only explicitly included/free offers on selected services, or recent regional
 cinema releases, qualify (user preference confirmed 12 November 2026). Paid-only
 and unselected-service offers are excluded. An empty result offers See all
 without unqualified film cards; regional cinema/digital releases within 28 calendar days get
@@ -17,6 +19,20 @@ retaining valid posters during refresh. See all retains the full saved list.
 three-card presentation: complete portrait posters and natural, equal card
 heights across visible and offscreen picks. The title, availability and watch
 action stay together; no spacer pushes actions to an arbitrary card baseline.
+
+On Home, pull-to-refresh waits for Trending and Watch Soon. The full profile
+refresh runs alongside requests keyed by the current account, including
+recommendations, diary and saved membership. Saved offers, challenges, cinema
+listings and social cards start after the next frame so the top card gets
+its requests in first.
+
+Home can show the current viewer’s recent diary while TV progress and Watch
+Soon are pending. A late Watch Soon film takes priority over TV, and TV takes
+priority over the diary. Earlier cards move down the page. The launch cover
+can finish with Trending, saved membership and one usable personal card.
+When the personal requests all finish empty, Home uses its usual fallback.
+Plans and For You load independently. The intro and the four-second cover
+deadline are unchanged.
 
 # Flixie architecture
 
@@ -47,13 +63,20 @@ activation. Profile's `ProfileWatchHistoryShortcut` composes known library
 totals and selects `/watchlist?view=watched`; it owns no history API/cache.
 See `docs/watch-history-access.md` for fixtures and regression commands.
 
-Home's initial Trending read uses the daily/regional card summary, separate from
-its enriched cache. HomeController merges later metadata by media key without
-reordering visible cards, and retries failed enrichment on a later visit. Fresh
-Continue Watching reads one ordered card first, then the complete ten-card
-projection. The preview can enable fresh progress actions but only the complete
-response is persisted. Existing generations reject account/removal races; no
-persistent episode catalogue or inferred next-episode shortcut is involved.
+Home uses one daily Trending request with trailer metadata and one compact
+Continue Watching request for up to ten shows. Cached progress stays read-only
+until fresh data arrives. Account and removal guards reject stale responses.
+`ActivityArea` revisions let Home follow only the sections affected by an edit.
+A save updates local membership, Watch Soon and the saved rail. Personal edits
+preserve daily Trending and the viewer's setup seed ordering. Changes to the
+seed choices, the account or the token still invalidate that ordering.
+
+Home requests the optional ended challenge with the public promotions and
+fetches progress for up to two lists in one private read. Older APIs get at
+most one archive page. The offline Home request budget test uses 400 saved
+films, one show seed and two challenges. It counts HTTP calls through
+`ApiClient` with local auth, library and terms fixtures. It excludes images,
+identity traffic and server-side metadata lookups.
 
 
 Community and Friends activity detail pages own an opaque themed scaffold

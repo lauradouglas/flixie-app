@@ -196,7 +196,7 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
       if (!mounted || !current) return saved;
       TabRefreshController.requestHomeRefresh();
       TabRefreshController.requestSocialRefresh();
-      context.read<AuthProvider>().markActivityChanged();
+      context.read<AuthProvider>().markChanged(ActivityArea.plans);
     } else if (mounted && current && data.error != null) {
       _feedback('Change not saved.', type: FlixieToastType.error);
     }
@@ -475,7 +475,9 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
                           ?.rememberUnified(result);
                       await syncUnifiedPlanReminders(result, widget.viewer.id);
                       if (!mounted || !current) return;
-                      context.read<AuthProvider>().markActivityChanged();
+                      context
+                          .read<AuthProvider>()
+                          .markWatchLogged(libraryUpdated: false, plans: true);
                       TabRefreshController.requestHomeRefresh();
                       TabRefreshController.requestSocialRefresh();
                     } catch (error, stackTrace) {

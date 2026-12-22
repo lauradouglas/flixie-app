@@ -119,7 +119,7 @@ class _RankingSheetState extends State<_RankingSheet> {
                 .where((entry) => entry.movieId != id)
                 .toList());
       }
-      auth.markActivityChanged();
+      auth.markChanged(ActivityArea.recommendations);
       setState(() {
         widget.items.removeWhere((entry) => entry['id'] == item['id']);
         saving = false;
@@ -166,7 +166,7 @@ class _RankingSheetState extends State<_RankingSheet> {
                     (e) => FavoriteMovie.fromJson(Map<String, dynamic>.from(e)))
                 .toList());
       }
-      auth.markActivityChanged();
+      auth.markChanged(ActivityArea.recommendations);
       Navigator.pop(context, true);
     } catch (_) {
       if (isCurrent) {
@@ -240,8 +240,12 @@ class _RankingSheetState extends State<_RankingSheet> {
                                             const SizedBox(height: 2),
                                             Text(
                                                 'Drag a handle or use the arrows. Remove a title to take it out of your favourites.',
-                                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                                    color: context.colors.primaryText)),
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                        color: context.colors
+                                                            .primaryText)),
                                           ]))),
                             ]),
                             shrinkWrap: true,

@@ -119,7 +119,7 @@ Future<MovieWatchEntry?> editDiaryMemory(
                           {'id': movieId, 'title': title}),
                 ]);
               }
-              auth.markActivityChanged();
+              auth.markWatchLogged(libraryUpdated: true);
             }
           },
         );

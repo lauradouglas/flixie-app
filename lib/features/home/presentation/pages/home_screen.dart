@@ -31,6 +31,7 @@ import '../widgets/in_cinemas_section.dart';
 import '../models/home_image_urls.dart';
 import '../widgets/trending_carousel.dart';
 import '../widgets/compact_trending_carousel.dart';
+import '../../data/continue_watching_store.dart';
 import '../controllers/home_controller.dart';
 import '../controllers/home_watch_plans_controller.dart';
 import '../widgets/home_session_updates.dart';
@@ -169,6 +170,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     StartupTrace.mark('home.mounted');
     _home = HomeController(
       auth: context.read<AuthProvider>(),
+      continueStore: context.read<ContinueWatchingStore?>(),
       watchPlans: HomeWatchPlansController(context.read<WatchRequestCache>()),
       firstHomeReveal: _initialHomeReveal.future,
       onTrendingReady: (movies, user) {
@@ -251,19 +253,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _refreshAll() async {
-    await Future.wait([
-      if (_savedFilmsKey.currentState != null)
-        _savedFilmsKey.currentState!.refresh(),
+    final primary = Future.wait([
+      _loadAll(refreshRecommendations: true, showFullLoading: false),
       if (context.read<WatchSoonController?>() case final controller?)
         controller.refresh(),
-      if (_curatedListsKey.currentState != null)
-        _curatedListsKey.currentState!.refresh(),
-      if (_cinemasKey.currentState != null) _cinemasKey.currentState!.refresh(),
-      _loadAll(refreshRecommendations: true, showFullLoading: false),
-      if (_communityKey.currentState != null)
-        _communityKey.currentState!.refresh(),
-      if (_friendsKey.currentState != null) _friendsKey.currentState!.refresh(),
     ]);
+    // Give the first card (including the diary preview) the first network
+    // requests and a frame to paint before refreshing the lower sections.
+    final session = _home.session;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_home.ownsSession(session)) return;
+      unawaited(_savedFilmsKey.currentState?.refresh());
+      unawaited(_curatedListsKey.currentState?.refresh());
+      unawaited(_cinemasKey.currentState?.refresh());
+      unawaited(_communityKey.currentState?.refresh());
+      unawaited(_friendsKey.currentState?.refresh());
+    });
+    await primary;
   }
 
   Future<void> _loadAll({
@@ -317,19 +323,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ).timeout(const Duration(seconds: 4), onTimeout: () => []);
   }
 
+  MovieWatchEntry? _recentDiary(String? owner) {
+    final entry = _home.latestDiary.value.data;
+    if (entry == null ||
+        entry.userId != owner ||
+        homeRecentDiaryDay(entry) == null) {
+      return null;
+    }
+    return entry;
+  }
+
   Future<bool> _prepareInitialHome() {
     final auth = context.read<AuthProvider>();
     final owner = auth.dbUser?.id;
     if (owner == null) return Future.value(true);
     final soon = context.read<WatchSoonController?>();
+    // These sources share one slot. Only wait for all three when none has
+    // supplied a card and we still need to determine the empty fallback.
+    bool personalReady() =>
+        soon?.items.isNotEmpty == true ||
+        _continueWatchingShows.isNotEmpty ||
+        _recentDiary(owner) != null ||
+        (!_home.latestDiary.value.loading &&
+            !_home.continueWatching.value.loading &&
+            (soon == null || soon.loaded || soon.error != null));
+
     return prepareHomeStartup(
       signals: [
         _home.trending,
-        _home.recommendations,
         _home.latestDiary,
         _home.watchlist,
         _home.continueWatching,
-        _home.watchPlans,
         if (soon != null) soon,
       ],
       isCurrent: () =>
@@ -338,17 +362,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           auth.dbUser?.id == owner,
       dataReady: () =>
           (!_home.trending.value.loading || _featuredMovies.isNotEmpty) &&
-          (!_home.recommendations.value.loading || _forYouMovies.isNotEmpty) &&
-          (!_home.latestDiary.value.loading ||
-              _home.latestDiary.value.data != null) &&
           !_home.watchlist.value.loading &&
-          (!_home.continueWatching.value.loading ||
-              _continueWatchingShows.isNotEmpty) &&
-          (!_home.watchPlans.loading || _home.watchPlans.plans.isNotEmpty) &&
-          (soon == null ||
-              soon.loaded ||
-              soon.items.isNotEmpty ||
-              soon.error != null),
+          personalReady(),
       cancelled: _startupPreparationCancelled.future,
       warmArtwork: () async {
         final urls = <String>{
@@ -358,8 +373,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               continueWatching: _continueWatchingShows),
           if (soon?.items.firstOrNull?.posterPath case final String poster)
             if (homeImageUrl(poster, 'w342') case final String url) url,
-          if (_home.latestDiary.value.data?.movie?.posterPath
-              case final String poster)
+          if (_recentDiary(owner)?.movie?.posterPath case final String poster)
             if (homeImageUrl(poster, 'w185') case final String url) url,
         };
         await Future.wait(urls.map((url) =>
@@ -608,7 +622,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           });
         }
         authProvider.updateUserList(showWatchlist: entries);
-        authProvider.markActivityChanged();
+        authProvider.markChanged(ActivityArea.watchlist);
       } catch (_) {
         if (current()) _home.setWatchlistMembership(key, saved);
       } finally {
@@ -647,10 +661,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         currentWatchlist.removeWhere((item) => item.movieId == movieId);
         currentWatchlist.add(added);
         if (!current()) return;
-        authProvider.markActivityChanged();
       }
       if (!current()) return;
       authProvider.updateUserList(movieWatchlist: currentWatchlist);
+      authProvider.markChanged(ActivityArea.watchlist);
       if (current() && context.mounted) {
         if (!inWatchlist) {
           await showWatchlistSaveFeedback(context,
@@ -1033,11 +1047,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               HomePersonalSection(
                   loading: _home.latestDiary.value.loading ||
                       _home.continueWatching.value.loading,
-                  latestDiary: switch (_home.latestDiary.value.data) {
-                    final diary? when homeRecentDiaryDay(diary) != null =>
-                      diary,
-                    _ => null,
-                  },
+                  latestDiary: _recentDiary(_home.userId),
                   continueWatching: _continueWatchingShows,
                   continueWatchingKey: _continueWatchingKey,
                   onRemoveContinue: _removeContinueWatchingShow,
@@ -1061,7 +1071,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       builder: (context, _) {
         final userId = context.watch<AuthProvider>().dbUser?.id;
         final soon = context.watch<WatchSoonController?>();
-        final diary = _home.latestDiary.value.data;
+        final diary = _recentDiary(userId);
         final diaryIsLower =
             soon?.items.isNotEmpty == true || _continueWatchingShows.isNotEmpty;
         return Column(
@@ -1070,10 +1080,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               if (soon?.items.isNotEmpty == true)
                 _buildSeasonRatingReminder(context),
               _buildContinueWatchingSection(context),
-              if (diaryIsLower &&
-                  diary?.userId == userId &&
-                  diary?.removed == false &&
-                  homeRecentDiaryDay(diary!) != null)
+              if (diaryIsLower && diary != null)
                 Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     child: HomeDiaryCard(
@@ -1892,7 +1899,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         );
       }
       if (context.mounted && current()) {
-        auth.markActivityChanged();
+        auth.markChanged(ActivityArea.watchlist);
         if (!currentlyInWatchlist) {
           await showWatchlistSaveFeedback(context,
               owner: userId,
@@ -2066,7 +2073,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           if (!mounted || !context.mounted || auth.dbUser?.id != userId) return;
           watchSaved = true;
           RecommendationService.invalidateCache(userId: userId);
-          auth.markActivityChanged();
+          auth.markWatchLogged(libraryUpdated: false);
           if (mounted) {
             _home.removeRecommendation(movieId);
             _home.setWatchlistMembership(movieId, false);
@@ -2107,7 +2114,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           initialRecommended: reviewRecommended,
           onSubmitted: (_) {
             auth.invalidateCachedReviews();
-            auth.markActivityChanged();
+            auth.markChanged(ActivityArea.recommendations);
           },
         ),
       );

@@ -11,6 +11,20 @@ import 'package:flixie_app/core/api/api_client.dart';
 class ShowService {
   static int _continueRevision = 0;
   static void invalidateContinueWatching() => _continueRevision++;
+  static Future<List<({int id, String title, String? poster})>>
+      getRecommendations(int id) async {
+    final data = await ApiClient.get('/shows/$id/recommendations');
+    return [
+      for (final row in (data as List).whereType<Map>())
+        if (row['id'] is int && row['title'] is String)
+          (
+            id: row['id'] as int,
+            title: row['title'] as String,
+            poster: row['poster'] as String?
+          )
+    ];
+  }
+
   static Future<List<TvShow>> getTopRatedShows() async {
     final data = await ApiClient.get('/shows/top_rated');
     return (data as List<dynamic>)

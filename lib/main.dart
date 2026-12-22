@@ -203,7 +203,8 @@ Future<void> main() async {
           lazy: false,
           create: (_) => WatchSoonController(),
           update: (_, auth, controller) => controller!
-            ..syncUser(auth.dbUser?.id, auth.activityVersion,
+            ..syncUser(
+                auth.dbUser?.id, auth.revisionFor(ActivityArea.watchlist),
                 savedFilmIds: auth.dbUser?.hasLibrarySnapshot == true
                     ? auth.dbUser!.movieWatchlist
                         ?.where((item) => item.removed != true)
@@ -214,7 +215,8 @@ Future<void> main() async {
         ProxyProvider<AuthProvider, ContinueWatchingStore>(
           lazy: false,
           update: (_, auth, __) => ContinueWatchingStore.shared
-            ..syncOwner(auth.dbUser?.id, activity: auth.activityVersion),
+            ..syncOwner(auth.dbUser?.id,
+                activity: auth.revisionFor(ActivityArea.showProgress)),
         ),
         ChangeNotifierProxyProvider<AuthProvider, PipCollectionController>(
           lazy: false,

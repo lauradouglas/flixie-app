@@ -234,7 +234,9 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
     unawaited(const TasteSetupStore()
         .enable(journey.userId)
         .catchError((Object _) {}));
-    context.read<AuthProvider>().markActivityChanged();
+    context
+        .read<AuthProvider>()
+        .markChanged(ActivityArea.profile, ActivityArea.values.toSet());
   }
 
   Future<void> _start() async {

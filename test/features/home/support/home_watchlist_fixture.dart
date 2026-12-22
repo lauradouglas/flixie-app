@@ -1,4 +1,4 @@
-import 'package:flixie_app/features/home/data/home_watchlist_data_service.dart';
+import '../../../support/home_availability_fixture.dart';
 import 'package:flixie_app/features/home/models/home_watchlist_pick.dart';
 import 'package:flixie_app/features/movies/models/regional_title_info.dart';
 import 'package:flixie_app/models/watch_provider.dart';
@@ -6,7 +6,7 @@ import 'package:flixie_app/models/watchlist_movie.dart';
 import '../../../support/film_guidance_fixture.dart';
 
 /// Illustrative dates/offers, confined to offline tests and the native preview.
-class HomeWatchlistFixtureService extends HomeWatchlistDataService {
+class HomeWatchlistFixtureService extends FixtureAvailability {
   bool offline = false;
   bool paidOnly = false;
   @override

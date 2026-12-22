@@ -86,7 +86,7 @@ class _SeasonOverallRatingSectionState
       });
       widget.onDirtyChanged(false);
       widget.onSaved?.call(value);
-      _auth!.markActivityChanged();
+      _auth!.markChanged(ActivityArea.recommendations);
     } finally {
       if (_current) {
         setState(() => _busy = false);

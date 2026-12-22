@@ -4,7 +4,7 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/models/show.dart';
 import 'package:flixie_app/features/movies/data/season_rating_reminder_service.dart';
-import 'package:flixie_app/features/movies/models/season_rating.dart';
+import 'package:flixie_app/features/movies/models/season_rating_reminder.dart';
 import 'package:flixie_app/features/movies/data/overall_show_rating_service.dart';
 
 TvShow reminderShow(
@@ -76,23 +76,18 @@ class ReminderService extends SeasonRatingReminderService {
   int showReads = 0, ratingReads = 0;
   final saves = <(String, int, int, double)>[];
   @override
-  Future<TvShow> show(String owner, int showId) async {
+  Future<SeasonRatingReminder?> check(
+      String owner, SeasonRatingReminder pending) async {
     showReads++;
     if (failRead) throw StateError('Offline');
-    return showGate == null ? current : await showGate!.future;
-  }
-
-  @override
-  Future<SeasonRatings> ratings(String owner, int showId) async {
-    ratingReads++;
-    return SeasonRatings(showId: current.id, seasons: [
-      SeasonRating(
-          seasonId: 1,
-          seasonNumber: current.seasons.first.seasonNumber,
-          name: current.seasons.first.name,
-          canRate: canRate,
-          userRating: rating)
-    ]);
+    final show = showGate == null ? current : await showGate!.future;
+    if (show.id != pending.showId ||
+        !canRate ||
+        rating != null ||
+        !isSeasonComplete(show, pending.seasonNumber)) {
+      return null;
+    }
+    return pending;
   }
 
   @override

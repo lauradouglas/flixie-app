@@ -17,8 +17,6 @@ class HomeDataService {
   Future<MovieWatchEntry?> latestDiaryEntry(String userId) =>
       UserService.getLatestDiaryEntry(userId);
   Future<List<MovieShort>> trending({bool refresh = false}) =>
-      TrendingService.getHomeTrendingMovies(refresh: refresh);
-  Future<List<MovieShort>> trendingDetails({bool refresh = false}) =>
       TrendingService.getTrendingMovies(refresh: refresh);
   Future<List<MovieShort>> recommendations(String userId,
           {bool refresh = false}) =>
@@ -26,6 +24,7 @@ class HomeDataService {
   Future<Set<int>> watchlist(String userId) async {
     final data = await ApiClient.get(
         '/users/${Uri.encodeComponent(userId)}/watchlists',
+        queryParams: {'membershipOnly': 'true'},
         requestScope: 'home-membership:${++_membershipRead}');
     if (data is! Map) {
       throw const FormatException('Invalid saved membership');

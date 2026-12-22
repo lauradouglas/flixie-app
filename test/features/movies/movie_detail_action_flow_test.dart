@@ -29,7 +29,12 @@ class ActionAuth extends ChangeNotifier implements AuthProvider {
   @override
   User? get dbUser => account;
   @override
-  void markActivityChanged() {}
+  int activityVersion = 0;
+  @override
+  void markActivityChanged() {
+    activityVersion++;
+  }
+
   @override
   void updateUserList(
       {List<WatchedMovie>? watchedMovies,

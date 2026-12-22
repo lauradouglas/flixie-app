@@ -128,10 +128,10 @@ class SetupService {
     if (seeds.isEmpty) return (await popular(false)).take(6).toList();
     final rows = await Future.wait(seeds.take(5).map((seed) async {
       if (seed.isShow) {
-        final show = await ShowService.getShowById(seed.id);
-        return show.similarShows
+        final rows = await ShowService.getRecommendations(seed.id);
+        return rows
             .take(6)
-            .map((s) => SetupTitle(s.id, s.name, s.posterPath,
+            .map((s) => SetupTitle(s.id, s.title, s.poster,
                 isShow: true, reason: 'Because you chose ${seed.name}'))
             .toList();
       }

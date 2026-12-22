@@ -542,8 +542,16 @@ class _TasteSwipePageState extends State<TasteSwipePage> {
             if (!mounted || !data.current || entry == null) return;
             context.read<WatchSoonController?>()?.watchLogged(film.movieId);
             RecommendationService.invalidateCache(userId: data.userId);
-            _auth.markActivityChanged();
-            unawaited(_auth.refreshLibrary().catchError((Object _) => false));
+            final auth = _auth;
+            final owner = data.userId;
+            unawaited(auth
+                .refreshLibrary()
+                .catchError((Object _) => false)
+                .then((updated) {
+              if (auth.dbUser?.id == owner) {
+                auth.markWatchLogged(libraryUpdated: updated);
+              }
+            }));
           },
         ),
       );

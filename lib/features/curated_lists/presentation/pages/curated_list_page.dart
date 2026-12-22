@@ -91,8 +91,9 @@ class _CuratedListPageState extends State<CuratedListPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_logging)
+    if (state == AppLifecycleState.resumed && !_logging) {
       unawaited(_c.onResume());
+    }
   }
 
   Future<bool> _signedIn() => GuestAccess.require(context,
@@ -251,7 +252,9 @@ class _CuratedListPageState extends State<CuratedListPage>
                           externalCompanionName:
                               details.externalCompanionName));
                   saved = true;
-                  if (_auth.dbUser?.id == owner) _auth.markActivityChanged();
+                  if (_auth.dbUser?.id == owner) {
+                    _auth.markWatchLogged(libraryUpdated: false);
+                  }
                 });
           });
       await logRoute?.completed;
