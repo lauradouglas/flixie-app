@@ -28,6 +28,10 @@ void main() {
     final first = find.byType(ShowEpisodeCard).first;
     await scrollTvControlIntoView(
         $.tester, find.descendant(of: first, matching: find.byType(Checkbox)));
+    // Keep the title clear of the floating Undo message. Waiting for an
+    // obscured title to become tappable can outlast the message itself.
+    await Scrollable.ensureVisible($.tester.element(first), alignment: .45);
+    await $.pumpAndSettle();
     expect(find.text('Pilot reveal'), findsNothing);
     await $(find.descendant(of: first, matching: find.byType(Checkbox))).tap();
     await $('Pilot reveal').waitUntilVisible();
