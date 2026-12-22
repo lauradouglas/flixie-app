@@ -377,6 +377,19 @@ loading, independent section retries, viewer generations, episode progress and
 save state. `ShowDetailService` provides injectable access to existing services;
 it adds no cache or duplicate API implementation.
 
+Show detail opts into a season index. Only explicit `episodesPending` rows
+require an extra read. Installed backend versions returning full seasons still
+work. `ShowDetailController` loads the current season first, shares pending
+reads and discards responses from a previous viewer or index. The corresponding
+`TvSeason` joins public episode metadata to that viewer's progress by episode
+ID. No private progress is shared between screens or persisted in this cache.
+
+The catch-up picker always offers the indexed regular seasons. It loads the
+chosen season and up to three earlier seasons at a time for a requested range.
+A failed read leaves other seasons available for browsing. Only a validated
+`EpisodeCatchUp` prefix can produce a save preview. An individual checkbox
+does not prepare a range or display a prompt.
+
 `ShowDetailActionFlow` coordinates watchlist, favourites/ranking, rating, reviews,
 lists and episode/season saves with Undo. Responses belong to the initiating
 account and load generation. A partially saved season only undoes its successful

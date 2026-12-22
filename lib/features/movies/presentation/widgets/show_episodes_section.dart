@@ -24,12 +24,14 @@ class ShowEpisodesSection extends StatelessWidget {
       required this.onSpoilersChanged,
       required this.onSeasonWatched,
       required this.onEpisodeWatched,
+      this.seasonFailed = false,
       this.onCatchUp,
       this.undoTick,
       this.updatingRange = false,
       required this.onOpenEpisode});
   final VoidCallback? onCatchUp;
   final VoidCallback? undoTick;
+  final bool seasonFailed;
   final bool updatingRange;
   final TvShow show;
   final int? selectedSeason;
@@ -122,87 +124,107 @@ class ShowEpisodesSection extends StatelessWidget {
         ),
         const SizedBox(height: 12),
       ],
-      Row(
-        children: [
-          Expanded(
-            flex: canCatchUp ? 3 : 1,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+      if (selected.episodesPending) ...[
+        if (seasonFailed)
+          Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
               children: [
-                FlixieSectionHeader(
-                    title: selected.seasonNumber == 0
-                        ? 'Specials'
-                        : 'Season ${selected.seasonNumber}'),
-                Text(
-                    DateTime.tryParse(selected.airDate ?? '') == null
-                        ? 'Release date to be announced'
-                        : 'Premiere · ${MaterialLocalizations.of(context).formatFullDate(DateTime.parse(selected.airDate!))}',
-                    style:
-                        TextStyle(color: context.colors.light, fontSize: 12)),
-                const SizedBox(height: 4),
-                Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    spacing: 6,
-                    children: [
-                      Text(
-                          '${selected.watchedEpisodeCount} of ${selected.resolvedEpisodeCount} watched',
-                          style: TextStyle(
-                              color: context.colors.light, fontSize: 12)),
-                      if (canCatchUp)
-                        Visibility(
-                            visible: undoTick != null,
-                            maintainSize: true,
-                            maintainAnimation: true,
-                            maintainState: true,
-                            child: TextButton(
-                                style: TextButton.styleFrom(
-                                    padding: EdgeInsets.zero,
-                                    minimumSize: const Size(48, 48)),
-                                onPressed: undoTick,
-                                child: const Text('Undo'))),
-                    ]),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          Flexible(
-            flex: canCatchUp ? 2 : 1,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  alignment: Alignment.centerRight,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                ),
-                onPressed: busy || released.isEmpty
-                    ? null
-                    : () => onSeasonWatched(selected, !complete),
-                child: Text(
-                    busy
-                        ? 'Saving…'
-                        : complete
-                            ? 'Mark season\nunwatched'
-                            : 'Mark season\nwatched',
-                    textAlign: TextAlign.right),
+                Text('Season ${selected.seasonNumber} couldn’t load.'),
+                TextButton.icon(
+                    key: const ValueKey('retry-show-season'),
+                    onPressed: () => onSeasonSelected(selected.seasonNumber),
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Retry')),
+              ])
+        else
+          Semantics(
+              liveRegion: true,
+              child: Text('Loading season ${selected.seasonNumber}…')),
+      ] else ...[
+        Row(
+          children: [
+            Expanded(
+              flex: canCatchUp ? 3 : 1,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FlixieSectionHeader(
+                      title: selected.seasonNumber == 0
+                          ? 'Specials'
+                          : 'Season ${selected.seasonNumber}'),
+                  Text(
+                      DateTime.tryParse(selected.airDate ?? '') == null
+                          ? 'Release date to be announced'
+                          : 'Premiere · ${MaterialLocalizations.of(context).formatFullDate(DateTime.parse(selected.airDate!))}',
+                      style:
+                          TextStyle(color: context.colors.light, fontSize: 12)),
+                  const SizedBox(height: 4),
+                  Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      children: [
+                        Text(
+                            '${selected.watchedEpisodeCount} of ${selected.resolvedEpisodeCount} watched',
+                            style: TextStyle(
+                                color: context.colors.light, fontSize: 12)),
+                        if (canCatchUp)
+                          Visibility(
+                              visible: undoTick != null,
+                              maintainSize: true,
+                              maintainAnimation: true,
+                              maintainState: true,
+                              child: TextButton(
+                                  style: TextButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      minimumSize: const Size(48, 48)),
+                                  onPressed: undoTick,
+                                  child: const Text('Undo'))),
+                      ]),
+                ],
               ),
             ),
-          ),
-        ],
-      ),
-      Divider(color: context.colors.tabBarBorder),
-      if (episodes.isEmpty)
-        Text('No episodes available yet.',
-            style: TextStyle(color: context.colors.light)),
-      for (final episode in episodes)
-        ShowEpisodeCard(
-            key: ValueKey(episode.id),
-            isNext: nextEpisodeId == episode.id,
-            hideSpoilers: hideSpoilers && !episode.watched,
-            episode: episode,
-            isUpdating: busy || updatingEpisodes.contains(episode.id),
-            showDivider: episode.id != episodes.last.id,
-            onOpen: () => onOpenEpisode(episode),
-            onToggleWatched: () => onEpisodeWatched(episode, !episode.watched)),
+            const SizedBox(width: 16),
+            Flexible(
+              flex: canCatchUp ? 2 : 1,
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                  ),
+                  onPressed: busy || released.isEmpty
+                      ? null
+                      : () => onSeasonWatched(selected, !complete),
+                  child: Text(
+                      busy
+                          ? 'Saving…'
+                          : complete
+                              ? 'Mark season\nunwatched'
+                              : 'Mark season\nwatched',
+                      textAlign: TextAlign.right),
+                ),
+              ),
+            ),
+          ],
+        ),
+        Divider(color: context.colors.tabBarBorder),
+        if (episodes.isEmpty)
+          Text('No episodes available yet.',
+              style: TextStyle(color: context.colors.light)),
+        for (final episode in episodes)
+          ShowEpisodeCard(
+              key: ValueKey(episode.id),
+              isNext: nextEpisodeId == episode.id,
+              hideSpoilers: hideSpoilers && !episode.watched,
+              episode: episode,
+              isUpdating: busy || updatingEpisodes.contains(episode.id),
+              showDivider: episode.id != episodes.last.id,
+              onOpen: () => onOpenEpisode(episode),
+              onToggleWatched: () =>
+                  onEpisodeWatched(episode, !episode.watched)),
+      ],
     ]);
   }
 }

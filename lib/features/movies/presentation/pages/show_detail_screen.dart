@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../widgets/regional_title_info.dart';
 import '../widgets/title_videos_section.dart';
 import 'package:flixie_app/l10n/localization.dart';
@@ -171,6 +173,9 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
     final episodeId = GuestAccess.episodeId;
     final seasonNumber = GuestAccess.seasonNumber;
     final intent = GuestAccess.takeAction('/shows/${widget.showId}');
+    if (seasonNumber != null && (intent == 'episode' || intent == 'season')) {
+      if (!await _data.selectSeason(seasonNumber) || !mounted) return;
+    }
     switch (intent) {
       case 'watchlist':
         if (!_data.inWatchlist) await _flow.toggleWatchlist();
@@ -476,10 +481,8 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
       loaded: _data.loadedDetails.contains('episodes'),
       failed: _data.detailErrors.contains('episodes'),
       onRetry: () => _data.retrySection('episodes'),
-      onSeasonSelected: (season) => setState(() {
-            _data.clearTickUndo();
-            _data.selectedSeasonNumber = season;
-          }),
+      onSeasonSelected: _data.selectSeason,
+      seasonFailed: _data.failedSeasons.contains(_data.selectedSeasonNumber),
       onSpoilersChanged: _setHideEpisodeSpoilers,
       onSeasonWatched: _flow.setSeasonWatched,
       onEpisodeWatched: (episode, watched) => _flow.setEpisodeWatched(
@@ -506,10 +509,8 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
   }
 
   void _openEpisodes([int? season]) {
-    setState(() {
-      _selectedTab = _ShowDetailTab.episodes;
-      if (season != null) _data.selectedSeasonNumber = season;
-    });
+    setState(() => _selectedTab = _ShowDetailTab.episodes);
+    if (season != null) unawaited(_data.selectSeason(season));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _tabContentKey.currentContext;
       if (mounted && target != null) {

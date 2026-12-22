@@ -52,6 +52,90 @@ class ShowDetailController extends ChangeNotifier {
   bool listsContainingShowLoading = false;
   ShowDetailAction? updatingAction;
   int? selectedSeasonNumber;
+  final failedSeasons = <int>{};
+  final _seasonLoads = <int, Future<bool>>{};
+
+  Future<bool> selectSeason(int number) {
+    if (_disposed || updatingRange) return Future.value(false);
+    change(() {
+      clearTickUndo();
+      selectedSeasonNumber = number;
+    });
+    return loadSeason(number);
+  }
+
+  // When the last episode is ticked, fetch only the next unfinished season
+  // for the timeline. A failed season stays available for an explicit retry.
+  void loadNextAfterProgress() {
+    final next = show?.seasons
+        .where((s) => s.resolvedEpisodeCount > s.watchedEpisodeCount)
+        .firstOrNull;
+    if (next != null &&
+        next.episodesPending &&
+        !failedSeasons.contains(next.seasonNumber)) {
+      unawaited(loadSeason(next.seasonNumber));
+    }
+  }
+
+  Future<bool> loadSeason(int number) {
+    final current = show;
+    final entry =
+        current?.seasons.where((s) => s.seasonNumber == number).firstOrNull;
+    if (_disposed || current == null || entry == null) {
+      return Future.value(false);
+    }
+    if (!entry.episodesPending) return Future.value(true);
+    final existing = _seasonLoads[number];
+    if (existing != null) return existing;
+    final owner = _generation, viewer = _viewer;
+    bool valid() =>
+        owns(owner, viewer) && show?.seasons.contains(entry) == true;
+    Future<bool> fetch() async {
+      try {
+        final detail = await service.season(current.id, entry);
+        if (!valid()) return false;
+        change(() {
+          show = show!.withEpisodeProgress(const {}, loadedSeason: detail);
+        });
+        return true;
+      } catch (_) {
+        if (valid()) change(() => failedSeasons.add(number));
+        return false;
+      }
+    }
+
+    late final Future<bool> flight;
+    flight = fetch().whenComplete(() {
+      if (identical(_seasonLoads[number], flight)) _seasonLoads.remove(number);
+    });
+    _seasonLoads[number] = flight;
+    if (failedSeasons.contains(number)) {
+      change(() => failedSeasons.remove(number));
+    }
+    return flight;
+  }
+
+  // Only an explicit cross-season preview needs earlier seasons. Keep successes
+  // on failure and stop scheduling work if the sheet, show or viewer changes.
+  Future<EpisodeCatchUp?> prepareCatchUp(
+      int number, bool Function() active) async {
+    final owner = _generation, viewer = _viewer;
+    bool valid() => active() && owns(owner, viewer) && !progressBusy;
+    if (!valid() || !await loadSeason(number)) return null;
+    var next = 1;
+    var failed = false;
+    Future<void> earlier() async {
+      while (valid() && !failed && next < number) {
+        final season = next++;
+        if (!await loadSeason(season)) failed = true;
+      }
+    }
+
+    await Future.wait(List.generate(3, (_) => earlier()));
+    if (!valid() || failed || show == null) return null;
+    return EpisodeCatchUp(show!);
+  }
+
   final Set<int> updatingEpisodeIds = {};
   final Set<int> updatingSeasonNumbers = {};
   bool updatingRange = false;
@@ -97,13 +181,14 @@ class ShowDetailController extends ChangeNotifier {
       if (auth.dbUser?.id == viewer) auth.markActivityChanged();
       if (!owns(generation, viewer)) return null;
       change(() {
-        show = original.withEpisodeProgress({
+        show = show!.withEpisodeProgress({
           for (final e in range.changes)
             if (receipt.episodeIds.contains(e.id))
               e.id: e.withWatched(undo == null, null)
         });
         if (undo == null) selectedSeasonNumber = range.end.seasonNumber;
       });
+      loadNextAfterProgress();
       if (undo != null && receipt.episodeIds.length != undo.episodeIds.length) {
         await retrySection('episodes');
       }
@@ -164,6 +249,8 @@ class ShowDetailController extends ChangeNotifier {
     isRatingLoading = false;
     updatingAction = null;
     selectedSeasonNumber = null;
+    _seasonLoads.clear();
+    failedSeasons.clear();
     updatingEpisodeIds.clear();
     updatingSeasonNumbers.clear();
     loadedDetails.clear();
@@ -200,6 +287,8 @@ class ShowDetailController extends ChangeNotifier {
       extras = const [];
       isRatingLoading = false;
       updatingAction = null;
+      _seasonLoads.clear();
+      failedSeasons.clear();
       updatingEpisodeIds.clear();
       updatingSeasonNumbers.clear();
       detailsLoading = true;
@@ -321,10 +410,13 @@ class ShowDetailController extends ChangeNotifier {
 
     final summary = service.summary(id);
     final details = section('episodes', fetchEpisodes, (TvShow value) {
+      _seasonLoads.clear();
+      failedSeasons.clear();
       show = value;
       error = null;
       isLoading = false;
       selectedSeasonNumber = resolveSelectedSeasonNumber(value);
+      unawaited(loadSeason(selectedSeasonNumber!));
       warmReviews();
     });
     final optional = <Future<void>>[
