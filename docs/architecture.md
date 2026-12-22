@@ -23,7 +23,16 @@ action stay together; no spacer pushes actions to an arbitrary card baseline.
 On Home, pull-to-refresh waits for Trending and Watch Soon. The full profile
 refresh runs alongside requests keyed by the current account, including
 recommendations, diary and saved membership. Saved offers, challenges, cinema
-listings and social cards update independently when their responses arrive.
+listings and social cards start after the next frame so the top card gets
+its requests in first.
+
+Home can show the current viewer’s recent diary while TV progress and Watch
+Soon are pending. A late Watch Soon film takes priority over TV, and TV takes
+priority over the diary. Earlier cards move down the page. The launch cover
+can finish with Trending, saved membership and one usable personal card.
+When the personal requests all finish empty, Home uses its usual fallback.
+Plans and For You load independently. The intro and the four-second cover
+deadline are unchanged.
 
 # Flixie architecture
 

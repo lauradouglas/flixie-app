@@ -1,12 +1,16 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flixie_app/core/storage/movie_cache_service.dart';
 import 'package:flixie_app/core/widgets/startup_projection.dart';
 import 'package:flixie_app/core/widgets/startup_wordmark.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_for_you_carousel.dart';
 import 'support/startup_handoff_fixture.dart';
 
 void main() {
+  // Each device variant simulates a cold start with Trending held at the API.
+  setUp(() => MovieCacheService().clearCache());
+
   for (final size in [const Size(430, 932), const Size(834, 1194)]) {
     testWidgets('projection to Home retains held discovery sources at $size',
         (t) async {
@@ -26,6 +30,8 @@ void main() {
         await t.pump();
         await t.pump(const Duration(milliseconds: 200));
         await t.pump(const Duration(milliseconds: 400));
+        expect(f.requests.where((r) => r.url.path == '/trending/movie/day'),
+            hasLength(1));
         expect(find.byType(StartupProjectionFrame), findsOneWidget,
             reason: 'Unready first-viewport data keeps the loading cover');
         expect(f.libraryReads, 1,

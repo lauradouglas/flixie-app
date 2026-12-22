@@ -113,21 +113,21 @@ class _HomePersonalSectionState extends State<HomePersonalSection> {
               onTap: widget.onContinue!,
               onRemove: widget.onRemoveContinue));
     }
-    final pending =
-        widget.loading || (soon != null && !soon.loaded && soon.error == null);
-    if (!_resolved && pending) return const HomePersonalSkeleton();
-    _resolved = true;
-    final films = homeSavedFilms(user);
-    final diary = widget.latestDiary?.userId == user.id &&
-            widget.latestDiary?.removed == false
-        ? widget.latestDiary
-        : null;
-    if (diary != null) {
+    // A ready diary can occupy the same slot until a higher priority arrives.
+    // Home moves it below discovery when Watch Soon or TV takes its place.
+    final diary = widget.latestDiary;
+    if (diary != null && diary.userId == user.id && !diary.removed) {
+      _resolved = true;
       return Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
           child: HomeDiaryCard(
               entry: diary, onOpen: () => context.push('/profile/diary')));
     }
+    final pending =
+        widget.loading || (soon != null && !soon.loaded && soon.error == null);
+    if (!_resolved && pending) return const HomePersonalSkeleton();
+    _resolved = true;
+    final films = homeSavedFilms(user);
     if (films.isEmpty) return const SizedBox.shrink();
     final movie = films.first;
     return Padding(

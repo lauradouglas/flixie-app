@@ -64,6 +64,17 @@ void main() {
       expect(f.soon.items, isEmpty);
       f.requests.clear();
       f.hasWatchSoon = true;
+      f.diaryEntries = [
+        {
+          'id': 'new-log',
+          'userId': owner,
+          'movieId': 13,
+          'watchedAt': DateTime.now()
+              .subtract(const Duration(hours: 1))
+              .toIso8601String(),
+          'movie': {'id': 13, 'title': 'Forrest Gump'},
+        }
+      ];
       f.watchSoonGate = Completer<void>();
       f.handleRequest = (r) {
         if (r.url.path == batch) return offers.future;
@@ -87,6 +98,17 @@ void main() {
       }
       expect(f.requests.where((r) => r.url.path == batch), hasLength(1));
       expect(find.text('Refreshing…'), findsOneWidget);
+      expect(find.text('Forrest Gump').hitTestable(), findsOneWidget);
+      final paths = f.requests.map((r) => r.url.path).toList();
+      for (final suffix in [
+        '/shows/continue-watching',
+        '/movie/watches',
+        '/watch-soon'
+      ]) {
+        final position = paths.indexWhere((p) => p.endsWith(suffix));
+        expect(position, inInclusiveRange(0, paths.indexOf(batch) - 1),
+            reason: 'Start $suffix before offstage saved film availability');
+      }
       f.watchSoonGate!.complete();
       await t.pump();
       for (var i = 0; i < 5; i++) {

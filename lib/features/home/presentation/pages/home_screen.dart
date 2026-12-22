@@ -256,13 +256,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (context.read<WatchSoonController?>() case final controller?)
         controller.refresh(),
     ]);
-    // Keep offstage and lower cards refreshing independently of the pull
-    // indicator. Each section handles its own errors and late responses.
-    unawaited(_savedFilmsKey.currentState?.refresh());
-    unawaited(_curatedListsKey.currentState?.refresh());
-    unawaited(_cinemasKey.currentState?.refresh());
-    unawaited(_communityKey.currentState?.refresh());
-    unawaited(_friendsKey.currentState?.refresh());
+    // Give the first card (including the diary preview) the first network
+    // requests and a frame to paint before refreshing the lower sections.
+    final session = _home.session;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_home.ownsSession(session)) return;
+      unawaited(_savedFilmsKey.currentState?.refresh());
+      unawaited(_curatedListsKey.currentState?.refresh());
+      unawaited(_cinemasKey.currentState?.refresh());
+      unawaited(_communityKey.currentState?.refresh());
+      unawaited(_friendsKey.currentState?.refresh());
+    });
     await primary;
   }
 
@@ -317,19 +321,37 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ).timeout(const Duration(seconds: 4), onTimeout: () => []);
   }
 
+  MovieWatchEntry? _recentDiary(String? owner) {
+    final entry = _home.latestDiary.value.data;
+    if (entry == null ||
+        entry.userId != owner ||
+        homeRecentDiaryDay(entry) == null) {
+      return null;
+    }
+    return entry;
+  }
+
   Future<bool> _prepareInitialHome() {
     final auth = context.read<AuthProvider>();
     final owner = auth.dbUser?.id;
     if (owner == null) return Future.value(true);
     final soon = context.read<WatchSoonController?>();
+    // These sources share one slot. Only wait for all three when none has
+    // supplied a card and we still need to determine the empty fallback.
+    bool personalReady() =>
+        soon?.items.isNotEmpty == true ||
+        _continueWatchingShows.isNotEmpty ||
+        _recentDiary(owner) != null ||
+        (!_home.latestDiary.value.loading &&
+            !_home.continueWatching.value.loading &&
+            (soon == null || soon.loaded || soon.error != null));
+
     return prepareHomeStartup(
       signals: [
         _home.trending,
-        _home.recommendations,
         _home.latestDiary,
         _home.watchlist,
         _home.continueWatching,
-        _home.watchPlans,
         if (soon != null) soon,
       ],
       isCurrent: () =>
@@ -338,17 +360,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           auth.dbUser?.id == owner,
       dataReady: () =>
           (!_home.trending.value.loading || _featuredMovies.isNotEmpty) &&
-          (!_home.recommendations.value.loading || _forYouMovies.isNotEmpty) &&
-          (!_home.latestDiary.value.loading ||
-              _home.latestDiary.value.data != null) &&
           !_home.watchlist.value.loading &&
-          (!_home.continueWatching.value.loading ||
-              _continueWatchingShows.isNotEmpty) &&
-          (!_home.watchPlans.loading || _home.watchPlans.plans.isNotEmpty) &&
-          (soon == null ||
-              soon.loaded ||
-              soon.items.isNotEmpty ||
-              soon.error != null),
+          personalReady(),
       cancelled: _startupPreparationCancelled.future,
       warmArtwork: () async {
         final urls = <String>{
@@ -358,8 +371,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               continueWatching: _continueWatchingShows),
           if (soon?.items.firstOrNull?.posterPath case final String poster)
             if (homeImageUrl(poster, 'w342') case final String url) url,
-          if (_home.latestDiary.value.data?.movie?.posterPath
-              case final String poster)
+          if (_recentDiary(owner)?.movie?.posterPath case final String poster)
             if (homeImageUrl(poster, 'w185') case final String url) url,
         };
         await Future.wait(urls.map((url) =>
@@ -1033,11 +1045,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               HomePersonalSection(
                   loading: _home.latestDiary.value.loading ||
                       _home.continueWatching.value.loading,
-                  latestDiary: switch (_home.latestDiary.value.data) {
-                    final diary? when homeRecentDiaryDay(diary) != null =>
-                      diary,
-                    _ => null,
-                  },
+                  latestDiary: _recentDiary(_home.userId),
                   continueWatching: _continueWatchingShows,
                   continueWatchingKey: _continueWatchingKey,
                   onRemoveContinue: _removeContinueWatchingShow,
@@ -1061,7 +1069,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       builder: (context, _) {
         final userId = context.watch<AuthProvider>().dbUser?.id;
         final soon = context.watch<WatchSoonController?>();
-        final diary = _home.latestDiary.value.data;
+        final diary = _recentDiary(userId);
         final diaryIsLower =
             soon?.items.isNotEmpty == true || _continueWatchingShows.isNotEmpty;
         return Column(
@@ -1070,10 +1078,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               if (soon?.items.isNotEmpty == true)
                 _buildSeasonRatingReminder(context),
               _buildContinueWatchingSection(context),
-              if (diaryIsLower &&
-                  diary?.userId == userId &&
-                  diary?.removed == false &&
-                  homeRecentDiaryDay(diary!) != null)
+              if (diaryIsLower && diary != null)
                 Padding(
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                     child: HomeDiaryCard(
