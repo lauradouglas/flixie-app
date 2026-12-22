@@ -91,6 +91,24 @@ void main() {
     expect(reads, 3);
   });
 
+  test('compact detail metadata never hides the library episode runtime',
+      () async {
+    final paths = <String>[];
+    useApiFixture(MockClient((request) async {
+      paths.add(request.url.path);
+      if (request.method == 'POST') {
+        return http.Response(
+            '[{"id":101,"name":"Alien: Earth","episodeRuntime":48}]', 200);
+      }
+      return http.Response('{"id":101,"name":"Alien: Earth"}', 200);
+    }));
+    await ShowService.getShowSummary(101);
+    expect(ShowService.cachedSummary(101), isNull);
+    expect((await ShowService.getShowsByIds([101])).single.episodeRuntime, 48);
+    expect((await ShowService.getShowSummary(101)).episodeRuntime, 48);
+    expect(paths, ['/shows/id/101', '/shows/by-ids']);
+  });
+
   test(
       'repeat TV opens reuse public metadata but always read fresh episode progress',
       () async {

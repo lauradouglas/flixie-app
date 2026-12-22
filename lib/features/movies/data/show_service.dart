@@ -57,7 +57,7 @@ class ShowService {
   }
 
   static Future<TvShow> getShowSummary(int id) async {
-    final cached = cachedSummary(id);
+    final cached = cachedSummary(id, forDetail: true);
     if (cached != null) return cached;
     final generation = _summaryGeneration;
     final data =
@@ -71,14 +71,18 @@ class ShowService {
         show.friendSummary == null &&
         show.friendActivity.isEmpty &&
         show.watchedEpisodeCount == null) {
-      _rememberSummary(show);
+      _rememberSummary(show, detailOnly: true);
     }
     return show;
   }
 
-  static void _rememberSummary(TvShow show) {
+  static void _rememberSummary(TvShow show, {bool detailOnly = false}) {
     if (show.name == 'Unknown Show') return;
-    _summaries[show.id] = (show: show, at: DateTime.now());
+    // A compact detail preview lacks some /by-ids fields such as runtime.
+    // Never replace a richer library entry that arrived while it was loading.
+    if (detailOnly && cachedSummary(show.id) != null) return;
+    _summaries[show.id] =
+        (show: show, at: DateTime.now(), detailOnly: detailOnly);
     while (_summaries.length > 200) {
       _summaries.remove(_summaries.keys.first);
     }
@@ -135,17 +139,18 @@ class ShowService {
     );
   }
 
-  static final _summaries = <int, ({TvShow show, DateTime at})>{};
+  static final _summaries =
+      <int, ({TvShow show, DateTime at, bool detailOnly})>{};
   static final _summaryLoads = <int, Future<TvShow?>>{};
 
-  static TvShow? cachedSummary(int id) {
+  static TvShow? cachedSummary(int id, {bool forDetail = false}) {
     final entry = _summaries[id];
     if (entry == null ||
         DateTime.now().difference(entry.at) > const Duration(minutes: 10)) {
       _summaries.remove(id);
       return null;
     }
-    return entry.show;
+    return entry.detailOnly && !forDetail ? null : entry.show;
   }
 
   static void clearSummaryCache() {

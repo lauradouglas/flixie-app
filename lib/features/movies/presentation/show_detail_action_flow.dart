@@ -822,7 +822,6 @@ class ShowDetailActionFlow {
             networks: current.networks,
             createdBy: current.createdBy,
             supportsEpisodeBatch: current.supportsEpisodeBatch,
-            supportsEpisodeCatchUp: current.supportsEpisodeCatchUp,
             seasons: current.seasons,
             episodes: current.episodes,
             cast: current.cast,
