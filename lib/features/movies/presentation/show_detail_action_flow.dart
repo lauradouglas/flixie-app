@@ -1,5 +1,6 @@
 import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/reviews/app_review_service.dart';
+import '../data/episode_batch_service.dart';
 import 'dart:async';
 import '../../taste/data/taste_setup_store.dart';
 import '../../watchlist/data/guest_watchlist_store.dart';
@@ -525,7 +526,9 @@ class ShowDetailActionFlow {
 
   Future<void> applySeasonProgress(String userId, int showId, int seasonNumber,
       List<TvEpisode> episodes, bool watched,
-      {bool undo = false, bool recordWatchDate = true}) async {
+      {bool undo = false,
+      bool recordWatchDate = true,
+      String? undoRevision}) async {
     if (!mounted ||
         _data.updatingRange ||
         _data.updatingSeasonNumbers.contains(seasonNumber)) {
@@ -538,48 +541,67 @@ class ShowDetailActionFlow {
     final before = _data.show!;
     final auth = _data.auth;
     final applied = <TvEpisode>[];
-    for (final episode in episodes) {
-      if (!context.mounted || !mounted) break;
+    final watchDate =
+        watched && !undo && recordWatchDate ? DateTime.now() : null;
+    String? revision;
+    final batch = undoRevision != null ||
+        (!undo && EpisodeBatchService.supported(before, episodes));
+    if (batch) {
       try {
-        await ShowService.updateEpisodeProgress(
-          userId: userId,
-          showId: showId,
-          episodeId: episode.id,
-          watched: watched,
-          recordWatchDate: undo ? episode.watchedAt != null : recordWatchDate,
-          watchedAt: watched
-              ? (undo
-                      ? episode.watchedAt
-                      : recordWatchDate
-                          ? DateTime.now()
-                          : null)
-                  ?.toUtc()
-                  .toIso8601String()
-              : null,
-        );
-        applied.add(episode);
-        if (watched && !undo && !episode.watched && mounted) {
-          unawaited(analytics?.episodeWatched(
-                  showId: showId,
-                  episodeId: episode.id,
-                  seasonNumber: episode.seasonNumber) ??
-              Future<void>.value());
+        final receipt = await EpisodeBatchService.save(userId, showId, episodes,
+            watched: watched, watchedAt: watchDate, undoRevision: undoRevision);
+        revision = receipt.revision;
+        applied
+            .addAll(episodes.where((e) => receipt.episodeIds.contains(e.id)));
+      } catch (error) {
+        if (auth.dbUser?.id == userId) {
+          auth.markChanged(ActivityArea.showProgress);
         }
-      } catch (_) {
-        // Keep the successful subset so Undo never alters untouched episodes.
+        if (!mounted) return;
+        _data.change(() => _data.updatingSeasonNumbers.remove(seasonNumber));
+        _showSnack(
+            error is ApiException && error.statusCode == 409
+                ? 'Progress changed. Review the episodes again.'
+                : 'Couldn’t confirm progress. Check your episodes and try again.',
+            type: FlixieToastType.error);
+        await _data.retrySection('episodes');
+        return;
+      }
+    } else {
+      for (final episode in episodes) {
+        if (!context.mounted || !mounted) break;
+        try {
+          await ShowService.updateEpisodeProgress(
+            userId: userId,
+            showId: showId,
+            episodeId: episode.id,
+            watched: watched,
+            recordWatchDate: undo ? episode.watchedAt != null : recordWatchDate,
+            watchedAt: watched
+                ? (undo ? episode.watchedAt : watchDate)
+                    ?.toUtc()
+                    .toIso8601String()
+                : null,
+          );
+          applied.add(episode);
+        } catch (_) {
+          // Older servers can confirm only a subset.
+        }
+      }
+    }
+    if (mounted && watched && !undo) {
+      for (final episode in applied.where((e) => !e.watched)) {
+        unawaited(analytics?.episodeWatched(
+                showId: showId,
+                episodeId: episode.id,
+                seasonNumber: episode.seasonNumber) ??
+            Future<void>.value());
       }
     }
     final confirmed = (mounted ? _data.show! : before).withEpisodeProgress({
       for (final episode in applied)
         episode.id: episode.withWatched(
-            watched,
-            watched
-                ? (undo
-                    ? episode.watchedAt
-                    : recordWatchDate
-                        ? DateTime.now()
-                        : null)
-                : null),
+            watched, watched ? (undo ? episode.watchedAt : watchDate) : null),
     });
     if (mounted) {
       _data.change(() {
@@ -592,10 +614,16 @@ class ShowDetailActionFlow {
           allowNew: watched && !undo && applied.length == episodes.length,
           isCurrent: () => auth.dbUser?.id == userId);
     }
+    if (auth.dbUser?.id == userId) auth.markChanged(ActivityArea.showProgress);
     if (!context.mounted || !mounted) return;
-    context.read<AuthProvider>().markChanged(ActivityArea.showProgress);
     _tasteReady();
     final failed = episodes.length - applied.length;
+    if (batch && undo && failed > 0) {
+      _showSnack('Restored ${applied.length}. Later edits were kept.',
+          type: FlixieToastType.warning);
+      await _data.retrySection('episodes');
+      return;
+    }
     if (applied.isEmpty) {
       _showSnack('Unable to update season progress',
           type: FlixieToastType.error);
@@ -616,7 +644,7 @@ class ShowDetailActionFlow {
               onPressed: () {
                 applySeasonProgress(
                     userId, showId, seasonNumber, applied, !watched,
-                    undo: true);
+                    undo: true, undoRevision: revision);
               }),
     ));
   }
@@ -793,6 +821,7 @@ class ShowDetailActionFlow {
             genres: current.genres,
             networks: current.networks,
             createdBy: current.createdBy,
+            supportsEpisodeBatch: current.supportsEpisodeBatch,
             seasons: current.seasons,
             episodes: current.episodes,
             cast: current.cast,
@@ -933,6 +962,10 @@ class ShowDetailActionFlow {
         onSubmitted: (review) {
           if (!context.mounted || !mounted) return;
           _data.addReview(review);
+          if (_data.friendSummary?.reviewCount != null &&
+              !_data.loadedDetails.contains('reviews')) {
+            unawaited(_data.retrySection('friend activity'));
+          }
           final auth = context.read<AuthProvider>();
           auth.invalidateCachedReviews();
           auth.markChanged(ActivityArea.recommendations);

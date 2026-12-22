@@ -31,6 +31,8 @@ class UserWrappedScreen extends StatefulWidget {
 class _UserWrappedScreenState extends State<UserWrappedScreen> {
   late int _year;
   late Future<(User, MovieWrapped)> _future;
+  User? _subject;
+  String? _viewer;
 
   @override
   void initState() {
@@ -51,9 +53,21 @@ class _UserWrappedScreenState extends State<UserWrappedScreen> {
     final current = context.read<AuthProvider>().dbUser;
     final id = widget.userId ?? current?.id;
     if (id == null) throw StateError('Sign in to view Wrapped');
-    final user =
-        current?.id == id ? current! : await UserService.getUserById(id);
-    final wrapped = await UserService.getMovieWrapped(id, _year);
+    final cached =
+        _viewer == current?.id && _subject?.id == id ? _subject : null;
+    final (user, wrapped) = await (
+      current?.id == id
+          ? Future.value(current!)
+          : cached != null
+              ? Future.value(cached)
+              : UserService.getUserById(id),
+      UserService.getMovieWrapped(id, _year),
+    ).wait;
+    if (!mounted || context.read<AuthProvider>().dbUser?.id != current?.id) {
+      throw StateError('Account changed');
+    }
+    _viewer = current?.id;
+    _subject = user;
     return (user, wrapped);
   }
 

@@ -1,7 +1,7 @@
 import 'package:flixie_app/models/show.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import '../models/episode_catch_up.dart';
-import 'package:flixie_app/models/show_list.dart';
+import 'package:flixie_app/models/movie_list.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/features/profile/data/user_service.dart';
@@ -32,18 +32,8 @@ class ShowDetailService {
             'revision': undo.revision
           }
         });
-    if (data is! Map || data['episodeIds'] is! List) {
-      throw const FormatException();
-    }
-    final applied = (data['episodeIds'] as List).cast<int>().toSet();
-    final revision = undo?.revision ?? data['revision'];
-    if (!expected.containsAll(applied) ||
-        (undo == null && applied.length != expected.length) ||
-        revision is! String ||
-        DateTime.tryParse(revision) == null) {
-      throw const FormatException();
-    }
-    return EpisodeCatchUpReceipt(applied, revision);
+    return EpisodeCatchUpReceipt.parse(data, expected,
+        undoRevision: undo?.revision);
   }
 
   Future<List<TitleVideo>> extras(int id, String region) =>
@@ -56,19 +46,13 @@ class ShowDetailService {
   Future<TvShowCredits> credits(int id) => ShowService.getShowCredits(id);
   Future<List<Review>> reviews(int id, String? viewer) =>
       ShowService.getShowReviews(id, userId: viewer);
+  void invalidateViewerProviders() => UserService.clearViewerProviders();
   Future<List<WatchProvider>> userProviders(String viewer) =>
-      UserService.getUserWatchProviders(viewer);
+      UserService.getViewerWatchProviders(viewer);
   Future<Map<String, dynamic>?> rating(int id, String viewer) =>
       ShowService.getUserShowRating(id, viewer);
   Future<TvShowFriendSummary?> friends(int id) =>
       ShowService.getFriendSummary(id);
-  Future<List<ShowList>> containingLists(String viewer, int id) async {
-    final lists = await UserService.getShowLists(viewer);
-    final containing = <ShowList>[];
-    for (final list in lists) {
-      final shows = await UserService.getShowListShows(viewer, list.id);
-      if (shows.any((show) => show.id == id)) containing.add(list);
-    }
-    return containing;
-  }
+  Future<List<MovieList>> containingLists(String viewer, int id) =>
+      UserService.getMyListsContainingMedia(viewer, id, isShow: true);
 }

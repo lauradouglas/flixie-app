@@ -593,6 +593,14 @@ class StoreScreenshotFixture {
     if (request.method == 'POST' && path == '/shows/by-ids') {
       return [screenshotShow];
     }
+    if (request.method == 'POST' && path == '/users/me/home-watchlist-picks') {
+      return {
+        'userId': 'store-viewer',
+        'region': (jsonDecode(request.body) as Map)['region'],
+        'selectedProviders': <int>[],
+        'items': <Object>[],
+      };
+    }
     if (request.method == 'POST' && path.endsWith('/user/rating')) return null;
     if (request.method == 'POST' && path.endsWith('/friend-recommendations')) {
       final body = jsonDecode(request.body) as Map;
@@ -750,6 +758,10 @@ class StoreScreenshotFixture {
         if (request.url.queryParameters['movieId'] != null)
           'movieId': int.parse(request.url.queryParameters['movieId']!),
       };
+    }
+    if (path == '/users/store-viewer/lists/containing/movie/157336' ||
+        path == '/users/store-viewer/lists/containing/show/15621') {
+      return {'listIds': <String>[]};
     }
     if (path == '/users/store-viewer/watch-providers') {
       return {'watchProviders': []};

@@ -4,7 +4,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/show.dart';
-import 'package:flixie_app/models/show_list.dart';
+import 'package:flixie_app/models/movie_list.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/models/user.dart';
@@ -65,13 +65,14 @@ class ShowAuth extends ChangeNotifier implements AuthProvider {
 }
 
 class ShowData extends ShowDetailService {
+  int? knownReviewCount;
   @override
   Future<List<TitleVideo>> extras(int id, String region) async => [];
   final summaries = <int, Completer<TvShow>>{};
   final full = <String, Completer<TvShow>>{};
   final calls = <String, int>{};
   bool creditsFail = false, listsFail = false;
-  Completer<List<ShowList>>? listsGate;
+  Completer<List<MovieList>>? listsGate;
   void call(String name) => calls.update(name, (n) => n + 1, ifAbsent: () => 1);
   @override
   Future<TvShow> summary(int id) {
@@ -112,11 +113,13 @@ class ShowData extends ShowDetailService {
   @override
   Future<TvShowFriendSummary?> friends(int id) async {
     call('friends');
-    return null;
+    return knownReviewCount == null
+        ? null
+        : TvShowFriendSummary(reviewCount: knownReviewCount);
   }
 
   @override
-  Future<List<ShowList>> containingLists(String viewer, int id) async {
+  Future<List<MovieList>> containingLists(String viewer, int id) async {
     if (listsFail) throw const ApiException(statusCode: 403, message: 'denied');
     if (listsGate != null) return listsGate!.future;
     return [];
@@ -157,6 +160,14 @@ void main() {
     service.summaries[1]!.complete(const TvShow(id: 1, name: 'Useful summary'));
     await flush();
     expect(data.show!.name, 'Useful summary');
+    expect(service.calls['reviews'], isNull);
+    expect(data.needsReviewFallback, isTrue);
+    service.knownReviewCount = 0;
+    await data.retrySection('friend activity');
+    expect(data.reviewCount, 0);
+    expect(data.needsReviewFallback, isFalse);
+    expect(service.calls['reviews'], isNull);
+    await Future.wait([data.ensureReviews(), data.ensureReviews()]);
     expect(service.calls['reviews'], 1);
     expect(data.isLoading, false);
     expect(data.detailsLoading, true);
@@ -170,6 +181,8 @@ void main() {
     final loading = data.load('1');
     service.full['1:viewer']!.complete(const TvShow(id: 1, name: 'Full'));
     await flush();
+    expect(service.calls['reviews'], isNull);
+    await data.ensureReviews();
     expect(service.calls['reviews'], 1);
     service.summaries[1]!.complete(const TvShow(id: 1, name: 'Old'));
     await loading;
@@ -230,7 +243,7 @@ void main() {
     service.ready(1, 'viewer');
     await loading;
     await flush();
-    final gate = Completer<List<ShowList>>();
+    final gate = Completer<List<MovieList>>();
     service.listsGate = gate;
     final pending = data.loadListsContainingShow('viewer', 1);
     auth.select(null);

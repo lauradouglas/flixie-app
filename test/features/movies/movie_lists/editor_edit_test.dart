@@ -88,6 +88,7 @@ void main() {
   testWidgets('friend edit saves collaborator additions and removals',
       (tester) async {
     final changes = <String>[];
+    var overviewReads = 0;
     useApiFixture(MockClient((request) async {
       if (request.url.path.contains('/friends/')) {
         return http.Response(
@@ -103,6 +104,9 @@ void main() {
               'requestedFriends': []
             }),
             200);
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/lists')) {
+        overviewReads++;
       }
       if (request.method == 'PATCH') {
         expect(jsonDecode(request.body)['collaboratorIds'], ['new']);
@@ -127,6 +131,7 @@ void main() {
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(changes, ['add:new', 'remove:old']);
+    expect(overviewReads, 1);
     expect(find.text('Edit fixture'), findsOneWidget);
   });
   testWidgets('account switch during edit blocks collaborator follow-up writes',

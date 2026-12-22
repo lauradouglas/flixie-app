@@ -34,7 +34,7 @@ class _ReviewEditorMediaHeaderState extends State<ReviewEditorMediaHeader> {
         return (await MovieService().getMovieById(widget.movieId!)).posterPath;
       }
       if (widget.showId != null) {
-        return (await ShowService.getShowById(widget.showId!)).posterPath;
+        return (await ShowService.getShowSummary(widget.showId!)).posterPath;
       }
     } catch (_) {
       // Missing artwork must never interrupt or reset the review form.

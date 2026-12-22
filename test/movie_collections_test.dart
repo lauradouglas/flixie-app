@@ -19,6 +19,12 @@ import 'package:flixie_app/features/collections/collection_screen.dart';
 
 class _Auth extends ChangeNotifier implements AuthProvider {
   @override
+  int activityVersion = 0;
+
+  @override
+  void markActivityChanged() => activityVersion++;
+
+  @override
   User get dbUser => const User(
       id: 'me',
       username: 'Me',
@@ -171,6 +177,7 @@ void main() {
     await tester.tap(find.text('Add 2 films to watchlist'));
     await tester.pumpAndSettle();
     expect(added, [2, 5]);
+    expect(auth.activityVersion, 1);
     expect(find.textContaining('Some films couldn’t'), findsOneWidget);
     fail = false;
     await tester.scrollUntilVisible(find.text('Add 1 film to watchlist'), 100,
@@ -179,6 +186,7 @@ void main() {
     await tester.tap(find.text('Add 1 film to watchlist'));
     await tester.pumpAndSettle();
     expect(added, [2, 5, 5]);
+    expect(auth.activityVersion, 2);
     expect(find.text('Watch the rest'), findsNothing);
     expect(find.text('Remaining films on your watchlist'), findsOneWidget);
     expect(tester.takeException(), isNull);

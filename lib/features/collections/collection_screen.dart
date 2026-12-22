@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/utils/request_batches.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -380,13 +381,13 @@ class _WatchRestSheetState extends State<_WatchRestSheet> {
     });
     final failed = <int>{};
     final added = <int, WatchlistMovie>{};
-    for (final film in widget.collection.toAdd
-        .where((f) => _selected.contains(f.id))
-        .toList()) {
+    final selected =
+        widget.collection.toAdd.where((f) => _selected.contains(f.id)).toList();
+    bool current() => auth.dbUser?.id == user.id;
+    await runRequestBatches(selected, isCurrent: current, run: (film) async {
       try {
-        if (auth.dbUser?.id != user.id) break;
         final entry = await UserService.addToWatchlist(user.id, film.id);
-        if (auth.dbUser?.id != user.id) break;
+        if (!current()) return;
         film.onWatchlist = true;
         added[film.id] = WatchlistMovie.fromJson({
           ...entry.toJson(),
@@ -400,12 +401,19 @@ class _WatchRestSheetState extends State<_WatchRestSheet> {
       } catch (_) {
         failed.add(film.id);
       }
+    });
+    if (!current()) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context);
+      }
+      return;
     }
-    if (added.isNotEmpty && auth.dbUser?.id == user.id) {
+    if (added.isNotEmpty) {
       auth.updateUserList(movieWatchlist: [
         ...?auth.dbUser?.movieWatchlist
             ?.where((entry) => !added.containsKey(entry.movieId)),
-        ...added.values,
+        for (final film in selected)
+          if (added.containsKey(film.id)) added[film.id]!,
       ]);
       auth.markChanged(ActivityArea.watchlist);
     }

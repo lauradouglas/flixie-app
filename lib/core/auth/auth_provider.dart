@@ -512,6 +512,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       _recovery.reset();
       _profileRefreshedActivityVersion = null;
       _isPrefetching = false;
+      UserService.clearViewerProviders();
       _accountCache.clear();
       _invalidateNotificationPage();
       _lastBadgeCount = null;
@@ -1607,6 +1608,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     _pendingStartupWarmup = null;
     _sessionGeneration++;
     _prefetchGeneration++;
+    UserService.clearViewerProviders();
     _accountCache.clear();
     _isPrefetching = false;
     _recovery.dispose();

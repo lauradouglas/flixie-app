@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/utils/request_batches.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import '../../data/watch_composer_service.dart';
@@ -99,14 +100,17 @@ class WatchComposerProviders extends ChangeNotifier {
       final members =
           (await service.members(id)).where((m) => m.isAccepted).toList();
       if (_disposed || generation != _groupGeneration) return;
-      final lists = await Future.wait(members.map((m) async {
+      final lists = <List<WatchProvider>>[];
+      bool current() => !_disposed && generation == _groupGeneration;
+      await runRequestBatches(members, isCurrent: current, run: (member) async {
         try {
-          return await _user(m.memberId);
+          lists.add(await _user(member.memberId));
         } catch (_) {
-          return <WatchProvider>[];
+          // Keep this member in the denominator, but do not infer any offers.
+          lists.add(const []);
         }
-      }));
-      if (_disposed || generation != _groupGeneration) return;
+      });
+      if (!current()) return;
       groupCounts = Map.unmodifiable(countGroupProviderMatches(
           lists.map((list) => list.map((p) => p.id))));
       groupNameCounts = Map.unmodifiable(countGroupProviderMatches(

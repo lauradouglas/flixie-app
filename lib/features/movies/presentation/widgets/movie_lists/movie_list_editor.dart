@@ -210,10 +210,10 @@ class _MovieListEditorState extends State<_MovieListEditor> {
               widget.userId, widget.listId!, id);
           originalFriends.remove(id);
         }
-        if (!active) return;
-        if (added.isNotEmpty || removed.isNotEmpty) {
-          await widget.provider.loadLists();
-        }
+      }
+      if (ok && isEdit && active) {
+        await widget.provider.loadLists();
+        ok = widget.provider.error == null;
       }
     } catch (_) {
       ok = false;

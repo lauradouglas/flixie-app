@@ -49,6 +49,8 @@ class WatchlistActionsController {
           String userId, int movieId) =>
       UserService.getFriendsListsContainingMovie(userId, movieId);
 
+  void invalidateViewerProviders() => UserService.clearViewerProviders();
+
   Future<List<WatchProvider>> getUserWatchProviders(String userId) =>
-      UserService.getUserWatchProviders(userId);
+      UserService.getViewerWatchProviders(userId);
 }

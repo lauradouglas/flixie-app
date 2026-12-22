@@ -45,6 +45,32 @@ class MovieDetailController extends ChangeNotifier {
   Movie? movie;
   List<TitleVideo> extras = const [];
   List<Review> reviews = [];
+  int? get reviewCount => loadedSections.contains('reviews')
+      ? reviews.length
+      : friendSummary?.reviewCount;
+  bool get needsReviewFallback =>
+      _viewer != null && !friendSummaryLoading && reviewCount == null;
+  String? _viewer;
+  bool _reviewsRequested = false;
+
+  Future<void> ensureReviews() async {
+    final viewer = _viewer;
+    final id = movieId;
+    if (_disposed ||
+        viewer == null ||
+        viewer != auth.dbUser?.id ||
+        id == null ||
+        movie == null ||
+        _reviewsRequested) {
+      return;
+    }
+    _reviewsRequested = true;
+    await _optional(
+        'reviews',
+        () => service.getMovieReviews(id, userId: viewer),
+        (value) => reviews = value);
+  }
+
   List<SimilarMovie> similar = [];
   List<MovieCastMember> cast = [];
   MovieImages movieImages = const MovieImages();
@@ -89,12 +115,16 @@ class MovieDetailController extends ChangeNotifier {
   Future<void> refresh(String rawId) async {
     final id = int.tryParse(rawId);
     if (id != null) service.evictMovie(id);
+    actions.invalidateViewerProviders();
     await load(rawId);
   }
 
   Future<void> load(String rawId) async {
     if (_disposed) return;
-    if (_rawId != rawId) {
+    final userId = auth.dbUser?.id;
+    if (_rawId != rawId || _viewer != userId) {
+      _viewer = userId;
+      _reviewsRequested = false;
       movie = null;
       isLoading = true;
       currentlyUpdating = null;
@@ -109,7 +139,8 @@ class MovieDetailController extends ChangeNotifier {
       });
       return;
     }
-    final userId = auth.dbUser?.id;
+    final refreshReviews = _reviewsRequested;
+    _reviewsRequested = false;
     change(() {
       error = null;
       extras = const [];
@@ -217,8 +248,8 @@ class MovieDetailController extends ChangeNotifier {
         isLoading = false;
       });
     }
-    // Hidden-tab data warms after core content, without delaying friends or
-    // adding any new loading UI. A replaced route must not start more work.
+    // Extras and photos belong to Overview. Refresh reviews only if the
+    // viewer already reached the tab strip on this title.
     if (!_disposed &&
         generation == _loadGeneration &&
         userId == auth.dbUser?.id &&
@@ -229,11 +260,7 @@ class MovieDetailController extends ChangeNotifier {
             () =>
                 service.getExtras(id, auth.dbUser?.watchProviderRegion ?? 'GB'),
             (value) => extras = value),
-        if (userId != null)
-          _optional(
-              'reviews',
-              () => service.getMovieReviews(id, userId: userId),
-              (value) => reviews = value),
+        if (refreshReviews) ensureReviews(),
         _loadMovieImages(id),
       ]);
     }

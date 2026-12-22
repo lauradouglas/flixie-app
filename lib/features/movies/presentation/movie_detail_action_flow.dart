@@ -524,6 +524,7 @@ class MovieDetailActionFlow {
     final draftId = const Uuid().v4();
     var details = const WatchLogDetails();
     MovieWatchEntry? newlySavedWatch;
+    List<MovieWatchEntry>? savedHistory;
     ExternalWatchInvite? invite = entry?.externalInvite;
     await showMovieWatchLogSheet<void>(
       movieId: movieId,
@@ -712,6 +713,13 @@ class MovieDetailActionFlow {
             }
             if (!context.mounted || !isCurrent) return;
             await data.loadWatchHistory(userId, movieId);
+            if (!context.mounted || !isCurrent) return;
+            // A failed refresh may leave the previous list on screen. Let
+            // reflection retry in that case rather than using pre-save data.
+            if (data.sectionStates['history'] == null &&
+                data.watchHistoryLoaded) {
+              savedHistory = data.movieWatchHistory;
+            }
             if (selectedPlan != null) {
               final planId = selectedPlan!.id.split(':').last;
               reviewWatchEntryId = data.movieWatchHistory
@@ -719,9 +727,7 @@ class MovieDetailActionFlow {
                   .firstOrNull
                   ?.id;
             }
-            // Evict the cache and re-fetch the movie so the updated
-            // community rating (voteAverage / voteCount) is reflected.
-            movieService.evictMovie(movieId);
+            movieService.evictMovieCore(movieId);
             final updatedMovie =
                 await movieService.getMovieById(movieId, userId: userId);
             if (context.mounted && isCurrent) {
@@ -782,6 +788,7 @@ class MovieDetailActionFlow {
       await offerRewatchReflection(context,
           userId: userId,
           saved: newlySavedWatch!,
+          history: savedHistory,
           movieTitle: data.movie?.title);
     }
     if (context.mounted &&
@@ -918,6 +925,13 @@ class MovieDetailActionFlow {
                 review,
                 ...data.reviews.where((item) => item.id != review.id)
               ]);
+          // A companion review can be posted without an open detail page.
+          // Only a count supplied by the summary needs another request.
+          if (initialReview == null &&
+              data.friendSummary?.reviewCount != null &&
+              !data.loadedSections.contains('reviews')) {
+            unawaited(data.loadFriendSummary(movieId));
+          }
           auth.invalidateCachedReviews();
           auth.markChanged(ActivityArea.recommendations);
           _tasteReady();

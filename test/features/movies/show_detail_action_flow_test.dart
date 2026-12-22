@@ -140,6 +140,79 @@ void main() {
     service.full['1:other']!.complete(const TvShow(id: 1, name: 'Other'));
     await tester.pump();
   });
+  testWidgets('24 released episodes take one batch and one guarded Undo',
+      (tester) async {
+    final episodes = List.generate(
+        24,
+        (i) => TvEpisode(
+            id: i + 1,
+            seasonNumber: 1,
+            episodeNumber: i + 1,
+            name: 'Episode ${i + 1}',
+            airDate: '2020-01-01'));
+    data.show = TvShow(
+        id: 1,
+        name: 'The Newsroom',
+        supportsEpisodeBatch: true,
+        episodes: episodes);
+    await mount(tester);
+    const revision = '2026-12-01T12:00:00.000Z';
+    gate = Completer()
+      ..complete(http.Response(
+          jsonEncode({
+            'episodeIds': episodes.map((e) => e.id).toList(),
+            'revision': revision,
+          }),
+          200));
+    await flow.applySeasonProgress('viewer', 1, 1, episodes, true);
+    await tester.pump();
+    expect(requests.single.method, 'PATCH');
+    expect(requests.single.url.path, '/users/viewer/shows/1/episodes/progress');
+    final body = jsonDecode(requests.single.body);
+    expect(body['action'], 'mark');
+    expect(body['episodes'], hasLength(24));
+    expect(body['watchedAt'], isNotNull);
+    expect(data.show!.episodes.every((e) => e.watched), isTrue);
+    expect(analytics.watched, hasLength(24));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(requests, hasLength(2));
+    final undo = jsonDecode(requests.last.body);
+    expect(undo['revision'], revision);
+    expect(undo['action'], 'undo');
+    expect(undo['restoreWatched'], false);
+    expect(data.show!.episodes.every((e) => !e.watched), isTrue);
+    expect(analytics.watched, hasLength(24));
+  });
+
+  testWidgets('stale batch never falls through to individual writes',
+      (tester) async {
+    const episode = TvEpisode(
+        id: 1,
+        seasonNumber: 1,
+        episodeNumber: 1,
+        name: 'Pilot',
+        airDate: '2020-01-01');
+    data.show = const TvShow(
+        id: 1,
+        name: 'The Newsroom',
+        supportsEpisodeBatch: true,
+        episodes: [episode]);
+    await mount(tester);
+    gate = Completer()..complete(http.Response('{"message":"changed"}', 409));
+    service.full['1:viewer'] = Completer<TvShow>()
+      ..complete(const TvShow(id: 1, name: 'Refreshed progress'));
+    await flow.applySeasonProgress('viewer', 1, 1, [episode], true);
+    await tester.pump();
+    expect(requests.single.url.path, endsWith('/episodes/progress'));
+    expect(data.updatingSeasonNumbers, isEmpty);
+    expect(service.calls['details'], 2);
+    expect(data.show!.name, 'Refreshed progress');
+    expect(analytics.watched, isEmpty);
+  });
+
   testWidgets('episode save updates progress and Undo restores original date',
       (tester) async {
     final oldDate = DateTime.utc(2026, 9, 1);

@@ -34,11 +34,14 @@ class PickCollectionController extends ChangeNotifier {
   final PickCollectionService service;
   final _rows = <String, PickCollectionChoice>{};
   PickCollectionChoice row(FlixiePickFilm film) => _rows[film.mediaKey]!;
-  List<FlixiePickFilm> get films => pick.films
-      .where((f) =>
-          pick.films.indexWhere((x) => x.mediaKey == f.mediaKey) ==
-          pick.films.indexOf(f))
-      .toList();
+  late final List<FlixiePickFilm> films = _distinctFilms();
+
+  List<FlixiePickFilm> _distinctFilms() {
+    final seen = <String>{};
+    return List.unmodifiable(
+        pick.films.where((film) => seen.add(film.mediaKey)));
+  }
+
   String? owner, error;
   bool ready = false, busy = false, pending = false;
   int expires =
@@ -178,6 +181,7 @@ class PickCollectionController extends ChangeNotifier {
         ready = false;
         throw StateError('Expired');
       }
+      var changed = false;
       for (final film in films) {
         final r = row(film);
         if (r.choice == 'skip' || r.done) continue;
@@ -187,16 +191,18 @@ class PickCollectionController extends ChangeNotifier {
             : watchlist.contains(film.mediaKey);
         if (!exists) {
           r.attempted = true;
-          await store
-              .write(data); // Freeze the payload before a possibly lost reply.
+          // Freeze this draft before sending it. The same checkpoint records
+          // the previous success, so no separate between-title write is needed.
+          await store.write(data);
           if (!active()) throw StateError('Account changed');
           await service.save(actor, film, r.choice, r.rating, r.draftId);
           if (!active()) throw StateError('Account changed');
         }
         r.done = true;
-        await store.write(data);
+        changed = true;
         _notify();
       }
+      if (changed && active()) await store.write(data);
     } catch (_) {
       if (active()) {
         error =

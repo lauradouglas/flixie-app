@@ -799,8 +799,7 @@ class UserService {
     List<MovieList>? lists,
     bool isShow = false,
   }) async {
-    final availableLists = lists ?? await getMovieLists(userId);
-    if (availableLists.isEmpty) return const <MovieList>[];
+    if (lists != null && lists.isEmpty) return const <MovieList>[];
 
     final data = await ApiClient.get(
         '/users/$userId/lists/containing/${isShow ? 'show' : 'movie'}/$mediaId');
@@ -810,6 +809,10 @@ class UserService {
       throw const FormatException('Invalid list membership response');
     }
     final ids = (data['listIds'] as List).cast<String>().toSet();
+    // Detail pages need the overview only for matches. A picker already has
+    // its own current overview, including shared lists and their permissions.
+    if (ids.isEmpty) return const <MovieList>[];
+    final availableLists = lists ?? await getMovieLists(userId);
     return availableLists
         .where((list) => !list.removed && ids.contains(list.id))
         .toList(growable: false);
@@ -946,6 +949,9 @@ class UserService {
 
   // ---- Rewatch / watch entries ----------------------------------------------
 
+  // A post-save read must never join the detail page's pre-save GET.
+  static int _historyRevision = 0;
+
   static Future<MovieWatchEntry> logMovieWatch(
     String userId,
     LogMovieWatchRequest request,
@@ -959,6 +965,7 @@ class UserService {
         if (request.draftId != null) 'userId': userId
       },
     );
+    _historyRevision++;
     final entry = MovieWatchEntry.fromJson(data as Map<String, dynamic>);
     MovieRatingPrivacy.instance
         .ratingSaved(userId, entry.movieId, entry.rating);
@@ -998,7 +1005,8 @@ class UserService {
     String userId,
     int movieId,
   ) async {
-    final data = await ApiClient.get('/users/$userId/movie/$movieId/watches');
+    final data = await ApiClient.get('/users/$userId/movie/$movieId/watches',
+        requestScope: 'history:$_historyRevision');
     final watches = (data as List<dynamic>)
         .whereType<Map<String, dynamic>>()
         .map(MovieWatchEntry.fromJson)
@@ -1021,6 +1029,7 @@ class UserService {
           })
         : await ApiClient.patch('/users/$userId/movie/watches/$watchEntryId',
             body: request.toJson());
+    _historyRevision++;
     final entry = MovieWatchEntry.fromJson(data as Map<String, dynamic>);
     MovieRatingPrivacy.instance
         .ratingSaved(userId, entry.movieId, entry.rating);
@@ -1030,6 +1039,7 @@ class UserService {
   static Future<void> deleteMovieWatch(
       String userId, String watchEntryId) async {
     await ApiClient.delete('/users/$userId/movie/watches/$watchEntryId');
+    _historyRevision++;
   }
 
   static Future<ShowWatchEntry> logShowWatch(
@@ -1092,9 +1102,50 @@ class UserService {
     return MovieWrapped.fromJson(data as Map<String, dynamic>);
   }
 
+  // Only the current viewer's selection is reusable. Keep names as well as
+  // IDs so a provider with a replacement TMDB ID still matches by name.
+  static ({
+    String viewer,
+    int token,
+    DateTime until,
+    List<WatchProvider> rows
+  })? _viewerProviders;
+  static int _providerRevision = 0;
+
+  static void clearViewerProviders() {
+    _providerRevision++;
+    _viewerProviders = null;
+  }
+
+  static Future<List<WatchProvider>> getViewerWatchProviders(String viewer,
+      {bool refresh = false}) async {
+    final token = ApiClient.tokenRevision;
+    final cached = _viewerProviders;
+    if (!refresh &&
+        cached != null &&
+        cached.viewer == viewer &&
+        cached.token == token &&
+        DateTime.now().isBefore(cached.until)) {
+      return cached.rows;
+    }
+    final revision = _providerRevision;
+    final rows =
+        List<WatchProvider>.unmodifiable(await getUserWatchProviders(viewer));
+    if (token == ApiClient.tokenRevision && revision == _providerRevision) {
+      _viewerProviders = (
+        viewer: viewer,
+        token: token,
+        until: DateTime.now().add(const Duration(minutes: 2)),
+        rows: rows
+      );
+    }
+    return rows;
+  }
+
   static Future<List<WatchProvider>> getUserWatchProviders(
       String userId) async {
-    final data = await ApiClient.get('/users/$userId/watch-providers');
+    final data = await ApiClient.get('/users/$userId/watch-providers',
+        requestScope: 'providers:$_providerRevision');
 
     final list = data['watchProviders'] as List<dynamic>;
 
@@ -1113,5 +1164,6 @@ class UserService {
         'watchProviderIds': watchProviderIds,
       },
     );
+    clearViewerProviders();
   }
 }

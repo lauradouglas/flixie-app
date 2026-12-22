@@ -182,6 +182,10 @@ Future<void> addToListJourney(WidgetTester tester,
     await tester.tap(find.text('Done · Added to 1 list'));
     await tester.pumpAndSettle();
     expect(adds, 1);
+    if (!before) {
+      expect(memberships, membershipRetry ? 2 : 1,
+          reason: 'Adding a title must not download all list items');
+    }
     expect(find.text('Lists updated'), findsOneWidget);
     await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();

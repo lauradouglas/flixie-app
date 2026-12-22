@@ -93,4 +93,20 @@ class EpisodeCatchUpReceipt {
   const EpisodeCatchUpReceipt(this.episodeIds, this.revision);
   final Set<int> episodeIds;
   final String revision;
+  static EpisodeCatchUpReceipt parse(Object? data, Set<int> expected,
+      {String? undoRevision}) {
+    if (data is! Map || data['episodeIds'] is! List) {
+      throw const FormatException();
+    }
+    final applied = (data['episodeIds'] as List).cast<int>().toSet();
+    final revision = undoRevision ?? data['revision'];
+    if (applied.length != (data['episodeIds'] as List).length ||
+        !expected.containsAll(applied) ||
+        (undoRevision == null && applied.length != expected.length) ||
+        revision is! String ||
+        DateTime.tryParse(revision) == null) {
+      throw const FormatException();
+    }
+    return EpisodeCatchUpReceipt(applied, revision);
+  }
 }

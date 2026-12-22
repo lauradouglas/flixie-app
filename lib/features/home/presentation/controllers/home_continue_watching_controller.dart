@@ -4,6 +4,7 @@ import 'package:flixie_app/models/continue_watching_show.dart';
 import 'package:flixie_app/features/movies/data/season_rating_reminder_store.dart';
 import '../../data/home_continue_watching_data_service.dart';
 import '../../models/home_episode_progress.dart';
+import '../../../movies/data/episode_batch_service.dart';
 
 class HomeContinueWatchingController extends ChangeNotifier {
   HomeContinueWatchingController({
@@ -120,9 +121,13 @@ class HomeContinueWatchingController extends ChangeNotifier {
     final revisions = <int, String>{};
     var failed = 0;
     try {
-      // Re-read progress before writing a range selected from an older card.
+      // New servers validate the exact preview in the write transaction.
+      // A summary alone still needs the catalogue for season reminders.
+      final preview = snapshot;
       service.invalidate();
-      final fresh = await service.load(owner, showId);
+      final fresh = preview != null && preview.show.supportsEpisodeBatch
+          ? preview
+          : await service.load(owner, showId);
       if (!_current(generation)) return null;
       if (fresh.show.id != showId || !fresh.supportsQuickActions) {
         throw StateError('Progress unavailable');
@@ -136,18 +141,43 @@ class HomeContinueWatchingController extends ChangeNotifier {
         throw StateError('The selected episode is no longer available');
       }
       final changes = progress.changesTo(endpoint);
-      for (final episode in changes) {
-        if (!_current(generation)) return null;
+      if (preview == null &&
+          quickProgress?.episodeId == endpoint &&
+          changes.any((episode) => episode.id != endpoint)) {
+        throw StateError('The next episode changed');
+      }
+      final batch = EpisodeBatchService.supported(fresh.show, changes);
+      if (batch) {
         try {
-          revisions[episode.id] = await service.log(owner, showId, episode.id,
+          final revision = await service.logBatch(owner, showId, changes,
               watchedAt: watchedAt);
           if (!_current(generation)) return null;
+          for (final episode in changes) {
+            revisions[episode.id] = revision;
+          }
           snapshot = HomeEpisodeSnapshot(
-              snapshot!.show.withEpisodeProgress(
-                  {episode.id: episode.withWatched(true, watchedAt)}),
+              fresh.show.withEpisodeProgress({
+                for (final episode in changes)
+                  episode.id: episode.withWatched(true, watchedAt),
+              }),
               supportsQuickActions: true);
         } catch (_) {
-          failed++;
+          failed = changes.length;
+        }
+      } else {
+        for (final episode in changes) {
+          if (!_current(generation)) return null;
+          try {
+            revisions[episode.id] = await service.log(owner, showId, episode.id,
+                watchedAt: watchedAt);
+            if (!_current(generation)) return null;
+            snapshot = HomeEpisodeSnapshot(
+                snapshot!.show.withEpisodeProgress(
+                    {episode.id: episode.withWatched(true, watchedAt)}),
+                supportsQuickActions: true);
+          } catch (_) {
+            failed++;
+          }
         }
       }
       if (!_current(generation)) return null;
@@ -156,7 +186,16 @@ class HomeContinueWatchingController extends ChangeNotifier {
         try {
           final result = await service.load(owner, showId);
           if (_current(generation)) snapshot = result;
-        } catch (_) {/* Retain the confirmed successful subset. */}
+        } catch (_) {
+          if (batch && _current(generation)) snapshot = null;
+        }
+        if (batch) {
+          if (_current(generation)) {
+            error =
+                'Couldn’t confirm progress. Check your episodes and try again.';
+          }
+          return null;
+        }
       }
       if (failed == 0 && revisions.isNotEmpty && snapshot != null) {
         await SeasonRatingReminderStore.shared.observe(
@@ -164,7 +203,9 @@ class HomeContinueWatchingController extends ChangeNotifier {
             isCurrent: () => _current(generation));
       }
       return HomeEpisodeSaveResult(
-          HomeEpisodeUndo(owner, showId, Map.unmodifiable(revisions)), failed);
+          HomeEpisodeUndo(owner, showId, Map.unmodifiable(revisions),
+              batch: batch ? changes : null),
+          failed);
     } catch (_) {
       if (_current(generation)) error = 'Couldn’t save progress. Try again.';
       return null;

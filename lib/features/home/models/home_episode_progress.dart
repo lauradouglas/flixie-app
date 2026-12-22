@@ -57,7 +57,8 @@ class HomeEpisodeSnapshot {
 }
 
 class HomeEpisodeUndo {
-  const HomeEpisodeUndo(this.userId, this.showId, this.revisions);
+  const HomeEpisodeUndo(this.userId, this.showId, this.revisions, {this.batch});
+  final List<TvEpisode>? batch;
   final String userId;
   final int showId;
   final Map<int, String> revisions;

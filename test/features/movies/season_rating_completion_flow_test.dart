@@ -47,6 +47,64 @@ void main() {
     ApiClient.useClientForTesting(null);
     ApiClient.setToken(null);
   });
+  test('Home logs only the previewed range and sends one conditional Undo',
+      () async {
+    final bodies = <Map<String, dynamic>>[];
+    var reads = 0;
+    const revision = '2026-12-10T12:00:00.000Z';
+    ApiClient.useClientForTesting(MockClient((request) async {
+      if (request.method == 'GET') {
+        reads++;
+        return http.Response(
+            jsonEncode({
+              'id': 95396,
+              'name': 'The Newsroom',
+              'episodeProgressCapabilities': {
+                'exactBatch': true,
+                'undated': true,
+                'conditionalUndo': true
+              },
+              'episodes': [
+                for (var id = 1; id <= 5; id++)
+                  {
+                    'id': id,
+                    'seasonNumber': 1,
+                    'episodeNumber': id,
+                    'airDate': '2020-01-01',
+                    'userState': {'watched': id == 2},
+                  }
+              ],
+            }),
+            200);
+      }
+      expect(request.url.path, '/users/$owner/shows/95396/episodes/progress');
+      bodies.add(jsonDecode(request.body) as Map<String, dynamic>);
+      return http.Response(
+          jsonEncode({
+            'episodeIds': bodies.length == 1 ? [1, 3, 4] : [1, 4],
+            'revision': revision
+          }),
+          200);
+    }));
+    final controller =
+        HomeContinueWatchingController(currentUserId: () => owner);
+    addTearDown(controller.dispose);
+    controller.sync(owner, 95396, 0);
+    await Future<void>.delayed(Duration.zero);
+    final date = DateTime.utc(2026, 11, 1, 12, 0, 0, 123, 456);
+    final result = await controller.save(4, watchedAt: date);
+    expect(result?.saved, 3);
+    expect(reads, 1);
+    expect(bodies.single['watchedAt'], '2026-11-01T12:00:00.123Z');
+    expect((bodies.single['episodes'] as List).map((e) => e['id']), [1, 3, 4]);
+    expect(HomeEpisodeProgress(controller.snapshot!.show).next!.id, 5);
+    expect(
+        await controller.service.undo(result!.undo, isCurrent: () => true), 2);
+    expect(bodies, hasLength(2));
+    expect(bodies.last['action'], 'undo');
+    expect(bodies.last['revision'], revision);
+  });
+
   for (final applied in [true, false]) {
     test('Home finale save offers a season; conditional Undo applied=$applied',
         () async {

@@ -155,6 +155,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       case 'log':
         await _actionFlow.showLogWatchSheet();
       case 'read-reviews':
+        _data.ensureReviews();
         setState(() => _movieDetailTab = MovieDetailTab.reviews);
       case 'review':
         await _actionFlow.showWriteReviewSheet(context);
@@ -386,7 +387,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 key: _providersKey,
                 providers: _data.watchProviders,
                 onAddProviders: context.watch<AuthProvider>().dbUser == null ||
-                        !_data.loadedSections.contains('your services')
+                        !_data.loadedSections.contains('your providers')
                     ? null
                     : () async {
                         await showWatchProvidersSetup(context);
@@ -1066,6 +1067,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     if (_movieDetailTab == tab) return;
                     context.read<AnalyticsController?>()?.detailTabSelected(
                         contentType: 'movie', tab: tab.name);
+                    if (tab == MovieDetailTab.reviews) _data.ensureReviews();
                     setState(() => _movieDetailTab = tab);
                   },
                   child: Container(
@@ -1082,9 +1084,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     alignment: Alignment.center,
                     child: tab == MovieDetailTab.reviews
                         ? ReviewCountLabel(
-                            count: _data.loadedSections.contains('reviews')
-                                ? _data.reviews.length
+                            key: ValueKey(_data.generation),
+                            onVisible: _data.needsReviewFallback
+                                ? _data.ensureReviews
                                 : null,
+                            count: _data.reviewCount,
                             style: TextStyle(
                                 color: selected
                                     ? context.colors.textPrimary
