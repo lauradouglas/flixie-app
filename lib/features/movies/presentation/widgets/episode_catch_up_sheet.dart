@@ -95,11 +95,12 @@ class _EpisodeCatchUpSheetState extends State<EpisodeCatchUpSheet> {
                 DropdownMenuItem(value: s, child: Text('$s'))
             ],
             onChanged: (value) {
-              if (value != null && value != _season)
+              if (value != null && value != _season) {
                 setState(() {
                   _season = value;
                   _range = null;
                 });
+              }
             },
           ),
           const SizedBox(height: 18),

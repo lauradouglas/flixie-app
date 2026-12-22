@@ -83,7 +83,9 @@ class ShowDetailController extends ChangeNotifier {
         !original.supportsEpisodeCatchUp ||
         progressBusy ||
         _disposed ||
-        range.changes.isEmpty) return null;
+        range.changes.isEmpty) {
+      return null;
+    }
     change(() {
       clearTickUndo();
       updatingRange = true;

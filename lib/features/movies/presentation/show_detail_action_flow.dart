@@ -377,7 +377,9 @@ class ShowDetailActionFlow {
         viewer == null ||
         show == null ||
         !show.supportsEpisodeCatchUp ||
-        _data.progressBusy) return;
+        _data.progressBusy) {
+      return;
+    }
     final catalogue = EpisodeCatchUp(show);
     if (catalogue.bySeason.isEmpty ||
         (target != null && catalogue.through(target.id) == null)) {
@@ -411,7 +413,7 @@ class ShowDetailActionFlow {
     if (!mounted) return;
     try {
       final result = await _data.saveRange(range, undo: undo);
-      if (!mounted || result == null) return;
+      if (!context.mounted || !mounted || result == null) return;
       final count = result.episodeIds.length;
       final partial = undo != null && count != undo.episodeIds.length;
       final next = range.next;
@@ -526,7 +528,9 @@ class ShowDetailActionFlow {
       {bool undo = false, bool recordWatchDate = true}) async {
     if (!mounted ||
         _data.updatingRange ||
-        _data.updatingSeasonNumbers.contains(seasonNumber)) return;
+        _data.updatingSeasonNumbers.contains(seasonNumber)) {
+      return;
+    }
     _data.clearTickUndo();
     if (episodes.any((e) => _data.updatingEpisodeIds.contains(e.id))) return;
     _data.change(() => _data.updatingSeasonNumbers.add(seasonNumber));

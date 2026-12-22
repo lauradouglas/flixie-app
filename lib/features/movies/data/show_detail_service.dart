@@ -32,8 +32,9 @@ class ShowDetailService {
             'revision': undo.revision
           }
         });
-    if (data is! Map || data['episodeIds'] is! List)
+    if (data is! Map || data['episodeIds'] is! List) {
       throw const FormatException();
+    }
     final applied = (data['episodeIds'] as List).cast<int>().toSet();
     final revision = undo?.revision ?? data['revision'];
     if (!expected.containsAll(applied) ||

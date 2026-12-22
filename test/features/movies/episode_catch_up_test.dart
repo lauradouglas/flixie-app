@@ -287,7 +287,7 @@ void main() {
           theme: size.width == 320 ? AppTheme.lightTheme : AppTheme.darkTheme,
           builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context)
-                  .copyWith(textScaler: TextScaler.linear(2)),
+                  .copyWith(textScaler: const TextScaler.linear(2)),
               child: child!),
           home: Scaffold(
               body: Builder(
