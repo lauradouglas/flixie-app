@@ -4,10 +4,14 @@ import 'package:flixie_app/models/group.dart';
 import 'package:flixie_app/models/group_member.dart';
 import 'package:flixie_app/models/group_watch_request.dart';
 import '../../data/group_chat_service.dart';
+import '../../data/group_detail_snapshot.dart';
 
 /// One account/group owns one initialization and one stable message stream.
 class GroupChatSession extends ChangeNotifier {
-  GroupChatSession({this.service = const GroupChatService()});
+  GroupChatSession(
+      {this.service = const GroupChatService(), GroupDetailSnapshot? initial})
+      : _initial = initial;
+  GroupDetailSnapshot? _initial;
   final GroupChatService service;
   String? userId;
   String? groupId;
@@ -51,13 +55,18 @@ class GroupChatSession extends ChangeNotifier {
 
   Future<void> _load(String groupId, String userId, int generation) async {
     try {
-      final values = await Future.wait([
-        service.group(groupId),
-        service.members(groupId),
-      ]);
+      final initial = _initial;
+      _initial = null;
+      final Group group;
+      final List<GroupMember> groupMembers;
+      if (initial != null && initial.matches(groupId, userId)) {
+        group = initial.group;
+        groupMembers = initial.members;
+      } else {
+        (group, groupMembers) =
+            await (service.group(groupId), service.members(groupId)).wait;
+      }
       if (!owns(generation)) return;
-      final group = values[0] as Group;
-      final groupMembers = values[1] as List<GroupMember>;
       final ids = groupMembers.map((m) => m.memberId).toList();
       if (!ids.contains(userId)) ids.add(userId);
       final conversation =

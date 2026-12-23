@@ -1,5 +1,6 @@
 import '../widgets/unified_plan_previews.dart';
 import 'package:flutter/material.dart';
+import 'package:flixie_app/features/social/data/group_detail_snapshot.dart';
 import 'package:flixie_app/core/widgets/flixie_adaptive_content.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -21,6 +22,7 @@ import '../widgets/group_plan/group_plan_list.dart';
 class GroupWatchPlanV2Screen extends StatefulWidget {
   const GroupWatchPlanV2Screen({
     super.key,
+    this.initial,
     this.groupId,
     this.groupName,
     this.initialRequestId,
@@ -32,6 +34,7 @@ class GroupWatchPlanV2Screen extends StatefulWidget {
   });
 
   final GroupWatchPlanService service;
+  final GroupDetailSnapshot? initial;
   final String? groupId;
   final String? groupName;
   final String? initialRequestId;
@@ -54,7 +57,8 @@ class _GroupWatchPlanV2ScreenState extends State<GroupWatchPlanV2Screen> {
   @override
   void initState() {
     super.initState();
-    _controller = GroupWatchPlanController(service: widget.service);
+    _controller = GroupWatchPlanController(
+        service: widget.service, initial: widget.initial);
     TabRefreshController.social.addListener(_socialRefresh);
     TabRefreshController.watchPlans.addListener(_controller.requestRefresh);
   }

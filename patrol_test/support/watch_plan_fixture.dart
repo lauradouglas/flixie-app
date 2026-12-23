@@ -123,6 +123,9 @@ class WatchPlanFixture {
         return json({'plans': [], 'nextCursor': null});
       }
       if (path == '/groups/home/watch-plans') return json({'groups': []});
+      if (path == '/groups/user/store-viewer/request-destination/patrol-plan') {
+        return json({'groupId': plan['groupId']});
+      }
       if (path == '/groups/user/store-viewer') return json([]);
       if (path == '/movies/348/GB/watch/providers') return json([]);
       if (path == '/users/store-viewer/watch-providers' ||

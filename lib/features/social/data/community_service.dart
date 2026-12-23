@@ -105,12 +105,14 @@ class CommunityService {
   Future<CommunityPage> following(
           {String? cursor,
           String filter = 'all',
-          String sort = 'latest'}) async =>
+          String sort = 'latest',
+          int? limit}) async =>
       CommunityPage.fromJson(
           await ApiClient.get('/community/activity', queryParams: {
         'audience': 'following',
         'filter': filter,
         'sort': sort,
+        if (limit != null) 'limit': '$limit',
         if (cursor != null) 'cursor': cursor
       }));
 
@@ -135,13 +137,19 @@ class CommunityService {
       (await ApiClient.get('/community/$path/follow'))['following'] == true;
   Future<void> follow(String path, bool value) async {
     final account = PeopleCache.instance.userId;
-    await ApiClient.put('/community/$path/follow', body: {'following': value});
+    final result = await ApiClient.put('/community/$path/follow',
+        body: {'following': value});
     if (path.startsWith('profiles/') &&
         account != null &&
         PeopleCache.instance.userId == account) {
+      final id = path.substring('profiles/'.length);
+      final person = result is Map ? result['person'] : null;
       if (!value) {
-        PeopleCache.instance.remove(path.substring('profiles/'.length));
+        PeopleCache.instance.remove(id);
+      } else if (person is Map<String, dynamic> && person['id'] == id) {
+        PeopleCache.instance.add(FriendshipUser.fromJson(person));
       } else {
+        // Older servers only return the new boolean state.
         PeopleCache.instance.invalidateRead();
         await PeopleCache.instance.load(followedPeople, refresh: true);
       }

@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flixie_app/core/navigation/tab_refresh_controller.dart';
+import 'package:flixie_app/features/social/data/group_detail_snapshot.dart';
 import 'package:flixie_app/features/watch_plans/data/group_watch_plan_service.dart';
 import 'package:flixie_app/features/watch_plans/presentation/controllers/group_watch_plan_controller.dart';
 import 'package:flixie_app/features/watch_plans/presentation/group_watch_plan_selection.dart';
@@ -90,6 +92,48 @@ void main() {
     expect(
         controller.view(controller.requests.single).members.first.profileBadges,
         ['EARLY_ADOPTER']);
+  });
+
+  test(
+      'embedded browser joins the header read once, then refreshes from the server',
+      () async {
+    final data = Service();
+    final pending = Completer<List<GroupWatchRequest>>();
+    final child = GroupWatchPlanController(
+        service: data,
+        initial: GroupDetailSnapshot(
+            viewer: GroupWatchPlanFixture.viewer,
+            group:
+                const Group(id: 'group', name: 'Alien Fans', ownerId: 'owner'),
+            members: fixtureMembers,
+            plans: pending.future));
+    addTearDown(child.dispose);
+    child.bind(userId: GroupWatchPlanFixture.viewer, groupId: 'group');
+    await settle();
+    expect(child.loading, isTrue);
+    pending.complete([plan(id: 'shared')]);
+    await settle();
+    expect(child.requests.single.id, 'shared');
+    expect(child.view(child.requests.single).members.first.profileBadges,
+        ['EARLY_ADOPTER']);
+    expect([data.planReads, data.memberReads], [0, 0]);
+    await child.load(force: true);
+    expect([data.planReads, data.memberReads], [1, 1]);
+    expect(child.requests.single.id, 'plan');
+  });
+
+  test('a different account, group or refresh invalidates the initial snapshot',
+      () {
+    final snapshot = GroupDetailSnapshot(
+        viewer: 'viewer',
+        group: const Group(id: 'g', name: 'Alien Fans', ownerId: 'viewer'),
+        members: fixtureMembers,
+        plans: Future.value([]));
+    expect(snapshot.matches('g', 'other'), isFalse);
+    expect(snapshot.matches('other', 'viewer'), isFalse);
+    expect(snapshot.matches('g', 'viewer'), isTrue);
+    TabRefreshController.requestSocialRefresh();
+    expect(snapshot.matches('g', 'viewer'), isFalse);
   });
 
   test('new refresh publishes before a stalled older result and stays newest',

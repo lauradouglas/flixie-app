@@ -88,7 +88,8 @@ class _CommunityProfileScreenState extends State<CommunityProfileScreen> {
       }
     });
     try {
-      final profile = await widget.service.profile(widget.userId);
+      final profile =
+          more ? _profile : await widget.service.profile(widget.userId);
       final page = await widget.service
           .load(owner: widget.userId, cursor: more ? _cursor : null);
       if (mounted && !SafetyService.isBlocked(widget.userId)) {

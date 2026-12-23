@@ -16,32 +16,45 @@ import 'community_activity_feed_test.dart' as fixtures;
 
 class ExpansionFixture extends fixtures.FixtureCommunity {
   int followingLoads = 0;
+  int? discoverLimit, followingLimit;
+  bool followedPosts = false;
   bool newPost = false, hasInvitation = false;
   String? invitationAction;
   @override
   Future<CommunityPage> load(
-          {String? cursor,
-          String filter = "all",
-          String sort = "latest",
-          String? owner,
-          bool saved = false,
-          int? limit}) async =>
-      newPost
-          ? CommunityPage([fixtures.fixture("new")], null)
-          : await super.load(
-              cursor: cursor,
-              filter: filter,
-              sort: sort,
-              owner: owner,
-              saved: saved);
+      {String? cursor,
+      String filter = "all",
+      String sort = "latest",
+      String? owner,
+      bool saved = false,
+      int? limit}) async {
+    discoverLimit = limit;
+    return newPost
+        ? CommunityPage([fixtures.fixture("new")], null)
+        : await super.load(
+            cursor: cursor,
+            filter: filter,
+            sort: sort,
+            owner: owner,
+            saved: saved,
+            limit: limit);
+  }
+
   bool followValue = false, repliesEnabled = true, failReply = true;
   String? preference;
   final sent = <String>[];
   final publicReplies = <Map<String, dynamic>>[];
   @override
   Future<CommunityPage> following(
-      {String? cursor, String filter = 'all', String sort = 'latest'}) async {
+      {String? cursor,
+      String filter = 'all',
+      String sort = 'latest',
+      int? limit}) async {
     followingLoads++;
+    followingLimit = limit;
+    if (followedPosts) {
+      return CommunityPage([fixtures.fixture(newPost ? 'new' : 'old')], null);
+    }
     return const CommunityPage([], null);
   }
 
@@ -128,6 +141,7 @@ void main() {
     service.newPost = true;
     await tester.pump(const Duration(minutes: 1));
     await tester.pumpAndSettle();
+    expect(service.discoverLimit, 1);
     expect(find.text('New posts available'), findsOneWidget);
     expect(find.byKey(const ValueKey('community:movie-review:first')),
         findsOneWidget);
@@ -136,6 +150,24 @@ void main() {
     await tester.tap(find.text('New posts available'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('community:movie-review:new')),
+        findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('Following checks only the newest post without changing the feed',
+      (tester) async {
+    final service = ExpansionFixture()..followedPosts = true;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: CommunityActivityFeed(service: service))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Following'));
+    await tester.pumpAndSettle();
+    expect(service.followingLimit, isNull);
+    service.newPost = true;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pumpAndSettle();
+    expect(service.followingLimit, 1);
+    expect(find.text('New posts available'), findsOneWidget);
+    expect(find.byKey(const ValueKey('community:movie-review:old')),
         findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });

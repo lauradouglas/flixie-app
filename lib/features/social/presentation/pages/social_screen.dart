@@ -145,7 +145,7 @@ class _SocialScreenState extends State<SocialScreen> {
                             children: [
                               _visited.contains(0)
                                   ? SocialPeopleView(
-                                      key: ValueKey('people:$_refreshRevision'),
+                                      refreshRevision: _refreshRevision,
                                       active: _selectedTab == 0)
                                   : const SizedBox.shrink(),
                               _visited.contains(1)
@@ -155,7 +155,8 @@ class _SocialScreenState extends State<SocialScreen> {
                               const SizedBox.shrink(),
                               _visited.contains(3)
                                   ? SocialGroupsView(
-                                      key: ValueKey('groups:$_refreshRevision'))
+                                      active: _selectedTab == 3,
+                                      refreshRevision: _refreshRevision)
                                   : const SizedBox.shrink(),
                               _visited.contains(4)
                                   ? GenreCommunitiesView(

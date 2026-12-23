@@ -167,6 +167,42 @@ void main() {
     expect(find.text('Watch Plan accepted.'), findsNothing);
     expect(tester.takeException(), isNull);
   });
+  for (final group in [true, false]) {
+    testWidgets(
+        'notification opens the ${group ? "group" : "direct"} plan with one destination read',
+        (tester) async {
+      final api = WatchPlanFixture();
+      final paths = <String>[];
+      useApiFixture(MockClient((request) async {
+        // The app shell preloads Home separately from the notification.
+        if (request.url.path == '/groups/home/watch-plans') {
+          return api.handle(request);
+        }
+        if (request.url.path.startsWith('/groups/')) {
+          paths.add(request.url.path);
+          return api.json({'groupId': group ? 'alien' : null});
+        }
+        return api.handle(request);
+      }));
+      await mount(tester, PlansAuth(), resolver: true);
+      expect(
+          paths, ['/groups/user/store-viewer/request-destination/patrol-plan']);
+      if (group) {
+        final target = find.text('Group destination');
+        expect(target, findsOneWidget);
+        expect(GoRouterState.of(tester.element(target)).uri.toString(),
+            '/groups/alien?tab=requests&requestId=patrol-plan');
+      } else {
+        expect(find.byType(WatchRequestsScreen), findsOneWidget);
+        expect(
+            tester
+                .widget<WatchRequestsScreen>(find.byType(WatchRequestsScreen))
+                .initialRequestId,
+            'patrol-plan');
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
   testWidgets(
       'notification lookup from an old account cannot redirect the new account',
       (tester) async {
@@ -174,8 +210,14 @@ void main() {
     final gate = Completer<http.Response>();
     var groupReads = 0;
     useApiFixture(MockClient((request) async {
-      if (request.url.path == '/groups/user/store-viewer') return gate.future;
-      if (request.url.path == '/groups/user/other') return api.json([]);
+      if (request.url.path ==
+          '/groups/user/store-viewer/request-destination/patrol-plan') {
+        return gate.future;
+      }
+      if (request.url.path ==
+          '/groups/user/other/request-destination/patrol-plan') {
+        return api.json({'groupId': null});
+      }
       if (request.url.path == '/requests/other/all') return api.json([]);
       if (request.url.queryParameters['userId'] == 'other') {
         return api.json({'message': 'Denied'}, 403);
@@ -190,9 +232,7 @@ void main() {
     final router = await mount(tester, auth, resolver: true);
     auth.switchViewer('other');
     await tester.pumpAndSettle();
-    gate.complete(api.json([
-      {'id': 'old-group', 'name': 'Old group', 'ownerId': 'store-viewer'}
-    ]));
+    gate.complete(api.json({'groupId': 'old-group'}));
     await tester.pumpAndSettle();
     expect(groupReads, 0);
     expect(router.routeInformationProvider.value.uri.path, '/');

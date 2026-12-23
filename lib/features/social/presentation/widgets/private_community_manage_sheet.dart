@@ -51,8 +51,9 @@ class _PrivateCommunityManageSheetState
     try {
       final data = await widget.service.get('/private/${widget.id}/members',
           {if (more && _after != null) 'after': _after!});
-      final invitations =
-          await widget.service.get('/private/${widget.id}/invitations');
+      final invitations = more
+          ? null
+          : await widget.service.get('/private/${widget.id}/invitations');
       if (!mounted) return;
       setState(() {
         final rows = (data['items'] as List)
@@ -60,9 +61,11 @@ class _PrivateCommunityManageSheetState
             .toList();
         _members = more ? [..._members, ...rows] : rows;
         _after = data['nextAfter'];
-        _invites = (invitations['items'] as List)
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
+        if (invitations != null) {
+          _invites = (invitations['items'] as List)
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
         _error = null;
       });
     } catch (_) {

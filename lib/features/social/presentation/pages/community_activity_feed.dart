@@ -263,11 +263,13 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
     final generation = _generation;
     try {
       final page = _following
-          ? await widget.service.following(filter: _filter, sort: _sort)
-          : await widget.service.load(filter: _filter, sort: _sort);
+          ? await widget.service
+              .following(filter: _filter, sort: _sort, limit: 1)
+          : await widget.service.load(filter: _filter, sort: _sort, limit: 1);
       if (mounted &&
           _active &&
           generation == _generation &&
+          _items.isNotEmpty &&
           page.items.isNotEmpty &&
           '${page.items.first.type.value}:${page.items.first.id}' !=
               '${_items.first.type.value}:${_items.first.id}') {

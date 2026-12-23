@@ -5,6 +5,7 @@ import 'package:flixie_app/models/group_member.dart';
 import 'package:flixie_app/models/group_watch_request.dart';
 import 'package:flixie_app/models/movie_list.dart';
 import '../../data/group_service.dart';
+import '../../data/group_detail_snapshot.dart';
 import '../../../profile/data/user_service.dart';
 
 /// One account/group lifetime. Replacing the owner invalidates all old replies.
@@ -16,16 +17,17 @@ class GroupDetailController extends ChangeNotifier {
       required this.fetchRequests,
       this.fetchGroup = GroupService.getGroup,
       this.fetchMembers = GroupService.getGroupMembers,
-      this.fetchLists = UserService.getMovieLists});
+      this.fetchLists});
 
   final String groupId;
   final String? accountId;
   final bool Function() isCurrent;
   final Future<Group> Function(String) fetchGroup;
   final Future<List<GroupMember>> Function(String) fetchMembers;
-  final Future<List<MovieList>> Function(String) fetchLists;
+  final Future<List<MovieList>> Function(String)? fetchLists;
   final Future<List<GroupWatchRequest>> Function(String) fetchRequests;
   Group? group;
+  GroupDetailSnapshot? snapshot;
   List<GroupMember> members = const [];
   List<MovieList> lists = const [];
   List<GroupWatchRequest> requests = const [];
@@ -52,18 +54,38 @@ class GroupDetailController extends ChangeNotifier {
     listsLoading = true;
     listsFailed = false;
     error = null;
+    snapshot = null;
     notifyListeners();
-    // Start all four reads together, but optional reads cannot block the header.
-    await Future.wait([_loadCore(), _loadLists(), _loadRequests()]);
+    // Lists and plans must not block the header.
+    final core = _loadCore();
+    final lists = _loadLists();
+    final plans = _loadRequests();
+    await core;
+    if (current) {
+      if (group != null && error == null) {
+        snapshot = GroupDetailSnapshot(
+            viewer: accountId!, group: group!, members: members, plans: plans);
+      }
+      loading = false;
+      notifyListeners();
+    }
+    await Future.wait([lists, plans]);
   }
 
   Future<void> _loadCore() async {
     try {
-      final values =
-          await Future.wait([fetchGroup(groupId), fetchMembers(groupId)]);
+      final result = await fetchGroup(groupId);
       if (!current) return;
-      group = values[0] as Group;
-      members = List.unmodifiable(values[1] as List<GroupMember>);
+      // Invite previews contain no roster. Keep the membership check for
+      // those previews and for older responses without an embedded roster.
+      final roster = result.members;
+      final rows = roster != null &&
+              roster.any((m) => m.memberId == accountId && m.isAccepted)
+          ? roster
+          : await fetchMembers(groupId);
+      if (!current) return;
+      group = result;
+      members = List.unmodifiable(rows);
     } catch (e) {
       if (!current) return;
       if (e is ApiException && [401, 403, 404].contains(e.statusCode)) {
@@ -74,14 +96,12 @@ class GroupDetailController extends ChangeNotifier {
       }
       error = 'Couldn’t load group. Check your connection.';
     }
-    if (!current) return;
-    loading = false;
-    notifyListeners();
   }
 
   Future<void> _loadLists() async {
     try {
-      final result = await fetchLists(accountId!);
+      final result = await (fetchLists?.call(accountId!) ??
+          UserService.getMovieLists(accountId!, groupId: groupId));
       if (!current) return;
       lists =
           List.unmodifiable(result.where((list) => list.groupId == groupId));
@@ -95,16 +115,18 @@ class GroupDetailController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _loadRequests() async {
+  Future<List<GroupWatchRequest>?> _loadRequests() async {
     try {
       final result = await fetchRequests(groupId);
-      if (!current) return;
+      if (!current) return null;
       requests = List.unmodifiable(result);
+      return requests;
     } catch (_) {
-      if (!current) return;
-      requests = const [];
+      if (current) requests = const [];
+      return null;
+    } finally {
+      if (current) notifyListeners();
     }
-    if (current) notifyListeners();
   }
 
   @override

@@ -243,6 +243,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
                             ListenableBuilder(
                               listenable: _tabController,
                               builder: (context, child) => GroupChatTab(
+                                initial: owner.snapshot,
                                 groupId: widget.groupId,
                                 active: _tabController.index == 0 &&
                                     !_tabController.indexIsChanging,
@@ -262,6 +263,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
                               onRefresh: _loadGroup,
                             ),
                             GroupWatchPlanV2Screen(
+                              initial: owner.snapshot,
                               groupId: widget.groupId,
                               groupName: _group?.name,
                               initialRequestId: widget.initialRequestId,

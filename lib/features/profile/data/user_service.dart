@@ -612,10 +612,12 @@ class UserService {
 
   // ---- Mixed Lists (movies and shows) ---------------------------------------
 
-  static Future<List<MovieList>> getMovieLists(String userId) async {
+  static Future<List<MovieList>> getMovieLists(String userId,
+      {String? groupId}) async {
     final data = await _withMovieListsBasePath(
       userId,
-      (basePath) => ApiClient.get(basePath),
+      (basePath) => ApiClient.get(basePath,
+          queryParams: groupId == null ? null : {'groupId': groupId}),
     );
     final lists = (data as List<dynamic>)
         .whereType<Map<String, dynamic>>()

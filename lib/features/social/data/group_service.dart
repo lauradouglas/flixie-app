@@ -13,6 +13,8 @@ import 'package:flixie_app/features/social/data/chat_service.dart';
 export 'package:flixie_app/models/group_watch_request.dart'
     show WatchRequestFilter, WatchRequestStatus, WatchResponseDecision;
 
+enum GroupView { planCounts, plans }
+
 class GroupService {
   static Future<Group> createGroup(Map<String, dynamic> body) async {
     final data = await ApiClient.post('/groups', body: body);
@@ -20,12 +22,39 @@ class GroupService {
   }
 
   static Future<Group> getGroup(String groupId) async {
-    final data = await ApiClient.get('/groups/$groupId');
+    // Plans are loaded separately with the complete candidate/schedule data.
+    final data = await ApiClient.get('/groups/$groupId',
+        queryParams: {'view': 'roster'});
     return Group.fromJson(data as Map<String, dynamic>);
   }
 
-  static Future<List<Group>> getUserGroups(String userId) async {
-    final data = await ApiClient.get('/groups/user/$userId');
+  static Future<String?> requestDestination(String userId, String requestId,
+      {required bool Function() current}) async {
+    try {
+      final data = await ApiClient.get(
+          '/groups/user/$userId/request-destination/${Uri.encodeComponent(requestId)}');
+      return (data as Map<String, dynamic>)['groupId'] as String?;
+    } on ApiException catch (error) {
+      if (error.statusCode != 404 && error.statusCode != 405) rethrow;
+    }
+    // Only servers without this route need the original lookup. Never use a
+    // cached membership or retry a successful null result.
+    if (!current()) return null;
+    final groups = await getUserGroups(userId);
+    for (final group in groups) {
+      if (!current()) return null;
+      final id = group.id;
+      if (id == null || id.isEmpty) continue;
+      final requests = await getGroupWatchRequests(id);
+      if (requests.any((r) => r.id == requestId)) return id;
+    }
+    return null;
+  }
+
+  static Future<List<Group>> getUserGroups(String userId,
+      {GroupView? view}) async {
+    final data = await ApiClient.get('/groups/user/$userId',
+        queryParams: view == null ? null : {'view': view.name});
     return (data as List<dynamic>)
         .map((e) => Group.fromJson(e as Map<String, dynamic>))
         .toList();

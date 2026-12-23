@@ -71,7 +71,40 @@ class DiscussionFixture extends fixtures.FixtureCommunity
   }
 }
 
+class ProfilePages extends DiscussionFixture {
+  int reads = 0;
+
+  @override
+  Future<CommunityProfile> profile(String id) {
+    reads++;
+    return super.profile(id);
+  }
+}
+
 void main() {
+  testWidgets('More posts appends the next page without reloading the profile',
+      (tester) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(768, 2400);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final service = ProfilePages();
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: CommunityProfileScreen(userId: 'friend', service: service)));
+    await tester.pumpAndSettle();
+    final more = find.text('More posts');
+    await tester.scrollUntilVisible(more, 250,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(more);
+    await tester.pumpAndSettle();
+    expect(service.reads, 1);
+    expect(service.cursors, [null, 'next']);
+    expect(more, findsNothing);
+    expect(find.text('View post'), findsNWidgets(2));
+  });
+
   for (final scenario in [
     (const Size(320, 700), 1.0),
     (const Size(900, 500), 2.0),

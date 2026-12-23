@@ -25,7 +25,10 @@ import 'social_group_controls.dart';
 import 'create_group_sheet.dart';
 
 class SocialGroupsView extends StatefulWidget {
-  const SocialGroupsView({super.key});
+  const SocialGroupsView(
+      {super.key, this.active = true, this.refreshRevision = 0});
+  final bool active;
+  final int refreshRevision;
 
   @override
   State<SocialGroupsView> createState() => _SocialGroupsViewState();
@@ -45,9 +48,20 @@ class _SocialGroupsViewState extends State<SocialGroupsView> {
   int _innerTab = 0;
   final _busy = <String>{};
 
+  late int _loadedRevision;
+  @override
+  void didUpdateWidget(covariant SocialGroupsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && _loadedRevision != widget.refreshRevision) {
+      _loadedRevision = widget.refreshRevision;
+      _load();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadedRevision = widget.refreshRevision;
     _searchController.addListener(_changed);
     _controller = SocialGroupsController(auth: context.read<AuthProvider>());
     _controller.addListener(_changed);
