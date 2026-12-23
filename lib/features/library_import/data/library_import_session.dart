@@ -1,14 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'library_import_controller.dart';
+import 'library_import_store.dart';
 
 enum LibraryImportNoticeKind { success, info, error }
 
 /// Owns an import across routes, but never across signed-in accounts.
 class LibraryImportSession extends ChangeNotifier {
-  LibraryImportSession({this.onNotice, this.request});
+  LibraryImportSession({this.onNotice, this.request, this.storeForUser});
   final void Function(
       String message, LibraryImportNoticeKind kind, bool changed)? onNotice;
   final ImportRequest? request;
+  final LibraryImportStore Function(String userId)? storeForUser;
   LibraryImportController? _controller;
   String? _userId;
   int _generation = 0;
@@ -32,6 +34,7 @@ class LibraryImportSession extends ChangeNotifier {
     final controller = LibraryImportController(
         userId: userId,
         isCurrentUser: () => generation == _generation && isCurrentUser(),
+        store: storeForUser?.call(userId),
         request: request)
       ..addListener(_changed);
     _controller = controller;

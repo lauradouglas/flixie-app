@@ -7,14 +7,27 @@ class GuestDiaryStore {
   static GuestDiaryStore instance = GuestDiaryStore();
   static const key = 'guest_diary_v1';
   Future<void>? _tail;
+  String? _cachedRaw;
+  Map<String, dynamic>? _cachedData;
+
   Future<T> _transaction<T>(
-      Future<T> Function(SharedPreferences, Map<String, dynamic>) operation) {
+      Future<T> Function(SharedPreferences, Map<String, dynamic>) operation,
+      {bool readOnly = false}) {
     final result = (_tail ?? Future<void>.value()).then((_) async {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(key);
-      final data = raw == null
-          ? <String, dynamic>{'drafts': <String, dynamic>{}}
-          : Map<String, dynamic>.from(jsonDecode(raw) as Map);
+      if (_cachedData == null || raw != _cachedRaw) {
+        _cachedData = raw == null
+            ? <String, dynamic>{'drafts': <String, dynamic>{}}
+            : jsonDecode(raw) as Map<String, dynamic>;
+        _cachedRaw = raw;
+      }
+      final data = _cachedData!;
+      // Never share a mutable transaction with readers until its write succeeds.
+      if (!readOnly) {
+        _cachedData = null;
+        _cachedRaw = null;
+      }
       return operation(prefs, data);
     });
     late final Future<void> tail;
@@ -32,10 +45,13 @@ class GuestDiaryStore {
       SharedPreferences prefs, Map<String, dynamic> data) async {
     try {
       final empty = (data['drafts'] as Map).isEmpty && data['pending'] == null;
-      final written = empty
+      final raw = empty ? null : jsonEncode(data);
+      final written = raw == null
           ? await prefs.remove(key)
-          : await prefs.setString(key, jsonEncode(data));
+          : await prefs.setString(key, raw);
       if (!written) throw StateError('Draft storage unavailable');
+      _cachedRaw = raw;
+      _cachedData = data;
     } catch (_) {
       // Preferences update their cache before the platform confirms a write.
       // Restore durable data so failed cleanup remains retryable.
@@ -46,15 +62,22 @@ class GuestDiaryStore {
     }
   }
 
-  Future<List<GuestDiaryDraft>> list(String? user) =>
-      _transaction((_, data) async => (data['drafts'] as Map)
+  Future<List<GuestDiaryDraft>> list(String? user) => _transaction(
+      (_, data) async => (data['drafts'] as Map)
           .values
           .map((j) =>
               GuestDiaryDraft.fromJson(Map<String, dynamic>.from(j as Map)))
           .where((d) => d.owner == null || d.owner == user)
-          .toList());
-  Future<GuestDiaryDraft?> read(String id, String? user) async =>
-      (await list(user)).where((d) => d.id == id).firstOrNull;
+          .toList(),
+      readOnly: true);
+  Future<GuestDiaryDraft?> read(String id, String? user) =>
+      _transaction((_, data) async {
+        final raw = (data['drafts'] as Map)[id];
+        if (raw == null || (raw['owner'] != null && raw['owner'] != user)) {
+          return null;
+        }
+        return GuestDiaryDraft.fromJson(Map<String, dynamic>.from(raw as Map));
+      }, readOnly: true);
   Future<void> save(GuestDiaryDraft draft) => _transaction((prefs, data) async {
         final drafts = data['drafts'] as Map;
         final old = drafts[draft.id];

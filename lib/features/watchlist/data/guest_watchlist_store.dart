@@ -81,16 +81,27 @@ class GuestWatchlistStore extends ChangeNotifier {
           {required bool Function() active,
           required Future<void> Function(SetupTitle) save}) =>
       _serial(() async {
-        final saved = <SetupTitle>[];
         final picks = await read();
-        for (final pick in [...picks]) {
-          if (!active()) throw StateError('Account changed');
-          await save(pick);
-          if (!active()) throw StateError('Account changed');
-          picks.removeWhere((e) => e.key == pick.key);
-          await _write(picks);
-          saved.add(pick);
+        final saved = <String>{};
+        try {
+          const parallelism = 4;
+          for (var start = 0; start < picks.length; start += parallelism) {
+            final batch = picks.skip(start).take(parallelism);
+            await Future.wait(batch.map((pick) async {
+              if (!active()) throw StateError('Account changed');
+              await save(pick);
+              if (!active()) throw StateError('Account changed');
+              saved.add(pick.key);
+            }));
+          }
+        } finally {
+          // Future.wait settles every in-flight save before a failure escapes.
+          // Keep unacknowledged titles, including late account-switch responses.
+          if (saved.isNotEmpty) {
+            await _write(
+                picks.where((pick) => !saved.contains(pick.key)).toList());
+          }
         }
-        return saved;
+        return picks;
       });
 }
