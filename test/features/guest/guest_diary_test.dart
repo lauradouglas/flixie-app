@@ -223,6 +223,21 @@ void main() {
     expect((await store.read(entry.id, 'fixture'))!.note, entry.note);
     expect((await store.claim('fixture'))!.id, entry.id);
   });
+  test('direct draft reads follow durable claims and deletion by another store',
+      () async {
+    final reader = GuestDiaryStore();
+    final writer = GuestDiaryStore();
+    await writer.save(entry);
+    expect((await reader.read(entry.id, null))!.title, entry.title);
+    await writer.beginSignup(entry.id);
+    await writer.claim('owner');
+    expect(await reader.read(entry.id, null), isNull);
+    expect(await reader.read(entry.id, 'other'), isNull);
+    expect((await reader.read(entry.id, 'owner'))!.owner, 'owner');
+    await writer.finish(entry.id, 'owner');
+    expect(await reader.read(entry.id, 'owner'), isNull);
+  });
+
   test('queued edits retain latest value and unknown dates stay unknown',
       () async {
     final store = GuestDiaryStore();

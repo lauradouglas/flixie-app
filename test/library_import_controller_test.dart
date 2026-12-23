@@ -4,9 +4,14 @@ import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/features/library_import/data/library_import_controller.dart';
 import 'package:flixie_app/features/library_import/data/library_import_models.dart';
 
+import 'features/library_import/data/import_test_support.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    useImportDirectory();
+  });
   test(
       'Preview never commits; lost-response retry preserves progress and account ownership',
       () async {

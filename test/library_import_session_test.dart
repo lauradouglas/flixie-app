@@ -8,6 +8,8 @@ import 'package:flixie_app/features/library_import/data/library_import_session.d
 import 'package:flixie_app/features/library_import/data/library_import_models.dart';
 import 'package:flixie_app/features/library_import/presentation/library_import_screen.dart';
 
+import 'features/library_import/data/import_test_support.dart';
+
 LibraryImportData fixture() => LibraryImportData([
       for (final id in [1, 2])
         LibraryImportRow(title: 'Alien $id', source: 'fixture', watchlist: true)
@@ -17,7 +19,10 @@ LibraryImportData fixture() => LibraryImportData([
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  setUp(() => SharedPreferences.setMockInitialValues({}));
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    useImportDirectory();
+  });
 
   testWidgets(
       'leave during import, browse, then receive one completion toast and reopen progress',
@@ -25,17 +30,20 @@ void main() {
     final release = Completer<void>();
     final messenger = GlobalKey<ScaffoldMessengerState>();
     var calls = 0, notices = 0;
-    final session = LibraryImportSession(request: (action, body) async {
-      calls++;
-      if (calls == 1) await release.future;
-      return {'watchlist': 'added'};
-    }, onNotice: (message, failed, changed) {
-      notices++;
-      expect(failed, LibraryImportNoticeKind.success);
-      expect(changed, true);
-      messenger.currentState!.showFlixieToast(
-          FlixieToast(content: Text(message), type: FlixieToastType.success));
-    });
+    final session = LibraryImportSession(
+        storeForUser: MemoryImportStore.new,
+        request: (action, body) async {
+          calls++;
+          if (calls == 1) await release.future;
+          return {'watchlist': 'added'};
+        },
+        onNotice: (message, failed, changed) {
+          notices++;
+          expect(failed, LibraryImportNoticeKind.success);
+          expect(changed, true);
+          messenger.currentState!.showFlixieToast(FlixieToast(
+              content: Text(message), type: FlixieToastType.success));
+        });
     addTearDown(session.dispose);
     final controller = session.forUser('a', isCurrentUser: () => true);
     await controller.setData(fixture());

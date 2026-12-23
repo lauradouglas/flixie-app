@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -27,7 +28,36 @@ bool isRasterRounding(Uint8List actual, Uint8List expected) {
 }
 
 class RasterGoldenComparator extends LocalFileComparator {
-  RasterGoldenComparator(super.testFile);
+  RasterGoldenComparator(super.testFile, {bool? useMacOS272})
+      : _useMacOS272 = useMacOS272 ??
+            (Platform.isMacOS && isMacOS272(Platform.operatingSystemVersion));
+
+  final bool _useMacOS272;
+
+  @visibleForTesting
+  static bool isMacOS272(String version) =>
+      RegExp(r'^Version 27\.2(?:\.|\s|$)').hasMatch(version);
+
+  // Reviewed from clean main on macOS 27.2. Select one reference before
+  // comparison. A missing or mismatched reference must fail on either host.
+  static const _macOS272Goldens = {
+    'goldens/chat_activity_reply_option_b.png',
+    'goldens/group_recap.png',
+    'goldens/group_recap_large_text.png',
+    'goldens/library_import_entry_390.png',
+    'goldens/library_import_entry_1024.png',
+    'goldens/watch_request_chat_cards.png',
+    'goldens/watch_request_movie_options.png',
+  };
+
+  @override
+  Uri getTestUri(Uri key, int? version) {
+    final golden = super.getTestUri(key, version);
+    if (_useMacOS272 && _macOS272Goldens.contains(golden.toString())) {
+      return golden.resolve('macos-27.2/${golden.pathSegments.last}');
+    }
+    return golden;
+  }
 
   @override
   Future<bool> compare(Uint8List imageBytes, Uri golden) async {

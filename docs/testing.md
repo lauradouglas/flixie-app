@@ -1339,6 +1339,21 @@ from reusing an outdated Dart test bundle.
 Android needs Android SDK/JDK 17 and a booted emulator; set ANDROID_HOME to your
 SDK location. iOS needs Xcode, an installed simulator runtime and CocoaPods.
 
+### Visual references on macOS 27.2
+
+The seven text and icon screenshots for imports, activity replies, Watch Plan
+cards and group recaps have a separate reviewed set in
+`test/goldens/macos-27.2/`. These came from clean main at `ba68f68a` using
+Flutter 3.44.0 on macOS 27.2.1. The corresponding PR renders matched that clean
+checkout byte for byte. The original files in `test/goldens/` remain the
+references for macOS 15 on GitHub and for every other host.
+
+The comparator selects one file before comparing pixels. The rounding bounds,
+dimension checks and alpha checks apply equally to both sets. A missing image
+or mismatch fails the test. For intentional design changes, review both
+renderings, including the large-text and tablet variants. Do not copy a failed
+render into either set just to pass the suite.
+
 ## Watchlist reference cleanup
 
 The feature ownership map is in [architecture](architecture.md). New controller,
