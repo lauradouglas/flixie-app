@@ -300,6 +300,28 @@ class PushNotificationService {
     }
   }
 
+  // Plans can be cancelled or completed on a different device. Discover
+  // their existing reminders even on the first refresh after a cold start.
+  static Future<Set<String>> pendingUnifiedPlans(String viewer) async {
+    if (!_localNotificationsReady && _initializationFuture != null) {
+      await _initializationFuture;
+    }
+    if (!_localNotificationsReady || viewer != _currentUserId) return {};
+    final pending = await _localNotifications.pendingNotificationRequests();
+    final ids = <String>{};
+    for (final notification in pending) {
+      final path = notification.payload;
+      if (path == null || !path.startsWith('/plans/')) continue;
+      final id = path.substring('/plans/'.length);
+      if (id.isEmpty || id.contains('/')) continue;
+      for (final user in [viewer, 'anonymous']) {
+        final base = _watchPlanReminderIdForUser(id, 'UNIFIED', user);
+        if (((notification.id - base) & 0x3fffffff) <= 2) ids.add(id);
+      }
+    }
+    return ids;
+  }
+
   static Future<void> cancelWatchPlanReminders(
     String planId, {
     String scope = 'DIRECT',

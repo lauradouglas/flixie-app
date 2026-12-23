@@ -4,29 +4,55 @@ import 'package:flixie_app/features/profile/data/user_service.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
 import '../models/unified_watch_plan.dart';
 
+typedef WatchPlanPage = ({List<UnifiedWatchPlan> plans, String? nextCursor});
+
 /// Existing catalogue/people boundaries plus the versioned plan API. No second
 /// app-wide cache; every mutation is bound to a server revision and actor token.
 class UnifiedWatchPlanService extends WatchComposerService {
   const UnifiedWatchPlanService();
+  // Reminders and group previews need every active plan, including invitations
+  // and undated plans. Completed plans are requested only from the Past tab.
   Future<List<UnifiedWatchPlan>> plans() async {
-    final plans = <String, UnifiedWatchPlan>{};
-    final cursors = <String>{};
+    final rows = <String, UnifiedWatchPlan>{};
+    final seen = <String>{};
     String? cursor;
     do {
-      final json = await ApiClient.get(
-              '/watch-plans${cursor == null ? '' : '?cursor=${Uri.encodeQueryComponent(cursor)}'}')
-          as Map;
-      for (final raw in json['plans'] as List) {
-        final plan =
-            UnifiedWatchPlan.fromJson(Map<String, dynamic>.from(raw as Map));
-        plans[plan.id] = plan;
+      final page = await _page('active', cursor);
+      for (final plan in page.plans) {
+        rows[plan.id] = plan;
       }
-      cursor = json['nextCursor'] as String?;
-      if (cursor != null && !cursors.add(cursor)) {
+      cursor = page.nextCursor;
+      if (cursor != null && !seen.add(cursor)) {
         throw StateError('Couldn’t load the next page of plans. Please retry.');
       }
     } while (cursor != null);
-    return plans.values.toList();
+    return rows.values.toList(growable: false);
+  }
+
+  Future<WatchPlanPage> historyPage({String? cursor}) =>
+      _page('history', cursor);
+
+  Future<WatchPlanPage> _page(String scope, String? cursor) async {
+    final query = Uri(queryParameters: {
+      'scope': scope,
+      if (cursor != null) 'cursor': cursor
+    });
+    final json = await ApiClient.get('/watch-plans?${query.query}') as Map;
+    if (json['scope'] != null && json['scope'] != scope) {
+      throw const FormatException('Unexpected Watch Plans page.');
+    }
+    return (
+      plans: [
+        for (final raw in json['plans'] as List)
+          UnifiedWatchPlan.fromJson({
+            // Compact lists have no voting details. The detail screen reads
+            // the full plan before a vote or edit.
+            'votes': const <String, List<int>>{},
+            ...Map<String, dynamic>.from(raw as Map),
+          })
+      ],
+      nextCursor: json['nextCursor'] as String?,
+    );
   }
 
   Future<UnifiedWatchPlan> plan(String id) async =>

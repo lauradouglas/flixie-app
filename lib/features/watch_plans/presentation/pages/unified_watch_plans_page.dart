@@ -82,17 +82,26 @@ class _PlansPage extends StatefulWidget {
 }
 
 class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
-  late final data = UnifiedWatchPlanController(
-      viewer: widget.viewer.id, id: widget.id, service: widget.service);
+  late final UnifiedWatchPlanController data;
   final _trailers = PlanMovieTrailers();
   WatchPlanPreviewController? legacy;
-  bool past = false;
+  bool get past => data.past;
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final cache = context.read<WatchRequestCache?>();
+    data = UnifiedWatchPlanController(
+        viewer: widget.viewer.id,
+        id: widget.id,
+        service: widget.service,
+        loadActive: cache != null &&
+                cache.userId == widget.viewer.id &&
+                cache.planService == widget.service
+            ? cache.refreshUnified
+            : null);
     data.addListener(_changed);
-    unawaited(data.load());
+    unawaited(data.load(force: false));
     TabRefreshController.watchPlans.addListener(_refresh);
     TabRefreshController.social.addListener(_refresh);
   }
@@ -104,7 +113,7 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
       final cache = context.read<WatchRequestCache?>();
       if (cache != null) {
         legacy = WatchPlanPreviewController(cache, widget.viewer.id,
-            includeFinished: true)
+            includeFinished: true, includeUnified: false)
           ..addListener(_changed);
         unawaited(legacy!.load());
       }
@@ -653,7 +662,8 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
                         onRefresh: data.load,
                         child: data.loading &&
                                 data.plan == null &&
-                                data.plans.isEmpty
+                                data.plans.isEmpty &&
+                                widget.id != null
                             ? const Center(child: CircularProgressIndicator())
                             : widget.id == null
                                 ? _hub()
@@ -691,18 +701,24 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
             FlixiePill.choice(
                 label: const Text('Active'),
                 selected: !past,
-                onSelected: (_) => setState(() => past = false)),
+                onSelected: (_) => data.showPast(false)),
             FlixiePill.choice(
                 label: const Text('Past'),
                 selected: past,
-                onSelected: (_) => setState(() => past = true))
+                onSelected: (_) => data.showPast(true))
           ]),
           const SizedBox(height: 16),
           if (data.error != null) ...[
             Text(data.error!, style: TextStyle(color: context.colors.danger)),
-            TextButton(onPressed: data.load, child: const Text('Retry plans'))
+            TextButton(
+                onPressed: data.canLoadMore ? data.loadMore : data.load,
+                child: const Text('Retry plans'))
           ],
-          if (plans.isEmpty && earlier.isEmpty && data.error == null)
+          if (plans.isEmpty &&
+              earlier.isEmpty &&
+              data.error == null &&
+              !data.loading &&
+              !data.canLoadMore)
             Padding(
                 padding: const EdgeInsets.symmetric(vertical: 36),
                 child: Text(past
@@ -712,6 +728,11 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
             Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: _planCard(p)),
+          if (data.loading)
+            const Center(child: CircularProgressIndicator())
+          else if (data.canLoadMore && data.error == null)
+            TextButton(
+                onPressed: data.loadMore, child: const Text('Load more plans')),
           for (final p in earlier)
             Padding(
                 padding: const EdgeInsets.only(bottom: 16),
