@@ -286,6 +286,8 @@ void main() {
       final remove = find.byTooltip('Remove Alien from watchlist');
       await t.ensureVisible(remove);
       final before = f.libraryReads;
+      expect(before, 0, reason: 'Cold Home uses only the saved preview');
+      expect(f.auth.dbUser!.movieWatchlist, isNull);
       await t.tap(remove);
       await settle();
       expect(f.auth.dbUser!.isMovieInWatchlist(348), isFalse);

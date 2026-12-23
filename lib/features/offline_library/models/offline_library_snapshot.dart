@@ -134,12 +134,14 @@ class OfflineLibrarySnapshot {
       required this.titles,
       this.diary = const [],
       this.diarySavedAt,
+      this.diaryCheckpoint,
+      this.diaryReconciledAt,
       this.availability = const {},
       this.externalCompanionNames = const {},
       this.selectedProviderIds = const {}});
   final String identity, scope, userId, region;
   final DateTime savedAt;
-  final DateTime? diarySavedAt;
+  final DateTime? diarySavedAt, diaryCheckpoint, diaryReconciledAt;
   final List<OfflineSavedTitle> titles;
   final List<MovieWatchEntry> diary;
   final Map<String, OfflineAvailability> availability;
@@ -162,6 +164,8 @@ class OfflineLibrarySnapshot {
         'region': region,
         'savedAt': savedAt.toUtc().toIso8601String(),
         'diarySavedAt': diarySavedAt?.toUtc().toIso8601String(),
+        'diaryCheckpoint': diaryCheckpoint?.toUtc().toIso8601String(),
+        'diaryReconciledAt': diaryReconciledAt?.toUtc().toIso8601String(),
         'titles': titles.map((e) => e.toJson()).toList(),
         'selectedProviderIds': selectedProviderIds.toList(),
         'externalCompanionNames': guestNames,
@@ -189,6 +193,10 @@ class OfflineLibrarySnapshot {
         region: data['region'] as String,
         savedAt: DateTime.parse(data['savedAt'] as String),
         diarySavedAt: DateTime.tryParse(data['diarySavedAt'] as String? ?? ''),
+        diaryCheckpoint:
+            DateTime.tryParse(data['diaryCheckpoint'] as String? ?? ''),
+        diaryReconciledAt:
+            DateTime.tryParse(data['diaryReconciledAt'] as String? ?? ''),
         titles: (data['titles'] as List)
             .map((e) =>
                 OfflineSavedTitle.fromJson(Map<String, dynamic>.from(e as Map)))
@@ -198,38 +206,48 @@ class OfflineLibrarySnapshot {
                 MovieWatchEntry.fromJson(Map<String, dynamic>.from(e as Map)))
             .where((e) => e.userId == owner && !e.removed)
             .toList(growable: false),
-        availability: (data['availability'] as Map).map((key, value) => MapEntry(
-            key as String,
-            OfflineAvailability.fromJson(
-                Map<String, dynamic>.from(value as Map)))),
-        externalCompanionNames: Map<String, String>.from(
-            data['externalCompanionNames'] as Map? ?? const {}),
-        selectedProviderIds:
-            (data['selectedProviderIds'] as List).cast<int>().toSet());
+        availability: (data['availability'] as Map).map((key, value) =>
+            MapEntry(
+                key as String,
+                OfflineAvailability.fromJson(
+                    Map<String, dynamic>.from(value as Map)))),
+        externalCompanionNames: Map<String, String>.from(data['externalCompanionNames'] as Map? ?? const {}),
+        selectedProviderIds: (data['selectedProviderIds'] as List).cast<int>().toSet());
   }
 
   OfflineLibrarySnapshot copyWith(
-          {DateTime? savedAt,
-          List<MovieWatchEntry>? diary,
-          DateTime? diarySavedAt,
-          Map<String, OfflineAvailability>? availability,
-          Set<int>? selectedProviderIds}) =>
-      OfflineLibrarySnapshot(
-          identity: identity,
-          scope: scope,
-          userId: userId,
-          region: region,
-          savedAt: savedAt ?? this.savedAt,
-          titles: titles,
-          diary: diary ?? this.diary,
-          externalCompanionNames: diary == null
-              ? guestNames
-              : {
-                  for (final entry in diary)
-                    if (entry.externalInvite != null)
-                      entry.id: entry.externalInvite!.displayName,
-                },
-          diarySavedAt: diarySavedAt ?? this.diarySavedAt,
-          availability: availability ?? this.availability,
-          selectedProviderIds: selectedProviderIds ?? this.selectedProviderIds);
+      {DateTime? savedAt,
+      List<MovieWatchEntry>? diary,
+      DateTime? diarySavedAt,
+      DateTime? diaryCheckpoint,
+      DateTime? diaryReconciledAt,
+      Map<String, OfflineAvailability>? availability,
+      Set<int>? selectedProviderIds}) {
+    final retainedGuests = diary != null && externalCompanionNames.isNotEmpty
+        ? this.diary.toSet()
+        : const <MovieWatchEntry>{};
+    return OfflineLibrarySnapshot(
+        identity: identity,
+        scope: scope,
+        userId: userId,
+        region: region,
+        savedAt: savedAt ?? this.savedAt,
+        titles: titles,
+        diary: diary ?? this.diary,
+        externalCompanionNames: diary == null
+            ? guestNames
+            : {
+                for (final entry in diary)
+                  if (entry.externalInvite != null)
+                    entry.id: entry.externalInvite!.displayName
+                  else if (externalCompanionNames.containsKey(entry.id) &&
+                      retainedGuests.contains(entry))
+                    entry.id: externalCompanionNames[entry.id]!,
+              },
+        diarySavedAt: diarySavedAt ?? this.diarySavedAt,
+        diaryCheckpoint: diary == null ? this.diaryCheckpoint : diaryCheckpoint,
+        diaryReconciledAt: diaryReconciledAt ?? this.diaryReconciledAt,
+        availability: availability ?? this.availability,
+        selectedProviderIds: selectedProviderIds ?? this.selectedProviderIds);
+  }
 }

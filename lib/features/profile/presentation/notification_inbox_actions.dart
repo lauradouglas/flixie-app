@@ -123,11 +123,11 @@ Future<void> respondToInboxNotification(
             // fall back to the usual background refresh if the cache fetch
             // happens to fail.
             logger.w('[NotificationScreen] group cache refresh failed: $error');
-            if (isCurrent()) await auth.refreshUserData();
+            if (isCurrent()) await auth.refreshDbUser();
           }
           if (isCurrent()) TabRefreshController.requestSocialRefresh();
         } else {
-          await auth.refreshUserData();
+          await auth.refreshDbUser();
         }
       } catch (error) {
         logger.w(

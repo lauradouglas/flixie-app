@@ -15,12 +15,11 @@ import '../movies/movie_detail_action_flow_test.dart' show ActionAnalytics;
 import 'watchlist_loading_test.dart' show OpeningAuth, account, savedTitles;
 
 class ActionAuth extends OpeningAuth {
-  final favourites = Completer<bool>();
   int libraryReads = 0, updates = 0;
   @override
   Future<bool> ensureLibraryLoaded() async {
     libraryReads++;
-    return favourites.future;
+    throw StateError("Favouriting must not load the library");
   }
 
   @override
@@ -54,7 +53,14 @@ class ActionAuth extends OpeningAuth {
 class ActionData extends WatchlistDataService {
   bool removed = false;
   Completer<void>? removalGate;
-  int favouriteWrites = 0;
+  int favouriteWrites = 0, favouriteReads = 0;
+  final favourites = Completer<List<FavoriteMovie>>();
+  @override
+  Future<List<FavoriteMovie>> movieFavourites(String owner) {
+    favouriteReads++;
+    return favourites.future;
+  }
+
   @override
   Future<WatchlistSnapshot> getSavedTitles(String owner) async {
     final data = savedTitles(empty: removed || owner != account.id);
@@ -155,13 +161,13 @@ void main() {
     final (auth, data, _) = await mount(tester, 'favourite');
     await tester.tap(find.text('favourite'));
     await tester.pump();
-    expect(auth.libraryReads, 1);
+    expect(auth.libraryReads, 0);
+    expect(data.favouriteReads, 1);
     expect(data.favouriteWrites, 0);
     expect(find.text('Saved titles remain visible'), findsOneWidget);
-    auth.current = auth.current.copyWith(favoriteMovies: [
+    data.favourites.complete([
       FavoriteMovie(id: 'existing-spider', userId: account.id, movieId: 557)
     ]);
-    auth.favourites.complete(true);
     await tester.pumpAndSettle();
     expect(data.favouriteWrites, 1);
     expect(auth.dbUser.favoriteMovies!.map((f) => f.movieId), [557, 348]);

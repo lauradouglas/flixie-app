@@ -1,7 +1,8 @@
 import 'package:flixie_app/core/auth/startup_trace.dart';
 import 'dart:convert';
 import 'dart:async';
-import 'package:flutter/foundation.dart' show kDebugMode, visibleForTesting;
+import 'package:flutter/foundation.dart'
+    show compute, kDebugMode, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:flixie_app/core/utils/app_logger.dart';
 
@@ -135,12 +136,27 @@ class ApiClient {
     return uri;
   }
 
-  static dynamic _parseResponse(http.Response response) {
+  // A transport response can reference a live request or stream. Send only
+  // its bytes and headers, preserving http's charset handling in the worker.
+  static dynamic _decodeBody((List<int>, Map<String, String>) message) {
+    final (bytes, headers) = message;
+    return jsonDecode(http.Response.bytes(bytes, 200, headers: headers).body);
+  }
+
+  static Future<dynamic> _parseResponse(http.Response response) async {
+    Future<dynamic> decode() async {
+      if (response.bodyBytes.length > 32 * 1024) {
+        return compute(_decodeBody, (response.bodyBytes, response.headers),
+            debugLabel: 'API JSON decode');
+      }
+      return jsonDecode(response.body);
+    }
+
     if (response.statusCode >= 400) {
       String? serverMessage;
       String? code;
       try {
-        final decoded = jsonDecode(response.body);
+        final decoded = await decode();
         if (decoded is Map<String, dynamic>) {
           final value = decoded['error'] ?? decoded['message'];
           if (value is String) serverMessage = value;
@@ -158,8 +174,8 @@ class ApiClient {
         code: code,
       );
     }
-    if (response.body.isEmpty) return null;
-    return jsonDecode(response.body);
+    if (response.bodyBytes.isEmpty) return null;
+    return decode();
   }
 
   static String _responseMessage(int status, String? message) {
@@ -389,8 +405,8 @@ class ApiClient {
         StartupTrace.mark('$phase.response', server);
         apiLogger.d('Response ${response.statusCode}');
         if (response.statusCode == 304 && ifNoneMatch != null) return null;
-        final data =
-            StartupTrace.sync('$phase.decode', () => _parseResponse(response));
+        final data = await StartupTrace.run(
+            '$phase.decode', () => _parseResponse(response));
         return (data: data, etag: response.headers['etag']);
       } on ApiException catch (e) {
         if (e.statusCode == 500 &&

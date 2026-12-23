@@ -64,11 +64,12 @@ class _FavoriteGenresSheetState extends State<FavoriteGenresSheet> {
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      await _settingsController.addFavoriteGenres(
+      final genres = await _settingsController.addFavoriteGenres(
           widget.userId, _selectedIds.toList());
       if (!mounted) return;
-      await context.read<AuthProvider>().refreshUserData();
-      if (!mounted) return;
+      final auth = context.read<AuthProvider>();
+      if (auth.dbUser?.id != widget.userId) return;
+      auth.updateCachedUser(auth.dbUser!.copyWith(favoriteGenres: genres));
       // Capture messenger before pop - context is deactivated after pop()
       final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();

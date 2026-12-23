@@ -49,13 +49,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ..addListener(_changed);
     _people = FeaturedPeopleController(auth: context.read<AuthProvider>())
       ..addListener(_changed);
-    _diary = ProfileDiaryController(auth: context.read<AuthProvider>());
+    _diary = ProfileDiaryController(
+        auth: context.read<AuthProvider>(), previewOnly: true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _data.loadAll();
         _diary.load();
       }
     });
+  }
+
+  void _selectTab(ProfileTab tab) {
+    _diary.previewOnly = tab != ProfileTab.diary;
+    _data.selectTab(tab);
   }
 
   void _changed() {
@@ -144,8 +150,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     height: 48 +
                         (MediaQuery.textScalerOf(context).scale(16) - 16) * 2,
                     child: ProfileTabSelector(
-                        selected: _data.selectedTab,
-                        onSelected: _data.selectTab))),
+                        selected: _data.selectedTab, onSelected: _selectTab))),
             SliverPadding(
                 padding: _data.selectedTab == ProfileTab.diary
                     ? const EdgeInsets.fromLTRB(0, 8, 0, 12)
@@ -184,8 +189,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         savingPeople: _people.saving,
                                         diaryPreview: ProfileDiaryPreview(
                                             controller: _diary,
-                                            onOpen: () => _data
-                                                .selectTab(ProfileTab.diary)),
+                                            onOpen: () =>
+                                                _selectTab(ProfileTab.diary)),
                                         libraryTotals:
                                             ProfileLibraryTotals(user: dbUser),
                                         favoriteMovies: favoriteMovies,

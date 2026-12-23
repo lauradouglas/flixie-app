@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
-import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flixie_app/models/profile_avatar.dart';
+import '../../data/avatar_service.dart';
 import '../../models/avatar_border.dart';
 import 'profile_avatar_view.dart';
 
@@ -21,10 +21,9 @@ Future<void> showAvatarBorderPicker(BuildContext context) async {
           badges: user.profileBadges,
           save: (border) async {
             if (auth.dbUser?.id != user.id) throw StateError('Account changed');
-            await ApiClient.patch('/users/me/avatar-border',
-                body: {'border': border});
+            final badges = await AvatarService.selectBorder(border);
             if (auth.dbUser?.id != user.id) throw StateError('Account changed');
-            await auth.refreshDbUser();
+            auth.updateCachedUser(auth.dbUser!.copyWith(profileBadges: badges));
           }));
 }
 

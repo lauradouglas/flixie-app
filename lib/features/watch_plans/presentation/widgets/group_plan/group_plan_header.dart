@@ -5,6 +5,7 @@ import 'package:flixie_app/models/group_watch_request.dart';
 import '../../group_watch_plan_selection.dart';
 import 'group_plan_components.dart';
 import 'group_plan_members.dart';
+import '../shared/plan_movie_actions.dart';
 
 class GroupPlanHeader extends StatelessWidget {
   const GroupPlanHeader({
@@ -63,6 +64,7 @@ class GroupPlanHeader extends StatelessWidget {
                     ),
                   ),
                 ),
+                groupPlanTrailer(view, title),
                 if (groupId == null) ...[
                   const SizedBox(height: 2),
                   Text(
@@ -113,6 +115,16 @@ Widget groupPlanCreationMessage(
       ),
     ),
   );
+}
+
+Widget groupPlanTrailer(GroupPlanViewData view, String title) {
+  final selected = view.selectedCandidate;
+  final request = view.request;
+  if (selected?.showId != null || request.analyticsContentType == 'show') {
+    return const SizedBox.shrink();
+  }
+  return PlanTrailerButton(
+      movieId: selected?.movieId ?? request.mediaId, title: title);
 }
 
 Widget groupPlanMovieLink(

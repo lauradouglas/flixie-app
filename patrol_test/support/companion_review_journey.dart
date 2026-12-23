@@ -59,6 +59,7 @@ class CompanionReviewFixture extends WatchPlanFixture {
     final path = request.url.path;
     if (request.method == 'GET') {
       if (path == '/movies/id/1417') return json(_film);
+      if (path == '/movies/1417/trailers') return json([]);
       if (path == '/requests/store-viewer/all') {
         return json(watch == null ? [] : [plan]);
       }

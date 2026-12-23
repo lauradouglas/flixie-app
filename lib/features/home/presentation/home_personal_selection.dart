@@ -22,7 +22,7 @@ List<WatchlistMovieDetails> homeSavedFilms(User user) {
   final watched = {
     for (final row in user.watchedMovies ?? const []) row.movieId
   };
-  final entries = (user.movieWatchlist ?? const <WatchlistMovie>[])
+  final entries = (user.displayMovies ?? const <WatchlistMovie>[])
       .where((entry) =>
           entry.userId == user.id &&
           entry.removed != true &&

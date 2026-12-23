@@ -5,7 +5,7 @@ import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flixie_app/features/offline_library/presentation/offline_library_screen.dart';
 
 /// Protect collection-dependent routes from treating an unloaded library as empty.
-/// Home can render independently while its library hydrates in the background.
+/// Home can render independently using its compact preview.
 class LibraryReadinessGate extends StatefulWidget {
   const LibraryReadinessGate(
       {super.key,

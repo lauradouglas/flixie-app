@@ -12,8 +12,9 @@ class ShowPoster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (path == null || path!.isEmpty)
+    if (path == null || path!.isEmpty) {
       return const _ImageFallback(icon: Icons.tv_rounded);
+    }
     return TmdbThumbnail(
       image: hero ? TmdbImage.hero(path!) : TmdbImage.poster(path!),
       placeholder: (_, __) => const _ImageFallback(icon: Icons.tv_rounded),

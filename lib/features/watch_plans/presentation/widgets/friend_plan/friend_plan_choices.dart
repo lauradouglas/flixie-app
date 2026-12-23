@@ -1,3 +1,4 @@
+import '../shared/plan_movie_actions.dart';
 import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -117,59 +118,68 @@ class FriendPlanChoices extends StatelessWidget {
                   : onToggleCandidateChoice(candidate.id),
           child: Padding(
             padding: const EdgeInsets.all(10),
-            child: Row(children: [
-              WatchPlanPoster(
-                  path: candidate.posterPath,
-                  title: candidate.title,
-                  width: 48),
-              const SizedBox(width: 11),
-              Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text(candidate.title ?? 'Film option',
-                        style: TextStyle(
-                            color: context.colors.textPrimary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 4),
-                    Text(
-                        both
-                            ? 'Both would watch'
-                            : '$approvals of 2 would watch',
-                        style: TextStyle(
-                            color: both
-                                ? context.colors.success
-                                : context.colors.medium,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700)),
-                  ])),
-              if (showFinalChoices) ...[
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 100,
-                  child: FilledButton(
-                    onPressed:
-                        busy ? null : () => onSelectCandidate(candidate.id),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: FlixieColors.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 10),
-                      minimumSize: const Size(0, 44),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                PlanMovieLink(
+                    movieId: candidate.movieId,
+                    title: candidate.title ?? 'Film option',
+                    child: WatchPlanPoster(
+                        path: candidate.posterPath,
+                        title: candidate.title,
+                        width: 48)),
+                const SizedBox(width: 11),
+                Expanded(
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Text(candidate.title ?? 'Film option',
+                          style: TextStyle(
+                              color: context.colors.textPrimary,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text(
+                          both
+                              ? 'Both would watch'
+                              : '$approvals of 2 would watch',
+                          style: TextStyle(
+                              color: both
+                                  ? context.colors.success
+                                  : context.colors.medium,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700)),
+                    ])),
+                if (showFinalChoices) ...[
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 100,
+                    child: FilledButton(
+                      onPressed:
+                          busy ? null : () => onSelectCandidate(candidate.id),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: FlixieColors.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 10),
+                        minimumSize: const Size(0, 44),
+                      ),
+                      child: const Text('Choose', textAlign: TextAlign.center),
                     ),
-                    child: const Text('Choose', textAlign: TextAlign.center),
                   ),
-                ),
-              ],
-              if (!showFinalChoices)
-                Icon(
-                    selected
-                        ? Icons.check_circle_rounded
-                        : Icons.circle_outlined,
-                    color: selected
-                        ? context.colors.success
-                        : context.colors.medium),
+                ],
+                if (!showFinalChoices)
+                  Icon(
+                      selected
+                          ? Icons.check_circle_rounded
+                          : Icons.circle_outlined,
+                      color: selected
+                          ? context.colors.success
+                          : context.colors.medium),
+              ]),
+              PlanTrailerButton(
+                  movieId: candidate.movieId,
+                  title: candidate.title ?? 'Film option'),
             ]),
           ),
         ),

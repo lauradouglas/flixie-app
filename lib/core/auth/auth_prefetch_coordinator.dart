@@ -29,7 +29,7 @@ class AuthPrefetchCoordinator {
     Iterable<int> watchlistMovieIds = const [],
     bool includeNotifications = true,
   }) async {
-    // Watchlist and favourites are already in the authenticated User snapshot.
+    // Watchlist and favourites are fetched by their consumers.
     // Warm only the notification inbox here. Home owns its own sections; history,
     // reviews, ratings and streaming availability load at their point of use.
     if (!includeNotifications) return const AuthPrefetchSnapshot();

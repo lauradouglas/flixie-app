@@ -42,7 +42,9 @@ class CuratedListController extends ChangeNotifier {
     if (loading ||
         (error == null &&
             last != null &&
-            _now().difference(last) < const Duration(seconds: 30))) return;
+            _now().difference(last) < const Duration(seconds: 30))) {
+      return;
+    }
     await load();
   }
 

@@ -13,6 +13,7 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import 'package:flixie_app/features/watch_plans/presentation/widgets/shared/watch_plan_components.dart';
 import '../shared/watch_plan_backdrop_page.dart';
+import '../shared/plan_movie_actions.dart';
 import 'package:flixie_app/models/profile_avatar.dart';
 import 'package:flixie_app/models/watch_request.dart';
 
@@ -101,11 +102,15 @@ class _FriendWatchPlanFlowState extends State<FriendWatchPlanFlow> {
       r.movie?.posterPath ??
       r.candidates.firstOrNull?.posterPath;
 
+  WatchPlanCandidate? get _candidate =>
+      chosen ?? (r.candidates.length == 1 ? r.candidates.first : null);
+  int? get _movieId => _candidate?.showId != null
+      ? null
+      : _candidate?.movieId ?? r.movieId ?? r.movie?.id;
+
   Widget _movieLink(Widget child, String key) {
-    final candidate =
-        chosen ?? (r.candidates.length == 1 ? r.candidates.first : null);
-    final movieId = candidate?.movieId ?? r.movieId ?? r.movie?.id;
-    final showId = candidate?.showId ?? r.showId;
+    final movieId = _movieId;
+    final showId = _candidate?.showId ?? r.showId;
     final route = movieId != null
         ? '/movies/$movieId'
         : showId != null
@@ -368,6 +373,7 @@ class _FriendWatchPlanFlowState extends State<FriendWatchPlanFlow> {
                     .copyWith(color: context.colors.textPrimary)
                     .copyWith(fontSize: 25, fontWeight: FontWeight.w900)),
             'watch-plan-summary-title'),
+        PlanTrailerButton(movieId: _movieId, title: title),
         const SizedBox(height: 2),
         Text('Watch plan',
             style: friendPlanBody
@@ -481,7 +487,7 @@ class _FriendWatchPlanFlowState extends State<FriendWatchPlanFlow> {
                     const SizedBox(width: 16),
                     Expanded(
                         child: Column(
-                          mainAxisSize: MainAxisSize.min,
+                            mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                           if (!complete) ...[
@@ -499,6 +505,7 @@ class _FriendWatchPlanFlowState extends State<FriendWatchPlanFlow> {
                                       fontSize: 26,
                                       fontWeight: FontWeight.w800)),
                               'watch-plan-movie-title'),
+                          PlanTrailerButton(movieId: _movieId, title: title),
                           const SizedBox(height: 8),
                           if (r.scheduledFor != null)
                             Text('Planned ${widget.scheduledLabel}',

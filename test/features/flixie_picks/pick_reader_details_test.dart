@@ -21,8 +21,6 @@ import 'package:flixie_app/models/watchlist_movie.dart';
 import 'flixie_pick_actions_test.dart' show PickAuth, account;
 
 class ReaderAuth extends PickAuth {
-  @override
-  int activityVersion = 0;
   void setMember(bool member) {
     this.account = member ? readerAccount : null;
     notifyListeners();

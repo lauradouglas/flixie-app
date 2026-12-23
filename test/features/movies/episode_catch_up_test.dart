@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 
+import '../../support/api_fixture.dart' show pumpUntilDecoded;
 import 'show_detail_screen_test.dart'
     show TvDetailFixture, tvDetailApp, openTvEpisodes, scrollTvControlIntoView;
 
@@ -68,6 +69,9 @@ Future<TvDetailFixture> _open(WidgetTester tester,
   fixture.install();
   addTearDown(fixture.dispose);
   await tester.pumpWidget(tvDetailApp(fixture));
+  if (details != null) {
+    await pumpUntilDecoded(tester, find.text(details['name'] as String));
+  }
   await tester.pumpAndSettle();
   await openTvEpisodes(tester);
   return fixture;

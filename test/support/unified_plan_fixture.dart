@@ -89,6 +89,9 @@ class UnifiedPlanFixtureService extends UnifiedWatchPlanService {
   @override
   Future<List<UnifiedWatchPlan>> plans() async => [value];
   @override
+  Future<WatchPlanPage> historyPage({String? cursor}) async =>
+      (plans: await plans(), nextCursor: null);
+  @override
   Future<UnifiedWatchPlan> plan(String id) async {
     if (pending != null) return await pending!.future;
     return value;

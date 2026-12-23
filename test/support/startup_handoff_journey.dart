@@ -87,12 +87,17 @@ Future<void> startupHandoffJourney(WidgetTester t) async {
     await t.pump();
     expect(f.trendingGate.isCompleted, false);
     expect(f.plansGate.isCompleted, false);
+    expect(f.libraryReads, 0, reason: 'The Home preview needs no full library');
+    final hydration = f.auth.ensureLibraryLoaded();
+    await t.pump();
     expect(f.libraryReads, 1);
     final rail = find.byType(HomeSavedFilmRail);
     final initialHeight = t.getSize(rail).height;
     await capture('before');
     f.releaseLibrary();
-    // Initial hydration replaces reserved poster slots. Its height must stay
+    await t.pump();
+    await hydration;
+    // Explicit hydration replaces the preview. Its height must stay
     // fixed even when the native frame budget skips an animation sample.
     for (var i = 0;
         i < 20 && find.text('Your watchlist').evaluate().isEmpty;

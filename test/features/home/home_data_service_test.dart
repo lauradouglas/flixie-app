@@ -7,6 +7,50 @@ import 'package:flixie_app/features/home/data/home_data_service.dart';
 import '../../support/api_fixture.dart';
 
 void main() {
+  test('a legacy server supplies Home previews and membership in a single read',
+      () async {
+    var reads = 0;
+    useApiFixture(MockClient((request) async {
+      reads++;
+      expect(request.url.path, '/users/viewer/watchlists');
+      expect(request.url.queryParameters, isEmpty);
+      return http.Response(
+          jsonEncode({
+            'movieWatchlistWithWatchedStatus': [
+              for (var id = 1; id <= 30; id++)
+                {
+                  'id': 'row-$id',
+                  'movieId': id,
+                  'userId': 'viewer',
+                  'watched': id == 30,
+                  'createdAt': DateTime.utc(2026, 11, id).toIso8601String(),
+                  'movie': {'id': id, 'title': 'Film $id'}
+                }
+            ],
+            'showWatchlistWithWatchedStatus': [
+              {
+                'showId': 1,
+                'userId': 'viewer',
+                'watched': false,
+                'show': {'id': 1, 'title': 'Alien: Earth'}
+              }
+            ],
+          }),
+          200);
+    }));
+    var previewed = false;
+    final ids = await const HomeDataService().watchlist('viewer',
+        onPreview: (movies, shows) {
+      previewed = true;
+      expect(movies, hasLength(25));
+      expect(movies.first.movie?.title, 'Film 29');
+      expect(shows.single['showId'], 1);
+    });
+    expect(previewed, isTrue);
+    expect(ids, hasLength(31));
+    expect(ids, containsAll([30, -1]));
+    expect(reads, 1);
+  });
   test(
       'Home reads film and series membership together without title enrichment',
       () async {

@@ -5,7 +5,7 @@ import '../diary/diary_calendar_sheet.dart';
 import '../diary/diary_selection.dart';
 import '../diary/diary_watch_entry.dart';
 
-/// A small page of the same diary, backed by the full diary's account-scoped data.
+/// The first two viewings in the current local week.
 class ProfileDiaryPreview extends StatelessWidget {
   const ProfileDiaryPreview(
       {super.key, required this.controller, required this.onOpen});
@@ -27,8 +27,11 @@ class ProfileDiaryPreview extends StatelessWidget {
                 color: diaryInk, fontSize: 14, fontFamily: 'Manrope'),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Semantics(header: true, child: Text('Dear film diary,',
-                  style: FlixieTypography.sectionTitle.copyWith(color: diaryInk))),
+              Semantics(
+                  header: true,
+                  child: Text('Dear film diary,',
+                      style: FlixieTypography.sectionTitle
+                          .copyWith(color: diaryInk))),
               const SizedBox(height: 6),
               const Text('The films. The people. The little memories.',
                   style: TextStyle(color: diaryMuted)),

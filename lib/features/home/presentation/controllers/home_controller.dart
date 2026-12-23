@@ -86,6 +86,7 @@ class HomeController {
   bool _snapshotIncomplete = false;
   int _diaryRequest = 0, _membershipRequest = 0;
   bool _watchlistLoadStarted = false;
+  bool _legacyPreview = false;
   String? _userId;
   int _generation = 0, _recommendationsGeneration = 0, _accountVersion = 0;
   int _lastActivityVersion = -1;
@@ -212,7 +213,10 @@ class HomeController {
         refresh: true,
         loadDiary: diary,
         loadPicks: picks,
-        loadMembership: membership,
+        loadMembership: membership &&
+            !(watchlist.value.data.pending.isNotEmpty &&
+                !profile &&
+                !_auth.activityIncludesRefreshedProfile),
         reuseMembership: true);
   }
 
@@ -227,6 +231,7 @@ class HomeController {
     _accountVersion++;
     _userId = id;
     _watchlistLoadStarted = false;
+    _legacyPreview = false;
     _lastActivityVersion = _auth.activityVersion;
     _sessionSnapshot = null;
     _loadedFriendIds.clear();
@@ -305,13 +310,8 @@ class HomeController {
     watchlist.update(loading: true);
     await firstHomeReveal;
     if (!_current(generation, id)) return;
-    // A manual profile refresh already fetches the library. Auth owns recovery
-    // and account checks. Home's requests only need the signed-in user's ID.
-    if (refreshProfile) {
-      unawaited(_auth.refreshUserData());
-    } else {
-      unawaited(_auth.ensureLibraryLoaded());
-    }
+    // Home only needs the account ID, the saved preview and compact membership.
+    if (refreshProfile) unawaited(_auth.refreshUserData());
     await _loadSecondary(_auth.dbUser, generation, refresh: refresh);
   }
 
@@ -379,7 +379,11 @@ class HomeController {
                 .map((id) => -id),
           }
         : null;
-    if (loadMembership) _watchlistLoadStarted = true;
+    if (loadMembership) {
+      _watchlistLoadStarted = true;
+      if (user.displayMovies == null) _legacyPreview = true;
+    }
+    final needsPreview = _legacyPreview && user.movieWatchlist == null;
 
     await Future.wait([
       if (loadDiary)
@@ -404,7 +408,25 @@ class HomeController {
         section(
             watchlist,
             (bootstrapWatchlist == null
-                    ? _service.watchlist(user.id)
+                    ? _service.watchlist(user.id,
+                        onPreview: !needsPreview
+                            ? null
+                            : (movies, shows) {
+                                final latest = _auth.dbUser;
+                                if (!_current(generation, user.id) ||
+                                    membershipRequest != _membershipRequest ||
+                                    latest == null ||
+                                    latest.movieWatchlist != null ||
+                                    latest.previewMovies !=
+                                        user.previewMovies ||
+                                    latest.previewShows != user.previewShows ||
+                                    watchlist.value.data.pending.isNotEmpty) {
+                                  return;
+                                }
+                                _auth.updateCachedUser(latest.copyWith(
+                                    previewMovies: movies,
+                                    previewShows: shows));
+                              })
                     : Future.value(bootstrapWatchlist))
                 .then((items) {
               final current = watchlist.value.data;
@@ -652,6 +674,19 @@ class HomeController {
     items.insert(index.clamp(0, items.length), show);
     continueWatching.update(data: List.unmodifiable(items));
     _persistContinueWatching();
+  }
+
+  Future<bool> savedMovie(int id) async {
+    final state = watchlist.value;
+    if (_watchlistLoadStarted && !state.loading && state.error == null) {
+      return state.data.ids.contains(id);
+    }
+    final user = _auth.dbUser!;
+    if (user.movieWatchlist != null) {
+      return user.movieWatchlist!
+          .any((row) => row.movieId == id && row.removed != true);
+    }
+    return (await _service.watchlist(user.id)).contains(id);
   }
 
   void setWatchlistMembership(int movieId, bool saved, {bool? pending}) {

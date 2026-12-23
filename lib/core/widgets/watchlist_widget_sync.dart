@@ -9,7 +9,7 @@ bool watchlistWidgetInputsChanged(User? previous, User? current) {
   if (previous == null || current == null || previous.id != current.id) {
     return true;
   }
-  final before = previous.movieWatchlist, after = current.movieWatchlist;
+  final before = previous.displayMovies, after = current.displayMovies;
   if (!identical(before, after)) {
     if (before == null || after == null || before.length != after.length) {
       return true;
@@ -26,9 +26,9 @@ bool watchlistWidgetInputsChanged(User? previous, User? current) {
       }
     }
   }
-  return !identical(previous.showWatchlist, current.showWatchlist) &&
+  return !identical(previous.displayShows, current.displayShows) &&
       !const DeepCollectionEquality()
-          .equals(previous.showWatchlist, current.showWatchlist);
+          .equals(previous.displayShows, current.displayShows);
 }
 
 /// Matches the watchlist's default (recently saved) order, including TV shows.
@@ -56,12 +56,12 @@ List<Map<String, dynamic>> watchlistWidgetItems(User? user) {
     if (recent.length > 4) recent.removeLast();
   }
 
-  for (final item in user?.movieWatchlist ?? const []) {
+  for (final item in user?.displayMovies ?? const []) {
     if (item.removed == true) continue;
     consider('movie-${item.movieId}', item.createdAt,
         item.movie?.title ?? 'Film', item.movie?.posterPath);
   }
-  for (final raw in user?.showWatchlist ?? const []) {
+  for (final raw in user?.displayShows ?? const []) {
     if (raw is! Map || raw['removed'] == true || raw['watched'] == true) {
       continue;
     }

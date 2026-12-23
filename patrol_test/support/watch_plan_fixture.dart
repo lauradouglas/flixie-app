@@ -68,6 +68,9 @@ class WatchPlanFixture {
       return json({'message': 'Fixture temporarily unavailable'}, 503);
     }
     if (request.method == 'GET') {
+      if (RegExp(r'^/movies/(348|1368337|1339713)/trailers$').hasMatch(path)) {
+        return json([]);
+      }
       if (path == '/movies/id/348') {
         return json(screenshotMovies.firstWhere((movie) => movie['id'] == 348));
       }

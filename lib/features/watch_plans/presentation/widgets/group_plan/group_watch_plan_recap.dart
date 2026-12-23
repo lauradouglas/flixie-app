@@ -1,6 +1,7 @@
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../shared/plan_movie_actions.dart';
 import 'package:flixie_app/core/safety/safety_service.dart';
 import 'package:flixie_app/core/safety/safety_actions.dart';
 
@@ -113,6 +114,10 @@ class _GroupWatchPlanRecapState extends State<GroupWatchPlanRecap> {
         .firstOrNull;
     final title = selected?.title ?? request.movieTitle ?? 'Your Watch Plan';
     final poster = selected?.posterPath ?? request.moviePosterPath;
+    final movieId =
+        selected?.showId != null || request.analyticsContentType == 'show'
+            ? null
+            : selected?.movieId ?? request.mediaId;
     final memberRows = [...watched]..sort((a, b) => a.memberId == currentUserId
         ? -1
         : b.memberId == currentUserId
@@ -124,12 +129,16 @@ class _GroupWatchPlanRecapState extends State<GroupWatchPlanRecap> {
             MediaQuery.textScalerOf(context).scale(1) > 1.4;
         final summary =
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title,
-              style: TextStyle(
-                  color: context.colors.textPrimary,
-                  fontSize: 25,
-                  fontWeight: FontWeight.w800,
-                  height: 1.15)),
+          PlanMovieLink(
+              movieId: movieId,
+              title: title,
+              child: Text(title,
+                  style: TextStyle(
+                      color: context.colors.textPrimary,
+                      fontSize: 25,
+                      fontWeight: FontWeight.w800,
+                      height: 1.15))),
+          PlanTrailerButton(movieId: movieId, title: title),
           const SizedBox(height: 5),
           Text('Your group’s take',
               style: _body.copyWith(color: context.colors.light)),
@@ -177,7 +186,10 @@ class _GroupWatchPlanRecapState extends State<GroupWatchPlanRecap> {
                 style: _body.copyWith(color: context.colors.light)),
           ],
         ]);
-        final art = _poster(poster, title, stacked ? 110 : 112);
+        final art = PlanMovieLink(
+            movieId: movieId,
+            title: title,
+            child: _poster(poster, title, stacked ? 110 : 112));
         return stacked
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -130,11 +130,12 @@ class OfflineFixtureService extends OfflineLibraryDataService {
   final providerReads = <String>[];
   final providerPageSizes = <int>[];
   @override
-  Future<List<MovieWatchEntry>> diary(String userId) async {
+  Future<DiaryUpdate> diary(String userId, OfflineLibrarySnapshot previous,
+      {required bool Function() current}) async {
     diaryReads++;
     await diaryGate?.future;
     if (failDiary) throw StateError('Fictional offline connection');
-    return entries;
+    return (entries: entries, checkpoint: null, complete: true);
   }
 
   @override

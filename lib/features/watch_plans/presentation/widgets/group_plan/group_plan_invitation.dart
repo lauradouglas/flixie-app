@@ -75,6 +75,7 @@ class GroupPlanInvitation extends StatelessWidget {
                         ),
                       ),
                     ),
+                    groupPlanTrailer(view, title),
                     const SizedBox(height: 7),
                     _groupPlanPill(context),
                     const SizedBox(height: 12),

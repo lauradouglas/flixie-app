@@ -5,14 +5,16 @@ import '../../models/watch_plan_preview.dart';
 /// A read-only projection of the shared, account-bound compact plan cache.
 class WatchPlanPreviewController extends ChangeNotifier {
   WatchPlanPreviewController(this.cache, this.viewer,
-      {DateTime Function()? now, this.includeFinished = false})
+      {DateTime Function()? now,
+      this.includeFinished = false,
+      this.includeUnified = true})
       : now = now ?? DateTime.now {
     cache.addListener(_changed);
   }
   final WatchRequestCache cache;
   final String viewer;
   final DateTime Function() now;
-  final bool includeFinished;
+  final bool includeFinished, includeUnified;
   bool _disposed = false;
   Future<void>? _pending;
   bool loading = true, failed = false;
@@ -22,7 +24,7 @@ class WatchPlanPreviewController extends ChangeNotifier {
       !loading &&
       !failed &&
       cache.hasDirectSnapshot &&
-      cache.hasUnifiedSnapshot &&
+      (!includeUnified || cache.hasUnifiedSnapshot) &&
       cache.hasHomeSnapshot;
 
   List<WatchPlanPreview> get plans {
@@ -30,7 +32,8 @@ class WatchPlanPreviewController extends ChangeNotifier {
     final time = now();
     return sortPlanPreviews(
         [
-          for (final plan in cache.unified) unifiedPlanPreview(plan, viewer),
+          if (includeUnified)
+            for (final plan in cache.unified) unifiedPlanPreview(plan, viewer),
           for (final plan in cache.direct)
             directPlanPreview(plan, viewer, time),
           for (final entry in cache.home)
@@ -68,7 +71,7 @@ class WatchPlanPreviewController extends ChangeNotifier {
     await Future.wait([
       read(() => cache.refreshDirect(force: force)),
       read(() => cache.refreshHome(force: force)),
-      read(() => cache.refreshUnified(force: force)),
+      if (includeUnified) read(() => cache.refreshUnified(force: force)),
     ]);
     if (!owns) return;
     loading = false;

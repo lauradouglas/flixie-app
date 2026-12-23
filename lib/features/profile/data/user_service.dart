@@ -23,6 +23,12 @@ import 'package:flixie_app/core/utils/activity_feed_ranking.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/auth/signup_platform.dart';
 
+typedef DiaryRead = ({
+  List<MovieWatchEntry> entries,
+  Set<String> rewatches,
+  bool complete,
+});
+
 class UserService {
   static Future<ReferralSummary> getMyReferral() async {
     final data = await ApiClient.get('/users/me/referral');
@@ -181,11 +187,14 @@ class UserService {
       getUserByExternalId(externalId, profileOnly: true);
 
   static Future<User> getUserByExternalId(String externalId,
-      {bool profileOnly = false}) async {
+      {bool profileOnly = false, String? libraryInfo}) async {
     apiLogger.d('GET /users/external-id/$externalId');
     try {
-      final data = await ApiClient.get(
-          '/users/external-id/$externalId${profileOnly ? '?profileOnly=true' : ''}');
+      final data =
+          await ApiClient.get('/users/external-id/$externalId', queryParams: {
+        if (profileOnly) 'profileOnly': 'true',
+        if (libraryInfo != null) 'libraryInfo': libraryInfo,
+      });
       if (data == null) {
         throw const ApiException(
             statusCode: 404, message: 'Profile not found.');
@@ -270,12 +279,13 @@ class UserService {
     return User.fromJson(data as Map<String, dynamic>);
   }
 
-  static Future<void> addFavoriteGenres(
+  static Future<List<dynamic>> addFavoriteGenres(
       String userId, List<int> genreIds) async {
-    await ApiClient.post(
+    final result = await ApiClient.post(
       '/users/$userId/genres/favorites',
       body: {'genreIds': genreIds},
     );
+    return result as List<dynamic>;
   }
 
   static Future<List<Review>> getMovieReviews(int movieId) async {
@@ -982,6 +992,39 @@ class UserService {
         .toList()
       ..sort((a, b) => (b.watchedAt ?? '').compareTo(a.watchedAt ?? ''));
     return watches;
+  }
+
+  static Future<DiaryRead> getDiaryWeekPreview(
+      String userId, DateTime monday) async {
+    // Construct local midnights independently to handle daylight saving.
+    final nextMonday = DateTime(monday.year, monday.month, monday.day + 7);
+    final uri = Uri(path: '/users/$userId/movie/watches', queryParameters: {
+      'preview': 'week',
+      'start': monday.toUtc().toIso8601String(),
+      'end': nextMonday.toUtc().toIso8601String(),
+    });
+    final dynamic data;
+    try {
+      data = await ApiClient.get(uri.toString());
+    } on ApiException catch (error) {
+      // Older APIs reject unknown preview values. Never downgrade a denied
+      // request or retry a transient outage with a larger read.
+      if (error.statusCode != 400) rethrow;
+      return (
+        entries: await getUserMovieWatches(userId),
+        rewatches: <String>{},
+        complete: true,
+      );
+    }
+    final entries = <MovieWatchEntry>[];
+    final rewatches = <String>{};
+    for (final row in (data as List).whereType<Map<String, dynamic>>()) {
+      if (row['userId'] != userId || row['removed'] == true) continue;
+      final entry = MovieWatchEntry.fromJson(row);
+      entries.add(entry);
+      if (row['rewatch'] == true) rewatches.add(entry.id);
+    }
+    return (entries: entries, rewatches: rewatches, complete: false);
   }
 
   static Future<MovieWatchEntry?> getLatestDiaryEntry(String userId) async {

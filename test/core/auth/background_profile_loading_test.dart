@@ -64,7 +64,7 @@ void main() {
   }
 
   testWidgets(
-      'first paint warms profile and badges without Home or blocking navigation',
+      'first paint warms badges but only a library consumer requests collections',
       (tester) async {
     final session = Session();
     final library = Completer<User>();
@@ -96,7 +96,7 @@ void main() {
       expect(auth.status, AuthStatus.authenticated);
       expect(auth.libraryReady, isFalse);
       expect(auth.isPrefetching, isFalse);
-      expect(libraryReads, 1);
+      expect(libraryReads, 0);
       expect(badgeReads, 1);
       await tester.tap(find.text('Open page'));
       expect(taps, 1);
@@ -118,7 +118,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Customise badges'), findsOneWidget);
       expect(auth.libraryReady, isFalse);
+      expect(libraryReads, 0);
+      final loading = auth.ensureLibraryLoaded();
       library.complete(libraryProfile(session.identity.uid));
+      expect(await loading, isTrue);
       await tester.pumpAndSettle();
       expect(auth.libraryReady, isTrue);
       expect(auth.dbUser!.profileBadges, ['FOUNDER']);

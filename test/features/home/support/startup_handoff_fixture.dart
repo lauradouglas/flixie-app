@@ -161,11 +161,13 @@ class StartupHandoffFixture {
       }
       if (request.method == 'GET' && path.endsWith('/watchlists')) {
         return response({
-          'movieWatchlistWithWatchedStatus': auth.dbUser?.movieWatchlist
-                  ?.map((item) => item.toJson())
-                  .toList() ??
-              [],
-          'showWatchlistWithWatchedStatus': auth.dbUser?.showWatchlist ?? [],
+          'movieWatchlistWithWatchedStatus':
+              (latestLibrary?.call(auth.dbUser!).movieWatchlist ??
+                          auth.dbUser?.displayMovies)
+                      ?.map((item) => {'movieId': item.movieId})
+                      .toList() ??
+                  [],
+          'showWatchlistWithWatchedStatus': auth.dbUser?.displayShows ?? [],
         });
       }
       if (showDetails != null && path == '/shows/id/${showDetails!['id']}') {
@@ -258,8 +260,18 @@ class StartupHandoffFixture {
 
   void resolveSession() {
     if (!profileGate.isCompleted) {
+      final viewer = profile(session.identity.uid).copyWith(username: 'Casey');
+      final titles = latestLibrary?.call(viewer).movieWatchlist ??
+          [
+            WatchlistMovie(
+                id: 'fictional-alien-save',
+                userId: viewer.id,
+                movieId: 348,
+                movie: WatchlistMovieDetails(
+                    id: 348, title: 'Alien', posterPath: poster('alien'))),
+          ];
       profileGate
-          .complete(profile(session.identity.uid).copyWith(username: 'Casey'));
+          .complete(viewer.copyWith(previewMovies: titles.take(25).toList()));
     }
     session.events.add(session.identity);
   }

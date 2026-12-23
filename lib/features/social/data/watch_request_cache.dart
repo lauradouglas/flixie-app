@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flixie_app/core/storage/lru_cache.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flixie_app/features/watch_plans/data/unified_watch_plan_service.dart';
@@ -34,8 +35,10 @@ class WatchRequestCache extends ChangeNotifier {
     if (_disposed || _userId == null || plan.person(_userId!) == null) return;
     _unifiedVersion++;
     _unifiedPending = null;
-    _unified = List.unmodifiable([plan, ..._unified.where((p) => p.id != plan.id)]);
-    _unifiedAt = _now();
+    _unified =
+        List.unmodifiable([plan, ..._unified.where((p) => p.id != plan.id)]);
+    // One newly saved plan cannot stand in for a complete active snapshot.
+    if (_unifiedAt != null) _unifiedAt = _now();
     notifyListeners();
   }
 
@@ -45,15 +48,22 @@ class WatchRequestCache extends ChangeNotifier {
     if (!force && _fresh(_unifiedAt)) return Future.value(unified);
     final generation = _generation;
     final version = _unifiedVersion;
-    final request = planService.plans().then((rows) async {
-      if (_disposed || generation != _generation || version != _unifiedVersion) return unified;
-      _unified = List.unmodifiable(rows);
+    final request = planService.plans().then((rows) {
+      if (_disposed || generation != _generation) return <UnifiedWatchPlan>[];
+      if (version != _unifiedVersion) return unified;
+      final snapshot = _unified = List.unmodifiable(rows);
+      final viewer = _userId!;
       _unifiedAt = _now();
       notifyListeners();
-      for (final p in rows) {
-        if (_disposed || generation != _generation) return <UnifiedWatchPlan>[];
-        await syncUnifiedPlanReminders(p, _userId!);
-      }
+      unawaited(reconcileUnifiedReminders(
+          snapshot,
+          viewer,
+          () =>
+              !_disposed &&
+              generation == _generation &&
+              identical(snapshot, _unified)).catchError((Object error) {
+        logger.w('Watch Plan reminder refresh failed: $error');
+      }));
       return unified;
     }).catchError((Object error) {
       if (!_disposed &&

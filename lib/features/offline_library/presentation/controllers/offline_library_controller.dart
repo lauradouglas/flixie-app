@@ -94,12 +94,12 @@ class OfflineLibraryController extends ChangeNotifier
       scheduleMicrotask(_changed);
     }
     final user = auth.dbUser;
-    if (!canRefresh || user?.hasLibrarySnapshot != true || _suspended) return;
+    if (!canRefresh || user == null || _suspended) return;
     int offers(Map<int, List<WatchProvider>> values) =>
         Object.hashAllUnordered(values.entries
             .map((e) => Object.hash(e.key, identityHashCode(e.value))));
     final signature = Object.hash(
-        user!.id,
+        user.id,
         user.movieWatchlist,
         user.showWatchlist,
         auth.revisionFor(ActivityArea.watchlist),
@@ -207,6 +207,8 @@ class OfflineLibraryController extends ChangeNotifier
         diary: previous?.diary ?? const [],
         externalCompanionNames: previous?.externalCompanionNames ?? const {},
         diarySavedAt: previous?.diarySavedAt,
+        diaryCheckpoint: previous?.diaryCheckpoint,
+        diaryReconciledAt: previous?.diaryReconciledAt,
         availability: Map.unmodifiable(availability),
         selectedProviderIds: Set.unmodifiable(selected));
   }
@@ -215,7 +217,34 @@ class OfflineLibraryController extends ChangeNotifier
     if (!canRefresh || !_foreground || _suspended || syncing) return;
     final auth = _auth!;
     final user = auth.dbUser;
-    if (user == null || !user.hasLibrarySnapshot) return;
+    if (user == null) return;
+    await _restoration;
+    if (!canRefresh ||
+        !_foreground ||
+        _suspended ||
+        syncing ||
+        auth.dbUser != user) {
+      return;
+    }
+    // A preview by itself must never start an unbounded first-launch sync.
+    // Existing saved copies still follow local activity and expiry, even
+    // when this session hasn't visited a library-dependent screen.
+    if (!user.hasLibrarySnapshot) {
+      final edited = !auth.activityIncludesRefreshedProfile &&
+          (auth.revisionFor(ActivityArea.watchlist) > 0 ||
+              auth.revisionFor(ActivityArea.diary) > 0);
+      if (snapshot == null && !edited) return;
+      if (_savedSignature == null &&
+          !edited &&
+          snapshot?.region == user.watchProviderRegion &&
+          snapshot?.diarySavedAt != null &&
+          DateTime.now().difference(snapshot!.diarySavedAt!) <
+              const Duration(hours: 6)) {
+        _watchlistActivity = auth.revisionFor(ActivityArea.watchlist);
+        _diaryActivity = auth.revisionFor(ActivityArea.diary);
+        _savedSignature = _signature;
+      }
+    }
     final last = snapshot?.diarySavedAt;
     final expired = last == null ||
         DateTime.now().difference(last) > const Duration(hours: 6);
@@ -255,47 +284,57 @@ class OfflineLibraryController extends ChangeNotifier
     providersTotal = 0;
     _changed();
     try {
-      if (!await auth.ensureLibraryLoaded() || !_owns(generation)) return;
       await _restoration;
-      final user = auth.dbUser;
-      if (!_owns(generation) || user == null || !user.hasLibrarySnapshot) {
-        return;
-      }
+      final account = auth.dbUser;
+      if (!_owns(generation) || account == null) return;
       final diaryRevision = auth.revisionFor(ActivityArea.diary);
       final watchlistRevision = auth.revisionFor(ActivityArea.watchlist);
-      final region = user.watchProviderRegion;
+      final region = account.watchProviderRegion;
       final signature = _signature;
       bool valid() =>
           _owns(generation) &&
           canRefresh &&
-          auth.dbUser?.id == user.id &&
+          auth.dbUser?.id == account.id &&
           auth.dbUser?.watchProviderRegion == region &&
           auth.revisionFor(ActivityArea.diary) == diaryRevision &&
           auth.revisionFor(ActivityArea.watchlist) == watchlistRevision;
       bool current() => valid() && _foreground;
       if (!current()) return;
+      // Offline needs saved titles, never all favourites, history and genres.
+      final user = account.hasLibrarySnapshot
+          ? account
+          : await service.savedTitles(account);
+      if (!current() || user.id != account.id) return;
       final sources = <String, Object>{};
       var next = _capture(user, sources);
       var freshDiary = false;
       if (includeDiary) {
         try {
-          final diary =
-              await service.diary(user.id).timeout(const Duration(seconds: 20));
+          final update = await service.diary(user.id, next, current: current);
           if (!current()) return;
-          final entries = List<MovieWatchEntry>.unmodifiable(
-              diary.where((e) => e.userId == user.id && !e.removed));
+          final sameCopy = identical(next.diary, update.entries);
+          final entries = sameCopy
+              ? next.diary
+              : List<MovieWatchEntry>.unmodifiable(update.entries
+                  .where((e) => e.userId == user.id && !e.removed));
           // A recovered session bumps every revision, even without an edit.
           // Check remote changes (including notes and deletions) off the UI
           // isolate, without rewriting an identical copy or changing its age.
           final unchanged = compareDiary &&
-              next.diary.length == entries.length &&
-              await compute(sameDiaryEntries, (next.diary, entries),
-                  debugLabel: 'Offline diary comparison');
+              (sameCopy ||
+                  next.diary.length == entries.length &&
+                      await compute(sameDiaryEntries, (next.diary, entries),
+                          debugLabel: 'Offline diary comparison'));
           if (!current()) return;
           if (!unchanged) {
             final now = DateTime.now();
-            next =
-                next.copyWith(savedAt: now, diary: entries, diarySavedAt: now);
+            next = next.copyWith(
+                savedAt: now,
+                diary: entries,
+                diarySavedAt: now,
+                diaryCheckpoint: update.checkpoint,
+                diaryReconciledAt:
+                    update.complete ? now : next.diaryReconciledAt);
           }
           freshDiary = true;
         } catch (_) {

@@ -82,10 +82,16 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
             AuthPrefetchCoordinator(movieService: movieService),
         _profileCreator = profileCreator ?? UserService.createUser {
     _accountCache = AuthAccountCache(_prefetchCoordinator);
-    _profileLoader = profileLoader ?? UserService.getUserByExternalId;
+    _profileLoader = profileLoader ??
+        (id) => UserService.getUserByExternalId(id, libraryInfo: 'revision');
     _startupProfileLoader = startupProfileLoader ??
         profileLoader ??
-        UserService.getStartupUserByExternalId;
+        (id) => UserService.getUserByExternalId(id,
+            profileOnly: true, libraryInfo: 'preview');
+    _revisionLoader = startupProfileLoader ??
+        profileLoader ??
+        (id) => UserService.getUserByExternalId(id,
+            profileOnly: true, libraryInfo: 'revision');
     _termsStatusLoader = termsStatusLoader ??
         () async {
           final response = await ApiClient.get('/users/me/terms');
@@ -97,12 +103,8 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     ApiClient.setAuthTokenRefresher(_authService.refreshIdToken);
     _recovery = AuthSessionRecovery(
       user: () => _firebaseUser,
-      loadProfile: _profileLoader,
-      applyProfile: (profile) {
-        _libraryRevision++;
-        _dbUser = profile;
-        notifyListeners();
-      },
+      loadProfile: _refreshIdentity,
+      applyProfile: updateCachedUser,
       onExpired: () => _onAuthStateChanged(null),
       onChanged: notifyListeners,
       canResume: () => _status == AuthStatus.authenticated,
@@ -143,10 +145,38 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   final BackendProfileCreator _profileCreator;
   late final BackendProfileLoader _profileLoader;
   late final BackendProfileLoader _startupProfileLoader;
+  late final BackendProfileLoader _revisionLoader;
   Future<bool>? _libraryInFlight;
+  DateTime? _lastLibraryRead;
+
+  Future<models.User?> _refreshIdentity(String uid) async {
+    final current = _dbUser;
+    final generation = _sessionGeneration;
+    final ready = libraryReady;
+    final profile =
+        await (ready ? _revisionLoader : _startupProfileLoader)(uid);
+    if (_disposed ||
+        generation != _sessionGeneration ||
+        profile == null ||
+        profile.id != current?.id) {
+      return null;
+    }
+    // Servers without revision support still reconcile on an explicit pull
+    // or after six hours, never on every two-minute foreground transition.
+    if (ready && !profile.hasLibrarySnapshot) {
+      final changed = profile.libraryRevision != null
+          ? profile.libraryRevision != current!.libraryRevision
+          : _lastLibraryRead != null &&
+              DateTime.now().difference(_lastLibraryRead!) >=
+                  const Duration(hours: 6);
+      if (changed && !await _loadLibrary(force: true)) return null;
+    }
+    return profile;
+  }
+
   String? _libraryOwner;
   int? _libraryGeneration;
-  int _libraryRevision = 0;
+
   String? _libraryError;
   bool get libraryReady => _dbUser?.hasLibrarySnapshot == true;
   String? get libraryError => _libraryError;
@@ -155,8 +185,10 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Refresh after a journey writes titles outside the library screens.
   Future<bool> refreshLibrary() async {
+    final generation = _sessionGeneration;
     final pending = _libraryInFlight;
     if (pending != null) await pending;
+    if (_disposed || generation != _sessionGeneration) return false;
     return _loadLibrary(force: true);
   }
 
@@ -170,8 +202,8 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       return _libraryInFlight!;
     }
     final generation = _sessionGeneration;
-    final activity = _activityVersion;
-    final revision = _libraryRevision;
+    final diaryRevision = revisionFor(ActivityArea.diary);
+    final savedRevision = revisionFor(ActivityArea.watchlist);
     _libraryOwner = user.id;
     _libraryGeneration = generation;
     _libraryError = null;
@@ -189,25 +221,24 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
         if (full == null || full.id != user.id || !full.hasLibrarySnapshot) {
           throw StateError('Incomplete library response');
         }
-        // A mutation or refreshed profile takes precedence over this old read.
-        if (activity != _activityVersion || revision != _libraryRevision) {
-          if (libraryReady) return true;
-          // Watchlist can now be used while the full library is pending. A
-          // committed edit must not leave favourites/diary unloaded forever,
-          // and this older response must not undo that edit.
+        final latest = _dbUser!;
+        // Complete local edits win field by field. A partial save or log
+        // without an authoritative list is the only reason to retry here.
+        final unknownDiaryEdit =
+            diaryRevision != revisionFor(ActivityArea.diary) &&
+                identical(user.watchedMovies, latest.watchedMovies);
+        final previewEdit =
+            savedRevision != revisionFor(ActivityArea.watchlist) &&
+                (user.previewMovies != latest.previewMovies ||
+                    user.previewShows != latest.previewShows);
+        if (!activityIncludesRefreshedProfile &&
+            (unknownDiaryEdit || previewEdit)) {
           _libraryInFlight = null;
           return _loadLibrary(force: true);
         }
-        _dbUser = _dbUser!.copyWith(
-            watchedMovies: full.watchedMovies,
-            watchedShows: full.watchedShows,
-            movieWatchlist: full.movieWatchlist,
-            showWatchlist: full.showWatchlist,
-            favoriteMovies: full.favoriteMovies,
-            favoriteShows: full.favoriteShows,
-            favoritePeople: full.favoritePeople,
-            favoriteGenres: full.favoriteGenres);
-        _profileRefreshedActivityVersion = activity;
+        _lastLibraryRead = DateTime.now();
+        _dbUser = latest.withLoadedLibrary(full, startedWith: user);
+        _profileRefreshedActivityVersion = _activityVersion;
         notifyListeners();
         return true;
       } catch (error) {
@@ -506,6 +537,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       _prefetchGeneration++;
       _libraryInFlight = null;
       _libraryOwner = null;
+      _lastLibraryRead = null;
       _libraryError = null;
       _startupWarmupTimer?.cancel();
       _pendingStartupWarmup = null;
@@ -735,10 +767,8 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (_disposed || session != _sessionGeneration || _dbUser?.id != userId) {
         return;
       }
-      // Warm collections and own-profile badges on every entry route. Neither
-      // request blocks painting, navigation, or the first Home reveal.
+      // The compact badge request is independent of collection readiness.
       if (_termsVerified && _dbUser?.completedSetup == true) {
-        unawaited(ensureLibraryLoaded());
         unawaited(const MilestoneBadgeService().warm(userId));
       }
       if (_startupWarmupReleased) {
@@ -933,7 +963,8 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// Refreshes the profile without restarting startup prefetch. The requesting
   /// screen owns its secondary data refresh and can retain existing content.
   Future<void> refreshUserData() async {
-    await _refreshProfile();
+    await _recovery.refreshProfile(
+        loader: libraryReady ? _profileLoader : null);
   }
 
   Future<bool> _refreshProfile() => _recovery.refreshProfile();
@@ -970,7 +1001,6 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Applies a profile update without discarding omitted collections.
   void updateCachedUser(models.User user) {
-    _libraryRevision++;
     _dbUser = user.preservingCollectionsFrom(_dbUser);
     notifyListeners();
   }
@@ -1540,7 +1570,6 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   /// Use this when you already have updated user data from an API response.
   void updateDbUser(models.User user) {
     logger.d('Updating database user: ${user.username}');
-    _libraryRevision++;
     _dbUser = user;
     notifyListeners();
   }
@@ -1556,7 +1585,6 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     List<dynamic>? favoritePeople,
   }) {
     if (_dbUser == null) return;
-    _libraryRevision++;
 
     logger.d('Updating user lists:');
     if (watchedMovies != null) {

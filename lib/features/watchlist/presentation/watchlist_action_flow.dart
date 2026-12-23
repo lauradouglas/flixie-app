@@ -570,9 +570,14 @@ class WatchlistActionFlow {
     final owner = authProvider.dbUser?.id;
     if (owner == null) return;
     if (authProvider.dbUser?.favoriteMovies == null) {
-      final ready = await authProvider.ensureLibraryLoaded();
-      if (!context.mounted || authProvider.dbUser?.id != owner) return;
-      if (!ready) {
+      try {
+        final movies = await _service.movieFavourites(owner);
+        if (!context.mounted || authProvider.dbUser?.id != owner) return;
+        if (authProvider.dbUser!.favoriteMovies == null) {
+          authProvider.updateUserList(favoriteMovies: movies);
+        }
+      } catch (_) {
+        if (!context.mounted || authProvider.dbUser?.id != owner) return;
         ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
             type: FlixieToastType.error,
             content: const Text('Couldn’t load favourites. Try again.')));

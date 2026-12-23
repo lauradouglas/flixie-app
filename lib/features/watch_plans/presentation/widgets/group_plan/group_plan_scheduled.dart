@@ -74,6 +74,7 @@ class GroupPlanScheduled extends StatelessWidget {
                         ),
                       ),
                     ),
+                    groupPlanTrailer(view, title),
                     const SizedBox(height: 2),
                     Text(
                       view.groupName,

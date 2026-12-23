@@ -18,6 +18,7 @@ class ProfileScreenFixture {
   final List<Map<String, dynamic>> diaryWatches;
   final auth = ProfileAuth();
   final paths = <String>[];
+  final diaryQueries = <Map<String, String>>[];
   late final router = GoRouter(routes: [
     GoRoute(path: '/', builder: (_, __) => const ProfileScreen()),
     GoRoute(
@@ -30,7 +31,13 @@ class ProfileScreenFixture {
   late final client = MockClient((request) async {
     paths.add(request.url.path);
     Object value = [];
-    if (request.url.path.endsWith('/movie/watches')) value = diaryWatches;
+    if (request.url.path.endsWith('/movie/watches')) {
+      final query = request.url.queryParameters;
+      diaryQueries.add(query);
+      value = query['preview'] == 'week'
+          ? diaryWatches.take(2).toList()
+          : diaryWatches;
+    }
     if (request.url.path.endsWith('/watch-providers')) {
       value = {'watchProviders': []};
     }
@@ -89,7 +96,8 @@ Future<void> openProfileTab(WidgetTester tester, String name) async {
 }
 
 void main() {
-  testWidgets('diary can scroll its final watch above the footer', (tester) async {
+  testWidgets('diary can scroll its final watch above the footer',
+      (tester) async {
     tester.view.physicalSize = const Size(390, 700);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
