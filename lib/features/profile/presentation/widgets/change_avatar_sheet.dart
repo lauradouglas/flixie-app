@@ -1,7 +1,6 @@
 import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
-import 'package:flixie_app/core/api/api_client.dart';
 import '../../models/avatar_border.dart';
 import 'avatar_border_picker.dart';
 import 'profile_avatar_view.dart';
@@ -84,10 +83,9 @@ class _ChangeAvatarSheetState extends State<ChangeAvatarSheet> {
       if (!mounted || !_active) return;
       auth.updateCachedUser(auth.dbUser!.copyWith(avatar: avatar));
       if (_border != _originalBorder) {
-        await ApiClient.patch('/users/me/avatar-border',
-            body: {'border': _border});
+        final badges = await AvatarService.selectBorder(_border);
         if (!_active) return;
-        await auth.refreshDbUser();
+        auth.updateCachedUser(auth.dbUser!.copyWith(profileBadges: badges));
         if (!_active) return;
       }
       if (!mounted) return;

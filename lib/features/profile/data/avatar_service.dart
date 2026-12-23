@@ -59,5 +59,11 @@ class AvatarService {
     );
   }
 
+  static Future<List<String>> selectBorder(String border) async {
+    final result = await ApiClient.patch('/users/me/avatar-border',
+        body: {'border': border});
+    return List<String>.from(result['profileBadges'] as List);
+  }
+
   static Future<void> removeAvatar() => ApiClient.delete('/users/me/avatar');
 }

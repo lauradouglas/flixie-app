@@ -34,8 +34,8 @@ void main() {
             hasLength(1));
         expect(find.byType(StartupProjectionFrame), findsOneWidget,
             reason: 'Unready first-viewport data keeps the loading cover');
-        expect(f.libraryReads, 1,
-            reason: 'Requests already run behind the loading cover');
+        expect(f.libraryReads, 0,
+            reason: 'Loading Home needs only the saved preview');
         await t.pump(const Duration(milliseconds: 1400));
         await t.pump();
         await t.pump(const Duration(milliseconds: 200));
@@ -47,7 +47,7 @@ void main() {
             findsOneWidget);
         expect(f.trendingGate.isCompleted, false);
         expect(f.plansGate.isCompleted, false);
-        expect(f.libraryReads, 1);
+        expect(f.libraryReads, 0);
         await t
             .ensureVisible(find.byKey(const ValueKey('home-discovery-forYou')));
         await t.pump();

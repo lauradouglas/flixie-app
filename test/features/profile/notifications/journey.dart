@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:flixie_app/core/auth/startup_trace.dart';
 import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/models/notification.dart';
 import 'package:flixie_app/features/profile/presentation/pages/notification_screen.dart';
@@ -92,7 +93,29 @@ List<Map<String, dynamic>> inboxPayload(String user, {int count = 100}) => [
 Future<void> pollingJourney(WidgetTester tester,
     {bool before = false, Widget Function()? screen}) async {
   final auth = InboxAuth();
-  var reads = 0;
+  var reads = 0, decoded = 0;
+  final observer = StartupTrace.observer;
+  StartupTrace.observer = (event) {
+    observer?.call(event);
+    if (event['phase'] == 'api.other.decode' && event['kind'] == 'end') {
+      decoded++;
+    }
+  };
+  addTearDown(() => StartupTrace.observer = observer);
+
+  // The 100-notification response exceeds 32 KiB. Let the real decode
+  // isolate finish without advancing the poller's simulated clock.
+  Future<void> settleInbox() async {
+    await tester.pump();
+    for (var i = 0; i < 200 && decoded < reads; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)));
+      await tester.pump();
+    }
+    expect(decoded, reads);
+    await tester.pumpAndSettle();
+  }
+
   Completer<http.Response>? gate;
   useApiFixture(MockClient((request) async {
     if (request.url.path.startsWith('/notifications/user/')) {
@@ -115,21 +138,21 @@ Future<void> pollingJourney(WidgetTester tester,
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
       value: auth, child: MaterialApp.router(routerConfig: router)));
-  await tester.pumpAndSettle();
+  await settleInbox();
   expect(reads, 1);
   if (!before) expect(auth.activeInboxes, hasLength(1));
   router.push('/covered');
-  await tester.pumpAndSettle();
+  await settleInbox();
   expect(auth.activeInboxes, isEmpty);
   final visibleReads = reads;
   for (var i = 0; i < 3; i++) {
     await tester.pump(const Duration(seconds: 61));
-    await tester.pumpAndSettle();
+    await settleInbox();
   }
   final hiddenReads = reads - visibleReads;
   expect(hiddenReads, before ? 3 : 0);
   router.pop();
-  await tester.pumpAndSettle();
+  await settleInbox();
   if (!before) expect(auth.activeInboxes, hasLength(1));
   final returnReads = reads - visibleReads - hiddenReads;
   expect(returnReads, before ? 0 : 1);
@@ -138,12 +161,12 @@ Future<void> pollingJourney(WidgetTester tester,
   final previous = reads;
   for (var i = 0; i < 3; i++) {
     await tester.pump(const Duration(seconds: 61));
-    await tester.pumpAndSettle();
+    await settleInbox();
   }
   final backgroundReads = reads - previous;
   expect(backgroundReads, before ? 3 : 0);
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-  await tester.pumpAndSettle();
+  await settleInbox();
   if (!before) expect(auth.activeInboxes, hasLength(1));
   gate = Completer<http.Response>();
   final start = reads;
@@ -156,8 +179,8 @@ Future<void> pollingJourney(WidgetTester tester,
   final overlapReads = reads - start;
   expect(overlapReads, 1);
   gate.complete(http.Response(jsonEncode(inboxPayload(auth.id!)), 200));
+  await settleInbox();
   await Future.wait([first, second]);
-  await tester.pumpAndSettle();
   final publications = auth.cacheOwners.length - publicationsBefore;
   expect(publications, before ? 2 : 1);
   debugPrint(

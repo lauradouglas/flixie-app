@@ -39,12 +39,12 @@ class HomeWatchlistController extends ChangeNotifier {
         _region == region &&
         setEquals(_selected, providers);
     if (sameContext &&
-        identical(_movies, user?.movieWatchlist) &&
+        identical(_movies, user?.displayMovies) &&
         identical(_watched, user?.watchedMovies) &&
         _hasLibrary == user?.hasLibrarySnapshot) {
       return;
     }
-    _movies = user?.movieWatchlist;
+    _movies = user?.displayMovies;
     _watched = user?.watchedMovies;
     _hasLibrary = user?.hasLibrarySnapshot;
     final saved =

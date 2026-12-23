@@ -17,7 +17,7 @@ class SettingsController {
   Future<User> updateIconColor(String userId, int iconColorId) =>
       UserService.updateIconColor(userId, iconColorId);
 
-  Future<void> addFavoriteGenres(String userId, List<int> genreIds) =>
+  Future<List<dynamic>> addFavoriteGenres(String userId, List<int> genreIds) =>
       UserService.addFavoriteGenres(userId, genreIds);
 
   Future<List<WatchProvider>> getUserWatchProviders(String userId) =>

@@ -137,11 +137,14 @@ class AuthSessionRecovery {
     if (revision == ApiClient.tokenRevision) ApiClient.setToken(token);
   }
 
-  Future<bool> refreshProfile({bool reportFailure = true}) async {
+  Future<bool> refreshProfile(
+      {bool reportFailure = true,
+      Future<models.User?> Function(String)? loader}) async {
     if (_disposed) return false;
     final existing = _profileFuture;
     if (existing != null) return existing;
-    final future = _refreshProfile(reportFailure: reportFailure);
+    final future =
+        _refreshProfile(loader ?? _loadProfile, reportFailure: reportFailure);
     _profileFuture = future;
     try {
       return await future;
@@ -150,14 +153,15 @@ class AuthSessionRecovery {
     }
   }
 
-  Future<bool> _refreshProfile({required bool reportFailure}) async {
+  Future<bool> _refreshProfile(Future<models.User?> Function(String) load,
+      {required bool reportFailure}) async {
     final user = _user();
     if (user == null) return false;
     final generation = _generation;
     bool current() => !_disposed && generation == _generation;
     try {
       final profile = await StartupTrace.run(
-          'profile', () => _loadProfile(user.uid).timeout(profileTimeout));
+          'profile', () => load(user.uid).timeout(profileTimeout));
       if (!current()) return false;
       if (profile == null) throw StateError('Profile unavailable');
       _error = null;

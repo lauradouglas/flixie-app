@@ -608,7 +608,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           }
         }
         if (!current()) return;
-        final entries = [...?user.showWatchlist]
+        final latest = authProvider.dbUser!;
+        final entries = [...?latest.displayShows]
           ..removeWhere((entry) => entry is Map && entry['showId'] == movie.id);
         if (!saved) {
           entries.add({
@@ -621,7 +622,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             }
           });
         }
-        authProvider.updateUserList(showWatchlist: entries);
+        if (latest.showWatchlist == null) {
+          authProvider.updateCachedUser(latest.copyWith(previewShows: entries));
+        } else {
+          authProvider.updateUserList(showWatchlist: entries);
+        }
         authProvider.markChanged(ActivityArea.watchlist);
       } catch (_) {
         if (current()) _home.setWatchlistMembership(key, saved);
@@ -635,9 +640,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final inWatchlist = _watchlistMovieIds.contains(movieId);
     _home.setWatchlistMembership(movieId, !inWatchlist, pending: true);
     try {
-      final currentWatchlist = List<WatchlistMovie>.from(
-        user.movieWatchlist ?? [],
-      );
+      WatchlistMovie? added;
       if (inWatchlist) {
         await _watchlistActions.removeFromWatchlist(user.id, movieId);
         if (!current()) return;
@@ -646,9 +649,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           contentId: movieId,
           source: 'home',
         );
-        currentWatchlist.removeWhere((item) => item.movieId == movieId);
       } else {
-        final added = await _watchlistActions.addToWatchlist(user.id, movieId);
+        added = await _watchlistActions.addToWatchlist(user.id, movieId);
         if (!current()) return;
         await AppReviewService.recordMovieInteraction(user.id,
             hasCompletedSetup: user.completedSetup,
@@ -658,12 +660,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           contentId: movieId,
           source: 'home',
         );
-        currentWatchlist.removeWhere((item) => item.movieId == movieId);
-        currentWatchlist.add(added);
+
         if (!current()) return;
       }
       if (!current()) return;
-      authProvider.updateUserList(movieWatchlist: currentWatchlist);
+      _updateSavedMovie(authProvider, movieId, added);
       authProvider.markChanged(ActivityArea.watchlist);
       if (current() && context.mounted) {
         if (!inWatchlist) {
@@ -1825,6 +1826,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ],
       );
 
+  // Never publish a bounded preview as a complete saved collection.
+  void _updateSavedMovie(AuthProvider auth, int id, [WatchlistMovie? added]) {
+    final user = auth.dbUser!;
+    final rows = [
+      if (added != null) added,
+      ...?user.displayMovies?.where((row) => row.movieId != id),
+    ];
+    if (user.movieWatchlist == null) {
+      auth.updateCachedUser(
+          user.copyWith(previewMovies: rows.take(25).toList()));
+    } else {
+      auth.updateUserList(movieWatchlist: rows);
+    }
+  }
+
   Future<void> _toggleWatchlistState(
     BuildContext context, {
     required int movieId,
@@ -1841,10 +1857,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     bool current() => mounted && _home.ownsSession(session);
 
     if (_watchlistUpdatesInFlight.contains(movieId)) return;
-    _home.setWatchlistMembership(movieId, currentlyInWatchlist, pending: true);
-    final libraryLoaded = await auth.ensureLibraryLoaded();
-    if (!context.mounted || !current()) return;
-    if (!libraryLoaded) {
+    _home.setWatchlistMembership(movieId, _watchlistMovieIds.contains(movieId),
+        pending: true);
+    try {
+      currentlyInWatchlist = await _home.savedMovie(movieId);
+    } catch (_) {
+      if (!context.mounted || !current()) return;
       _home.finishWatchlistUpdate(movieId);
       ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
         type: FlixieToastType.error,
@@ -1852,10 +1870,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ));
       return;
     }
-    currentlyInWatchlist = auth.dbUser?.movieWatchlist
-            ?.any((item) => item.movieId == movieId && item.removed != true) ??
-        false;
-    final existing = auth.dbUser?.movieWatchlist ?? [];
+    if (!context.mounted || !current()) return;
     final messenger = ScaffoldMessenger.of(context);
     _home.setWatchlistMembership(movieId, !currentlyInWatchlist, pending: true);
     try {
@@ -1868,9 +1883,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           source: 'home',
         );
         if (!current()) return;
-        auth.updateUserList(
-          movieWatchlist: existing.where((w) => w.movieId != movieId).toList(),
-        );
+        _updateSavedMovie(auth, movieId);
       } else {
         await _watchlistActions.addToWatchlist(userId, movieId);
         if (!current()) return;
@@ -1881,22 +1894,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         );
         final now = DateTime.now().toIso8601String();
         if (!current()) return;
-        auth.updateUserList(
-          movieWatchlist: [
+        _updateSavedMovie(
+            auth,
+            movieId,
             WatchlistMovie(
               id: 'local-$movieId-$now',
               userId: userId,
               movieId: movieId,
               createdAt: now,
               movie: WatchlistMovieDetails(
-                id: movieId,
-                title: movieTitle,
-                posterPath: posterPath,
-              ),
-            ),
-            ...existing.where((w) => w.movieId != movieId),
-          ],
-        );
+                  id: movieId, title: movieTitle, posterPath: posterPath),
+            ));
       }
       if (context.mounted && current()) {
         auth.markChanged(ActivityArea.watchlist);
@@ -2059,12 +2067,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               );
               await analytics.movieRemovedFromWatchlist();
               if (!mounted || auth.dbUser?.id != userId) return;
-              final currentWatchlist = auth.dbUser?.movieWatchlist ?? [];
-              auth.updateUserList(
-                movieWatchlist: currentWatchlist
-                    .where((entry) => entry.movieId != movieId)
-                    .toList(),
-              );
+              _updateSavedMovie(auth, movieId);
             }
           } catch (error, stackTrace) {
             logger.w('Watch saved; follow-up update unavailable.',

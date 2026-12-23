@@ -212,7 +212,10 @@ class HomeController {
         refresh: true,
         loadDiary: diary,
         loadPicks: picks,
-        loadMembership: membership,
+        loadMembership: membership &&
+            !(watchlist.value.data.pending.isNotEmpty &&
+                !profile &&
+                !_auth.activityIncludesRefreshedProfile),
         reuseMembership: true);
   }
 
@@ -305,13 +308,8 @@ class HomeController {
     watchlist.update(loading: true);
     await firstHomeReveal;
     if (!_current(generation, id)) return;
-    // A manual profile refresh already fetches the library. Auth owns recovery
-    // and account checks. Home's requests only need the signed-in user's ID.
-    if (refreshProfile) {
-      unawaited(_auth.refreshUserData());
-    } else {
-      unawaited(_auth.ensureLibraryLoaded());
-    }
+    // Home only needs the account ID, the saved preview and compact membership.
+    if (refreshProfile) unawaited(_auth.refreshUserData());
     await _loadSecondary(_auth.dbUser, generation, refresh: refresh);
   }
 
@@ -652,6 +650,19 @@ class HomeController {
     items.insert(index.clamp(0, items.length), show);
     continueWatching.update(data: List.unmodifiable(items));
     _persistContinueWatching();
+  }
+
+  Future<bool> savedMovie(int id) async {
+    final state = watchlist.value;
+    if (_watchlistLoadStarted && !state.loading && state.error == null) {
+      return state.data.ids.contains(id);
+    }
+    final user = _auth.dbUser!;
+    if (user.movieWatchlist != null) {
+      return user.movieWatchlist!
+          .any((row) => row.movieId == id && row.removed != true);
+    }
+    return (await _service.watchlist(user.id)).contains(id);
   }
 
   void setWatchlistMembership(int movieId, bool saved, {bool? pending}) {

@@ -40,7 +40,7 @@ void main() {
     TrendingService.clearSessionCacheForTesting();
     RecommendationService.invalidateCache();
   });
-  testWidgets('real Home reveals before the full library request completes',
+  testWidgets('real Home reveals without a full read until a library action',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     MovieCacheService().clearCache();
@@ -63,10 +63,13 @@ void main() {
       paths.add(request.url.path);
       if (request.url.path.contains('/trending/')) return opening.future;
       if (request.url.path.endsWith('/watchlists')) {
-        return http.Response(jsonEncode({
-          'movieWatchlistWithWatchedStatus': [],
-          'showWatchlistWithWatchedStatus': [],
-        }), 200, headers: {'content-type': 'application/json'});
+        return http.Response(
+            jsonEncode({
+              'movieWatchlistWithWatchedStatus': [],
+              'showWatchlistWithWatchedStatus': [],
+            }),
+            200,
+            headers: {'content-type': 'application/json'});
       }
       return http.Response(
           jsonEncode(request.url.path == '/groups/home/watch-plans'
@@ -92,8 +95,8 @@ void main() {
             MaterialApp(theme: AppTheme.darkTheme, home: const HomeScreen())));
     await tester.pump();
     expect(find.byType(StartupWordmark), findsNWidgets(2));
-    expect(fullReads, 1,
-        reason: 'Library hydration starts after the first Home frame');
+    expect(fullReads, 0,
+        reason: 'The first Home frame must not fetch the full library');
     await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 700));
@@ -122,10 +125,13 @@ void main() {
             .single
             .name,
         'Alien');
+    expect(fullReads, 0);
+    final loading = auth.ensureLibraryLoaded();
     expect(fullReads, 1);
     expect(library.isCompleted, false);
     expect(auth.libraryReady, false);
     library.complete(libraryProfile(session.identity.uid));
+    expect(await loading, isTrue);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(auth.libraryReady, true);

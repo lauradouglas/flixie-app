@@ -181,11 +181,14 @@ class UserService {
       getUserByExternalId(externalId, profileOnly: true);
 
   static Future<User> getUserByExternalId(String externalId,
-      {bool profileOnly = false}) async {
+      {bool profileOnly = false, String? libraryInfo}) async {
     apiLogger.d('GET /users/external-id/$externalId');
     try {
-      final data = await ApiClient.get(
-          '/users/external-id/$externalId${profileOnly ? '?profileOnly=true' : ''}');
+      final data =
+          await ApiClient.get('/users/external-id/$externalId', queryParams: {
+        if (profileOnly) 'profileOnly': 'true',
+        if (libraryInfo != null) 'libraryInfo': libraryInfo,
+      });
       if (data == null) {
         throw const ApiException(
             statusCode: 404, message: 'Profile not found.');
@@ -270,12 +273,13 @@ class UserService {
     return User.fromJson(data as Map<String, dynamic>);
   }
 
-  static Future<void> addFavoriteGenres(
+  static Future<List<dynamic>> addFavoriteGenres(
       String userId, List<int> genreIds) async {
-    await ApiClient.post(
+    final result = await ApiClient.post(
       '/users/$userId/genres/favorites',
       body: {'genreIds': genreIds},
     );
+    return result as List<dynamic>;
   }
 
   static Future<List<Review>> getMovieReviews(int movieId) async {

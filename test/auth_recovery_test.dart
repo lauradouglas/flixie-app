@@ -392,7 +392,7 @@ void main() {
   });
 
   testWidgets(
-      'an edit discards the old library and completes background hydration with a fresh read',
+      'a saved-list edit wins over a late response without repeating hydration',
       (tester) async {
     final auth = Auth._();
     final library = Completer<User>();
@@ -423,7 +423,7 @@ void main() {
           movie: WatchlistMovieDetails(id: 348, title: 'Alien'))
     ]));
     expect(await loading, true);
-    expect(reads, 2);
+    expect(reads, 1);
     expect(provider.libraryReady, true);
     expect(provider.dbUser!.movieWatchlist, isEmpty,
         reason: 'The held response must not restore the removed Alien entry');

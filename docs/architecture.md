@@ -20,7 +20,7 @@ three-card presentation: complete portrait posters and natural, equal card
 heights across visible and offscreen picks. The title, availability and watch
 action stay together; no spacer pushes actions to an arbitrary card baseline.
 
-On Home, pull-to-refresh waits for Trending and Watch Soon. The full profile
+On Home, pull-to-refresh waits for Trending and Watch Soon. The profile
 refresh runs alongside requests keyed by the current account, including
 recommendations, diary and saved membership. Saved offers, challenges, cinema
 listings and social cards start after the next frame so the top card gets
@@ -229,9 +229,8 @@ Those skinny flags remain feature-local and never mark Auth's library complete.
 Loading/error/empty states stay distinct, with retry and offline-copy recovery;
 refresh retains ready titles. Owner, activity, collection and request generations
 reject obsolete responses. Superseding reads have separate HTTP request scopes.
-Full favourites/diary hydration continues independently; an edit during that
-hydration discards the old response and joins a fresh read. Watchlist favourite
-actions wait locally for the real favourites collection before updating it.
+Watchlist actions read movie favourites separately if needed. Full hydration
+preserves any collections replaced while the read was in flight.
 
 Auth replaces edited library collections. Watchlist compares those references
 and tracks watchlist, diary and show-progress revisions for saved-title reads.
@@ -1186,7 +1185,24 @@ before Flutter's first frame; the launch stays charcoal while the revealed app
 retains its selected appearance.
 
 
-Startup account data: AuthProvider loads an opt-in compact identity response before Home. The existing full-profile loader remains the source for library hydration and explicit profile refreshes. User.hasLibrarySnapshot distinguishes omitted collections from real empty collections. After the first frame, completed accounts with verified terms start coalesced library hydration and own-profile badge warming independently of Home or inbox prefetch. Home's dependent sections still wait for its initial reveal before consuming that shared hydration. LibraryReadinessGate protects only collection-dependent pages/sections from mounting with incomplete data. Session generations and collection revisions prevent late hydration overwriting another account or a newer edit. Released clients retain the full-profile endpoint default.
+On startup AuthProvider requests a compact identity with up to 25 saved films
+and four shows for Home and the widget. Preview rows never make
+`User.hasLibrarySnapshot` true. Neither the post-frame warmup nor Home reveal
+requests full collections. LibraryReadinessGate and actions that need all
+collections join one read. Session generations reject late responses from a
+different account. Per-collection merging keeps edits made during the read.
+
+Resume uses a compact identity and checks the library revision when full data
+is cached. A changed revision triggers a refresh. For servers without revision
+support, a cached library is rechecked after six hours. Older clients can
+still use the default complete profile response. The API decodes responses
+over 32 KiB using Flutter compute.
+
+Offline Library can refresh directly from saved titles and watched flags.
+Its diary sync pages through 100 changes at a time, merges by watch-entry ID
+and applies removals. The checkpoint advances with a complete, validated
+snapshot. A daily reconciliation picks up related changes that do not update
+a watch entry. Older servers can still return a full diary list.
 
 
 ### Own-profile weekly film diary

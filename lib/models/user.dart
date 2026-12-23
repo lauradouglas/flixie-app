@@ -30,6 +30,13 @@ class User {
   final ProfileAvatar? avatar;
   final List<String> profileBadges;
 
+  // A Home/widget preview is never proof that all saved titles are loaded.
+  final String? libraryRevision;
+  final List<WatchlistMovie>? previewMovies;
+  final List<dynamic>? previewShows;
+  List<WatchlistMovie>? get displayMovies => movieWatchlist ?? previewMovies;
+  List<dynamic>? get displayShows => showWatchlist ?? previewShows;
+
   // Lists
   final List<WatchedMovie>? watchedMovies;
   final List<dynamic>? watchedShows;
@@ -63,6 +70,9 @@ class User {
     this.iconColor,
     this.avatar,
     this.profileBadges = const [],
+    this.libraryRevision,
+    this.previewMovies,
+    this.previewShows,
     this.watchedMovies,
     this.watchedShows,
     this.movieWatchlist,
@@ -111,6 +121,16 @@ class User {
       profileBadges: (json['profileBadges'] as List<dynamic>? ?? const [])
           .map((badge) => badge is Map ? badge['badge'] : badge)
           .whereType<String>()
+          .toList(),
+      libraryRevision: json['libraryRevision'] as String?,
+      previewMovies: (json['savedPreview']?['movies'] as List?)
+          ?.whereType<Map<String, dynamic>>()
+          .where((row) => row['userId'] == json['id'])
+          .map(WatchlistMovie.fromJson)
+          .toList(),
+      previewShows: (json['savedPreview']?['shows'] as List?)
+          ?.whereType<Map<String, dynamic>>()
+          .where((row) => row['userId'] == json['id'])
           .toList(),
       watchedMovies: json['watchedMovies'] != null
           ? (json['watchedMovies'] as List<dynamic>)
@@ -234,12 +254,41 @@ class User {
     }
   }
 
-  // Create a copy of User with updated fields
+  /// Edits replace list references. Keep just those made after the read
+  /// started and fill the other collections from the same server snapshot.
+  User withLoadedLibrary(User full, {required User startedWith}) {
+    T? merge<T>(T? before, T? current, T? loaded) =>
+        identical(before, current) ? loaded : current ?? loaded;
+    return copyWith(
+      libraryRevision: full.libraryRevision,
+      watchedMovies:
+          merge(startedWith.watchedMovies, watchedMovies, full.watchedMovies),
+      watchedShows:
+          merge(startedWith.watchedShows, watchedShows, full.watchedShows),
+      movieWatchlist: merge(
+          startedWith.movieWatchlist, movieWatchlist, full.movieWatchlist),
+      showWatchlist:
+          merge(startedWith.showWatchlist, showWatchlist, full.showWatchlist),
+      favoriteMovies: merge(
+          startedWith.favoriteMovies, favoriteMovies, full.favoriteMovies),
+      favoriteShows:
+          merge(startedWith.favoriteShows, favoriteShows, full.favoriteShows),
+      favoritePeople: merge(
+          startedWith.favoritePeople, favoritePeople, full.favoritePeople),
+      favoriteGenres: merge(
+          startedWith.favoriteGenres, favoriteGenres, full.favoriteGenres),
+    );
+  }
+
   /// Profile update responses may omit collections; an explicit empty list
   /// still replaces the cached collection.
   User preservingCollectionsFrom(User? cached) {
     if (cached == null || cached.id != id) return this;
     return copyWith(
+      previewMovies: previewMovies ?? cached.previewMovies,
+      previewShows: previewShows ?? cached.previewShows,
+      libraryRevision:
+          hasLibrarySnapshot ? libraryRevision : cached.libraryRevision,
       movieWatchlist: movieWatchlist ?? cached.movieWatchlist,
       showWatchlist: showWatchlist ?? cached.showWatchlist,
       watchedMovies: watchedMovies ?? cached.watchedMovies,
@@ -273,6 +322,9 @@ class User {
     ProfileAvatar? avatar,
     List<String>? profileBadges,
     bool clearAvatar = false,
+    String? libraryRevision,
+    List<WatchlistMovie>? previewMovies,
+    List<dynamic>? previewShows,
     List<WatchedMovie>? watchedMovies,
     List<dynamic>? watchedShows,
     List<WatchlistMovie>? movieWatchlist,
@@ -305,6 +357,9 @@ class User {
       iconColor: iconColor ?? this.iconColor,
       avatar: clearAvatar ? null : avatar ?? this.avatar,
       profileBadges: profileBadges ?? this.profileBadges,
+      libraryRevision: libraryRevision ?? this.libraryRevision,
+      previewMovies: previewMovies ?? this.previewMovies,
+      previewShows: previewShows ?? this.previewShows,
       watchedMovies: watchedMovies ?? this.watchedMovies,
       watchedShows: watchedShows ?? this.watchedShows,
       movieWatchlist: movieWatchlist ?? this.movieWatchlist,

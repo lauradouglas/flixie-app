@@ -86,6 +86,18 @@ class WatchlistDataService {
       UserService.removeFromWatchlist(userId, movieId);
   Future<WatchedMovie?> addToWatched(String userId, int movieId) =>
       UserService.addToWatched(userId, movieId);
+  Future<List<FavoriteMovie>> movieFavourites(String owner) async {
+    final rows = await ApiClient.get(
+        '/users/${Uri.encodeComponent(owner)}/movie/favorites');
+    return [
+      for (final row in rows as List)
+        if (row is Map<String, dynamic> && row['userId'] == owner)
+          FavoriteMovie.fromJson(row)
+        else
+          throw const FormatException('Invalid favourite movie')
+    ];
+  }
+
   Future<FavoriteMovie> addToFavorites(String userId, int movieId) =>
       UserService.addToFavorites(userId, movieId);
   Future<MovieWatchEntry> logMovieWatch(

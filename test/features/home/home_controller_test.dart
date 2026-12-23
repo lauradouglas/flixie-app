@@ -485,7 +485,7 @@ void main() {
     expect(data.calls, containsAll(['diary:first', 'watchlist:first']));
   });
 
-  test('Home sections load after reveal while full-library hydration is held',
+  test('Home sections load after reveal without starting library hydration',
       () async {
     final reveal = Completer<void>();
     final library = Completer<bool>();
@@ -503,7 +503,7 @@ void main() {
     expect(data.calls, ['continue:first', 'trending:false']);
     reveal.complete();
     await flush();
-    expect(auth.libraryReads, 1);
+    expect(auth.libraryReads, 0);
     expect(library.isCompleted, false);
     expect(home.recommendations.value.data, [odyssey]);
     expect(home.recommendations.value.loading, false);
@@ -522,7 +522,7 @@ void main() {
     await flush();
     expect(home.recommendations.value.data, [odyssey]);
     expect(home.secondaryError.value, isNull);
-    expect(auth.libraryReads, 1);
+    expect(auth.libraryReads, 0);
   });
 
   test('a slow recommendation read does not hold the latest diary section',
@@ -573,7 +573,7 @@ void main() {
           'diary:second',
           'watchlist:second'
         ]));
-    expect(auth.libraryReads, 1);
+    expect(auth.libraryReads, 0);
   });
 
   test('disposing before reveal does not start deferred Home or library reads',
@@ -605,7 +605,7 @@ void main() {
     expect(planGate.isCompleted, false);
     expect(trendingGate.isCompleted, false);
     expect(home.trending.value.loading, true);
-    expect(auth.libraryReads, 1);
+    expect(auth.libraryReads, 0);
     expect(data.calls, contains('recommendations:first:false'));
     expect(data.calls, contains('continue:first'));
     expect(home.recommendations.value.data, [odyssey]);
@@ -615,7 +615,7 @@ void main() {
     expect(planGate.isCompleted, false);
     planGate.complete();
     await flush();
-    expect(auth.libraryReads, 1);
+    expect(auth.libraryReads, 0);
   });
 
   test('trending becomes usable while independent recommendations are pending',
@@ -664,7 +664,7 @@ void main() {
           ]));
       expect(home.trending.value.data, [odyssey]);
       expect(done, isTrue);
-      expect(auth.libraryReads, 1, reason: 'one profile read covers the pull');
+      expect(auth.libraryReads, 0, reason: 'one profile read covers the pull');
     } finally {
       profile.complete();
       await pull;
