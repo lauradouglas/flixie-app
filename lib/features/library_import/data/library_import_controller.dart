@@ -159,11 +159,15 @@ class LibraryImportController extends ChangeNotifier {
     final candidates = result['candidates'];
     if (!result.containsKey('match') ||
         candidates is! List ||
-        candidates.any((item) => item is! Map<String, dynamic>)) return false;
+        candidates.any((item) => item is! Map<String, dynamic>)) {
+      return false;
+    }
     if (match != null &&
         (match is! Map<String, dynamic> ||
             match['id'] is! int ||
-            match['mediaType'] != row.mediaType)) return false;
+            match['mediaType'] != row.mediaType)) {
+      return false;
+    }
     row.match = match;
     row.candidates = List<Map<String, dynamic>>.from(candidates);
     row.status = match == null ? 'review' : 'ready';
@@ -218,7 +222,9 @@ class LibraryImportController extends ChangeNotifier {
         data == null ||
         _disposed ||
         !isCurrentUser() ||
-        (matching ? pendingCount : readyCount) == 0) return;
+        (matching ? pendingCount : readyCount) == 0) {
+      return;
+    }
     busy = true;
     paused = false;
     error = null;

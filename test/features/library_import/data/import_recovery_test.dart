@@ -37,8 +37,9 @@ class _FailingStore extends MemoryImportStore {
   bool fail = true;
   @override
   Future<void> checkpoint(ImportPreview value, List<int> changed) async {
-    if (fail && changed.isNotEmpty)
+    if (fail && changed.isNotEmpty) {
       throw const FileSystemException('disk full');
+    }
     await super.checkpoint(value, changed);
   }
 }
