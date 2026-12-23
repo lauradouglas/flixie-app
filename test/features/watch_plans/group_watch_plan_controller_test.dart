@@ -220,6 +220,103 @@ void main() {
     expect(controller.requests.single.id, 'saved');
   });
 
+  test(
+      'a complete save keeps the selected plan, other drafts, roster and badges without a collection read',
+      () async {
+    service.read = (_) async => [plan(), plan(id: 'other')];
+    await settle();
+    final target = controller.requests.first;
+    final other = controller.requests.last;
+    controller.select(target.id);
+    controller.toggleChoice(other, 'alien');
+    final fixture = GroupWatchPlanFixture()..schedule();
+    final reply =
+        GroupWatchRequest.fromJson({...fixture.plan, 'id': target.id});
+    expect(await controller.run(() async => reply, target: target), true);
+    expect(controller.selected, same(reply));
+    expect(controller.selected!.scheduledFor, fixture.plan['scheduledFor']);
+    expect(controller.requests.last, same(other));
+    expect(controller.choices(other), contains('alien'));
+    expect(
+        controller.view(reply).members.first.profileBadges, ['EARLY_ADOPTER']);
+    expect(controller.view(reply).groupName, 'Four Film Friends');
+    expect([service.groupReads, service.planReads, service.memberReads],
+        [1, 1, 1]);
+  });
+
+  test(
+      'partial or unrelated save replies fall back to the normal collection read',
+      () async {
+    await settle();
+    final fixture = GroupWatchPlanFixture();
+    for (final reply in [
+      {...fixture.plan, 'id': 'unrelated'},
+      {...fixture.plan, 'id': 'plan', 'groupId': 'other-group'},
+      {...fixture.plan, 'id': 'plan', 'messages': null},
+      {...fixture.plan, 'id': 'plan', 'status': 'COMPLETED'},
+    ]) {
+      final before = service.planReads;
+      final target = controller.requests.single;
+      expect(
+          await controller.run(() async => GroupWatchRequest.fromJson(reply),
+              target: target),
+          true);
+      expect(service.planReads, before + 1);
+      expect(controller.requests.single.id, 'plan');
+      expect(controller.requests.single.isActive, true);
+    }
+  });
+
+  test(
+      'a refresh signal during a save fetches current plans once instead of publishing a stale reply',
+      () async {
+    await settle();
+    final gate = Completer<GroupWatchRequest>();
+    final target = controller.requests.single;
+    final saving = controller.run(() => gate.future, target: target);
+    controller.requestRefresh();
+    controller.requestRefresh();
+    service.read = (_) async => [plan(id: 'newer')];
+    gate.complete(plan());
+    await saving;
+    await settle();
+    expect(controller.requests.single.id, 'newer');
+    expect(service.planReads, 2);
+  });
+
+  test(
+      'a late full save cannot replace the next account’s plan with the same ID',
+      () async {
+    await settle();
+    final gate = Completer<GroupWatchRequest>();
+    final saving =
+        controller.run(() => gate.future, target: controller.requests.single);
+    controller.bind(userId: 'another-viewer');
+    await settle();
+    final current = controller.requests.single;
+    gate.complete(plan());
+    expect(await saving, false);
+    expect(controller.requests.single, same(current));
+    expect(service.planReads, 2);
+  });
+
+  test(
+      'a response older than the displayed plan refreshes instead of replacing it',
+      () async {
+    final data = GroupWatchPlanFixture().plan;
+    GroupWatchRequest dated(String date) =>
+        GroupWatchRequest.fromJson({...data, 'updatedAt': date});
+    final latest = dated('2026-12-23T12:00:00Z');
+    service.read = (_) async => [latest];
+    await settle();
+    expect(
+        await controller.run(() async => dated('2026-12-22T12:00:00Z'),
+            target: latest),
+        true);
+    expect(controller.requests.single, same(latest));
+    expect(service.planReads, 2);
+  });
+
   test('old account write completion cannot refresh the next account',
       () async {
     await settle();

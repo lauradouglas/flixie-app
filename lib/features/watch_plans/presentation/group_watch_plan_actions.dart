@@ -100,23 +100,25 @@ class GroupWatchPlanActions {
       return;
     }
     await _run(() async {
-      await GroupService.saveWatchPlanChoices(
+      final updated = await GroupService.saveWatchPlanChoices(
         _requestId(request),
         _userId,
         choices.toList(),
       );
       if (active) controller.clearDraft(request.id);
-    }, success: 'Your film picks are saved.');
+      return updated;
+    }, target: request, success: 'Your film picks are saved.');
   }
 
   Future<void> reopenChoices(GroupWatchRequest request) async {
     await _run(() async {
-      await GroupService.reopenWatchPlanMovieSelection(
+      final updated = await GroupService.reopenWatchPlanMovieSelection(
         _requestId(request),
         _userId,
       );
       if (active) controller.clearDraft(request.id);
-    });
+      return updated;
+    }, target: request);
   }
 
   Future<void> addCandidate(GroupWatchRequest request) async {
@@ -156,13 +158,15 @@ class GroupWatchPlanActions {
           newOptions.map((candidate) => candidate.id),
         );
       }
-    }, success: '${movie.name} was added.');
+      return updated;
+    }, target: request, success: '${movie.name} was added.');
   }
 
   Future<void> chooseMovie(GroupWatchRequest request, String id) async {
     await _run(() async {
-      await GroupService.selectWatchPlanMovie(_requestId(request), _userId, id);
-    }, success: 'The final film is set.');
+      return GroupService.selectWatchPlanMovie(
+          _requestId(request), _userId, id);
+    }, target: request, success: 'The final film is set.');
   }
 
   Future<void> propose(GroupWatchRequest request, {String? initialIso}) async {
@@ -188,14 +192,14 @@ class GroupWatchPlanActions {
     );
     if (!active || result == null) return;
     await _run(() async {
-      await GroupService.proposeWatchPlanSchedule(
+      return GroupService.proposeWatchPlanSchedule(
         _requestId(request),
         _userId,
         proposedFor: result.proposedFor.toUtc().toIso8601String(),
         dateOnly: result.dateOnly,
         location: result.location,
       );
-    }, success: 'The new schedule was sent to the group.');
+    }, target: request, success: 'The new schedule was sent to the group.');
   }
 
   Future<void> approveTime(GroupWatchRequest request) async {
@@ -213,12 +217,12 @@ class GroupWatchPlanActions {
     await _run(
       () async {
         if (proposal == null) {
-          await GroupService.acceptInitialWatchPlanSchedule(
+          return GroupService.acceptInitialWatchPlanSchedule(
             _requestId(request),
             _userId,
           );
         } else {
-          await GroupService.respondToWatchPlanSchedule(
+          return GroupService.respondToWatchPlanSchedule(
             _requestId(request),
             proposal.id,
             _userId,
@@ -226,6 +230,7 @@ class GroupWatchPlanActions {
           );
         }
       },
+      target: request,
       success:
           'You approved ${formatGroupPlanTime(context, iso, dateOnly: proposal?.dateOnly ?? request.proposedDateOnly)}.',
     );
@@ -248,13 +253,13 @@ class GroupWatchPlanActions {
       return;
     }
     await _run(() async {
-      await GroupService.respondToWatchPlanSchedule(
+      return GroupService.respondToWatchPlanSchedule(
         _requestId(request),
         proposal.id,
         _userId,
         'declined',
       );
-    }, success: 'The current time stays confirmed.');
+    }, target: request, success: 'The current time stays confirmed.');
   }
 
   Future<void> finalizeReplacement(
@@ -264,13 +269,14 @@ class GroupWatchPlanActions {
   ) async {
     await _run(
       () async {
-        await GroupService.finalizeWatchPlanSchedule(
+        return GroupService.finalizeWatchPlanSchedule(
           _requestId(request),
           proposal.id,
           _userId,
           acceptNew ? 'accept_new' : 'keep_current',
         );
       },
+      target: request,
       success: acceptNew
           ? 'The new time is confirmed.'
           : 'The current time stays confirmed.',
@@ -407,17 +413,25 @@ class GroupWatchPlanActions {
     );
   }
 
-  Future<void> _run(Future<void> Function() action, {String? success}) async {
+  Future<void> _run<T>(Future<T> Function() action,
+      {GroupWatchRequest? target, String? success}) async {
     if (!active || processing) return;
     try {
-      final saved = await controller.run(() async {
+      final saved = await controller.run<T>(() async {
         _ensureActive();
-        await action();
+        final socialRevision = TabRefreshController.social.value;
+        final result = await action();
         if (active) {
+          // The screen ignores its own synchronous social broadcast during a
+          // write. Reconcile any earlier signal from another source.
+          if (TabRefreshController.social.value != socialRevision) {
+            controller.requestRefresh();
+          }
           TabRefreshController.requestSocialRefresh();
           TabRefreshController.requestHomeRefresh();
         }
-      });
+        return result;
+      }, target: target);
       if (saved && active && success != null) _showSuccess(success);
     } catch (error) {
       if (active) _showError(_friendlyError(error));

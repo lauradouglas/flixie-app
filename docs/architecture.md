@@ -778,7 +778,11 @@ and the two refresh signals, and publishes count/backdrop changes. Its route-own
 `GroupWatchPlanController` keeps plans, per-plan members/names, selected plan and
 vote drafts. Same-turn refresh notifications coalesce; newer reads may supersede
 stalled ones. Account/route epochs and load generations reject stale publication.
-A write invalidates pre-write reads and refreshes without waiting for them.
+A write invalidates pre-write reads without waiting for them. Film choices and
+schedule edits can replace the matching active plan from a complete save response,
+preserving the roster, selection and other drafts. An incomplete or stale reply,
+a concurrent refresh, or a change that needs reminder cleanup triggers a normal
+reload. Home and Social still receive refresh signals after a successful save.
 
 `GroupWatchPlanService` exposes existing group/plan/member reads and reminder
 cancellation. `GroupPlanViewData` in `group_watch_plan_selection.dart` projects

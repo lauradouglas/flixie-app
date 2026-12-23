@@ -79,6 +79,48 @@ class TwoPlansFixture extends GroupWatchPlanFixture {
 }
 
 void main() {
+  testWidgets(
+      'saving a film pick shows the new vote count without reloading plans or members',
+      (tester) async {
+    final fixture = GroupWatchPlanFixture(multiple: true);
+    await open(tester, fixture);
+    expect(find.text('1 of 4 would watch'), findsNWidgets(2));
+    final option = find.text('The Odyssey').last;
+    await tester.ensureVisible(option);
+    await tester.pumpAndSettle();
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    final save = find.text('Save my picks');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    fixture.calls.clear();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(fixture.writes.single['candidateIds'], ['odyssey']);
+    expect(find.text('2 of 4 would watch'), findsOneWidget);
+    expect(fixture.calls.where((call) => call.contains('/groups/')),
+        ['PUT /groups/request/patrol-plan/candidate-choices']);
+  });
+
+  testWidgets(
+      'approving the proposed time uses the returned schedule without a group reload',
+      (tester) async {
+    final fixture = GroupWatchPlanFixture()..proposal();
+    await open(tester, fixture);
+    final approve = find.text('Works for me');
+    await tester.ensureVisible(approve);
+    await tester.pumpAndSettle();
+    fixture.calls.clear();
+    await tester.tap(approve);
+    await tester.pumpAndSettle();
+    expect(fixture.writes.single['decision'], 'accepted');
+    expect(find.text('Works for me'), findsNothing);
+    expect(find.text('Already watched? Log your watch'), findsOneWidget);
+    expect(fixture.calls.where((call) => call.contains('/groups/')), [
+      'POST /groups/request/patrol-plan/schedule-proposals/proposal/respond'
+    ]);
+  });
+
   testWidgets('tablet group cards use two columns and stay selectable',
       (tester) async {
     tester.view.physicalSize = const Size(1194, 834);

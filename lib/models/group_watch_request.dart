@@ -379,6 +379,8 @@ class GroupWatchRequest {
 
   /// Postgres group-request ID when [id] is the mirrored conversation ID.
   final String? databaseRequestId;
+  // A compact preview or legacy acknowledgement must never replace full details.
+  final bool hasPlanDetails;
 
   /// Timeline message associated with this plan, including legacy messages.
   final String? linkedMessageId;
@@ -438,6 +440,7 @@ class GroupWatchRequest {
   const GroupWatchRequest({
     required this.id,
     this.databaseRequestId,
+    this.hasPlanDetails = false,
     this.linkedMessageId,
     required this.groupId,
     required this.userId,
@@ -528,6 +531,12 @@ class GroupWatchRequest {
     return GroupWatchRequest(
       id: json['id']?.toString() ?? '',
       databaseRequestId: json['pgGroupRequestId']?.toString(),
+      hasPlanDetails: json['requester'] is Map &&
+          json['status'] is String &&
+          (json['responses'] is List || json['memberStatuses'] is List) &&
+          json['messages'] is List &&
+          json['candidates'] is List &&
+          json['scheduleProposals'] is List,
       linkedMessageId: json['linkedMessageId']?.toString(),
       conversationId: json['conversationId']?.toString(),
       groupId: (json['conversationId'] ?? json['groupId'])?.toString() ?? '',
