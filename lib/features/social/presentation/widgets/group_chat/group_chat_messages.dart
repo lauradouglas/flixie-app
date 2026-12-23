@@ -69,7 +69,9 @@ class GroupChatMessages extends StatelessWidget {
               // msg.watchRequestId IS the postgres UUID. Until then,
               // fall back to the messageRequestIds map built from the
               // Firestore watchRequests subcollection.
-              final pgId = msg.watchRequestId ?? messageRequestIds[msg.id];
+              final pgId = requests.containsKey(msg.watchRequestId)
+                  ? msg.watchRequestId
+                  : messageRequestIds[msg.id] ?? msg.watchRequestId;
               final cachedReq =
                   requests[pgId] ?? requests[messageRequestIds[msg.id]];
               final respondKey = pgId ?? msg.id;

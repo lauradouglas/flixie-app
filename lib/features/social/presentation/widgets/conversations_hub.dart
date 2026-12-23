@@ -10,6 +10,7 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import 'package:flixie_app/features/social/data/chat_service.dart';
+import 'package:flixie_app/features/social/data/live_chat_pages.dart';
 import 'package:flixie_app/features/social/presentation/widgets/chat_stream_builder.dart';
 import 'package:flixie_app/features/social/presentation/utils/movie_share_payload.dart';
 import 'package:flixie_app/models/conversation.dart';
@@ -17,7 +18,9 @@ import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/models/group.dart';
 
 class ConversationsHub extends StatefulWidget {
-  const ConversationsHub({super.key});
+  const ConversationsHub(
+      {super.key, this.stream = ChatService.conversationsStream});
+  final Stream<ChatPage<Conversation>> Function(String) stream;
 
   @override
   State<ConversationsHub> createState() => _ConversationsHubState();
@@ -92,9 +95,9 @@ class _ConversationsHubState extends State<ConversationsHub> {
         if (group.id case final id?) id: group,
     };
 
-    return ChatStreamBuilder<List<Conversation>>(
+    return ChatStreamBuilder<ChatPage<Conversation>>(
       source: (userId, _refreshGeneration),
-      createStream: () => ChatService.conversationsStream(userId),
+      createStream: () => widget.stream(userId),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
@@ -109,8 +112,16 @@ class _ConversationsHubState extends State<ConversationsHub> {
         }
 
         final query = _search.text.trim().toLowerCase();
-        final conversations =
-            (snapshot.data ?? const <Conversation>[]).where((conversation) {
+        final page = snapshot.data!;
+        // Search includes older chats, even before the user scrolls to them.
+        if (query.isNotEmpty && page.loadMore != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _search.text.trim().isNotEmpty) {
+              page.loadMore?.call();
+            }
+          });
+        }
+        final conversations = page.items.where((conversation) {
           if (conversation.type != 'group' &&
               conversation.memberIds
                   .any((id) => id != userId && SafetyService.isBlocked(id))) {
@@ -133,48 +144,75 @@ class _ConversationsHubState extends State<ConversationsHub> {
         return RefreshIndicator(
           onRefresh: () async => setState(() => _refreshGeneration++),
           color: FlixieColors.primary,
-          child: ListView(
+          child: ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
-            children: [
-              TextField(
-                controller: _search,
-                decoration: InputDecoration(
-                  hintText: 'Search conversations',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: query.isEmpty
-                      ? null
-                      : IconButton(
-                          onPressed: _search.clear,
-                          icon: const Icon(Icons.close_rounded),
-                        ),
-                  filled: true,
-                  fillColor: context.colors.surface,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    borderSide: BorderSide(color: context.colors.tabBarBorder),
+            itemCount: 1 +
+                conversations.length +
+                (page.loading || page.loadMore != null || conversations.isEmpty
+                    ? 1
+                    : 0),
+            itemBuilder: (context, index) {
+              if (index == 0) {
+                return Column(children: [
+                  TextField(
+                    controller: _search,
+                    decoration: InputDecoration(
+                      hintText: 'Search conversations',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      suffixIcon: query.isEmpty
+                          ? null
+                          : IconButton(
+                              onPressed: _search.clear,
+                              icon: const Icon(Icons.close_rounded),
+                            ),
+                      filled: true,
+                      fillColor: context.colors.surface,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide:
+                            BorderSide(color: context.colors.tabBarBorder),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(18),
+                        borderSide:
+                            BorderSide(color: context.colors.tabBarBorder),
+                      ),
+                    ),
                   ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    borderSide: BorderSide(color: context.colors.tabBarBorder),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                          child: FlixieSectionHeader(
+                        title: 'Messages',
+                        trailingLabel:
+                            '${conversations.length} ${conversations.length == 1 ? 'chat' : 'chats'}',
+                      )),
+                      const MarkAllChatsReadButton(),
+                    ],
                   ),
-                ),
-              ),
-              const SizedBox(height: 22),
-              Row(
-                children: [
-                  Expanded(
-                      child: FlixieSectionHeader(
-                    title: 'Messages',
-                    trailingLabel:
-                        '${conversations.length} ${conversations.length == 1 ? 'chat' : 'chats'}',
-                  )),
-                  const MarkAllChatsReadButton(),
-                ],
-              ),
-              const SizedBox(height: 10),
-              if (conversations.isEmpty)
-                _ConversationEmpty(
+                  const SizedBox(height: 10),
+                ]);
+              }
+              if (index > conversations.length) {
+                if (page.loading || page.loadMore != null) {
+                  // Built lazily as the end of the list approaches. This also
+                  // advances past pages entirely filtered out by safety rules.
+                  if (query.isEmpty && page.loadMore != null) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) page.loadMore?.call();
+                    });
+                  }
+                  return const Center(
+                      child: Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SizedBox.square(
+                              dimension: 22,
+                              child: CircularProgressIndicator(
+                                  semanticsLabel: 'Loading older chats'))));
+                }
+                return _ConversationEmpty(
                   icon: query.isEmpty
                       ? Icons.forum_outlined
                       : Icons.search_off_rounded,
@@ -182,24 +220,24 @@ class _ConversationsHubState extends State<ConversationsHub> {
                   body: query.isEmpty
                       ? 'Open a friend or group and send your first message.'
                       : 'Try another name or message.',
-                )
-              else
-                ...conversations.map(
-                  (conversation) => _ConversationRow(
-                    conversation: conversation,
-                    currentUserId: userId,
-                    friend: _otherFriend(conversation, userId, friends),
-                    group: conversation.pgGroupId == null
-                        ? null
-                        : groups[conversation.pgGroupId],
-                    onTap: () => _openConversation(
-                      context,
-                      conversation,
-                      userId,
-                    ),
-                  ),
+                );
+              }
+              final conversation = conversations[index - 1];
+              return _ConversationRow(
+                key: ValueKey(conversation.id),
+                conversation: conversation,
+                currentUserId: userId,
+                friend: _otherFriend(conversation, userId, friends),
+                group: conversation.pgGroupId == null
+                    ? null
+                    : groups[conversation.pgGroupId],
+                onTap: () => _openConversation(
+                  context,
+                  conversation,
+                  userId,
                 ),
-            ],
+              );
+            },
           ),
         );
       },
@@ -257,6 +295,7 @@ String conversationTitle(
 
 class _ConversationRow extends StatelessWidget {
   const _ConversationRow({
+    super.key,
     required this.conversation,
     required this.currentUserId,
     required this.friend,

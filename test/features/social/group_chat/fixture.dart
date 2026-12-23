@@ -64,9 +64,13 @@ class ChatFixture extends GroupChatService {
     return Conversation(id: '$group-$user', type: 'group', memberIds: members);
   }
 
+  List<String>? missingNames;
   @override
-  Future<Map<String, String>> usernames(String id) async =>
-      {'friend': 'AlienFan'};
+  Future<Map<String, String>> usernames(String id, List<String> ids) async {
+    missingNames = ids;
+    return {for (final id in ids) id: 'OdysseyFan'};
+  }
+
   @override
   Future<List<GroupWatchRequest>> requests(String id, String user) async {
     requestReads++;

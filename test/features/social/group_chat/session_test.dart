@@ -17,6 +17,8 @@ void main() {
     await flush();
     expect(data.creates, 1);
     expect(data.requestReads, 1);
+    expect(data.missingNames, ['viewer']);
+    expect(session.usernames, {'friend': 'AlienFan', 'viewer': 'OdysseyFan'});
     expect(session.conversationId, 'club-viewer');
     final stream = session.messages;
     session.bind('club', 'viewer');

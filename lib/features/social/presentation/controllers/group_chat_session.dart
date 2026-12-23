@@ -63,13 +63,20 @@ class GroupChatSession extends ChangeNotifier {
       final conversation =
           await service.conversation(userId, groupId, group.name, ids);
       if (!owns(generation)) return;
+      final known = {
+        for (final member in groupMembers)
+          if (member.username?.trim().isNotEmpty == true)
+            member.memberId: member.username!.trim(),
+      };
+      final missing =
+          ids.where((id) => !known.containsKey(id)).toSet().toList();
       final detail = await Future.wait([
-        service.usernames(conversation.id),
+        service.usernames(conversation.id, missing),
         service.requests(conversation.id, userId),
       ]);
       if (!owns(generation)) return;
       conversationId = conversation.id;
-      usernames = detail[0] as Map<String, String>;
+      usernames = {...known, ...detail[0] as Map<String, String>};
       requests = detail[1] as List<GroupWatchRequest>;
       members = {for (final member in groupMembers) member.memberId: member};
       messages = service.messages(conversation.id);

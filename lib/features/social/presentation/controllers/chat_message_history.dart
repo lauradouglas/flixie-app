@@ -7,6 +7,7 @@ class ChatMessageHistory extends ChangeNotifier {
   ChatMessageHistory(
       {required Stream<List<ChatMessage>> live,
       required this.loadPage,
+      this.onMessages,
       this.pageSize = 20}) {
     _subscription = live.listen(_receive, onError: (Object error) {
       liveError = error;
@@ -16,6 +17,7 @@ class ChatMessageHistory extends ChangeNotifier {
   }
   final Future<List<ChatMessage>> Function(ChatMessage before) loadPage;
   final int pageSize;
+  final ValueChanged<List<ChatMessage>>? onMessages;
   StreamSubscription<List<ChatMessage>>? _subscription;
   final _items = <String, ChatMessage>{};
   Set<String> _liveIds = {};
@@ -40,6 +42,7 @@ class ChatMessageHistory extends ChangeNotifier {
   bool get isAtLatest => !_holdLive;
   List<ChatMessage>? _pending;
   set holdLive(bool value) {
+    if (value == _holdLive) return;
     _holdLive = value;
     if (!value && _pending != null) {
       final pending = _pending!;
@@ -47,6 +50,11 @@ class ChatMessageHistory extends ChangeNotifier {
       // Scroll notifications occur during layout; deliver after this frame.
       scheduleMicrotask(() {
         if (!_disposed) _receive(pending);
+      });
+    } else {
+      // The observer also needs the transition when only the badge changed.
+      scheduleMicrotask(() {
+        if (!_disposed) notifyListeners();
       });
     }
   }
@@ -94,6 +102,7 @@ class ChatMessageHistory extends ChangeNotifier {
       _items[message.id] = message;
     }
     _liveIds = ids;
+    onMessages?.call(window);
     loading = false;
     liveError = null;
     notifyListeners();
@@ -116,6 +125,7 @@ class ChatMessageHistory extends ChangeNotifier {
         _items.putIfAbsent(message.id, () => message);
       }
       hasOlder = page.length >= pageSize;
+      onMessages?.call(page);
     } catch (error) {
       if (_disposed || generation != _pageGeneration) return;
       olderError = error;
