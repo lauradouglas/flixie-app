@@ -7,7 +7,9 @@ import '../diary/diary_selection.dart';
 /// On-demand own diary; stale account/request results never publish.
 class ProfileDiaryController extends ChangeNotifier {
   ProfileDiaryController(
-      {required this.auth, this.service = const ProfileDataService()}) {
+      {required this.auth,
+      this.service = const ProfileDataService(),
+      this.previewOnly = false}) {
     _viewer = auth.dbUser?.id;
     _version = auth.activityVersion;
     auth.addListener(_authChanged);
@@ -18,7 +20,13 @@ class ProfileDiaryController extends ChangeNotifier {
   int _generation = 0, _version = 0;
   bool _disposed = false;
   Future<void>? _task;
-  bool loading = false, failed = false, loaded = false;
+  bool previewOnly;
+  bool loading = false, failed = false;
+  bool _hasData = false, _hasFullDiary = false, _loadingPreview = false;
+
+  // A complete diary can supply a preview. A preview can never supply
+  // the calendar, even when the week happens to have no entries.
+  bool get loaded => previewOnly ? _hasData : _hasFullDiary;
   DiarySelection selection = DiarySelection([]);
   void _authChanged() {
     if (_disposed) return;
@@ -27,7 +35,7 @@ class ProfileDiaryController extends ChangeNotifier {
       _generation++;
       _task = null;
       selection = DiarySelection([]);
-      loaded = false;
+      _hasData = _hasFullDiary = false;
       failed = false;
       loading = false;
       _version = auth.activityVersion;
@@ -41,22 +49,35 @@ class ProfileDiaryController extends ChangeNotifier {
 
   Future<void> load({bool refresh = false}) {
     if (_disposed || _viewer == null) return Future.value();
-    if (_task != null && !refresh) return _task!;
+    if (_task != null && !refresh && (previewOnly || !_loadingPreview)) {
+      return _task!;
+    }
+    _loadingPreview = previewOnly;
+    if (previewOnly) _hasFullDiary = false;
     final generation = ++_generation, viewer = _viewer!;
     loading = true;
     failed = false;
     notifyListeners();
-    return _task = _load(viewer, generation);
+    return _task = _load(viewer, generation, previewOnly);
   }
 
-  Future<void> _load(String viewer, int generation) async {
+  Future<void> _load(String viewer, int generation, bool preview) async {
     bool owns() =>
         !_disposed && generation == _generation && viewer == auth.dbUser?.id;
     try {
-      final entries = await service.movieWatches(viewer);
+      final page = preview
+          ? await service.diaryWeekPreview(viewer, diaryMonday(DateTime.now()))
+          : (
+              entries: await service.movieWatches(viewer),
+              rewatches: const <String>{},
+              complete: true,
+            );
       if (owns()) {
-        selection = DiarySelection(entries.where((e) => e.userId == viewer));
-        loaded = true;
+        selection = DiarySelection(
+            page.entries.where((e) => e.userId == viewer),
+            knownRewatches: page.rewatches);
+        _hasData = true;
+        _hasFullDiary = page.complete;
       }
     } catch (_) {
       if (owns()) failed = true;

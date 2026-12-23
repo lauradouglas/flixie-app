@@ -26,27 +26,24 @@ extension on ProfileLibrary {
       };
 }
 
-List<Map<String, dynamic>> _entries(
-    User user, ProfileLibrary library, bool shows) {
-  final List<dynamic> entries = shows
-      ? switch (library) {
-          ProfileLibrary.watched => user.watchedShows ?? [],
-          ProfileLibrary.watchlist => user.showWatchlist ?? [],
-          ProfileLibrary.favourites => user.favoriteShows ?? [],
-        }
-      : switch (library) {
-          ProfileLibrary.watched =>
-            (user.watchedMovies ?? []).map((e) => e.toJson()).toList(),
-          ProfileLibrary.watchlist =>
-            (user.movieWatchlist ?? []).map((e) => e.toJson()).toList(),
-          ProfileLibrary.favourites =>
-            (user.favoriteMovies ?? []).map((e) => e.toJson()).toList(),
-        };
-  return entries
-      .whereType<Map>()
-      .map((e) => Map<String, dynamic>.from(e))
-      .where((e) => e['removed'] != true)
-      .toList();
+(int, int) _totals(User user, ProfileLibrary library) {
+  int shows(List<dynamic>? entries) =>
+      entries?.where((e) => e is Map && e['removed'] != true).length ?? 0;
+
+  return switch (library) {
+    ProfileLibrary.watched => (
+        user.watchedMovies?.where((e) => e.removed != true).length ?? 0,
+        shows(user.watchedShows)
+      ),
+    ProfileLibrary.watchlist => (
+        user.movieWatchlist?.where((e) => e.removed != true).length ?? 0,
+        shows(user.showWatchlist)
+      ),
+    ProfileLibrary.favourites => (
+        user.favoriteMovies?.where((e) => e.removed != true).length ?? 0,
+        shows(user.favoriteShows)
+      ),
+  };
 }
 
 /// The whole column is a shortcut, including its movie/show breakdown.
@@ -80,8 +77,7 @@ class ProfileLibraryTotals extends StatelessWidget {
           if (library != ProfileLibrary.watched)
             Container(width: 1, height: 48, color: context.colors.tabBarBorder),
           Expanded(child: Builder(builder: (context) {
-            final movies = _entries(user, library, false).length;
-            final shows = _entries(user, library, true).length;
+            final (movies, shows) = _totals(user, library);
             return Semantics(
               button: true,
               label:
@@ -147,8 +143,7 @@ class ProfileLibraryTotals extends StatelessWidget {
   }
 
   Widget _tabletRow(BuildContext context, ProfileLibrary library) {
-    final movies = _entries(user, library, false).length;
-    final shows = _entries(user, library, true).length;
+    final (movies, shows) = _totals(user, library);
     return Semantics(
       button: true,
       label:

@@ -16,6 +16,8 @@ import 'user_service.dart';
 /// Injectable access to existing profile services; adds no cache.
 class ProfileDataService {
   const ProfileDataService();
+  Future<DiaryRead> diaryWeekPreview(String userId, DateTime monday) =>
+      UserService.getDiaryWeekPreview(userId, monday);
   Future<List<MovieWatchEntry>> movieWatches(String userId) =>
       UserService.getUserMovieWatches(userId);
   Future<({List<ActivityListItem> items, String? nextCursor})> activity(

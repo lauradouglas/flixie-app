@@ -1207,6 +1207,15 @@ a watch entry. Older servers can still return a full diary list.
 
 ### Own-profile weekly film diary
 
+Profile requests the first two viewings in the current week with
+`preview=week` and the UTC instants for consecutive local Mondays.
+The owner-only response includes rewatch flags for earlier viewings.
+If an older server rejects the preview with HTTP 400, the app requests
+the legacy diary list and reuses it on opening Diary. Otherwise, opening
+Diary supersedes a pending preview and loads the complete calendar.
+Returning to Library reuses that calendar until the next refresh.
+Library totals count active film models and show rows directly.
+
 `ProfileDiaryScreen` is a private, independently loaded profile route at `/profile/diary`. `ProfileDiaryController` owns the current account, request generation, loading/retry and watch index. `ProfileDataService.movieWatches` uses the existing own-watch endpoint only after the diary opens. This route consumes no library collections, so it bypasses the collection-readiness gate while retaining ordinary authentication/onboarding routing. `diary_selection.dart` owns local calendar grouping, same-day rewatches and undated separation; UTC calendar-day arithmetic keeps week jumps stable across DST. The calendar and watch-entry widgets own presentation, bounded root sheets and existing title/profile links. Controllers reject stale account loads and sheets observe cleared selection on logout. Group attendees are read-only diary context (`groupCompanions`) rather than direct-plan companion edit selections. No public diary contract, TV logging change or startup fetch is added.
 
 

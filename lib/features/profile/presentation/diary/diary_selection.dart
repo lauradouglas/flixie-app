@@ -15,30 +15,29 @@ int diaryDaysBetween(DateTime a, DateTime b) =>
 
 /// Index actual viewings, preserving rewatches and keeping unknown dates separate.
 class DiarySelection {
-  DiarySelection(Iterable<MovieWatchEntry> entries) {
+  DiarySelection(Iterable<MovieWatchEntry> entries,
+      {Set<String> knownRewatches = const {}}) {
     final seen = <String>{};
-
+    final dated = <({MovieWatchEntry entry, DateTime time})>[];
     for (final entry in entries) {
       if (entry.removed || !seen.add(entry.id)) continue;
-      final day = diaryWatchDay(entry);
-      if (day == null) {
+      final time = DateTime.tryParse(entry.watchedAt ?? '');
+      if (time == null) {
         undated.add(entry);
-        continue;
+      } else {
+        dated.add((entry: entry, time: time));
       }
-      days.putIfAbsent(day, () => []).add(entry);
     }
-    for (final items in days.values) {
-      items.sort((a, b) => (a.watchedAt ?? '').compareTo(b.watchedAt ?? ''));
-    }
-    final dated = days.values.expand((items) => items).toList()
-      ..sort((a, b) {
-        final comparison = DateTime.parse(a.watchedAt!)
-            .compareTo(DateTime.parse(b.watchedAt!));
-        return comparison == 0 ? a.id.compareTo(b.id) : comparison;
-      });
+    dated.sort((a, b) {
+      final order = a.time.compareTo(b.time);
+      return order == 0 ? a.entry.id.compareTo(b.entry.id) : order;
+    });
     final movies = <int>{};
-    for (final entry in dated) {
-      if (!movies.add(entry.movieId)) rewatches.add(entry.id);
+    for (final (:entry, :time) in dated) {
+      days.putIfAbsent(diaryDay(time.toLocal()), () => []).add(entry);
+      if (!movies.add(entry.movieId) || knownRewatches.contains(entry.id)) {
+        rewatches.add(entry.id);
+      }
     }
   }
   final days = <DateTime, List<MovieWatchEntry>>{};
