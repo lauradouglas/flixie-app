@@ -1,39 +1,18 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'community_poll_deadline.dart';
 
 /// Read-only results in the feed; voting remains in the full discussion.
-class CommunityPollPreview extends StatefulWidget {
+class CommunityPollPreview extends StatelessWidget {
   const CommunityPollPreview(
       {super.key, required this.poll, required this.onOpen});
   final Map<String, dynamic> poll;
   final VoidCallback onOpen;
 
   @override
-  State<CommunityPollPreview> createState() => _CommunityPollPreviewState();
-}
+  Widget build(BuildContext context) => CommunityPollDeadline(
+      poll: poll, builder: (closed, label) => _content(context, closed, label));
 
-class _CommunityPollPreviewState extends State<CommunityPollPreview> {
-  Timer? _timer;
-  Map<String, dynamic> get poll => widget.poll;
-  VoidCallback get onOpen => widget.onOpen;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _content(BuildContext context, bool closed, Widget label) {
     final scheme = Theme.of(context).colorScheme;
     final options = (poll['options'] as List? ?? [])
         .map((o) => Map<String, dynamic>.from(o as Map))
@@ -43,7 +22,6 @@ class _CommunityPollPreviewState extends State<CommunityPollPreview> {
         return votes != 0 ? votes : '${a['title']}'.compareTo('${b['title']}');
       });
     final total = poll['totalVotes'] as int? ?? 0;
-    final closed = pollVotingClosed(poll);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final option in options.take(3))
         TextButton(
@@ -96,7 +74,7 @@ class _CommunityPollPreviewState extends State<CommunityPollPreview> {
               : '$total ${total == 1 ? 'vote' : 'votes'}',
           style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
       const SizedBox(height: 8),
-      CommunityPollDeadline(poll: poll),
+      label,
       const SizedBox(height: 12),
       SizedBox(
           width: double.infinity,

@@ -7,10 +7,14 @@ class CommunityFollowButton extends StatefulWidget {
       {super.key,
       required this.path,
       required this.service,
+      this.initialFollowing,
+      this.onChanged,
       this.list = false,
       this.outlined = false});
   final String path;
   final CommunityService service;
+  final bool? initialFollowing;
+  final ValueChanged<bool>? onChanged;
   final bool list;
   final bool outlined;
   @override
@@ -23,7 +27,8 @@ class _CommunityFollowButtonState extends State<CommunityFollowButton> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _following = widget.initialFollowing;
+    if (_following == null) _load();
   }
 
   Future<void> _load() async {
@@ -44,8 +49,11 @@ class _CommunityFollowButtonState extends State<CommunityFollowButton> {
     if (_busy || _following == null) return;
     setState(() => _busy = true);
     try {
-      await widget.service.follow(widget.path, !_following!);
-      if (mounted) setState(() => _following = !_following!);
+      final next = !_following!;
+      final onChanged = widget.onChanged;
+      await widget.service.follow(widget.path, next);
+      onChanged?.call(next);
+      if (mounted) setState(() => _following = next);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

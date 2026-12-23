@@ -16,7 +16,9 @@ import 'package:flixie_app/features/social/presentation/widgets/pending_friend_c
 import '../controllers/social_people_controller.dart';
 
 class SocialPeopleView extends StatefulWidget {
-  const SocialPeopleView({super.key, this.active = true});
+  const SocialPeopleView(
+      {super.key, this.active = true, this.refreshRevision = 0});
+  final int refreshRevision;
   final bool active;
 
   @override
@@ -28,9 +30,20 @@ class _SocialPeopleViewState extends State<SocialPeopleView> {
   FriendsData? get _friendsData => _controller.data;
   bool get _loading => _controller.loading;
   String? get _error => _controller.error;
+  late int _loadedRevision;
+  @override
+  void didUpdateWidget(covariant SocialPeopleView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && _loadedRevision != widget.refreshRevision) {
+      _loadedRevision = widget.refreshRevision;
+      _load();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _loadedRevision = widget.refreshRevision;
     _controller = SocialPeopleController(auth: context.read<AuthProvider>());
     _controller.addListener(_changed);
     _controller.load();

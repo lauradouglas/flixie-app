@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/api/api_client.dart';
@@ -30,22 +29,6 @@ class CommunityPoll extends StatefulWidget {
 class _CommunityPollState extends State<CommunityPoll> {
   bool _busy = false;
   String? _error;
-  bool get _closed => pollVotingClosed(widget.poll);
-  Timer? _deadlineTimer;
-  @override
-  void initState() {
-    super.initState();
-    _deadlineTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (mounted) setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _deadlineTimer?.cancel();
-    super.dispose();
-  }
-
   List<Map<String, dynamic>> get _options {
     final options = (widget.poll['options'] as List)
         .map((o) => Map<String, dynamic>.from(o))
@@ -109,23 +92,27 @@ class _CommunityPollState extends State<CommunityPoll> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => CommunityPollDeadline(
+      poll: widget.poll,
+      builder: (closed, label) => _content(context, closed, label));
+
+  Widget _content(BuildContext context, bool closed, Widget label) {
     final total = widget.poll['totalVotes'] as int? ?? 0;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 20),
       Text(
-          '${_closed ? 'Voting closed' : 'Choose one title'} · $total ${total == 1 ? 'vote' : 'votes'}',
+          '${closed ? 'Voting closed' : 'Choose one title'} · $total ${total == 1 ? 'vote' : 'votes'}',
           style: Theme.of(context).textTheme.titleMedium),
       const SizedBox(height: 8),
-      CommunityPollDeadline(poll: widget.poll),
-      if (!_closed)
+      label,
+      if (!closed)
         Text(widget.member
             ? 'Tap a title to vote. You can change your pick.'
             : 'Join this community to vote or add a title.'),
       const SizedBox(height: 12),
-      if (_closed) CommunityPollOutcome(options: _options, total: total),
+      if (closed) CommunityPollOutcome(options: _options, total: total),
       for (final option in _options) ...[
-        _option(context, option, total),
+        _option(context, option, total, closed),
         const SizedBox(height: 10)
       ],
       if (_busy) const LinearProgressIndicator(semanticsLabel: 'Saving poll'),
@@ -133,7 +120,7 @@ class _CommunityPollState extends State<CommunityPoll> {
         Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(_error!)),
-      if (!_closed && widget.member)
+      if (!closed && widget.member)
         Wrap(spacing: 12, runSpacing: 8, children: [
           if (_options.length < 30)
             OutlinedButton.icon(
@@ -148,7 +135,8 @@ class _CommunityPollState extends State<CommunityPoll> {
     ]);
   }
 
-  Widget _option(BuildContext context, Map<String, dynamic> option, int total) {
+  Widget _option(BuildContext context, Map<String, dynamic> option, int total,
+      bool closed) {
     final selected = widget.poll['selectedOptionId'] == option['id'];
     final votes = option['votes'] as int? ?? 0;
     final proportion = total == 0 ? 0.0 : (votes / total).clamp(0.0, 1.0);
@@ -159,7 +147,7 @@ class _CommunityPollState extends State<CommunityPoll> {
             color: Colors.transparent,
             child: InkWell(
                 borderRadius: BorderRadius.circular(12),
-                onTap: _closed || _busy || !widget.member
+                onTap: closed || _busy || !widget.member
                     ? null
                     : () => _mutate('vote', {'optionId': option['id']}),
                 child: Padding(

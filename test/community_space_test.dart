@@ -1,3 +1,9 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:flixie_app/features/social/data/people_cache.dart';
+import 'package:flixie_app/features/social/presentation/widgets/community_follow_button.dart';
+import 'support/api_fixture.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
@@ -227,6 +233,27 @@ class MentionFixture extends SpaceFixture {
   }
 }
 
+class PeoplePage extends CommunitySpaceService {
+  int reads = 0;
+  @override
+  Future<Map<String, dynamic>> get(int id, String path,
+      [Map<String, String> query = const {}]) async {
+    expect(path, '/people');
+    reads++;
+    return {
+      'items': [
+        for (var i = 0; i < 30; i++)
+          {
+            'id': 'person-$i',
+            'username': 'Alex $i',
+            'profileBadges': ['FOUNDER'],
+            'isFollowing': i != 0
+          }
+      ]
+    };
+  }
+}
+
 void main() {
   test('removed mentions and partial usernames do not notify', () {
     final selected = {'ellis': 'Ellis'};
@@ -246,6 +273,54 @@ void main() {
         .load();
   });
   setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  testWidgets(
+      'People loads visible rows without follow probes and updates one person after a tap',
+      (tester) async {
+    final cache = PeopleCache.instance..selectAccount('viewer');
+    addTearDown(() => cache.selectAccount(null));
+    await cache.load(() async => []);
+    final requests = <String>[];
+    useApiFixture(MockClient((request) async {
+      requests.add('${request.method} ${request.url.path}');
+      return http.Response(
+          jsonEncode({
+            'following': true,
+            'person': {
+              'id': 'person-0',
+              'username': 'Alex 0',
+              'profileBadges': ['FOUNDER']
+            }
+          }),
+          200);
+    }));
+    final fixture = PeoplePage();
+    await showSpace(
+        tester,
+        Scaffold(
+            body: SpaceCollection(
+                communityId: -1,
+                service: fixture,
+                section: 'people',
+                joined: true)));
+    expect(fixture.reads, 1);
+    expect(requests, isEmpty);
+    expect(find.byType(CommunityFollowButton).evaluate().length, lessThan(30));
+    expect(find.text('Following'), findsWidgets);
+    await tester.tap(find.text('Follow'));
+    await tester.pumpAndSettle();
+    expect(requests, ['PUT /community/profiles/person-0/follow']);
+    expect(cache.following!.single.id, 'person-0');
+    expect(cache.following!.single.profileBadges, ['FOUNDER']);
+    expect(find.text('Follow'), findsNothing);
+    await tester.scrollUntilVisible(find.text('Alex 29'), 400,
+        scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Alex 0'), -400,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Follow'), findsNothing);
+    expect(requests, hasLength(1));
+  });
 
   testWidgets(
       'K-Drama discovery is series-only and empty catalogue needs no reviews',

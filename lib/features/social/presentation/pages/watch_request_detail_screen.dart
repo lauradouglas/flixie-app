@@ -67,23 +67,13 @@ class _WatchRequestDetailScreenState extends State<_WatchRequestDetailPage> {
           context.read<AuthProvider>().dbUser?.id == userId;
       if (userId == null || userId.isEmpty) return;
 
-      // Fetch fresh membership here. A notification can arrive before the
-      // authenticated cache has refreshed after someone joined a group.
-      final groups = await GroupService.getUserGroups(userId);
-
-      if (!current()) return;
-      for (final group in groups) {
-        if (!current()) return;
-        final groupId = group.id;
-        if (groupId == null || groupId.isEmpty) continue;
-        final requests = await GroupService.getGroupWatchRequests(groupId);
-        if (requests.any((request) => request.id == widget.requestId)) {
-          if (!mounted || !current()) return;
-          context.pushReplacement(
-              '/groups/$groupId?tab=requests&requestId=${widget.requestId}');
-          return;
-        }
-      }
+      final groupId = await GroupService.requestDestination(userId, requestId,
+          current: current);
+      if (!mounted || !current() || groupId == null || groupId.isEmpty) return;
+      context.pushReplacement(Uri(
+              pathSegments: ['', 'groups', groupId],
+              queryParameters: {'tab': 'requests', 'requestId': requestId})
+          .toString());
     } catch (error) {
       // A failed lookup must not prevent opening a valid direct watch plan.
       logger

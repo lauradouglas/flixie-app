@@ -1,3 +1,6 @@
+import 'group_member.dart';
+import 'group_watch_request.dart';
+
 class Group {
   final String? id;
   final String name;
@@ -7,6 +10,12 @@ class Group {
   final String? visibility;
   final String? status;
   final int? memberCount;
+
+  // Read-only projections. Missing means an older or lighter response,
+  // while an empty list or zero is authoritative.
+  final List<GroupMember>? members;
+  final List<GroupWatchRequest>? plans;
+  final int? activePlanCount;
   final int? maxMembers;
   final String? password;
   final int? movieId;
@@ -23,6 +32,9 @@ class Group {
     this.visibility,
     this.status,
     this.memberCount,
+    this.members,
+    this.plans,
+    this.activePlanCount,
     this.maxMembers,
     this.password,
     this.movieId,
@@ -43,6 +55,15 @@ class Group {
       visibility: json['visibility'] as String?,
       status: json['status'] as String?,
       memberCount: json['memberCount'] as int?,
+      members: (json['members'] as List?)
+          ?.cast<Map<String, dynamic>>()
+          .map(GroupMember.fromJson)
+          .toList(growable: false),
+      plans: (json['plans'] as List?)
+          ?.cast<Map<String, dynamic>>()
+          .map(GroupWatchRequest.fromJson)
+          .toList(growable: false),
+      activePlanCount: json['activePlanCount'] as int?,
       maxMembers: json['maxMembers'] as int?,
       password: json['password'] as String?,
       movieId: json['movieId'] as int?,

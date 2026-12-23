@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/api/api_client.dart';
+import 'package:flixie_app/core/navigation/tab_refresh_controller.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/social/data/community_service.dart';
 import 'package:flixie_app/features/social/data/chat_unread_controller.dart';
@@ -109,6 +110,56 @@ void main() {
     expect(t.state(find.byType(SocialGroupsView)), isNot(same(state)));
     expect(find.byType(SocialActivityView), findsNothing);
     expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+  });
+  testWidgets(
+      'hidden Social tabs defer refreshes and preserve state until revisited',
+      (t) async {
+    final auth = SocialAuth();
+    final unread = Unread();
+    addTearDown(auth.dispose);
+    addTearDown(unread.dispose);
+    var groupReads = 0, peopleReads = 0;
+    ApiClient.useClientForTesting(MockClient((request) async {
+      final path = request.url.path;
+      if (path == '/groups/user/viewer') groupReads++;
+      if (path == '/friends/viewer') {
+        peopleReads++;
+        return http.Response(
+            '{"friendships":[],"pendingFriends":[],"requestedFriends":[]}',
+            200);
+      }
+      return http.Response('[]', 200);
+    }));
+    await t.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: auth),
+          ChangeNotifierProvider<ChatUnreadController>.value(value: unread),
+        ],
+        child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const SocialScreen(initialTab: 3))));
+    await t.pumpAndSettle();
+    final groups = t.state(find.byType(SocialGroupsView));
+    await t.tap(find.text('People'));
+    await t.pumpAndSettle();
+    final people = t.state(find.byType(SocialPeopleView));
+    expect([groupReads, peopleReads], [1, 1]);
+    TabRefreshController.requestSocialRefresh();
+    await t.pumpAndSettle();
+    expect([groupReads, peopleReads], [1, 2]);
+    expect(t.state(find.byType(SocialPeopleView)), same(people));
+    await t.tap(find.text('Groups'));
+    await t.pumpAndSettle();
+    expect(t.state(find.byType(SocialGroupsView)), same(groups));
+    expect([groupReads, peopleReads], [2, 2]);
+    TabRefreshController.requestSocialRefresh();
+    await t.pumpAndSettle();
+    expect([groupReads, peopleReads], [3, 2]);
+    await t.tap(find.text('People'));
+    await t.pumpAndSettle();
+    expect([groupReads, peopleReads], [3, 3]);
+    expect(t.state(find.byType(SocialPeopleView)), same(people));
     await t.pumpWidget(const SizedBox());
   });
   testWidgets('feed polling pauses when hidden and backgrounded, then resumes',

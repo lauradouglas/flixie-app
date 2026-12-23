@@ -28,6 +28,8 @@ void registerDetailJourneys(
     final lists = Completer<http.Response>();
     final lateGroup = Completer<http.Response>();
     final reads = <String>[];
+    final listScopes = <String?>[];
+    final groupViews = <String?>[];
     final methods = <String>[];
     Widget page(String id) => MultiProvider(providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: auth),
@@ -39,7 +41,11 @@ void registerDetailJourneys(
       final path = request.url.path;
       reads.add(path);
       if (path == '/groups/old') return lateGroup.future;
+      if (path.endsWith('/lists')) {
+        listScopes.add(request.url.queryParameters['groupId']);
+      }
       if (path == '/groups/new') {
+        groupViews.add(request.url.queryParameters['view']);
         return response({'id': 'new', 'name': 'New group', 'ownerId': 'first'});
       }
       if (path.endsWith('/activity/feed')) {
@@ -90,6 +96,8 @@ void registerDetailJourneys(
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(reads.where((p) => p == '/groups/new'), hasLength(2));
+      expect(groupViews, ['roster', 'roster']);
+      expect(listScopes, ['old', 'new', 'new']);
       expect(reads.any((p) => p.contains('second')), true);
       expect(reads.any((p) => p.contains('conversation')), false,
           reason: 'opening Activity does not resolve or create chat');

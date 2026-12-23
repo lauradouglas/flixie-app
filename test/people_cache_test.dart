@@ -40,6 +40,23 @@ void main() {
     await old;
     expect(cache.following, isNull);
   });
+  test(
+      'follow during preload keeps the rest of the list and replaces any stale duplicate',
+      () async {
+    final cache = PeopleCache()..selectAccount('me');
+    final response = Completer<List<FriendshipUser>>();
+    final pending = cache.load(() => response.future);
+    const updated =
+        FriendshipUser(id: 'a', username: 'Avery', profileBadges: ['FOUNDER']);
+    cache.add(updated);
+    expect(cache.following, isNull);
+    const other = FriendshipUser(id: 'b', username: 'Blair');
+    response.complete([other, person]);
+    await pending;
+    expect(cache.following, [other, updated]);
+    cache.add(updated);
+    expect(cache.following, [other, updated]);
+  });
   test('failed refresh preserves visible people', () async {
     final cache = PeopleCache()..selectAccount('me');
     await cache.load(() async => [person]);

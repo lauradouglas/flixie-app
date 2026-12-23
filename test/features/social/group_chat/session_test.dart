@@ -1,10 +1,44 @@
 import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/social/presentation/controllers/group_chat_session.dart';
+import 'package:flixie_app/features/social/data/group_detail_snapshot.dart';
+import 'package:flixie_app/models/group.dart';
+import 'package:flixie_app/models/group_member.dart';
 import 'fixture.dart';
 
 Future<void> flush() => Future<void>.delayed(Duration.zero);
 void main() {
+  test(
+      'embedded chat reuses the roster once, preserving badges and conversation links',
+      () async {
+    final data = ChatFixture();
+    final session = GroupChatSession(
+        service: data,
+        initial: GroupDetailSnapshot(
+          viewer: 'viewer',
+          group: const Group(id: 'club', name: 'Alien Fans', ownerId: 'viewer'),
+          members: const [
+            GroupMember(
+                groupId: 'club',
+                memberId: 'viewer',
+                role: 'OWNER',
+                username: 'OdysseyFan',
+                inviteStatus: 'ACCEPTED',
+                profileBadges: ['FOUNDER'])
+          ],
+          plans: Future.value([]),
+        ));
+    addTearDown(session.dispose);
+    session.bind('club', 'viewer');
+    await flush();
+    expect([data.groupReads, data.memberReads], [0, 0]);
+    expect(session.members['viewer']!.profileBadges, ['FOUNDER']);
+    expect(data.requestReads, 1);
+    expect(session.conversationId, 'club-viewer');
+    session.retry();
+    await flush();
+    expect([data.groupReads, data.memberReads], [1, 1]);
+  });
   test('repeated auth notifications join the same initialization', () async {
     final data = ChatFixture()..gate = Completer<void>();
     final session = GroupChatSession(service: data);

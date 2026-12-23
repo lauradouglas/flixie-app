@@ -6,6 +6,7 @@ import 'group_chat/group_chat_request_sheet.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:flixie_app/features/social/data/group_detail_snapshot.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flixie_app/models/conversation.dart';
@@ -25,10 +26,12 @@ import 'package:flixie_app/core/safety/safety_service.dart';
 class GroupChatTab extends StatefulWidget {
   const GroupChatTab(
       {super.key,
+      this.initial,
       required this.groupId,
       this.active = true,
       this.service = const GroupChatService()});
 
+  final GroupDetailSnapshot? initial;
   final String groupId;
   final bool active;
   final GroupChatService service;
@@ -109,8 +112,9 @@ class GroupChatTabState extends State<GroupChatTab> {
   @override
   void initState() {
     super.initState();
-    _session = GroupChatSession(service: widget.service)
-      ..addListener(_onSessionChanged);
+    _session =
+        GroupChatSession(service: widget.service, initial: widget.initial)
+          ..addListener(_onSessionChanged);
     SafetyService.changes.addListener(_onSafetyChanged);
     SafetyService.blockedUsers().then<void>((_) {
       if (mounted) setState(() {});

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flixie_app/features/social/data/group_detail_snapshot.dart';
 import 'package:flixie_app/models/group_member.dart';
 import 'package:flixie_app/models/group_watch_request.dart';
 import '../../data/group_watch_plan_service.dart';
@@ -7,7 +8,11 @@ import '../group_watch_plan_selection.dart';
 
 /// Account/route-scoped plans, drafts and refresh coordination. No widget context.
 class GroupWatchPlanController extends ChangeNotifier {
-  GroupWatchPlanController({this.service = const GroupWatchPlanService()});
+  GroupWatchPlanController(
+      {this.service = const GroupWatchPlanService(),
+      GroupDetailSnapshot? initial})
+      : _initial = initial;
+  GroupDetailSnapshot? _initial;
   final GroupWatchPlanService service;
   String _userId = '', _groupName = 'your group';
   String? _groupId, _initialId, _selectedId;
@@ -170,35 +175,49 @@ class GroupWatchPlanController extends ChangeNotifier {
     if (_requests.isEmpty) _loading = true;
     notifyListeners();
     try {
-      Future<_LoadedGroup> read(String id, String name) async {
-        final values = await Future.wait<Object>([
-          service.plans(id, 'group-detail:$hashCode:$generation'),
-          service.members(id),
-        ]);
-        return _LoadedGroup(
-          name,
-          values[0] as List<GroupWatchRequest>,
-          (values[1] as List<GroupMember>)
-              .where((m) => m.isOwner || m.isAccepted)
-              .toList(),
-        );
+      Future<_LoadedGroup> read(String id, String name,
+          {List<GroupWatchRequest>? plans, List<GroupMember>? members}) async {
+        if (plans == null && members == null) {
+          (plans, members) = await (
+            service.plans(id, 'group-detail:$hashCode:$generation'),
+            service.members(id)
+          ).wait;
+        }
+        plans ??= await service.plans(id, 'group-detail:$hashCode:$generation');
+        members ??= await service.members(id);
+        return _LoadedGroup(name, plans,
+            members.where((m) => m.isOwner || m.isAccepted).toList());
       }
 
+      final initial = _initial;
+      _initial = null;
       final List<_LoadedGroup> groups;
       if (groupId != null && groupId.isNotEmpty) {
-        groups = [await read(groupId, name)];
+        if (initial != null && initial.matches(groupId, userId)) {
+          final plans = await initial.plans;
+          if (!current()) return;
+          groups = [
+            await read(groupId, name, plans: plans, members: initial.members)
+          ];
+        } else {
+          groups = [await read(groupId, name)];
+        }
       } else {
         final available = await service.groups(userId);
         if (!current()) return;
-        groups = await Future.wait(
-          available.where((g) => g.id?.isNotEmpty == true).map((g) async {
+        groups = [];
+        // Bound fallback traffic for servers that omit the projections.
+        final valid = available.where((g) => g.id?.isNotEmpty == true).toList();
+        for (var i = 0; current() && i < valid.length; i += 4) {
+          groups.addAll(await Future.wait(valid.skip(i).take(4).map((g) async {
             try {
-              return await read(g.id!, g.name);
+              return await read(g.id!, g.name,
+                  plans: g.plans, members: g.members);
             } catch (_) {
               return _LoadedGroup(g.name, const [], const []);
             }
-          }),
-        );
+          })));
+        }
       }
       if (!current()) return;
       _requests = List.unmodifiable(groups.expand((g) => g.requests));

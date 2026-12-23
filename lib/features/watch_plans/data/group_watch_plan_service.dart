@@ -8,7 +8,7 @@ import 'package:flixie_app/models/group_watch_request.dart';
 class GroupWatchPlanService {
   const GroupWatchPlanService();
   Future<List<Group>> groups(String userId) =>
-      GroupService.getUserGroups(userId);
+      GroupService.getUserGroups(userId, view: GroupView.plans);
   Future<List<GroupWatchRequest>> plans(String groupId, String scope) =>
       GroupService.getGroupWatchRequests(groupId, requestScope: scope);
   Future<List<GroupMember>> members(String groupId) =>

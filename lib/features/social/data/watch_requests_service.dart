@@ -18,16 +18,22 @@ class WatchRequestsService {
   Future<Set<String>> closed(String viewer) =>
       WatchPlanVisibilityStore.closedPlanIds(viewer);
   Future<List<Group>> groups(String viewer) =>
-      GroupService.getUserGroups(viewer);
+      GroupService.getUserGroups(viewer, view: GroupView.planCounts);
   Future<int> activeCount(List<Group> groups,
       {required bool Function() current}) async {
-    final ids = groups
-        .map((g) => g.id)
-        .whereType<String>()
-        .where((id) => id.isNotEmpty)
-        .toList();
-    var next = 0;
+    final ids = <String>[];
     var count = 0;
+    for (final group in groups) {
+      final id = group.id;
+      if (id == null || id.isEmpty) continue;
+      final total = group.activePlanCount;
+      if (total == null) {
+        ids.add(id);
+      } else {
+        count += total;
+      }
+    }
+    var next = 0;
     Future<void> worker() async {
       while (current() && next < ids.length) {
         final id = ids[next++];

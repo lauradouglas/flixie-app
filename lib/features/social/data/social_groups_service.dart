@@ -64,7 +64,7 @@ class SocialGroupsService {
     Future<void> worker() async {
       while ((owns?.call() ?? true) && queue.moveNext()) {
         final group = queue.current;
-        final rows =
+        final rows = group.members ??
             await members(group.id!).catchError((_) => <GroupMember>[]);
         if (!(owns?.call() ?? true)) return;
         memberMap[group.id!] = rows;

@@ -357,106 +357,112 @@ class _SpaceCollectionState extends State<SpaceCollection>
   }
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
+  Widget build(BuildContext context) {
+    final header = <Widget>[
+      Text(
+          switch (widget.section) {
+            'discussions' => widget.communityId == -1
+                ? 'Talk anime together'
+                : widget.communityId == -4
+                    ? 'Talk series together'
+                    : widget.communityId < -1
+                        ? 'Talk films and series together'
+                        : 'Talk films together',
+            'discover' => context.l10n.findYourNextFavourite,
+            _ => 'Find a voice you trust'
+          },
+          style: Theme.of(context).textTheme.headlineSmall),
+      const SizedBox(height: 8),
+      Text(
+          switch (widget.section) {
+            'discussions' =>
+              'Ask for a recommendation or talk through a title. Respect the spoiler boundary.',
+            'discover' => widget.communityId == -4
+                ? 'Popular Korean drama series, boosted by recent high ratings from this community. Member scores and sample sizes are shown.'
+                : 'Popular films and shows, boosted by recent high ratings from this community. Member scores and sample sizes are shown.',
+            _ =>
+              'Read their reviews before deciding to follow. Joining never follows anyone for you.'
+          },
+          style: TextStyle(color: context.colors.medium)),
+      if (widget.section == 'discover' && widget.communityId != -4) ...[
+        const SizedBox(height: 16),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final filter
+              in {'all': 'All', 'movie': 'Films', 'show': 'Shows'}.entries)
+            FlixiePill.choice(
+              label: Text(filter.value),
+              selected: _discoverFilter == filter.key,
+              onSelected: (_) {
+                if (_discoverFilter == filter.key) return;
+                setState(() {
+                  _discoverFilter = filter.key;
+                  _items.clear();
+                  _next = null;
+                });
+                _load();
+              },
+            ),
+        ]),
+      ],
+      if (widget.section == 'discussions') ...[
+        const SizedBox(height: 16),
+        FilledButton(
+            onPressed: widget.joined ? _compose : null,
+            child: Text(
+                widget.joined ? 'Start a discussion' : 'Join to start or reply',
+                textAlign: TextAlign.center)),
+        const SizedBox(height: 8),
+        if (widget.canCreatePoll)
+          OutlinedButton.icon(
+              onPressed: widget.joined ? _poll : null,
+              icon: const Icon(Icons.poll_outlined),
+              label: const Text('Create a poll')),
+      ],
+      const SizedBox(height: 24),
+      if (_loading && _items.isEmpty)
+        const Center(child: CircularProgressIndicator()),
+      if (!_loading && _items.isEmpty && _error == null)
+        Text(switch (widget.section) {
+          'discussions' =>
+            'No discussions yet. Start with a question for the community.',
+          'discover' =>
+            'No matching titles yet. Pull to refresh as the catalogue grows.',
+          _ => 'No public members to show yet.'
+        }),
+      if (widget.section == 'discover') _discoveryGrid(),
+    ];
+    final footer = <Widget>[
+      if (_error != null)
+        CommunityRetry(
+            message: _error!, onRetry: () => _load(more: _failedMore)),
+      if (_next != null && _error == null)
+        TextButton(
+            onPressed: _more ? null : () => _load(more: true),
+            child: LoadingActionLabel(loading: _more, text: 'Load more')),
+    ];
+    final count = widget.section == 'discover' ? 0 : _items.length;
+    return RefreshIndicator(
       onRefresh: () => _load(),
-      child: ListView(
-          padding: const EdgeInsets.all(20),
-          physics: const AlwaysScrollableScrollPhysics(),
-          children: [
-            Text(
-                switch (widget.section) {
-                  'discussions' => widget.communityId == -1
-                      ? 'Talk anime together'
-                      : widget.communityId == -4
-                          ? 'Talk series together'
-                          : widget.communityId < -1
-                              ? 'Talk films and series together'
-                              : 'Talk films together',
-                  'discover' => context.l10n.findYourNextFavourite,
-                  _ => 'Find a voice you trust'
-                },
-                style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text(
-                switch (widget.section) {
-                  'discussions' =>
-                    'Ask for a recommendation or talk through a title. Respect the spoiler boundary.',
-                  'discover' => widget.communityId == -4
-                      ? 'Popular Korean drama series, boosted by recent high ratings from this community. Member scores and sample sizes are shown.'
-                      : 'Popular films and shows, boosted by recent high ratings from this community. Member scores and sample sizes are shown.',
-                  _ =>
-                    'Read their reviews before deciding to follow. Joining never follows anyone for you.'
-                },
-                style: TextStyle(color: context.colors.medium)),
-            if (widget.section == 'discover' && widget.communityId != -4) ...[
-              const SizedBox(height: 16),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final filter in {
-                  'all': 'All',
-                  'movie': 'Films',
-                  'show': 'Shows'
-                }.entries)
-                  FlixiePill.choice(
-                    label: Text(filter.value),
-                    selected: _discoverFilter == filter.key,
-                    onSelected: (_) {
-                      if (_discoverFilter == filter.key) return;
-                      setState(() {
-                        _discoverFilter = filter.key;
-                        _items.clear();
-                        _next = null;
-                      });
-                      _load();
-                    },
-                  ),
-              ]),
-            ],
-            if (widget.section == 'discussions') ...[
-              const SizedBox(height: 16),
-              FilledButton(
-                  onPressed: widget.joined ? _compose : null,
-                  child: Text(
-                      widget.joined
-                          ? 'Start a discussion'
-                          : 'Join to start or reply',
-                      textAlign: TextAlign.center)),
-              const SizedBox(height: 8),
-              if (widget.canCreatePoll)
-                OutlinedButton.icon(
-                    onPressed: widget.joined ? _poll : null,
-                    icon: const Icon(Icons.poll_outlined),
-                    label: const Text('Create a poll')),
-            ],
-            const SizedBox(height: 24),
-            if (_loading && _items.isEmpty)
-              const Center(child: CircularProgressIndicator()),
-            if (!_loading && _items.isEmpty && _error == null)
-              Text(switch (widget.section) {
-                'discussions' =>
-                  'No discussions yet. Start with a question for the community.',
-                'discover' =>
-                  'No matching titles yet. Pull to refresh as the catalogue grows.',
-                _ => 'No public members to show yet.'
-              }),
-            if (widget.section == 'discover') _discoveryGrid(),
-            if (widget.section != 'discover')
-              for (final row in _items) ...[
-                if (widget.section == 'discussions')
-                  _thread(row)
-                else if (widget.section == 'discover')
-                  _discovery(row)
-                else
-                  _person(row),
-                const SizedBox(height: 20)
-              ],
-            if (_error != null)
-              CommunityRetry(
-                  message: _error!, onRetry: () => _load(more: _failedMore)),
-            if (_next != null && _error == null)
-              TextButton(
-                  onPressed: _more ? null : () => _load(more: true),
-                  child: LoadingActionLabel(loading: _more, text: 'Load more')),
-          ]));
+      child: ListView.builder(
+        padding: const EdgeInsets.all(20),
+        physics: const AlwaysScrollableScrollPhysics(),
+        itemCount: header.length + count + footer.length,
+        itemBuilder: (context, index) {
+          if (index < header.length) return header[index];
+          final i = index - header.length;
+          if (i >= count) return footer[i - count];
+          final row = _items[i];
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: widget.section == 'discussions'
+                ? _thread(row)
+                : _person(row, divider: i + 1 < count),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _thread(Map<String, dynamic> row) {
     final user =
         FriendshipUser.fromJson(Map<String, dynamic>.from(row['user']));
@@ -725,7 +731,7 @@ class _SpaceCollectionState extends State<SpaceCollection>
         ]);
   }
 
-  Widget _person(Map<String, dynamic> row) {
+  Widget _person(Map<String, dynamic> row, {required bool divider}) {
     final user = FriendshipUser.fromJson(row);
     final me = context.read<AuthProvider>().dbUser?.id;
     final profile = InkWell(
@@ -764,7 +770,9 @@ class _SpaceCollectionState extends State<SpaceCollection>
           ])),
     );
     final follow = CommunityFollowButton(
-        key: ValueKey('follow:${user.id}'),
+        key: ObjectKey(row),
+        initialFollowing: row['isFollowing'] as bool?,
+        onChanged: (value) => row['isFollowing'] = value,
         outlined: true,
         path: 'profiles/${user.id}',
         service: const CommunityService());
@@ -785,11 +793,12 @@ class _SpaceCollectionState extends State<SpaceCollection>
           if (me != user.id) ...[const SizedBox(width: 12), follow]
         ]);
       }),
-      const SizedBox(height: 14),
-      Divider(
-          height: 1,
-          thickness: 0.5,
-          color: context.colors.medium.withValues(alpha: 0.4)),
+      if (divider) const SizedBox(height: 14),
+      if (divider)
+        Divider(
+            height: 1,
+            thickness: 0.5,
+            color: context.colors.medium.withValues(alpha: 0.4)),
     ]);
   }
 }

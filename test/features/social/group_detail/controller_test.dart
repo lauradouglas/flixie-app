@@ -63,11 +63,20 @@ void main() {
     expect(controller.listsLoading, true);
     expect(controller.memberCount, 1);
     expect(controller.members.single.profileBadges, ['EARLY_ADOPTER']);
-    expect(calls, ['group:g', 'members:g', 'lists:viewer', 'requests:g']);
+    expect(calls, ['group:g', 'lists:viewer', 'requests:g', 'members:g']);
     pendingLists.complete([]);
     pendingRequests.complete([]);
     await Future.wait([first, second]);
     expect(controller.listsLoading, false);
+  });
+  test('accepted member sees the embedded roster without a second read',
+      () async {
+    fetch = (_) async => const Group(
+        id: 'g', name: 'Alien fans', ownerId: 'viewer', members: [member]);
+    await controller.load();
+    expect(calls, ['group:g', 'lists:viewer', 'requests:g']);
+    expect(controller.memberCount, 1);
+    expect(controller.members.single.profileBadges, ['EARLY_ADOPTER']);
   });
   test('old account/group replies cannot publish or notify', () async {
     final pending = Completer<Group>();

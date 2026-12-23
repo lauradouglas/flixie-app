@@ -60,7 +60,50 @@ Future<void> tapManage(WidgetTester t, String text) async {
   await t.pumpAndSettle();
 }
 
+class PagedManagement extends ManageFixture {
+  int invitations = 0;
+  final pages = <String?>[];
+  @override
+  Future<Map<String, dynamic>> get(String path,
+      [Map<String, String> query = const {}]) async {
+    if (path.endsWith('/invitations')) {
+      invitations++;
+      return super.get(path, query);
+    }
+    pages.add(query['after']);
+    if (query.isEmpty) return {...await super.get(path), 'nextAfter': 'next'};
+    return {
+      'items': [
+        {
+          'role': 'MEMBER',
+          'user': {'id': 'second', 'username': 'Alex', 'profileBadges': []}
+        }
+      ]
+    };
+  }
+}
+
 void main() {
+  testWidgets('loading more members keeps the invitations already on screen',
+      (t) async {
+    final fixture = PagedManagement();
+    await t.pumpWidget(MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Builder(
+            builder: (context) => Scaffold(
+                body: TextButton(
+                    onPressed: () => showPrivateCommunityManagement(
+                        context, -1000, 'OWNER',
+                        service: fixture),
+                    child: const Text('Manage'))))));
+    await tapManage(t, 'Manage');
+    await tapManage(t, 'Load more members');
+    expect(fixture.invitations, 1);
+    expect(fixture.pages, [null, 'next']);
+    expect(find.text('Invite for dev_movie_robin'), findsOneWidget);
+    expect(find.text('Alex · MEMBER'), findsOneWidget);
+  });
+
   testWidgets(
       'owner promotes and demotes with accurate bottom-sheet confirmations',
       (t) async {
