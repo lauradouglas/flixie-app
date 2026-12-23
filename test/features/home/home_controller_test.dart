@@ -116,7 +116,7 @@ class Data extends HomeDataService {
 
   Set<int> savedIds = {};
   @override
-  Future<Set<int>> watchlist(String id) async {
+  Future<Set<int>> watchlist(String id, {HomePreview? onPreview}) async {
     calls.add('watchlist:$id');
     return {...savedIds};
   }

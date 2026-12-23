@@ -86,6 +86,7 @@ class HomeController {
   bool _snapshotIncomplete = false;
   int _diaryRequest = 0, _membershipRequest = 0;
   bool _watchlistLoadStarted = false;
+  bool _legacyPreview = false;
   String? _userId;
   int _generation = 0, _recommendationsGeneration = 0, _accountVersion = 0;
   int _lastActivityVersion = -1;
@@ -230,6 +231,7 @@ class HomeController {
     _accountVersion++;
     _userId = id;
     _watchlistLoadStarted = false;
+    _legacyPreview = false;
     _lastActivityVersion = _auth.activityVersion;
     _sessionSnapshot = null;
     _loadedFriendIds.clear();
@@ -377,7 +379,11 @@ class HomeController {
                 .map((id) => -id),
           }
         : null;
-    if (loadMembership) _watchlistLoadStarted = true;
+    if (loadMembership) {
+      _watchlistLoadStarted = true;
+      if (user.displayMovies == null) _legacyPreview = true;
+    }
+    final needsPreview = _legacyPreview && user.movieWatchlist == null;
 
     await Future.wait([
       if (loadDiary)
@@ -402,7 +408,24 @@ class HomeController {
         section(
             watchlist,
             (bootstrapWatchlist == null
-                    ? _service.watchlist(user.id)
+                    ? _service.watchlist(user.id,
+                        onPreview: !needsPreview
+                            ? null
+                            : (movies, shows) {
+                                final latest = _auth.dbUser;
+                                if (!_current(generation, user.id) ||
+                                    membershipRequest != _membershipRequest ||
+                                    latest == null ||
+                                    latest.movieWatchlist != null ||
+                                    latest.previewMovies !=
+                                        user.previewMovies ||
+                                    latest.previewShows != user.previewShows ||
+                                    watchlist.value.data.pending.isNotEmpty)
+                                  return;
+                                _auth.updateCachedUser(latest.copyWith(
+                                    previewMovies: movies,
+                                    previewShows: shows));
+                              })
                     : Future.value(bootstrapWatchlist))
                 .then((items) {
               final current = watchlist.value.data;
