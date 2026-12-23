@@ -466,7 +466,10 @@ class ShowDetailController extends ChangeNotifier {
             (value) => friendSummary = value),
       ],
     ];
-    bool needsPreview() => current() && show == null;
+    // A partial index can render a title while its episode retry is in
+    // flight. It still needs the public preview until a healthy index wins.
+    bool needsPreview() =>
+        current() && (show == null || show!.episodeMetadataUnavailable);
     Future<void> preview() async {
       try {
         final value =
@@ -486,8 +489,8 @@ class ShowDetailController extends ChangeNotifier {
       final fallback = preview();
       // A slow preview must not delay the rest of a successful page load.
       await Future.any([fallback, details]);
-      if (needsPreview()) await Future.wait([fallback, details]);
-      if (needsPreview()) {
+      if (current() && show == null) await Future.wait([fallback, details]);
+      if (current() && show == null) {
         change(() {
           error = 'Couldn’t load this show. Please retry.';
           isLoading = false;
