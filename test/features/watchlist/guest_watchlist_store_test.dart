@@ -51,6 +51,48 @@ void main() {
         isFalse);
     expect(store.homeKeys, isEmpty);
   });
+  test('merge bounds in-flight saves, keeps order and publishes one update',
+      () async {
+    final store = GuestWatchlistStore();
+    for (var id = 0; id < 10; id++) {
+      await store.toggle(SetupTitle(id, 'Alien $id', null));
+    }
+    var updates = 0, active = 0, peak = 0;
+    store.addListener(() => updates++);
+    final saved = await store.merge(
+        active: () => true,
+        save: (pick) async {
+          active++;
+          if (active > peak) peak = active;
+          await Future<void>.delayed(Duration(milliseconds: 4 - pick.id % 4));
+          active--;
+        });
+    expect(peak, 4);
+    expect(updates, 1);
+    expect(saved.map((p) => p.id), List.generate(10, (i) => i));
+    expect(await store.read(), isEmpty);
+  });
+
+  test('failed wave waits for other saves and leaves later picks for retry',
+      () async {
+    final store = GuestWatchlistStore();
+    for (var id = 0; id < 6; id++) {
+      await store.toggle(SetupTitle(id, 'Alien $id', null));
+    }
+    final calls = <int>[];
+    await expectLater(
+        store.merge(
+            active: () => true,
+            save: (pick) async {
+              calls.add(pick.id);
+              if (pick.id == 1) throw StateError('offline');
+              await Future<void>.delayed(Duration.zero);
+            }),
+        throwsStateError);
+    expect(calls, [0, 1, 2, 3]);
+    expect((await store.read()).map((p) => p.id), [1, 4, 5]);
+  });
+
   test('account switch retains pick even after late successful response',
       () async {
     final store = GuestWatchlistStore();

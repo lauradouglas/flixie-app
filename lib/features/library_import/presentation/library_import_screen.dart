@@ -173,10 +173,10 @@ class _LibraryImportScreenState extends State<LibraryImportScreen> {
   Widget build(BuildContext context) {
     final data = c.data;
     final busy = _reading || _restoring || c.busy;
-    final rows = data?.rows
-            .where((r) => _filter == 'all' || r.status == _filter)
-            .toList() ??
-        [];
+    final rows = _filter == 'all'
+        ? data?.rows ?? const <LibraryImportRow>[]
+        : data?.rows.where((r) => r.status == _filter).toList() ??
+            const <LibraryImportRow>[];
     return PopScope(
         canPop: true,
         onPopInvokedWithResult: (didPop, result) {
@@ -267,8 +267,7 @@ class _LibraryImportScreenState extends State<LibraryImportScreen> {
                           CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
                               controlAffinity: ListTileControlAffinity.leading,
-                              title: Text(
-                                  'Ratings (${data.rows.where((r) => r.rating != null).length})'),
+                              title: Text('Ratings (${c.ratingCount})'),
                               subtitle: const Text(
                                   'Letterboxd stars become scores out of 10. 3½ stars = 7/10.'),
                               value: c.includeRatings,
@@ -280,8 +279,7 @@ class _LibraryImportScreenState extends State<LibraryImportScreen> {
                           CheckboxListTile(
                               contentPadding: EdgeInsets.zero,
                               controlAffinity: ListTileControlAffinity.leading,
-                              title: Text(
-                                  'Watchlist (${data.rows.where((r) => r.watchlist).length})'),
+                              title: Text('Watchlist (${c.watchlistCount})'),
                               value: c.includeWatchlist,
                               onChanged: busy || c.doneCount > 0
                                   ? null
@@ -323,7 +321,7 @@ class _LibraryImportScreenState extends State<LibraryImportScreen> {
                             TextButton(
                                 onPressed: c.paused ? null : c.pause,
                                 child: Text(c.paused
-                                    ? 'Pausing after this title…'
+                                    ? 'Pausing after this batch…'
                                     : 'Pause')),
                             Text(
                                 'You can keep using Flixie. We’ll let you know when this finishes. If you close the app, return here to resume.',

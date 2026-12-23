@@ -9,6 +9,8 @@ import 'package:flixie_app/features/library_import/data/library_import_controlle
 import 'package:flixie_app/features/library_import/data/library_import_models.dart';
 import 'package:flixie_app/features/library_import/presentation/library_import_screen.dart';
 
+import 'features/library_import/data/import_test_support.dart';
+
 void main() {
   for (final missingPlugin in [true, false]) {
     testWidgets(
@@ -32,7 +34,9 @@ void main() {
           theme: AppTheme.darkTheme,
           home: LibraryImportScreen(
               controller: LibraryImportController(
-                  userId: 'picker-test', isCurrentUser: () => true))));
+                  store: MemoryImportStore(),
+                  userId: 'picker-test',
+                  isCurrentUser: () => true))));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Choose export files'));
       await tester.pumpAndSettle();
@@ -63,7 +67,9 @@ void main() {
           theme: AppTheme.darkTheme,
           home: LibraryImportScreen(
               controller: LibraryImportController(
-                  userId: 'visual', isCurrentUser: () => true))));
+                  store: MemoryImportStore(),
+                  userId: 'visual',
+                  isCurrentUser: () => true))));
       await tester.pumpAndSettle();
       await expectLater(
           find.byType(Scaffold),
@@ -124,7 +130,9 @@ void main() {
         theme: AppTheme.darkTheme,
         home: LibraryImportScreen(
             controller: LibraryImportController(
-                userId: 'test', isCurrentUser: () => true))));
+                store: MemoryImportStore(),
+                userId: 'test',
+                isCurrentUser: () => true))));
     await tester.pumpAndSettle();
     expect(find.text('Open Letterboxd export'), findsOneWidget);
     expect(find.text('Open IMDb ratings'), findsOneWidget);
