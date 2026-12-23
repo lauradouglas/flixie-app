@@ -167,7 +167,9 @@ class PipCollectionController extends ChangeNotifier
     final last = _lastLoaded;
     if (error == null &&
         last != null &&
-        _now().difference(last) < const Duration(seconds: 30)) return;
+        _now().difference(last) < const Duration(seconds: 30)) {
+      return;
+    }
     unawaited(refresh());
   }
 

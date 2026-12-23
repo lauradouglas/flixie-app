@@ -159,9 +159,10 @@ void main() {
     final pending = Completer<http.Response>();
     useApiFixture(MockClient((request) async {
       if (request.url.path.contains('/348/')) return pending.future;
-      if (request.url.path.contains('/129/'))
+      if (request.url.path.contains('/129/')) {
         return http.Response(
             '[{"key":"bad"},{"movieId":348,"key":"abcdefghijk"}]', 200);
+      }
       return http.Response('{}', 404);
     }));
     Future<void> show(int id) async {

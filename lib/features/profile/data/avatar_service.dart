@@ -29,8 +29,9 @@ class AvatarUrlResolver {
     _cache[storagePath] = request;
     request.then<void>((_) {}, onError: (Object error, StackTrace stack) {
       // A late failure must not evict a successful retry or a new session.
-      if (identical(_cache.peek(storagePath), request))
+      if (identical(_cache.peek(storagePath), request)) {
         _cache.remove(storagePath);
+      }
     });
     return request;
   }

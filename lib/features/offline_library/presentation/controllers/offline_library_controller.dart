@@ -223,7 +223,9 @@ class OfflineLibraryController extends ChangeNotifier
         !_foreground ||
         _suspended ||
         syncing ||
-        auth.dbUser != user) return;
+        auth.dbUser != user) {
+      return;
+    }
     // A preview by itself must never start an unbounded first-launch sync.
     // Existing saved copies still follow local activity and expiry, even
     // when this session hasn't visited a library-dependent screen.

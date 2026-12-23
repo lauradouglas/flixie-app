@@ -14,8 +14,9 @@ class PlanMovieTrailers {
       if (data is! List) return const [];
       final keys = <String>[];
       for (final row in data) {
-        if (row is! Map || (row['movieId'] != null && row['movieId'] != id))
+        if (row is! Map || (row['movieId'] != null && row['movieId'] != id)) {
           continue;
+        }
         final key = row['key'];
         if (key is! String || key.trim().isEmpty) continue;
         if (row['official'] == true) {

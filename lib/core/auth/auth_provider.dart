@@ -158,7 +158,9 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     if (_disposed ||
         generation != _sessionGeneration ||
         profile == null ||
-        profile.id != current?.id) return null;
+        profile.id != current?.id) {
+      return null;
+    }
     // Servers without revision support still reconcile on an explicit pull
     // or after six hours, never on every two-minute foreground transition.
     if (ready && !profile.hasLibrarySnapshot) {

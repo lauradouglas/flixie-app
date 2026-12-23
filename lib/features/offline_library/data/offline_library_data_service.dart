@@ -51,8 +51,9 @@ class OfflineLibraryDataService {
         entries.clear();
         for (final row in data) {
           final entry = MovieWatchEntry.fromJson(row as Map<String, dynamic>);
-          if (entry.userId != userId)
+          if (entry.userId != userId) {
             throw const FormatException('Wrong diary owner');
+          }
           if (!entry.removed) entries[entry.id] = entry;
         }
         break;
@@ -90,8 +91,9 @@ class OfflineLibraryDataService {
           entries.remove(id);
         } else {
           final entry = MovieWatchEntry.fromJson(row);
-          if (entry.movieId <= 0)
+          if (entry.movieId <= 0) {
             throw const FormatException('Missing diary film');
+          }
           entries[id] = entry;
         }
       }

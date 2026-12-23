@@ -420,8 +420,9 @@ class HomeController {
                                     latest.previewMovies !=
                                         user.previewMovies ||
                                     latest.previewShows != user.previewShows ||
-                                    watchlist.value.data.pending.isNotEmpty)
+                                    watchlist.value.data.pending.isNotEmpty) {
                                   return;
+                                }
                                 _auth.updateCachedUser(latest.copyWith(
                                     previewMovies: movies,
                                     previewShows: shows));

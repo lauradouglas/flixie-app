@@ -570,6 +570,9 @@ class StoreScreenshotFixture {
       };
     }
     if (path == '/watch-plans/store-movie-night') return screenshotUnifiedPlan;
+    if (request.method == 'GET' && path == '/movies/348/trailers') {
+      return const [];
+    }
     if (path == '/users/me/watch-soon') return {'items': []};
     if (path.endsWith('/regional-info')) {
       return {

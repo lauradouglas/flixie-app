@@ -58,7 +58,9 @@ class _FlixiePicksBuilderState extends State<FlixiePicksBuilder>
     final last = _lastSuccess;
     if (!manual &&
         last != null &&
-        DateTime.now().difference(last) < FlixiePicksCatalog.freshness) return;
+        DateTime.now().difference(last) < FlixiePicksCatalog.freshness) {
+      return;
+    }
     if (manual && widget.slug == null) _catalog.invalidatePages();
     setState(() {
       _posts = _load();

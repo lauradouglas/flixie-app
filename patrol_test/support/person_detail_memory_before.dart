@@ -18,6 +18,14 @@ import 'package:flixie_app/features/movies/data/person_service.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 
+// The memory comparison must keep the original w500 request after the
+// production model switched to sizing thumbnails for the rendered slot.
+extension on PersonImage {
+  String get thumbnailUrl => imageUrl.startsWith('http')
+      ? imageUrl
+      : 'https://image.tmdb.org/t/p/w500$imageUrl';
+}
+
 class BeforePersonDetailScreen extends StatefulWidget {
   const BeforePersonDetailScreen({
     super.key,

@@ -37,8 +37,9 @@ void main() {
       (t) async {
     final requests = <String>[];
     transport((request) async {
-      if (request.url.path == '/groups/home/watch-plans')
+      if (request.url.path == '/groups/home/watch-plans') {
         return http.Response('{"groups":[]}', 200);
+      }
       if (request.url.path != '/watch-plans') return http.Response('[]', 200);
       requests.add(request.url.query);
       final query = request.url.queryParameters;

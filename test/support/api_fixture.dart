@@ -10,3 +10,14 @@ void useApiFixture(http.Client client) {
     client.close();
   });
 }
+
+/// Large API responses decode on a real isolate. Yield to its reply between
+/// frames without advancing fake time past pending requests or retry timers.
+Future<void> pumpUntilDecoded(WidgetTester tester, Finder target) async {
+  for (var i = 0; i < 200 && target.evaluate().isEmpty; i++) {
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump();
+  }
+  expect(target, findsWidgets);
+}

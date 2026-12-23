@@ -171,8 +171,7 @@ void main() {
     addTearDown(auth.dispose);
     await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
         value: auth, child: const MaterialApp(home: WatchHistoryScreen())));
-    await tester.pump();
-    await tester.pump();
+    await pumpUntilDecoded(tester, find.text('Alien'));
     expect(find.text('Alien'), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(
