@@ -1,3 +1,4 @@
+import '../shared/plan_movie_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/group_watch_request.dart';
@@ -149,9 +150,14 @@ class GroupPlanVoting extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: Padding(
           padding: const EdgeInsets.all(10),
-          child: Row(
-            children: [
-              groupPlanPoster(candidate.posterPath, candidate.title, 48),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              PlanMovieLink(
+                  movieId: candidate.movieId,
+                  title: candidate.title ?? 'Film option',
+                  child: groupPlanPoster(
+                      candidate.posterPath, candidate.title, 48)),
               const SizedBox(width: 11),
               Expanded(
                 child: Column(
@@ -188,8 +194,11 @@ class GroupPlanVoting extends StatelessWidget {
                   color:
                       selected ? context.colors.success : context.colors.medium,
                 ),
-            ],
-          ),
+            ]),
+            PlanTrailerButton(
+                movieId: candidate.movieId,
+                title: candidate.title ?? 'Film option'),
+          ]),
         ),
       ),
     );

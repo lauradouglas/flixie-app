@@ -37,6 +37,8 @@ import '../controllers/unified_watch_plan_controller.dart';
 import '../controllers/watch_plan_preview_controller.dart';
 import '../sheets/unified_plan_sheets.dart';
 import '../widgets/shared/plan_summary_rows.dart';
+import '../widgets/shared/plan_movie_actions.dart';
+import '../../data/plan_movie_trailers.dart';
 import '../widgets/unified_plan_composer.dart';
 import '../widgets/unified_plan_providers.dart';
 import '../widgets/watch_plan_list_card.dart';
@@ -82,6 +84,7 @@ class _PlansPage extends StatefulWidget {
 class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
   late final data = UnifiedWatchPlanController(
       viewer: widget.viewer.id, id: widget.id, service: widget.service);
+  final _trailers = PlanMovieTrailers();
   WatchPlanPreviewController? legacy;
   bool past = false;
   @override
@@ -334,23 +337,52 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
                           Padding(
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               child: Column(children: [
-                                CheckboxListTile(
-                                    contentPadding: EdgeInsets.zero,
-                                    secondary:
-                                        PlanPoster(film: film, width: 44),
-                                    title: Text(film.name),
-                                    subtitle: Text(
-                                        '${p.votes.values.where((v) => v.contains(film.id)).length} picks'),
-                                    value: votes.contains(film.id),
-                                    onChanged: mine.going
-                                        ? (on) => setLocal(() {
-                                              if (on == true) {
-                                                votes.add(film.id);
-                                              } else {
-                                                votes.remove(film.id);
-                                              }
-                                            })
-                                        : null),
+                                Row(children: [
+                                  Expanded(
+                                      child: PlanMovieLink(
+                                          movieId: film.id,
+                                          title: film.name,
+                                          child: Row(children: [
+                                            PlanPoster(film: film, width: 44),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                                child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                  Text(film.name,
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .titleMedium),
+                                                  Text(
+                                                      '${p.votes.values.where((v) => v.contains(film.id)).length} picks',
+                                                      style: Theme.of(context)
+                                                          .textTheme
+                                                          .bodyMedium),
+                                                ])),
+                                            const Icon(
+                                                Icons.chevron_right_rounded),
+                                          ]))),
+                                  Checkbox(
+                                      semanticLabel: 'Pick ${film.name}',
+                                      value: votes.contains(film.id),
+                                      onChanged: mine.going
+                                          ? (on) => setLocal(() {
+                                                if (on == true) {
+                                                  votes.add(film.id);
+                                                } else {
+                                                  votes.remove(film.id);
+                                                }
+                                              })
+                                          : null),
+                                ]),
+                                Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: PlanTrailerButton(
+                                        movieId: film.id,
+                                        title: film.name,
+                                        trailers: _trailers)),
                                 if (p.ownerId == widget.viewer.id &&
                                     p.selectedMovieId != film.id &&
                                     !p.people.any((x) => x.logged))
@@ -728,6 +760,71 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
         await context.push(p.route);
         if (mounted && current) await legacy?.load(force: true);
       });
+
+  Widget _movieHeader(UnifiedWatchPlan p) {
+    final film = p.film;
+    final company = p.company(widget.viewer.id);
+    final title = Text(p.title,
+        style: Theme.of(context)
+            .textTheme
+            .headlineSmall
+            ?.copyWith(fontWeight: FontWeight.w700));
+    final heading = film == null
+        ? title
+        : PlanMovieLink(
+            movieId: film.id,
+            title: film.name,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(child: title),
+              const SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded,
+                  color: context.colors.primaryText),
+            ]));
+    final trailer = film == null
+        ? const SizedBox.shrink()
+        : PlanTrailerButton(
+            movieId: film.id, title: film.name, trailers: _trailers);
+    return LayoutBuilder(builder: (context, box) {
+      // Give long titles the full row at large text sizes.
+      final stacked =
+          box.maxWidth - 106 < MediaQuery.textScalerOf(context).scale(155);
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (stacked) ...[heading, const SizedBox(height: 12)],
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (p.films.isNotEmpty) ...[
+            if (film == null)
+              InkWell(
+                  onTap: data.busy ? null : () => _films(p),
+                  child: PlanPoster(film: p.films.first, width: 88))
+            else
+              PlanMovieLink(
+                  movieId: film.id,
+                  title: film.name,
+                  child: PlanPoster(film: film, width: 88)),
+            const SizedBox(width: 18),
+          ],
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                if (!stacked) heading else trailer,
+                const SizedBox(height: 8),
+                Text(company.isEmpty ? 'Your invitations' : company),
+                const SizedBox(height: 12),
+                Text(
+                    p.arranged
+                        ? 'Already arranged · recorded by ${p.person(p.ownerId)?.user.displayName ?? 'the organiser'}'
+                        : p.solo
+                            ? 'Your private plan'
+                            : '${p.people.length} people · individual replies',
+                    style: TextStyle(color: context.colors.light)),
+                if (!stacked) trailer,
+              ])),
+        ]),
+      ]);
+    });
+  }
+
   Widget _detail(UnifiedWatchPlan p) {
     final me = p.person(widget.viewer.id)!,
         owner = p.ownerId == widget.viewer.id;
@@ -745,34 +842,7 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
           child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               children: [
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (p.films.isNotEmpty) ...[
-                PlanPoster(film: p.film ?? p.films.first, width: 88),
-                const SizedBox(width: 18)
-              ],
-              Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text(p.title,
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineSmall
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 8),
-                    Text(p.company(widget.viewer.id).isEmpty
-                        ? 'Your invitations'
-                        : p.company(widget.viewer.id)),
-                    const SizedBox(height: 12),
-                    Text(
-                        p.arranged
-                            ? 'Already arranged · recorded by ${p.person(p.ownerId)?.user.displayName ?? 'the organiser'}'
-                            : p.solo
-                                ? 'Your private plan'
-                                : '${p.people.length} people · individual replies',
-                        style: TextStyle(color: context.colors.light))
-                  ]))
-            ]),
+            _movieHeader(p),
             const SizedBox(height: 24),
             Container(
                 padding: const EdgeInsets.all(16),
