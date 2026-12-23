@@ -241,8 +241,7 @@ class GroupWatchPlanController extends ChangeNotifier {
       });
       _drafts.removeWhere((id, _) => !_requests.any((r) => r.id == id));
       for (final request in _requests) {
-        final candidates = request.candidates.map((c) => c.id).toSet();
-        _drafts[request.id]?.removeWhere((id) => !candidates.contains(id));
+        _pruneDraft(request);
       }
       if (_selectedId != null && selected == null) _selectedId = null;
       _error = null;
@@ -275,18 +274,66 @@ class GroupWatchPlanController extends ChangeNotifier {
     }
   }
 
-  /// An old account's completion cannot refresh or publish into the next account.
-  Future<bool> run(Future<void> Function() action) async {
+  void _pruneDraft(GroupWatchRequest request) {
+    final draft = _drafts[request.id];
+    if (draft == null) return;
+    final ids = request.candidates.map((candidate) => candidate.id).toSet();
+    draft.removeWhere((id) => !ids.contains(id));
+  }
+
+  bool _applySavedPlan(GroupWatchRequest target, GroupWatchRequest saved) {
+    // A conversation can also reference a database plan. Keep its distinct
+    // identity and message links by refreshing through its normal read path.
+    if (!saved.hasPlanDetails ||
+        target.conversationId != null ||
+        saved.conversationId != null ||
+        target.databaseRequestId != saved.databaseRequestId ||
+        target.id.isEmpty ||
+        target.id != saved.id ||
+        target.groupId.isEmpty ||
+        target.groupId != saved.groupId ||
+        (_groupId?.isNotEmpty == true && _groupId != saved.groupId) ||
+        target.userId.isEmpty ||
+        target.userId != saved.userId ||
+        !saved.isActive ||
+        view(saved).declined) {
+      return false;
+    }
+    final previous = DateTime.tryParse(target.updatedAt ?? '');
+    final next = DateTime.tryParse(saved.updatedAt ?? '');
+    if (previous != null && (next == null || next.isBefore(previous))) {
+      return false;
+    }
+    final index = _requests.indexOf(target);
+    if (index < 0) return false;
+    _requests = List.unmodifiable([..._requests]..[index] = saved);
+    _pruneDraft(saved);
+    return true;
+  }
+
+  /// Only a complete reply for the current plan can replace a collection read.
+  Future<bool> run<T>(Future<T> Function() action,
+      {GroupWatchRequest? target}) async {
     if (_disposed || _processing || _userId.isEmpty) return false;
     final epoch = _epoch;
     _processing = true;
+    final settled =
+        !_loading && _inFlight == null && !_refreshScheduled && _error == null;
     // A pre-write snapshot must neither publish nor delay the post-write refresh.
-    _loadGeneration++;
+    final generation = ++_loadGeneration;
     _inFlight = null;
     notifyListeners();
     try {
-      await action();
+      final saved = await action();
       if (!isCurrent(epoch)) return false;
+      if (settled &&
+          !_refreshPending &&
+          generation == _loadGeneration &&
+          target != null &&
+          saved is GroupWatchRequest &&
+          _applySavedPlan(target, saved)) {
+        return true;
+      }
       _refreshPending = false;
       await load(force: true);
       return isCurrent(epoch);

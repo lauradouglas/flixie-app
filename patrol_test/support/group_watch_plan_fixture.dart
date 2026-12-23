@@ -11,6 +11,7 @@ class GroupWatchPlanFixture extends WatchPlanFixture {
     final owner = creator ? viewer : robin;
     plan.addAll({
       'groupId': 'fixture-group',
+      'messages': <Map<String, dynamic>>[],
       'userId': owner,
       'requesterId': owner,
       'status': invited ? 'OPEN' : 'ACCEPTED',
