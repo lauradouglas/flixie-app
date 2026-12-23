@@ -19,27 +19,14 @@ void main() {
           (tester) async {
         SharedPreferences.setMockInitialValues({});
         final api = WatchPlanFixture();
+        if (phase == 'group') api.plan['groupId'] = 'fixture-group';
         final gate = Completer<http.Response>();
+        var destinationReads = 0;
         useApiFixture(MockClient((request) async {
-          if (phase == 'resolving' &&
-              request.url.path == '/groups/user/store-viewer') {
-            return gate.future;
-          }
-          if (phase == 'group') {
-            if (request.url.path == '/groups/user/store-viewer') {
-              return api.json([
-                {
-                  'id': 'fixture-group',
-                  'name': 'Film friends',
-                  'ownerId': 'fixture-owner'
-                }
-              ]);
-            }
-            if (request.url.path == '/groups/fixture-group/requests') {
-              return api.json([
-                {'id': 'patrol-plan', 'status': 'OPEN'}
-              ]);
-            }
+          if (request.url.path ==
+              '/groups/user/store-viewer/request-destination/patrol-plan') {
+            destinationReads++;
+            if (phase == 'resolving') return gate.future;
           }
           if (phase == 'failed') {
             return api.json({'message': 'Unavailable'}, 400);
@@ -76,6 +63,7 @@ void main() {
         } else {
           await tester.pumpAndSettle();
         }
+        expect(destinationReads, 1);
         if (phase == 'group') {
           expect(find.text('Resolved group plan'), findsOneWidget);
         }
@@ -86,8 +74,11 @@ void main() {
         expect(find.text(pushed ? 'Fixture chat' : 'Fixture Home'),
             findsOneWidget);
         if (phase == 'resolving') {
-          gate.complete(api.json([]));
+          gate.complete(api.json({'groupId': 'fixture-group'}));
           await tester.pumpAndSettle();
+          expect(find.text('Resolved group plan'), findsNothing);
+          expect(find.text(pushed ? 'Fixture chat' : 'Fixture Home'),
+              findsOneWidget);
         }
         expect(tester.takeException(), isNull);
       });
