@@ -470,7 +470,7 @@ class ShowDetailController extends ChangeNotifier {
     Future<void> preview() async {
       try {
         final value =
-            await service.summary(id, details: details, needed: needsPreview);
+            await service.preview(id, details: details, needed: needsPreview);
         if (value == null || !needsPreview()) return;
         change(() {
           show = value;
