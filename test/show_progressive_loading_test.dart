@@ -52,6 +52,7 @@ void main() {
     expect(find.text('Card title'), findsOneWidget);
     expect(find.byType(MediaDetailPreview), findsOneWidget);
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
     summary.complete(http.Response(
         jsonEncode({
           'id': 101,
@@ -85,55 +86,71 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
-  testWidgets('late public summary cannot replace complete show data',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({});
-    final auth = TestAuth();
-    final summary = Completer<http.Response>();
-    final client = MockClient((request) async {
-      if (request.url.path == '/shows/id/102') {
-        if (request.url.queryParameters['summary'] == 'true') {
-          return summary.future;
+  for (final slow in [false, true]) {
+    testWidgets(
+        slow
+            ? 'late public summary cannot replace complete show data'
+            : 'quick season index skips the redundant summary request',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final auth = TestAuth();
+      final summary = Completer<http.Response>();
+      final index = Completer<http.Response>();
+      var showRequests = 0;
+      final client = MockClient((request) async {
+        if (request.url.path == '/shows/id/102') {
+          showRequests++;
+          if (request.url.queryParameters['summary'] == 'true') {
+            return summary.future;
+          }
+          return index.future;
         }
-        return http.Response(
-            jsonEncode({'id': 102, 'name': 'Complete title'}), 200);
-      }
-      if (request.url.path.contains('friend')) return http.Response('{}', 200);
-      if (request.url.path.contains('rating')) {
-        return http.Response('null', 200);
-      }
-      return http.Response('[]', 200);
+        if (request.url.path.contains('friend')) {
+          return http.Response('{}', 200);
+        }
+        if (request.url.path.contains('rating')) {
+          return http.Response('null', 200);
+        }
+        return http.Response('[]', 200);
+      });
+      ApiClient.useClientForTesting(client);
+      addTearDown(() {
+        ApiClient.useClientForTesting(null);
+        client.close();
+        auth.dispose();
+      });
+      await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+          value: auth,
+          child: const MaterialApp(home: ShowDetailScreen(showId: '102'))));
+      await tester.pump();
+      if (slow) await tester.pump(const Duration(milliseconds: 160));
+      index.complete(http.Response(
+          jsonEncode({'id': 102, 'name': 'Complete title'}), 200));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Complete title'), findsWidgets);
+      summary.complete(
+          http.Response(jsonEncode({'id': 102, 'name': 'Older summary'}), 200));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Complete title'), findsWidgets);
+      expect(find.text('Older summary'), findsNothing);
+      expect(showRequests, slow ? 2 : 1);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
     });
-    ApiClient.useClientForTesting(client);
-    addTearDown(() {
-      ApiClient.useClientForTesting(null);
-      client.close();
-      auth.dispose();
-    });
-    await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
-        value: auth,
-        child: const MaterialApp(home: ShowDetailScreen(showId: '102'))));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Complete title'), findsWidgets);
-    summary.complete(
-        http.Response(jsonEncode({'id': 102, 'name': 'Older summary'}), 200));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(find.text('Complete title'), findsWidgets);
-    expect(find.text('Older summary'), findsNothing);
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox());
-  });
+  }
   testWidgets(
       'refresh retains complete show while summary and full response arrive',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final auth = TestAuth();
     var refreshing = false;
+    var summaries = 0;
     final fullRefresh = Completer<http.Response>();
     final client = MockClient((request) async {
       if (request.url.path == '/shows/id/103') {
+        if (request.url.queryParameters['summary'] == 'true') summaries++;
         if (refreshing && request.url.queryParameters['summary'] != 'true') {
           return fullRefresh.future;
         }
@@ -171,6 +188,8 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text('Complete show'), findsWidgets);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(summaries, 0, reason: 'refresh keeps the complete show');
     expect(find.text('Basic summary'), findsNothing);
     expect(find.byType(ContentPlaceholder), findsNothing);
     fullRefresh.complete(http.Response(

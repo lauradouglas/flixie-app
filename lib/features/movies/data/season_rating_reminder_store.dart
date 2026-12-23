@@ -96,6 +96,25 @@ class SeasonRatingReminderStore extends ChangeNotifier {
           {bool allowNew = true,
           required bool Function() isCurrent,
           DateTime? now}) =>
+      _update(owner, after.id,
+          completed: () =>
+              allowNew ? newlyCompletedSeason(before, after, now: now) : null,
+          incomplete: (number) => !isSeasonComplete(after, number, now: now),
+          isCurrent: isCurrent);
+
+  /// A single-episode receipt says nothing about other seasons.
+  Future<void> observeNext(String owner, int showId, int seasonNumber,
+          SeasonRatingReminder? completion,
+          {required bool Function() isCurrent}) =>
+      _update(owner, showId,
+          completed: () => completion,
+          incomplete: (number) => number == seasonNumber && completion == null,
+          isCurrent: isCurrent);
+
+  Future<void> _update(String owner, int showId,
+          {required SeasonRatingReminder? Function() completed,
+          required bool Function(int) incomplete,
+          required bool Function() isCurrent}) =>
       _serial(() async {
         try {
           if (!isCurrent()) return;
@@ -105,13 +124,12 @@ class SeasonRatingReminderStore extends ChangeNotifier {
           final raw = data['pending'];
           var changed = false;
           if (raw is Map<String, dynamic> &&
-              raw['showId'] == after.id &&
-              !isSeasonComplete(after, raw['seasonNumber'] as int, now: now)) {
+              raw['showId'] == showId &&
+              incomplete(raw['seasonNumber'] as int)) {
             data.remove('pending');
             changed = true;
           }
-          final next =
-              allowNew ? newlyCompletedSeason(before, after, now: now) : null;
+          final next = completed();
           final dismissed = data['dismissed'] as List? ?? [];
           if (next != null && !dismissed.contains(next.key)) {
             data['pending'] = next.toJson();

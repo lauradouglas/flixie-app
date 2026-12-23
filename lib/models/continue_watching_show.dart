@@ -80,11 +80,12 @@ class ContinueWatchingQuickProgress {
       required this.airDate,
       required this.seasonWatchedEpisodes,
       required this.seasonTotalEpisodes,
-      required this.supportsQuickActions});
+      required this.supportsQuickActions,
+      this.supportsMarkNext = false});
   final int episodeId, seasonNumber, episodeNumber;
   final String airDate;
   final int seasonWatchedEpisodes, seasonTotalEpisodes;
-  final bool supportsQuickActions;
+  final bool supportsQuickActions, supportsMarkNext;
 
   bool released({DateTime? now}) {
     if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(airDate)) return false;
@@ -109,7 +110,8 @@ class ContinueWatchingQuickProgress {
         'seasonTotalEpisodes': seasonTotalEpisodes,
         'capabilities': {
           'undated': supportsQuickActions,
-          'conditionalUndo': supportsQuickActions
+          'conditionalUndo': supportsQuickActions,
+          if (supportsMarkNext) 'markNext': true,
         },
       };
 
@@ -144,6 +146,7 @@ class ContinueWatchingQuickProgress {
         airDate: date,
         seasonWatchedEpisodes: watched,
         seasonTotalEpisodes: total,
+        supportsMarkNext: caps['markNext'] == true,
         supportsQuickActions:
             caps['undated'] == true && caps['conditionalUndo'] == true);
     return result.released() ? result : null;

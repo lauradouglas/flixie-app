@@ -121,10 +121,35 @@ class HomeContinueWatchingController extends ChangeNotifier {
     final revisions = <int, String>{};
     var failed = 0;
     try {
-      // New servers validate the exact preview in the write transaction.
-      // A summary alone still needs the catalogue for season reminders.
       final preview = snapshot;
       service.invalidate();
+      final summary = _summary, quick = summary?.quickProgress;
+      if (preview == null &&
+          summary != null &&
+          summary.showId == showId &&
+          quick != null &&
+          quick.supportsMarkNext &&
+          watchedAt == null) {
+        if (endpoint != quick.episodeId) {
+          throw StateError('The next episode changed');
+        }
+        try {
+          final undo = await service.logNext(owner, summary,
+              isCurrent: () => _current(generation));
+          if (!_current(generation)) return null;
+          // Wait for Home to refresh before offering another quick action.
+          _summary = null;
+          return HomeEpisodeSaveResult(undo, 0);
+        } catch (_) {
+          if (_current(generation)) {
+            error =
+                'Couldn’t confirm progress. Check your episodes and try again.';
+          }
+          return null;
+        }
+      }
+      // Catch-up uses the exact preview. Older servers still need a full
+      // preflight to check for earlier gaps and season completion.
       final fresh = preview != null && preview.show.supportsEpisodeBatch
           ? preview
           : await service.load(owner, showId);

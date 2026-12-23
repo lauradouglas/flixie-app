@@ -433,7 +433,6 @@ class ShowDetailController extends ChangeNotifier {
       return value;
     }
 
-    final summary = service.summary(id);
     final details = section('episodes', fetchEpisodes, (TvShow value) {
       _seasonLoads.clear();
       failedSeasons.clear();
@@ -467,17 +466,30 @@ class ShowDetailController extends ChangeNotifier {
             (value) => friendSummary = value),
       ],
     ];
-    try {
-      final value = await summary;
-      if (current() && !loadedDetails.contains('episodes')) {
+    // A partial index can render a title while its episode retry is in
+    // flight. It still needs the public preview until a healthy index wins.
+    bool needsPreview() =>
+        current() && (show == null || show!.episodeMetadataUnavailable);
+    Future<void> preview() async {
+      try {
+        final value =
+            await service.preview(id, details: details, needed: needsPreview);
+        if (value == null || !needsPreview()) return;
         change(() {
           show = value;
           isLoading = false;
         });
         warmReviews();
+      } catch (_) {
+        // The main response may still succeed.
       }
-    } catch (_) {
-      await details;
+    }
+
+    if (needsPreview()) {
+      final fallback = preview();
+      // A slow preview must not delay the rest of a successful page load.
+      await Future.any([fallback, details]);
+      if (current() && show == null) await Future.wait([fallback, details]);
       if (current() && show == null) {
         change(() {
           error = 'Couldn’t load this show. Please retry.';

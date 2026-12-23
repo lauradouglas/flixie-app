@@ -38,7 +38,20 @@ class ShowDetailService {
 
   Future<List<TitleVideo>> extras(int id, String region) =>
       const TitleVideoService().get(id, isShow: true, region: region);
+
   Future<TvShow> summary(int id) => ShowService.getShowSummary(id);
+
+  /// Use a warm public preview immediately. On a cold open give the season
+  /// index a short head start, with an immediate fallback if it fails.
+  Future<TvShow?> preview(int id,
+      {required Future<void> details, required bool Function() needed}) async {
+    final cached = ShowService.cachedSummary(id, forDetail: true);
+    if (cached != null) return cached;
+    await details.timeout(const Duration(milliseconds: 150), onTimeout: () {});
+    if (!needed()) return null;
+    return summary(id);
+  }
+
   Future<TvShow> details(int id, String? viewer) => ShowService.getShowById(id,
       userId: viewer,
       seasonIndex: true,
