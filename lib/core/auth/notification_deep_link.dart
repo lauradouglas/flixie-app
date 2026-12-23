@@ -1,10 +1,22 @@
 import 'package:flixie_app/core/analytics/detail_source.dart';
 
-String notificationDeepLinkPath(Map<String, dynamic> data) {
-  final simplePlan = data['simplePlanId']?.toString();
-  if (simplePlan != null && RegExp(r'^[A-Za-z0-9_-]{1,100}$').hasMatch(simplePlan)) {
-    return '/plans/$simplePlan';
+/// Unified plans also carry watchPlanId for older clients. Resolve them before
+/// interpreting that field as a legacy direct or group request.
+String? unifiedWatchPlanNotificationPath(Map<String, dynamic>? data) {
+  final simplePlanId = data?['simplePlanId']?.toString();
+  final id = simplePlanId ?? data?['watchPlanId']?.toString();
+  if (id == null || !RegExp(r'^[A-Za-z0-9_-]{1,100}$').hasMatch(id)) {
+    return null;
   }
+  // watchPlanId alone is ambiguous. Only use it for a unified plan when
+  // the notification explicitly links to that same plan.
+  final path = '/plans/$id';
+  return simplePlanId != null || data?['route'] == path ? path : null;
+}
+
+String notificationDeepLinkPath(Map<String, dynamic> data) {
+  final planPath = unifiedWatchPlanNotificationPath(data);
+  if (planPath != null) return planPath;
   final route = data['route']?.toString();
   final type = (data['type']?.toString() ?? '').toUpperCase();
   // Let a later month's check-in reopen the picker even if the old receipt is

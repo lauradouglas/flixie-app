@@ -17,6 +17,8 @@ String notificationDestination(FlixieNotification n) {
     destination =
         '/group-invites/${n.linkedRequestId}?groupId=${n.groupInviteGroupId}';
   } else if (n.isWatchPlanNotification && n.linkedRequestId != null) {
+    final planPath = unifiedWatchPlanNotificationPath(n.data);
+    if (planPath != null) return planPath;
     final groupId = n.groupWatchGroupId;
     destination = groupId != null
         ? '/groups/$groupId?tab=requests&requestId=${n.linkedRequestId}'

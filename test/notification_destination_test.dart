@@ -1,8 +1,47 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flixie_app/core/auth/notification_deep_link.dart';
 import 'package:flixie_app/models/notification.dart';
 import 'package:flixie_app/core/utils/notification_destination.dart';
 
 void main() {
+  test('unified plan updates take priority over legacy group routing', () {
+    const update = FlixieNotification(
+        userId: 'me',
+        type: 'MOVIE_WATCH_REQUEST',
+        event: 'SCHEDULE_PROPOSED',
+        message: '',
+        data: {
+          'simplePlanId': 'new-plan',
+          'watchPlanId': 'legacy-request',
+          'groupId': 'club',
+        });
+    expect(notificationDestination(update), '/plans/new-plan');
+    expect(
+        notificationDestination(update.copyWith(data: {
+          ...?update.data,
+          'simplePlanId': '../invalid',
+        })),
+        '/groups/club?tab=requests&requestId=legacy-request');
+  });
+
+  test('inbox and push require a matching plan route for an ambiguous ID', () {
+    for (final route in ['/plans/selected', '/plans/other', '/plans']) {
+      final data = {
+        'category': 'WATCH_PLAN',
+        'type': 'MOVIE_WATCH_REQUEST',
+        'watchPlanId': 'selected',
+        'route': route,
+      };
+      final notification = FlixieNotification(
+          userId: 'me', type: 'MOVIE_WATCH_REQUEST', message: '', data: data);
+      final expected = route == '/plans/selected'
+          ? '/plans/selected'
+          : '/watch-requests/selected';
+      expect(notificationDestination(notification), expected);
+      expect(notificationDeepLinkPath(data), expected);
+    }
+  });
+
   for (final event in ['COMPANION_LOGGED', 'COMPANION_RATED']) {
     test('$event opens the linked viewing editor', () {
       expect(
