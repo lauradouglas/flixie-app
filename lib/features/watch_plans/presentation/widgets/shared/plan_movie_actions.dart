@@ -1,4 +1,3 @@
-import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
 import 'package:flixie_app/features/movies/presentation/trailers/trailer_player_sheet.dart';
 import 'package:flutter/material.dart';
@@ -63,8 +62,9 @@ class _PlanTrailerButtonState extends State<PlanTrailerButton> {
           padding: const EdgeInsets.only(top: 8),
           child: FilledButton.tonalIcon(
             style: FilledButton.styleFrom(
-              backgroundColor: context.colors.surfaceElevated,
-              foregroundColor: context.colors.textPrimary,
+              backgroundColor: const Color(0xFFD71920),
+              foregroundColor: Colors.white,
+              iconColor: Colors.white,
               minimumSize: const Size(48, 48),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             ),

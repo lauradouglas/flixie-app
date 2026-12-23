@@ -46,6 +46,31 @@ Future<GoRouter> openPlan(WidgetTester t, UnifiedPlanFixtureService service,
 }
 
 void main() {
+  for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+    testWidgets(
+        'Trailer uses a red button and white controls in ${theme.brightness}',
+        (t) async {
+      useApiFixture(MockClient(
+          (_) async => http.Response('[{"key":"abcdefghijk"}]', 200)));
+      await t.pumpWidget(MaterialApp(
+          theme: theme,
+          home: const Scaffold(
+              body: PlanTrailerButton(movieId: 348, title: 'Alien'))));
+      await t.pumpAndSettle();
+      final material = find.descendant(
+          of: find.byType(PlanTrailerButton), matching: find.byType(Material));
+      final color = t.widget<Material>(material.first).color!;
+      expect(color, const Color(0xFFD71920));
+      expect(DefaultTextStyle.of(t.element(find.text('Trailer'))).style.color,
+          Colors.white);
+      expect(
+          IconTheme.of(t.element(find.byIcon(Icons.play_arrow_rounded))).color,
+          Colors.white);
+      expect(
+          1.05 / (color.computeLuminance() + .05), greaterThanOrEqualTo(4.5));
+    });
+  }
+
   testWidgets(
       'selected poster and title push movie details, Back preserves the plan and Trailer opens the player route',
       (t) async {
