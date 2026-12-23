@@ -88,6 +88,10 @@ class ApiClient {
   static final _inFlightGets = <(String, String?), _PendingGet>{};
 
   static int _sessionGeneration = 0;
+
+  /// Changes on sign-out or auth provider replacement, not token refresh.
+  static int get sessionGeneration => _sessionGeneration;
+
   static int _tokenRevision = 0;
   static int get tokenRevision => _tokenRevision;
   static String? _token;

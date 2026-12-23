@@ -5,6 +5,7 @@ import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flixie_app/core/widgets/load_failure_notice.dart';
 import 'package:flixie_app/core/safety/safety_actions.dart';
 import 'package:flixie_app/features/social/data/request_service.dart';
+import 'package:flixie_app/features/social/presentation/controllers/direct_chat_plans.dart';
 import 'package:flixie_app/features/social/data/group_service.dart';
 import 'package:flixie_app/models/group_watch_request.dart';
 import 'package:flixie_app/features/social/presentation/widgets/watch_request_chat_card.dart';
@@ -28,7 +29,7 @@ import 'package:flixie_app/models/conversation.dart';
 import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/core/safety/safety_service.dart';
 
-class DirectChatScreen extends StatefulWidget {
+class DirectChatScreen extends StatelessWidget {
   const DirectChatScreen({
     super.key,
     required this.otherUserId,
@@ -39,10 +40,27 @@ class DirectChatScreen extends StatefulWidget {
   final ActivityReplyPayload? initialActivityReply;
 
   @override
-  State<DirectChatScreen> createState() => _DirectChatScreenState();
+  Widget build(BuildContext context) {
+    final viewer = context.select<AuthProvider, String?>((a) => a.dbUser?.id);
+    if (viewer == null) return const SizedBox.shrink();
+    return _DirectChat(
+        key: ValueKey((viewer, otherUserId)),
+        otherUserId: otherUserId,
+        initialActivityReply: initialActivityReply);
+  }
 }
 
-class _DirectChatScreenState extends State<DirectChatScreen> {
+class _DirectChat extends StatefulWidget {
+  const _DirectChat(
+      {super.key, required this.otherUserId, this.initialActivityReply});
+
+  final String otherUserId;
+  final ActivityReplyPayload? initialActivityReply;
+  @override
+  State<_DirectChat> createState() => _DirectChatScreenState();
+}
+
+class _DirectChatScreenState extends State<_DirectChat> {
   final TextEditingController _messageController = TextEditingController();
   final FocusNode _messageFocusNode = FocusNode();
   String? _conversationId;
@@ -52,62 +70,10 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
   User? _otherUser;
   Map<String, String> _memberUsernames = {};
   ActivityReplyPayload? _activityReply;
-  final Map<String, GroupWatchRequest> _watchPlans = {};
-  final Set<String> _friendPlanIds = {};
-  final Map<String, String> _messagePlanIds = {};
-  final Set<String> _requestedPlanIds = {};
+  DirectChatPlans? _plans;
   final Set<String> _respondingPlanIds = {};
-  bool _loadingPlans = false;
-  bool _plansRefreshQueued = false;
 
-  Future<void> _loadWatchPlans() async {
-    final conversationId = _conversationId;
-    final userId = context.read<AuthProvider>().dbUser?.id;
-    if (conversationId == null || userId == null) return;
-    if (_loadingPlans) {
-      _plansRefreshQueued = true;
-      return;
-    }
-    _loadingPlans = true;
-    try {
-      final plans = <GroupWatchRequest>[];
-      try {
-        plans.addAll(await GroupService.getConversationWatchRequests(
-            conversationId,
-            filter: WatchRequestFilter.all,
-            userId: userId));
-      } catch (error) {
-        logger.w('Could not load conversation watch plans: $error');
-      }
-      for (final id in _friendPlanIds.toList()) {
-        try {
-          plans.add(await RequestService.getChatWatchPlan(id, userId));
-        } catch (error) {
-          logger.w('Could not load direct watch plan $id: $error');
-        }
-      }
-      if (!mounted) return;
-      setState(() {
-        for (final plan in plans) {
-          _watchPlans[plan.id] = plan;
-          if (plan.linkedMessageId != null) {
-            _messagePlanIds[plan.linkedMessageId!] = plan.id;
-          }
-          if (plan.databaseRequestId != null) {
-            _watchPlans[plan.databaseRequestId!] = plan;
-          }
-        }
-      });
-    } catch (error) {
-      logger.w('Could not refresh chat watch plans: $error');
-    } finally {
-      _loadingPlans = false;
-      if (_plansRefreshQueued && mounted) {
-        _plansRefreshQueued = false;
-        _loadWatchPlans();
-      }
-    }
-  }
+  void _onPlansChanged() => setState(() {});
 
   Future<void> _respondToPlan(
       GroupWatchRequest plan, WatchResponseDecision decision) async {
@@ -120,13 +86,13 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
     }
     setState(() => _respondingPlanIds.add(plan.id));
     try {
-      if (_friendPlanIds.contains(plan.id)) {
+      if (_plans!.isDirect(plan.id)) {
         await RequestService.respondToDirectWatchPlan(plan.id, decision);
       } else {
         await GroupService.respondToWatchRequest(
             conversationId, plan.id, userId, decision);
       }
-      await _loadWatchPlans();
+      if (mounted) await _plans!.refresh(plan.id);
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -156,14 +122,16 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
   @override
   void dispose() {
     SafetyService.changes.removeListener(_onSafetyChanged);
+    _plans?.dispose();
     _messageController.dispose();
     _messageFocusNode.dispose();
     super.dispose();
   }
 
   Future<void> _initConversation() async {
-    final currentUserId = context.read<AuthProvider>().dbUser?.id;
-    if (currentUserId == null) return;
+    final currentUser = context.read<AuthProvider>().dbUser;
+    final currentUserId = currentUser?.id;
+    if (currentUser == null || currentUserId == null) return;
 
     setState(() {
       _loading = true;
@@ -177,18 +145,21 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
           otherUserId: widget.otherUserId,
         ),
       ]);
-      await SafetyService.blockedUsers(refresh: true);
+      if (!mounted) return;
+      await SafetyService.blockedUsers();
       final otherUser = results[0] as User?;
       final conversation = results[1] as Conversation;
-      final memberUsernames = await ChatService.fetchMemberUsernames(
-        conversation.id,
-      ).catchError((_) => <String, String>{});
-
       if (!mounted) return;
+      _plans?.dispose();
+      _plans = DirectChatPlans(conversation.id, currentUserId)
+        ..addListener(_onPlansChanged);
       setState(() {
         _otherUser = otherUser;
         _conversationId = conversation.id;
-        _memberUsernames = memberUsernames;
+        _memberUsernames = {
+          currentUserId: currentUser.username,
+          if (otherUser != null) widget.otherUserId: otherUser.username,
+        };
         _loading = false;
         _error = null;
       });
@@ -326,6 +297,9 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
           Expanded(
             child: PagedChatBuilder(
               source: (currentUserId, conversationId),
+              onMessages: (messages) => _plans!.observe(messages.where((m) =>
+                  m.senderId == currentUserId ||
+                  !SafetyService.isBlocked(m.senderId))),
               createStream: () => ChatService.messagesStream(conversationId),
               loadPage: (before) =>
                   ChatService.olderMessages(conversationId, before),
@@ -373,21 +347,8 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
                           return const SizedBox.shrink();
                         }
                         if (msg.type == 'watch_request') {
-                          final metadata = msg.watchRequestPayload?['metadata'];
-                          if (metadata is Map &&
-                              metadata['requestType'] != null &&
-                              msg.watchRequestId != null) {
-                            _friendPlanIds.add(msg.watchRequestId!);
-                          }
-                          final planId =
-                              msg.watchRequestId ?? _messagePlanIds[msg.id];
-                          final plan = _watchPlans[planId] ??
-                              _watchPlans[_messagePlanIds[msg.id]];
-                          if (_requestedPlanIds.add(planId ?? msg.id)) {
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (mounted) _loadWatchPlans();
-                            });
-                          }
+                          final planId = _plans!.idFor(msg);
+                          final plan = _plans!.planFor(msg);
                           return WatchRequestChatCard(
                             onLongPress: isMe
                                 ? null
@@ -436,7 +397,7 @@ class _DirectChatScreenState extends State<DirectChatScreen> {
                               } else {
                                 await context.push('/watch-requests');
                               }
-                              if (mounted) await _loadWatchPlans();
+                              if (mounted) await _plans!.refresh(planId);
                             },
                           );
                         }

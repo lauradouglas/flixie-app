@@ -19,8 +19,10 @@ class GroupChatService {
           pgGroupId: groupId,
           name: name,
           memberIds: members);
-  Future<Map<String, String>> usernames(String id) =>
-      ChatService.fetchMemberUsernames(id);
+  Future<Map<String, String>> usernames(String id, List<String> ids) =>
+      ChatService.fetchMemberUsernames(id, ids);
+  Future<Map<String, String>> legacyPlanIds(String id, List<String> messages) =>
+      ChatService.legacyPlanIds(id, messages);
   Future<List<GroupWatchRequest>> requests(String id, String userId) =>
       GroupService.getConversationWatchRequests(id,
           filter: WatchRequestFilter.all, userId: userId);

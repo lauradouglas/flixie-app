@@ -54,6 +54,7 @@ class GroupChatTabState extends State<GroupChatTab> {
   // Only needed for legacy messages that don't carry pgGroupRequestId directly.
   // After the BE writes pgGroupRequestId on the message doc this becomes unused.
   final Map<String, String> _msgIdToReqId = {};
+  final _checkedLinks = <String>{};
   final Set<String> _respondingIds = {};
   final Map<String, String> _respondMap =
       {}; // pgUUID → 'ACCEPTED'|'DECLINED'|'MAYBE'
@@ -90,6 +91,7 @@ class GroupChatTabState extends State<GroupChatTab> {
       _sending = false;
       _requestCache.clear();
       _msgIdToReqId.clear();
+      _checkedLinks.clear();
       _respondMap.clear();
       _respondingIds.clear();
       _fetchingRequests = false;
@@ -163,9 +165,33 @@ class GroupChatTabState extends State<GroupChatTab> {
     }
   }
 
-  /// Loads all watch requests from the API and caches them by postgres UUID.
-  /// Also builds a legacy messageId→pgUUID map from the Firestore watchRequests
-  /// subcollection for messages that don't carry pgGroupRequestId directly.
+  Future<void> _resolveLegacyPlans(List<ChatMessage> messages) async {
+    final generation = _session.generation;
+    final id = _conversationId;
+    if (id == null) return;
+    final missing = [
+      for (final m in messages)
+        if (m.type == 'watch_request' &&
+            !_requestCache.containsKey(m.watchRequestId) &&
+            !_msgIdToReqId.containsKey(m.id) &&
+            _checkedLinks.add(m.id))
+          m.id,
+    ];
+    if (missing.isEmpty) return;
+    try {
+      final links = await _session.service.legacyPlanIds(id, missing);
+      if (!_session.owns(generation) || links.isEmpty) return;
+      setState(() {
+        for (final entry in links.entries) {
+          _msgIdToReqId.putIfAbsent(entry.key, () => entry.value);
+        }
+      });
+    } catch (error) {
+      if (_session.owns(generation)) _checkedLinks.removeAll(missing);
+      logger.w('Could not load older chat plan links: $error');
+    }
+  }
+
   Future<void> _ensureRequests() async {
     final generation = _session.generation;
     if (_requestsLoaded || _fetchingRequests) return;
@@ -181,30 +207,6 @@ class GroupChatTabState extends State<GroupChatTab> {
         userId: userId,
       );
 
-      if (!_session.owns(generation)) return;
-      // Backward-compat: scan the Firestore watchRequests subcollection ONLY
-      // to build the messageId → pgGroupRequestId mapping for legacy messages.
-      // Once the BE writes pgGroupRequestId on the message doc itself, this
-      // fetch is unnecessary and can be removed.
-      // Wrapped in its own try/catch - permission errors here must not abort
-      // the API results already fetched above.
-      final newMsgMap = <String, String>{};
-      try {
-        final wrDocs = await ChatService.fetchWatchRequestDocs(conversationId);
-        for (final doc in wrDocs.values) {
-          final pgId = doc['pgGroupRequestId'] as String?;
-          final linkedMsgId = doc['linkedMessageId'] as String?;
-          if (pgId != null &&
-              pgId.isNotEmpty &&
-              linkedMsgId != null &&
-              linkedMsgId.isNotEmpty) {
-            newMsgMap[linkedMsgId] = pgId;
-          }
-        }
-      } catch (e) {
-        logger.w('[WR] Firestore watchRequests fetch failed (non-fatal): $e');
-      }
-
       if (!mounted || !_session.owns(generation)) return;
       setState(() {
         for (final r in requests) {
@@ -216,7 +218,6 @@ class GroupChatTabState extends State<GroupChatTab> {
             _msgIdToReqId[r.linkedMessageId!] = r.id;
           }
         }
-        _msgIdToReqId.addAll(newMsgMap);
         _requestsLoaded = true;
         logger.d('[WR] requestCache: ${_requestCache.keys.toList()}');
         logger.d('[WR] msgIdToReqId: $_msgIdToReqId');
@@ -348,6 +349,7 @@ class GroupChatTabState extends State<GroupChatTab> {
               key: ValueKey(_session.generation),
               source: (currentUserId, conversationId, _session.generation),
               createStream: () => _session.messages!,
+              onMessages: _resolveLegacyPlans,
               loadPage: (before) =>
                   _session.service.olderMessages(conversationId, before),
               builder: (context, history, scroll) {

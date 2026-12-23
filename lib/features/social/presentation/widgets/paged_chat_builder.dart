@@ -9,8 +9,10 @@ class PagedChatBuilder extends StatefulWidget {
       required this.source,
       required this.createStream,
       required this.loadPage,
+      this.onMessages,
       required this.builder});
   final Object source;
+  final ValueChanged<List<ChatMessage>>? onMessages;
   final Stream<List<ChatMessage>> Function() createStream;
   final Future<List<ChatMessage>> Function(ChatMessage) loadPage;
   final Widget Function(BuildContext, ChatMessageHistory, ScrollController)
@@ -23,7 +25,9 @@ class _PagedChatBuilderState extends State<PagedChatBuilder> {
   late ChatMessageHistory _history;
   final _scroll = ScrollController();
   void _bind() => _history = ChatMessageHistory(
-      live: widget.createStream(), loadPage: widget.loadPage);
+      live: widget.createStream(),
+      loadPage: widget.loadPage,
+      onMessages: (messages) => widget.onMessages?.call(messages));
   @override
   void initState() {
     super.initState();

@@ -12,15 +12,19 @@ class ChatUnreadController extends ChangeNotifier {
     Stream<List<Conversation>> Function(String)? conversations,
     Stream<int> Function(String, String)? counts,
     Future<void> Function(String, String)? markRead,
+    Future<int?> Function(List<String>, String)? markBatch,
   })  : _unreadCounts = unreadCounts ??
             (conversations != null || counts != null
                 ? null
                 : ChatService.unreadConversationsStream),
-        _conversations = conversations ?? ChatService.conversationsStream,
+        _conversations = conversations ?? ChatService.legacyMemberships,
         _counts = counts ?? ChatService.unreadCountStream,
-        _markRead = markRead ?? ChatService.markRead;
+        _markRead = markRead ?? ChatService.markRead,
+        _markBatch =
+            markBatch ?? (markRead == null ? ChatService.markReadBatch : null);
 
   final Future<void> Function(String, String) _markRead;
+  final Future<int?> Function(List<String>, String)? _markBatch;
   bool markingAllRead = false;
   int _generation = 0;
   final Stream<Map<String, int>> Function(String)? _unreadCounts;
@@ -48,13 +52,28 @@ class ChatUnreadController extends ChangeNotifier {
     notifyListeners();
     var failures = 0;
     try {
-      for (final id in ids) {
-        if (_disposed || generation != _generation) break;
+      var batch = _markBatch;
+      var offset = 0;
+      while (!_disposed && generation == _generation && offset < ids.length) {
+        final chunk = batch == null || ids.length - offset == 1
+            ? [ids[offset]]
+            : ids.skip(offset).take(ChatService.readBatchSize).toList();
         try {
-          await _markRead(id, userId);
+          if (batch == null || chunk.length == 1) {
+            await _markRead(chunk.single, userId);
+          } else {
+            final failed = await batch(chunk, userId);
+            if (failed == null) {
+              // Old server. Replay this chunk and the remainder one at a time.
+              batch = null;
+              continue;
+            }
+            failures += failed;
+          }
         } catch (_) {
-          failures++;
+          failures += chunk.length;
         }
+        offset += chunk.length;
       }
     } finally {
       if (!_disposed && generation == _generation) {
@@ -99,7 +118,7 @@ class ChatUnreadController extends ChangeNotifier {
           const ['permission-denied', 'failed-precondition']
               .contains(error.code)) {
         // A new app can precede rules/index rollout. Reuse the established path,
-        // which checks identity again; never treat a denied query as a zero badge.
+        // which uses the same identity; never treat a denied query as a zero badge.
         logger
             .w('Unread-only query unavailable; using legacy unread listeners.');
         _subscription?.cancel();

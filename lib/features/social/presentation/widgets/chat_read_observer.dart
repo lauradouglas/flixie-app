@@ -21,47 +21,115 @@ class ChatReadObserver extends StatefulWidget {
   State<ChatReadObserver> createState() => _ChatReadObserverState();
 }
 
-class _ChatReadObserverState extends State<ChatReadObserver> {
-  Timer? _timer;
+class _ChatReadObserverState extends State<ChatReadObserver>
+    with WidgetsBindingObserver {
+  Timer? _retry;
+  int _delay = 1;
+  (String, String, int)? _target;
+  int _revision = 0;
   bool _saving = false;
+  bool _acknowledged = false;
+  bool _scheduled = false;
+  bool _visible = false;
+
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) => _read());
-    WidgetsBinding.instance.addPostFrameCallback((_) => _read());
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) {
+      _visible = false;
+      _cancelRetry();
+    } else {
+      setState(() {});
+    }
+  }
+
+  void _cancelRetry() {
+    _retry?.cancel();
+    _retry = null;
+    _delay = 1;
+  }
+
+  void _schedule() {
+    if (!_visible ||
+        _target == null ||
+        _acknowledged ||
+        _scheduled ||
+        _saving ||
+        _retry != null) {
+      return;
+    }
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      if (mounted) _read();
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   Future<void> _read() async {
-    if (!mounted ||
-        _saving ||
-        !widget.active ||
+    final target = _target;
+    if (!_visible ||
+        target == null ||
         widget.canMarkRead?.call() == false ||
-        WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
-        ModalRoute.of(context)?.isCurrent != true) {
+        ModalRoute.of(context)?.isCurrent != true ||
+        context.read<AuthProvider>().dbUser?.id != target.$1 ||
+        context.read<ChatUnreadController?>()?.countFor(target.$2) !=
+            target.$3) {
       return;
     }
-    final userId = context.read<AuthProvider>().dbUser?.id;
-    final count = context
-            .read<ChatUnreadController?>()
-            ?.countFor(widget.conversationId) ??
-        0;
-    if (userId == null || count == 0) return;
+    final revision = _revision;
     _saving = true;
     try {
-      await ChatService.markRead(widget.conversationId, userId);
+      await ChatService.markRead(target.$2, target.$1);
+      // Firestore can lag behind a successful PATCH.
+      if (mounted && revision == _revision) _acknowledged = true;
     } catch (_) {
-      // Keep the unread indicator and retry while the conversation is visible.
+      if (mounted && _visible && revision == _revision) {
+        _retry = Timer(Duration(seconds: _delay), () {
+          _retry = null;
+          _schedule();
+        });
+        if (_delay < 32) _delay *= 2;
+      }
     } finally {
       _saving = false;
+      if (mounted) _schedule();
     }
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _cancelRetry();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    final conversationId = widget.conversationId;
+    final count = context.select<ChatUnreadController?, int>(
+        (unread) => unread?.countFor(conversationId) ?? 0);
+    final user = context.select<AuthProvider?, String?>((a) => a?.dbUser?.id);
+    final target =
+        user == null || count == 0 ? null : (user, conversationId, count);
+    if (_target != target) {
+      _revision++;
+      _target = target;
+      _acknowledged = false;
+      _cancelRetry();
+    }
+    _visible = widget.active &&
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+        ModalRoute.isCurrentOf(context) == true &&
+        TickerMode.valuesOf(context).enabled &&
+        widget.canMarkRead?.call() != false;
+    if (!_visible) _cancelRetry();
+    _schedule();
+    return widget.child;
+  }
 }
