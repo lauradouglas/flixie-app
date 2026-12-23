@@ -433,7 +433,6 @@ class ShowDetailController extends ChangeNotifier {
       return value;
     }
 
-    final summary = service.summary(id);
     final details = section('episodes', fetchEpisodes, (TvShow value) {
       _seasonLoads.clear();
       failedSeasons.clear();
@@ -467,18 +466,28 @@ class ShowDetailController extends ChangeNotifier {
             (value) => friendSummary = value),
       ],
     ];
-    try {
-      final value = await summary;
-      if (current() && !loadedDetails.contains('episodes')) {
+    bool needsPreview() => current() && show == null;
+    Future<void> preview() async {
+      try {
+        final value =
+            await service.summary(id, details: details, needed: needsPreview);
+        if (value == null || !needsPreview()) return;
         change(() {
           show = value;
           isLoading = false;
         });
         warmReviews();
+      } catch (_) {
+        // The main response may still succeed.
       }
-    } catch (_) {
-      await details;
-      if (current() && show == null) {
+    }
+
+    if (needsPreview()) {
+      final fallback = preview();
+      // A slow preview must not delay the rest of a successful page load.
+      await Future.any([fallback, details]);
+      if (needsPreview()) await Future.wait([fallback, details]);
+      if (needsPreview()) {
         change(() {
           error = 'Couldn’t load this show. Please retry.';
           isLoading = false;

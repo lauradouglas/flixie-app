@@ -1,5 +1,8 @@
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/show.dart';
+import 'package:flixie_app/models/continue_watching_show.dart';
+import '../../movies/models/episode_catch_up.dart';
+import '../../movies/models/season_rating_reminder.dart';
 import 'package:flixie_app/features/movies/data/season_rating_reminder_store.dart';
 import '../models/home_episode_progress.dart';
 import '../../movies/data/episode_batch_service.dart';
@@ -23,6 +26,79 @@ class HomeContinueWatchingDataService {
         supportsQuickActions: capabilities is Map &&
             capabilities['undated'] == true &&
             capabilities['conditionalUndo'] == true);
+  }
+
+  /// The server rechecks the first gap under lock. Never replay a rejected
+  /// or uncertain markNext as a regular mark.
+  Future<HomeEpisodeUndo> logNext(String owner, ContinueWatchingShow show,
+      {required bool Function() isCurrent}) async {
+    final next = show.quickProgress!;
+    final episode = TvEpisode(
+        id: next.episodeId,
+        seasonNumber: next.seasonNumber,
+        episodeNumber: next.episodeNumber,
+        name: '',
+        airDate: next.airDate);
+    final data = await ApiClient.patch(
+        '/users/$owner/shows/${show.showId}/episodes/progress',
+        body: {
+          'action': 'markNext',
+          'episodes': [
+            {
+              'id': episode.id,
+              'season': episode.seasonNumber,
+              'number': episode.episodeNumber,
+              'previous': null
+            }
+          ],
+          'watchedAt': null,
+        });
+    final receipt = EpisodeCatchUpReceipt.parse(data, {episode.id});
+    invalidate();
+    if (isCurrent()) {
+      await SeasonRatingReminderStore.shared.observeNext(
+          owner,
+          show.showId,
+          episode.seasonNumber,
+          _completion(show, next, data['completedSeason']),
+          isCurrent: isCurrent);
+    }
+    return HomeEpisodeUndo(owner, show.showId, {episode.id: receipt.revision},
+        batch: [episode]);
+  }
+
+  // Optional feedback must never invalidate the confirmed save or its Undo.
+  SeasonRatingReminder? _completion(ContinueWatchingShow show,
+      ContinueWatchingQuickProgress next, Object? value) {
+    if (value is! Map ||
+        value['seasonNumber'] != next.seasonNumber ||
+        show.name.trim().isEmpty) {
+      return null;
+    }
+    final ids = value['episodeIds'], last = value['lastAirDate'];
+    if (ids is! List ||
+        ids.length > 500 ||
+        ids.any((id) => id is! int || id <= 0) ||
+        ids.toSet().length != ids.length ||
+        !ids.contains(next.episodeId) ||
+        last is! String) {
+      return null;
+    }
+    final date = DateTime.tryParse(last), now = DateTime.now();
+    if (date == null ||
+        date.toIso8601String().split('T').first != last ||
+        date.isAfter(DateTime(now.year, now.month, now.day))) {
+      return null;
+    }
+    return SeasonRatingReminder(
+        showId: show.showId,
+        showTitle: show.name,
+        seasonNumber: next.seasonNumber,
+        episodeIds: List<int>.from(ids),
+        posterPath: value['posterPath'] is String
+            ? value['posterPath']
+            : show.posterPath,
+        completedAt: now);
   }
 
   Future<String> logBatch(String userId, int showId, List<TvEpisode> episodes,

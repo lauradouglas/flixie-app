@@ -84,7 +84,8 @@ class ShowData extends ShowDetailService {
   Completer<List<MovieList>>? listsGate;
   void call(String name) => calls.update(name, (n) => n + 1, ifAbsent: () => 1);
   @override
-  Future<TvShow> summary(int id) {
+  Future<TvShow> summary(int id,
+      {required Future<void> details, required bool Function() needed}) {
     call('summary');
     return summaries.putIfAbsent(id, () => Completer()).future;
   }
