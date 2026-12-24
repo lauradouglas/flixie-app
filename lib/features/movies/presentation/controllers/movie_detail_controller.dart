@@ -323,7 +323,15 @@ class MovieDetailController extends ChangeNotifier {
   Future<void> loadWatchHistory(String userId, int id) =>
       _optional('history', () => actions.getMovieWatchHistory(userId, id),
           (value) {
-        movieWatchHistory = value;
+        // The header, rewatch editor and history must agree on the latest watch.
+        movieWatchHistory = [...value]..sort((a, b) {
+            final left = DateTime.tryParse(a.watchedAt ?? '') ?? DateTime(0);
+            final right = DateTime.tryParse(b.watchedAt ?? '') ?? DateTime(0);
+            final byDate = right.compareTo(left);
+            return byDate != 0
+                ? byDate
+                : (b.createdAt ?? '').compareTo(a.createdAt ?? '');
+          });
         watchHistoryLoaded = true;
         isWatched = value.isNotEmpty;
       });

@@ -266,11 +266,14 @@ class _SearchServicesSheetState extends State<_SearchServicesSheet> {
       failed = false;
     });
     try {
-      final all = await ReferenceDataService.getWatchProviders();
+      final all =
+          await ReferenceDataService.streamingProvidersForRegion(widget.region);
       if (!mounted) return;
       setState(() {
         catalog = {
-          for (final p in [...widget.providers, ...all]) p.id: p
+          for (final p in all) p.id: p,
+          for (final p in widget.providers)
+            if (selected.contains(p.id) || widget.saved.contains(p.id)) p.id: p,
         }.values.toList();
         loading = false;
       });
@@ -290,16 +293,9 @@ class _SearchServicesSheetState extends State<_SearchServicesSheet> {
         .where((p) =>
             (selected.contains(p.id) ||
                 widget.saved.contains(p.id) ||
-                (adding &&
-                    p.isVisible &&
-                    (widget.region == 'GB'
-                        ? p.supportsGb
-                        : widget.region == 'US'
-                            ? p.supportsUs
-                            : true))) &&
+                (adding && p.isVisible)) &&
             p.providerName.toLowerCase().contains(query.toLowerCase()))
-        .toList()
-      ..sort((a, b) => a.providerName.compareTo(b.providerName));
+        .toList();
     return SizedBox(
         height: MediaQuery.sizeOf(context).height * .8,
         child: Column(children: [

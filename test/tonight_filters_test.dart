@@ -148,9 +148,17 @@ void main() {
     },
         () => MockClient((request) async {
               expect(request.method, 'GET');
-              expect(request.url.path, endsWith('/utils/watch-providers'));
+              if (request.url.path.endsWith('/utils/countries')) {
+                return http.Response(
+                    '[{"id":331,"name":"United Kingdom","abbreviation":"GB"}]',
+                    200);
+              }
+              expect(
+                  request.url.path, endsWith('/utils/streaming-providers/331'));
               return http.Response(
                   jsonEncode({
+                    'countryId': 331,
+                    'region': 'GB',
                     'watchProviders': [
                       {
                         'id': 1,
@@ -160,7 +168,7 @@ void main() {
                       {
                         'id': 2,
                         'providerName': 'Guest Stream',
-                        'supportsGb': true
+                        'supportsGb': false
                       },
                     ]
                   }),

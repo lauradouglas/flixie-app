@@ -4,7 +4,6 @@ import 'package:flixie_app/features/social/data/community_service.dart';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/models/country.dart';
-import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/features/settings/data/reference_data_service.dart';
@@ -58,21 +57,8 @@ class SetupService {
   Future<void> setSharing(bool value) =>
       const CommunityService().setSharing(value);
   Future<List<Country>> countries() => ReferenceDataService.getCountries();
-  Future<List<WatchProvider>> providers(int countryId) async {
-    final data = await ApiClient.get('/utils/streaming-providers/$countryId',
-        authenticated: false);
-    if (data is! Map ||
-        data['countryId'] != countryId ||
-        data['watchProviders'] is! List) {
-      throw const FormatException('Invalid regional streaming catalogue');
-    }
-    final seen = <int>{};
-    return (data['watchProviders'] as List)
-        .map((row) => WatchProvider.fromJson(row as Map<String, dynamic>))
-        .where((provider) =>
-            provider.id > 0 && provider.isVisible && seen.add(provider.id))
-        .toList();
-  }
+  Future<List<WatchProvider>> providers(int countryId) =>
+      ReferenceDataService.streamingProviders(countryId);
 
   Future<List<WatchProvider>> savedProviders(String id) =>
       UserService.getUserWatchProviders(id);

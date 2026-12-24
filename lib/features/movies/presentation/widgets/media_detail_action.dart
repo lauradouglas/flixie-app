@@ -10,6 +10,7 @@ class MediaDetailAction extends StatelessWidget {
       required this.label,
       this.badge,
       this.compact = false,
+      this.mutedLabel = false,
       required this.isActive,
       required this.isLoading,
       required this.onTap});
@@ -17,7 +18,7 @@ class MediaDetailAction extends StatelessWidget {
   final String label;
   final String? badge;
   final bool isActive, isLoading;
-  final bool compact;
+  final bool compact, mutedLabel;
   final VoidCallback? onTap;
 
   @override
@@ -72,7 +73,9 @@ class MediaDetailAction extends StatelessWidget {
                   Text(badge ?? label,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                          color: foreground,
+                          color: mutedLabel && !selected
+                              ? context.colors.light
+                              : foreground,
                           fontSize: 12,
                           height: 1.2,
                           fontWeight:

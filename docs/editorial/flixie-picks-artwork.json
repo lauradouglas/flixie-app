@@ -1,0 +1,93 @@
+{
+  "source": "Approved rewatch carousel and editorial mockup, 28 November 2026",
+  "posters": [
+    {
+      "film": "arrival",
+      "movieId": 329865,
+      "asset": "assets/editorial/posters/arrival.jpg",
+      "sourcePage": "https://www.impawards.com/2016/posters/arrival_ver12_xxlg.jpg",
+      "originalSha256": "f6fc99fbb67d641ecc0a1bc14de4dcf72e1e3d047afaa300b9a60026cb183d30",
+      "sha256": "b276407ee29ec58e38d389f4830757f2952f2a4688feb4b5f6949b74c1561837",
+      "width": 500,
+      "height": 780,
+      "transformation": "Proportional resize and JPEG compression; full original artwork retained"
+    },
+    {
+      "film": "shutter-island",
+      "movieId": 11324,
+      "asset": "assets/editorial/posters/shutter-island.jpg",
+      "sourcePage": "https://www.impawards.com/2010/shutter_island.html",
+      "originalSha256": "26cc48ff5cc7af5a33406d92cd4c464bf4816699f905cee1724214ee3fc86acd",
+      "sha256": "2cb032f86b4d91c75f1e448a0707d98f0aef3f0bbb16897e6bc808042711d850",
+      "width": 500,
+      "height": 742,
+      "transformation": "Proportional resize and JPEG compression; full original artwork retained"
+    },
+    {
+      "film": "get-out",
+      "movieId": 419430,
+      "asset": "assets/editorial/posters/get-out.jpg",
+      "sourcePage": "https://www.impawards.com/2017/get_out.html",
+      "originalSha256": "c98ce9329e125ffe98eb56ab19d7999d089e5aa55d99bd5453806e7d76edcba4",
+      "sha256": "38771dc1678b6342365c21ae15dc261dcf9b1ae6588878f7577710a6dc31e011",
+      "width": 476,
+      "height": 755,
+      "transformation": "Proportional resize and JPEG compression; full original artwork retained"
+    },
+    {
+      "film": "memento",
+      "movieId": 77,
+      "asset": "assets/editorial/posters/memento.jpg",
+      "sourcePage": "https://www.impawards.com/2001/memento.html",
+      "originalSha256": "c70dd79411f9fa2366d3015d585a089c791e1421b24658979d3c8474c90f8ea9",
+      "sha256": "6da120670a3fe5cb35dc1c4a5e4eec566a1529d8fb0eb90f82bbe41a1308b1be",
+      "width": 500,
+      "height": 752,
+      "transformation": "Proportional resize and JPEG compression; full original artwork retained"
+    },
+    {
+      "film": "eternal-sunshine",
+      "movieId": 38,
+      "asset": "assets/editorial/posters/eternal-sunshine.jpg",
+      "sourcePage": "https://www.focusfeatures.com/eternal_sunshine_of_the_spotless_mind",
+      "originalSha256": "a06b109925a9d5e4c980206ed8ea870740d34c7d118aa9657801f88e329502be",
+      "sha256": "20247f205545c0ba67e4af714014720960a2c5870501f3eaf2af7644744091e8",
+      "width": 500,
+      "height": 741,
+      "transformation": "Proportional resize and JPEG compression; full original artwork retained"
+    },
+    {
+      "film": "perfect-blue",
+      "movieId": 10494,
+      "asset": "assets/editorial/posters/perfect-blue.jpg",
+      "sourcePage": "https://en.wikipedia.org/wiki/File:Perfectblueposter.png",
+      "originalSha256": "c1ee4feb9bf725238d3a8067828696f8482f2035068dd2f0a35183e775da04de",
+      "sha256": "bbcf9dff212d01baada116d3543474650f32147d609a13610d8dd17c3aa855dd",
+      "width": 265,
+      "height": 375,
+      "transformation": "Proportional resize and JPEG compression; full original artwork retained"
+    },
+    {
+      "film": "handmaiden",
+      "movieId": 290098,
+      "asset": "assets/editorial/posters/handmaiden.jpg",
+      "sourcePage": "https://www.impawards.com/intl/south_korea/2016/ahgassi_ver2.html",
+      "originalSha256": "8978b8913dd1dddc71a12a49f8c68a8df934ef4591414a5537ffcea44c627626",
+      "sha256": "ef4eab9a9ec0407cc126b4d9005501a26553c9c6044ffa79567beeb2d98e67bc",
+      "width": 500,
+      "height": 742,
+      "transformation": "Proportional resize and JPEG compression; full original artwork retained"
+    },
+    {
+      "film": "aftersun",
+      "movieId": 965150,
+      "asset": "assets/editorial/posters/aftersun.jpg",
+      "sourcePage": "https://a24films.com/films/aftersun",
+      "originalSha256": "800fda4119d7c06acc1a4a8df0e7f3c7d2645196de0ef5bb536d70fd634f1a79",
+      "sha256": "8e296b3c978e098af589a5d2c30ac79a0d0620d26b6424aafee1dab85f72b485",
+      "width": 500,
+      "height": 741,
+      "transformation": "Proportional resize and JPEG compression; full original artwork retained"
+    }
+  ]
+}

@@ -18,6 +18,87 @@ WatchProvider offer(int id, String name, String type, int priority) =>
         availabilityTypes: {type});
 
 void main() {
+  testWidgets(
+      'compact availability prioritises saved services and opens every unique offer across tabs',
+      (tester) async {
+    var changes = 0;
+    final saved = offer(2, 'Saved stream', 'stream', 9);
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: MovieWatchProvidersSection(
+                compact: true,
+                providers: [
+                  offer(1, 'Other stream', 'stream', 1),
+                  saved,
+                  saved,
+                  offer(3, 'Third stream', 'stream', 3),
+                  offer(4, 'Fourth stream', 'stream', 4),
+                  offer(5, 'Rental service', 'rent', 1),
+                  offer(6, 'Purchase service', 'buy', 1),
+                ],
+                userProviderIds: const {},
+                userProviderMatchKeys: {saved.matchKey},
+                region: 'GB',
+                onChangeRegion: () async {
+                  changes++;
+                }))));
+    expect(find.text('Saved stream, Other stream'), findsOneWidget);
+    expect(find.text('Stream'), findsNothing);
+    await tester.tap(find.text('UK'));
+    expect(changes, 1);
+    await tester.tap(find.text('See all 4 streaming options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved stream'), findsOneWidget);
+    expect(find.text('Your subscription'), findsOneWidget);
+    expect(find.text('Fourth stream'), findsOneWidget);
+    await tester.tap(find.text('Rent'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rental service'), findsOneWidget);
+    await tester.tap(find.text('Buy'));
+    await tester.pumpAndSettle();
+    expect(find.text('Purchase service'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'rental-only preview opens Rent, scrolls above navigation and retains setup',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPadding);
+    var setup = false;
+    await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(1.6)),
+            child: child!),
+        home: Scaffold(
+            body: MovieWatchProvidersSection(
+                compact: true,
+                providers: List.generate(
+                    8, (i) => offer(i, 'Rental service $i', 'rent', i)),
+                userProviderIds: const {},
+                userProviderMatchKeys: const {},
+                region: 'US',
+                onChangeRegion: () async {},
+                onAddProviders: () => setup = true))));
+    await tester.tap(find.text('See all 8 rental options'));
+    await tester.pumpAndSettle();
+    expect(find.text('Available to rent'), findsNWidgets(8));
+    final add = find.text('Add watch providers');
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    expect(tester.getBottomLeft(add).dy, lessThan(568 - 48));
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(setup, isTrue);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('empty rent and buy tabs only name available alternatives',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
