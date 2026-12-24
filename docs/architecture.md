@@ -986,6 +986,12 @@ needed, and ignores old results after refresh/moderation. No new global cache.
 Thread and reply loading indicators are independent; spoiler-hidden discussions
 still do not fetch replies until explicitly revealed.
 
+`SpaceCollection` requests `pollPreview=true` only for discussion lists, including
+cursor pages. A preview carries the first three ranked titles and the viewer's
+pick if it falls below them. `optionCount` and `totalVotes` cover all titles.
+`CommunityPollPreview` ranks legacy full responses locally when `optionCount`
+is absent. Opening a discussion still requests the full poll for voting.
+
 ## Pick for Us ownership
 
 `features/pick_for_us/pick_for_us_screen.dart` owns the flow and recommendation/

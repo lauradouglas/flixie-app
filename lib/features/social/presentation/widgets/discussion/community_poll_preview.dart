@@ -9,18 +9,29 @@ class CommunityPollPreview extends StatelessWidget {
   final VoidCallback onOpen;
 
   @override
-  Widget build(BuildContext context) => CommunityPollDeadline(
-      poll: poll, builder: (closed, label) => _content(context, closed, label));
+  Widget build(BuildContext context) {
+    final count = poll['optionCount'] as int?;
+    var options = (poll['options'] as List? ?? []).cast<Map<String, dynamic>>();
+    // Older servers return every option in nomination order. Rank a copy
+    // once per preview build, outside the deadline's periodic updates.
+    if (count == null) {
+      options = options.toList()
+        ..sort((a, b) {
+          final votes = (b['votes'] as int).compareTo(a['votes'] as int);
+          return votes != 0
+              ? votes
+              : '${a['title']}'.compareTo('${b['title']}');
+        });
+    }
+    return CommunityPollDeadline(
+        poll: poll,
+        builder: (closed, label) =>
+            _content(context, closed, label, options, count ?? options.length));
+  }
 
-  Widget _content(BuildContext context, bool closed, Widget label) {
+  Widget _content(BuildContext context, bool closed, Widget label,
+      List<Map<String, dynamic>> options, int optionCount) {
     final scheme = Theme.of(context).colorScheme;
-    final options = (poll['options'] as List? ?? [])
-        .map((o) => Map<String, dynamic>.from(o as Map))
-        .toList()
-      ..sort((a, b) {
-        final votes = (b['votes'] as int).compareTo(a['votes'] as int);
-        return votes != 0 ? votes : '${a['title']}'.compareTo('${b['title']}');
-      });
     final total = poll['totalVotes'] as int? ?? 0;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       for (final option in options.take(3))
@@ -57,8 +68,8 @@ class CommunityPollPreview extends StatelessWidget {
                         '${total == 0 ? 0 : ((option['votes'] as int) / total * 100).round()}',
                   )),
             ])),
-      if (options.length > 3)
-        Text('+${options.length - 3} more titles',
+      if (optionCount > 3)
+        Text('+${optionCount - 3} more titles',
             style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12)),
       for (final option in options.skip(3))
         if (option['id'] == poll['selectedOptionId'])
