@@ -50,7 +50,12 @@ class ShowInfoSection extends StatelessWidget {
 }
 
 class ShowCastSection extends StatelessWidget {
-  const ShowCastSection({super.key, required this.show, required this.credits});
+  const ShowCastSection(
+      {super.key,
+      required this.show,
+      required this.credits,
+      this.hasMoreCast = false});
+  final bool hasMoreCast;
   final TvShow show;
   final List<TvShowCredit> credits;
   @override
@@ -70,7 +75,8 @@ class ShowCastSection extends StatelessWidget {
       return painter.height;
     }
 
-    final castHeight = cast
+    final visible = cast.take(12);
+    final castHeight = visible
             .map((credit) =>
                 castWidth * 1.3 +
                 14 +
@@ -87,7 +93,9 @@ class ShowCastSection extends StatelessWidget {
           TextButton(
               onPressed: () => context.push(
                     '/shows/${show.id}/cast',
-                    extra: TitleCast.show(cast, title: show.name),
+                    extra: hasMoreCast
+                        ? TitleCast.preview(show.name)
+                        : TitleCast.show(cast, title: show.name),
                   ),
               child: const Text('View all')),
         ]),
@@ -96,7 +104,7 @@ class ShowCastSection extends StatelessWidget {
           height: castHeight,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            itemCount: cast.take(12).length,
+            itemCount: visible.length,
             separatorBuilder: (_, __) => const SizedBox(width: 16),
             itemBuilder: (context, index) => _CastTile(
               credit: cast[index],

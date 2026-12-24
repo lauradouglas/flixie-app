@@ -41,9 +41,15 @@ class _TitleCastScreenState extends State<TitleCastScreen> {
   }
 
   void _load() {
-    _cast = widget.initialCast != null
-        ? Future.value(widget.initialCast)
-        : widget.service.load(widget.contentId, isShow: widget.isShow);
+    final initial = widget.initialCast;
+    if (initial != null && !initial.needsFullCast) {
+      _cast = Future.value(initial);
+      return;
+    }
+    _cast = widget.service.load(widget.contentId, isShow: widget.isShow).then(
+        (cast) => initial?.title == null
+            ? cast
+            : TitleCast(title: initial!.title, members: cast.members));
   }
 
   @override

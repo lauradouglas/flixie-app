@@ -230,8 +230,10 @@ class ShowService {
     if (ids.isNotEmpty) await getShowsByIds(ids);
   }
 
-  static Future<TvShowCredits> getShowCredits(int showId) async {
-    final data = await ApiClient.get('/shows/$showId/credits');
+  static Future<TvShowCredits> getShowCredits(int showId,
+      {bool preview = false}) async {
+    final data = await ApiClient.get('/shows/$showId/credits',
+        queryParams: {'view': preview ? 'detail' : 'full'});
     if (data is List<dynamic>) {
       return TvShowCredits(
         cast: data
@@ -240,7 +242,11 @@ class ShowService {
             .toList(growable: false),
       );
     }
-    return TvShowCredits.fromJson(data as Map<String, dynamic>);
+    final credits = TvShowCredits.fromJson(data as Map<String, dynamic>);
+    if (!preview && credits.hasMoreCast) {
+      throw const FormatException('Incomplete show cast');
+    }
+    return credits;
   }
 
   static Future<Map<String, dynamic>> addShowRating(

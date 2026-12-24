@@ -20,7 +20,15 @@ class TitleCastMember {
 
 class TitleCast {
   TitleCast({this.title, required List<TitleCastMember> members})
-      : members = List.unmodifiable(members);
+      : members = List.unmodifiable(members),
+        needsFullCast = false;
+
+  /// Keep the title on navigation without treating the preview as searchable.
+  const TitleCast.preview(this.title)
+      : members = const [],
+        needsFullCast = true;
+
+  final bool needsFullCast;
 
   factory TitleCast.movie(List<MovieCastMember> cast, {String? title}) {
     final ordered = [...cast]..sort((a, b) => a.order.compareTo(b.order));

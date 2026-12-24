@@ -161,15 +161,25 @@ class MovieService {
     return recommendations;
   }
 
-  Future<MovieCredits> getMovieCredits(int movieId) async {
+  Future<MovieCredits> getMovieCredits(int movieId,
+      {bool preview = false}) async {
     final revision = _cache.revision;
     final cachedCredits = _cache.getCredits(movieId);
-    if (cachedCredits != null) return cachedCredits;
+    if (cachedCredits != null &&
+        (preview || cachedCredits.hasMoreCast == null)) {
+      return cachedCredits;
+    }
 
     apiLogger.d('Fetching credits for movie $movieId.');
-    final data = await _get('/movies/$movieId/credits');
+    final data = await _get('/movies/$movieId/credits',
+        queryParams: preview ? const {'view': 'detail'} : null);
     final credits = MovieCredits.fromJson(data as Map<String, dynamic>);
-    if (revision == _cache.revision) {
+    if (!preview && credits.hasMoreCast == true) {
+      throw const FormatException('Incomplete film cast');
+    }
+    // A slow preview must never replace the full cast loaded by a deep link.
+    if (revision == _cache.revision &&
+        (credits.hasMoreCast == null || _cache.getCredits(movieId) == null)) {
       _cache.cacheCredits(movieId, credits);
     }
     return credits;

@@ -1254,7 +1254,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   void _showAllCast(BuildContext context) {
     context.push(
       '/movies/${widget.movieId}/cast',
-      extra: TitleCast.movie(_data.cast, title: _data.movie?.title),
+      extra: _data.hasMoreCast
+          ? TitleCast.preview(_data.movie?.title)
+          : TitleCast.movie(_data.cast, title: _data.movie?.title),
     );
   }
 

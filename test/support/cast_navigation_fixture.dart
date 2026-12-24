@@ -25,10 +25,12 @@ class CastNavigationFixture {
   late final GoRouter router = buildRouter(auth, analytics, GuestReferrals());
   final reads = <String>[];
   bool failCast = false;
+  bool supportsPreviews = false;
+  final creditViews = <String>[];
   late final client = MockClient((request) async {
     final path = request.url.path;
-    final ratingRead =
-        request.method == 'POST' && path == '/movies/101/user/rating';
+    final ratingRead = request.method == 'POST' &&
+        (path == '/movies/101/user/rating' || path == '/shows/101/user/rating');
     if (request.method != 'GET' && !ratingRead) {
       throw StateError('Unexpected fixture write');
     }
@@ -38,7 +40,10 @@ class CastNavigationFixture {
       body = {'rating': null, 'recommended': null};
     } else if (path.endsWith('/watch-providers')) {
       body = {'watchProviders': <Object>[]};
-    } else if (path == '/movies/101/friend-summary') {
+    } else if (path.contains('/lists/containing/')) {
+      body = {'listIds': []};
+    } else if (path == '/movies/101/friend-summary' ||
+        path == '/shows/101/friend-summary') {
       body = {
         'friendCount': 0,
         'watchedCount': 0,
@@ -48,10 +53,15 @@ class CastNavigationFixture {
     } else if (path == '/movies/101/images') {
       body = {'backdrops': <Object>[], 'posters': <Object>[]};
     } else if (RegExp(r'^/(movies|shows)/101/credits$').hasMatch(path)) {
+      final view = request.url.queryParameters['view'] ?? 'legacy';
+      creditViews.add(view);
       if (failCast) return http.Response('{}', 404);
+      final preview = supportsPreviews && view == 'detail';
+      final count = preview ? (path.startsWith('/shows/') ? 12 : 6) : 45;
       body = {
+        if (preview) 'hasMoreCast': true,
         'cast': [
-          for (var i = 1; i <= 45; i++)
+          for (var i = 1; i <= count; i++)
             {
               'id': i,
               'name': 'Casey Fixture ${i.toString().padLeft(2, '0')}',

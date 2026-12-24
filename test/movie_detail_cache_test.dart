@@ -10,6 +10,37 @@ import 'package:flixie_app/models/movie_credits.dart';
 import 'package:flixie_app/models/review.dart';
 
 void main() {
+  test('a late credit preview never replaces a complete cast', () async {
+    final service = MovieService()..clearCache();
+    addTearDown(service.clearCache);
+    final preview = Completer<http.Response>();
+    final views = <String?>[];
+    await http.runWithClient(() async {
+      final loading = service.getMovieCredits(101, preview: true);
+      await Future<void>.delayed(Duration.zero);
+      final full = await service.getMovieCredits(101);
+      expect(full.castMembers.last.id, 45);
+      preview.complete(http.Response(
+          '{"hasMoreCast":true,"cast":[{"id":1}],"crew":[]}', 200));
+      expect((await loading).hasMoreCast, isTrue);
+      expect((await service.getMovieCredits(101)).castMembers.last.id, 45);
+      expect(
+          (await service.getMovieCredits(101, preview: true))
+              .castMembers
+              .last
+              .id,
+          45);
+      expect(views, ['detail', null]);
+    },
+        () => MockClient((request) async {
+              final view = request.url.queryParameters['view'];
+              views.add(view);
+              if (view == 'detail') return preview.future;
+              return http.Response(
+                  '{"castMembers":[{"id":1},{"id":45}],"crewMembers":[]}', 200);
+            }));
+  });
+
   test('post-watch score refresh preserves credits, recommendations and offers',
       () {
     final cache = MovieCacheService();
