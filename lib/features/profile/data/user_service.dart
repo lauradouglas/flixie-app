@@ -966,7 +966,7 @@ class UserService {
     int movieId,
   ) async {
     final rows = await movieFriendRows(movieId, userId);
-    return rows
+    return rows.items
         .where((entry) => entry['list'] != null || entry['id'] != null)
         .map(MovieFriendListEntry.fromJson)
         .where(

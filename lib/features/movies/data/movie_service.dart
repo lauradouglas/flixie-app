@@ -19,6 +19,12 @@ import '../models/title_video.dart';
 import 'movie_friend_rows.dart';
 import 'title_video_service.dart';
 
+typedef MovieFriendDetails = ({
+  List<MovieFriendActivity> activities,
+  int? reviewCount,
+  bool legacy,
+});
+
 class MovieService {
   MovieService();
 
@@ -241,14 +247,22 @@ class MovieService {
   }
 
   Future<List<MovieFriendActivity>> getFriendsMovieActivity(
+          int movieId, String userId) async =>
+      (await getMovieFriendDetails(movieId, userId)).activities;
+
+  Future<MovieFriendDetails> getMovieFriendDetails(
       int movieId, String userId) async {
     apiLogger.d('Fetching friends activity for movie $movieId');
     final rows = await movieFriendRows(movieId, userId);
-    final activities = rows
+    final activities = rows.items
         .where((entry) => entry['list'] == null)
         .map(MovieFriendActivity.fromJson)
         .toList();
-    return rankMovieFriendActivities(activities);
+    return (
+      activities: rankMovieFriendActivities(activities),
+      reviewCount: rows.reviewCount,
+      legacy: rows.legacy,
+    );
   }
 
   Future<List<MovieShort>> getTopRatedMovies({String region = 'US'}) async {

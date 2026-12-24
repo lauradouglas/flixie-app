@@ -3,6 +3,7 @@ import 'package:flixie_app/features/movies/presentation/controllers/movie_detail
 import 'package:flixie_app/features/watchlist/presentation/controllers/watchlist_actions_controller.dart';
 import 'package:flixie_app/models/movie.dart';
 import 'package:flixie_app/models/movie_friend_activity.dart';
+import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/models/friend_summary.dart';
 import 'package:flixie_app/models/friend_recommendation.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
@@ -15,10 +16,14 @@ import 'show_detail_controller_test.dart' show ShowAuth, flush;
 class FriendsMovies extends DelayedMovies {
   int activityReads = 0, summaryReads = 0, unusedReads = 0;
   @override
-  Future<List<MovieFriendActivity>> getFriendsMovieActivity(
+  Future<MovieFriendDetails> getMovieFriendDetails(
       int id, String userId) async {
     activityReads++;
-    return [];
+    return (
+      activities: const <MovieFriendActivity>[],
+      reviewCount: null,
+      legacy: true
+    );
   }
 
   @override
@@ -63,7 +68,7 @@ class DetailActions extends WatchlistActionsController {
 
 void main() {
   test(
-      'friends start with core; Overview warms after core; visible review count loads once',
+      'legacy friends start with core and load the displayed count once before Overview',
       () async {
     final auth = ShowAuth();
     final service = FriendsMovies();
