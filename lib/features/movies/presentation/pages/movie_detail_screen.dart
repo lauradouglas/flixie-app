@@ -1221,6 +1221,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               ownerId: entry.friendUserId,
               ownerUsername: entry.friendName,
               ownerAvatar: entry.friendAvatar,
+              ownerBadges: entry.profileBadges,
             ))
         .toList(growable: false);
 

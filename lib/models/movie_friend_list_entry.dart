@@ -5,6 +5,7 @@ class MovieFriendListEntry {
   final String friendName;
   final String? friendAvatarUrl;
   final ProfileAvatar? friendAvatar;
+  final List<String> profileBadges;
   final String listId;
   final String listName;
   final int? movieCount;
@@ -16,6 +17,7 @@ class MovieFriendListEntry {
     required this.friendName,
     this.friendAvatarUrl,
     this.friendAvatar,
+    this.profileBadges = const [],
     required this.listId,
     required this.listName,
     this.movieCount,
@@ -34,6 +36,10 @@ class MovieFriendListEntry {
       friendAvatar: user['avatar'] is Map<String, dynamic>
           ? ProfileAvatar.fromJson(user['avatar'] as Map<String, dynamic>)
           : null,
+      profileBadges: (user['profileBadges'] as List? ?? const [])
+          .map((entry) => entry is Map ? entry['badge'] : entry)
+          .whereType<String>()
+          .toList(growable: false),
       listId: list['id']?.toString() ?? '',
       listName: (list['name'] ?? '').toString(),
       movieCount: _parseInt(list['movieCount']),
