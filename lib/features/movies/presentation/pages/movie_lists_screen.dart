@@ -257,15 +257,22 @@ class _MovieListsViewState extends State<_MovieListsView> {
   Future<void> _handleListMenu(BuildContext context,
       MovieListsProvider provider, MovieList list, String value) async {
     if (value == 'edit') {
+      final current = await provider.listForEditing(list.id);
+      if (!context.mounted ||
+          current == null ||
+          context.read<AuthProvider>().dbUser?.id != provider.userId ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
       await showMovieListEditor(context,
-          listId: list.id,
-          initialName: list.name,
-          initialDescription: list.description,
-          initialVisibility: list.visibility,
-          initialWhoCanAddMovies: list.whoCanAddMovies,
-          initialScope: list.scope,
-          initialGroupId: list.groupId,
-          initialCollaborators: list.collaborators);
+          listId: current.id,
+          initialName: current.name,
+          initialDescription: current.description,
+          initialVisibility: current.visibility,
+          initialWhoCanAddMovies: current.whoCanAddMovies,
+          initialScope: current.scope,
+          initialGroupId: current.groupId,
+          initialCollaborators: current.collaborators);
       return;
     }
     final ok = await provider.deleteList(list.id);

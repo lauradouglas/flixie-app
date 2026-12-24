@@ -8,7 +8,8 @@ import 'package:flixie_app/core/api/api_client.dart';
 class MovieListsProvider extends ChangeNotifier {
   MovieListsProvider({
     required this.userId,
-  }) : lists = List<MovieList>.from(
+  })  : _listsVersion = _metadataVersions[userId] ?? 0,
+        lists = List<MovieList>.from(
           _listCache[userId]?.isFresh == true
               ? _listCache[userId]!.lists
               : const <MovieList>[],
@@ -16,6 +17,7 @@ class MovieListsProvider extends ChangeNotifier {
 
   static final Map<String, _CachedMovieLists> _listCache = {};
   static final Map<String, int> _metadataVersions = {};
+  int _listsVersion;
   int get metadataVersion => _metadataVersions[userId] ?? 0;
 
   static void invalidateListMetadata(String userId) {
@@ -69,6 +71,7 @@ class MovieListsProvider extends ChangeNotifier {
         await _loadLists();
         return;
       }
+      _listsVersion = version;
       lists = loaded;
       _updateListCache();
     } catch (e) {
@@ -85,7 +88,16 @@ class MovieListsProvider extends ChangeNotifier {
     if (lists.isEmpty && error == null) await loadLists();
   }
 
+  /// Never reopen a stale collaborator selection while the post-save
+  /// refresh is in flight or after it failed.
+  Future<MovieList?> listForEditing(String id) async {
+    if (_listsVersion != metadataVersion) await loadLists();
+    if (_disposed || _listsVersion != metadataVersion) return null;
+    return lists.where((item) => item.id == id && item.isOwner).firstOrNull;
+  }
+
   void _updateListCache() {
+    if (_listsVersion != metadataVersion) return;
     _listCache[userId] = _CachedMovieLists(
       List<MovieList>.unmodifiable(lists),
       DateTime.now(),
@@ -118,7 +130,12 @@ class MovieListsProvider extends ChangeNotifier {
       );
       lists = [...lists, created]
         ..sort((a, b) => (a.createdAt ?? '').compareTo(b.createdAt ?? ''));
-      _updateListCache();
+      // The create response omits collaborators. Fetch them before editing.
+      if (scope == ListScope.friends) {
+        invalidateListMetadata(userId);
+      } else {
+        _updateListCache();
+      }
       _publish();
       return created;
     } catch (e) {
@@ -128,7 +145,7 @@ class MovieListsProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> renameList(
+  Future<MovieListEditReceipt?> renameList(
     String listId,
     String name, {
     String? description,
@@ -140,7 +157,7 @@ class MovieListsProvider extends ChangeNotifier {
     List<String>? collaboratorIds,
   }) async {
     try {
-      await UserService.renameMovieList(
+      final receipt = await UserService.renameMovieList(
         userId,
         listId,
         UpdateMovieListRequest(
@@ -154,13 +171,12 @@ class MovieListsProvider extends ChangeNotifier {
           collaboratorIds: collaboratorIds,
         ),
       );
-      // The editor refreshes once after any collaborator changes.
       invalidateListMetadata(userId);
-      return true;
+      return receipt;
     } catch (e) {
       error = _friendlyError(e);
       _publish();
-      return false;
+      return null;
     }
   }
 

@@ -1,13 +1,12 @@
 import 'package:flixie_app/core/widgets/flixie_editor_sheet.dart';
-import 'package:flixie_app/features/social/presentation/widgets/friend_search_scope.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/models/movie_list.dart';
 import 'package:flixie_app/models/friendship.dart';
 import '../../controllers/movie_lists_controller.dart';
+import '../movie_lists/list_collaborator_picker.dart';
 import '../../controllers/list_editor_relationships.dart';
 
 class CreateMediaListSheet extends StatefulWidget {
@@ -179,31 +178,17 @@ class CreateMediaListSheetState extends State<CreateMediaListSheet> {
                 style: TextStyle(color: context.colors.medium),
               )
             else
-              FriendSearchScope<FriendshipUser>(
-                  items: _friends,
-                  userOf: (f) => f,
-                  builder: (context, visible) => Wrap(
-                        spacing: 8,
-                        runSpacing: 7,
-                        children: visible
-                            .map(
-                              (friend) => FlixiePill.filter(
-                                  label: Text('@${friend.username}'),
-                                  selected:
-                                      _selectedFriendIds.contains(friend.id),
-                                  onSelected: _submitting
-                                      ? null
-                                      : (selected) => setState(() {
-                                            if (selected) {
-                                              _selectedFriendIds.add(friend.id);
-                                            } else {
-                                              _selectedFriendIds
-                                                  .remove(friend.id);
-                                            }
-                                          })),
-                            )
-                            .toList(growable: false),
-                      )),
+              ListFriendPicker(
+                  friends: _friends,
+                  selected: _selectedFriendIds,
+                  onChanged: (id, selected) => setState(() {
+                        _friendsError = null;
+                        if (selected) {
+                          _selectedFriendIds.add(id);
+                        } else {
+                          _selectedFriendIds.remove(id);
+                        }
+                      })),
           ],
         ]));
   }

@@ -10,6 +10,7 @@ import 'package:flixie_app/models/movie_list_movie.dart';
 import 'package:flixie_app/models/movie_list_membership.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/features/profile/data/user_service.dart';
 import 'package:flixie_app/features/social/data/friend_service.dart';
 import 'package:flixie_app/features/movies/presentation/controllers/movie_lists_controller.dart';
@@ -175,6 +176,7 @@ class MovieListDetailActions {
         listId,
         currentUserId,
       );
+      MovieListsProvider.invalidateListMetadata(currentUserId);
       if (context.mounted && isCurrent) context.go('/movie-lists');
     } catch (_) {
       if (context.mounted && isCurrent) {
@@ -197,6 +199,7 @@ class MovieListDetailActions {
         listId,
         member.id,
       );
+      MovieListsProvider.invalidateListMetadata(currentUserId);
       if (!context.mounted || !isCurrent) return;
       await controller.refresh();
       if (context.mounted && isCurrent && sheetContext.mounted) {
@@ -244,17 +247,21 @@ class MovieListDetailActions {
         listId,
         selected.id,
       );
+      MovieListsProvider.invalidateListMetadata(currentUserId);
       if (!context.mounted || !isCurrent) return;
       await controller.refresh();
       if (context.mounted && isCurrent && sheetContext.mounted) {
         Navigator.of(sheetContext).pop();
       }
-    } catch (_) {
+    } catch (error) {
       if (context.mounted && isCurrent) {
+        final atLimit =
+            error is ApiException && error.code == 'LIST_COLLABORATOR_LIMIT';
         ScaffoldMessenger.of(context).showFlixieToast(
           FlixieToast(
               type: FlixieToastType.error,
-              content: const Text('Unable to add a member.')),
+              content:
+                  Text(atLimit ? error.message : 'Unable to add a member.')),
         );
       }
     }

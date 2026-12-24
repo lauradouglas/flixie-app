@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import 'package:flixie_app/models/movie_list_membership.dart';
+import 'package:flixie_app/models/movie_list.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
+import '../movie_lists/list_friend_limit_notice.dart';
 
 class MovieListMembersSheet extends StatelessWidget {
   const MovieListMembersSheet(
@@ -20,6 +22,11 @@ class MovieListMembersSheet extends StatelessWidget {
   @override
   Widget build(BuildContext sheetContext) {
     final context = sheetContext;
+    final atLimit = membership.canManageMembers &&
+        membership.members
+                .where((member) => member.id != membership.ownerId)
+                .length >=
+            MovieList.maxCollaborators;
     return SafeArea(
         child: SingleChildScrollView(
       child: Padding(
@@ -40,7 +47,7 @@ class MovieListMembersSheet extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (membership.canManageMembers)
+                if (membership.canManageMembers && !atLimit)
                   TextButton.icon(
                     onPressed: onAdd,
                     icon: const Icon(Icons.person_add_alt_1_rounded),
@@ -49,6 +56,7 @@ class MovieListMembersSheet extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
+            if (atLimit) const ListFriendLimitNotice(),
             ...membership.members.map(
               (member) => ListTile(
                 onTap: member.id.isEmpty ? null : () => onOpenProfile(member),
