@@ -384,7 +384,7 @@ class _SocialGroupsViewState extends State<SocialGroupsView> {
             const SizedBox(height: 12),
             ...sortedPending.map((g) => GroupInvitationCard(
                   group: g,
-                  invitedByUsername: _inviteNotifications[g.id]?.senderName,
+                  invitedByUsername: _controller.inviterFor(g.id),
                   onAccept: () => _respondToInvite(g, 'ACCEPTED'),
                   onDecline: () => _respondToInvite(g, 'DECLINED'),
                 )),
