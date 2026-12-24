@@ -55,7 +55,8 @@ class OpeningData extends FixtureData {
   final owners = <String>[];
   final gates = <Completer<WatchlistSnapshot>>[];
   @override
-  Future<WatchlistSnapshot> getSavedTitles(String owner) {
+  Future<WatchlistSnapshot> getSavedTitles(String owner,
+      {required bool Function() current}) {
     owners.add(owner);
     final gate = Completer<WatchlistSnapshot>();
     gates.add(gate);
@@ -235,7 +236,8 @@ void main() {
     ApiClient.useClientForTesting(MockClient((request) async {
       expect(request.method, 'GET');
       expect(request.url.path, '/users/${account.id}/watchlists');
-      expect(request.url.queryParameters, {'includeDetails': 'true'});
+      expect(request.url.queryParameters,
+          {'includeDetails': 'true', 'view': 'saved'});
       reads++;
       if (reads == 1) return oldResponse.future;
       return http.Response(jsonEncode(savedTitles(empty: true)), 200);

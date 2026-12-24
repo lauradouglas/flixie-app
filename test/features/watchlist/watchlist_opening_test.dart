@@ -15,15 +15,21 @@ http.Response response(Object data, [int status = 200]) =>
         headers: {'content-type': 'application/json'});
 
 Future<void> watchlistOpeningJourney(WidgetTester tester,
-    {double textScale = 1}) async {
+    {double textScale = 1, bool paged = false}) async {
   final fixture = StartupHandoffFixture();
   await fixture.install();
   addTearDown(fixture.dispose);
   final narrow = Completer<http.Response>();
+  final tail = Completer<http.Response>();
   final requests = <http.Request>[];
   ApiClient.useClientForTesting(MockClient((request) async {
     requests.add(request);
-    if (request.url.path.endsWith('/watchlists')) return narrow.future;
+    if (request.url.path.endsWith('/watchlists')) {
+      if (paged && request.url.queryParameters['cursor'] == 'movie:348') {
+        return tail.future;
+      }
+      return narrow.future;
+    }
     if (request.url.path.endsWith('/friend-recommendations')) {
       return response({'items': []});
     }
@@ -68,7 +74,34 @@ Future<void> watchlistOpeningJourney(WidgetTester tester,
   final data = savedTitles();
   (data['movieWatchlistWithWatchedStatus'] as List).single['userId'] =
       fixture.auth.dbUser!.id;
-  narrow.complete(response(data));
+  if (paged) {
+    final owner = fixture.auth.dbUser!.id;
+    final alien = (data['movieWatchlistWithWatchedStatus'] as List).single;
+    alien.remove('userId');
+    alien['createdAt'] = '2026-11-01';
+    narrow.complete(
+        response({...data, 'ownerId': owner, 'nextCursor': 'movie:348'}));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('watchlist-cards')), findsNothing);
+    expect(find.text('No saved titles yet'), findsNothing);
+    tail.complete(response({
+      'ownerId': owner,
+      'nextCursor': null,
+      'movieWatchlistWithWatchedStatus': [
+        {
+          'id': 'second',
+          'movieId': 999,
+          'watched': false,
+          'createdAt': '2026-01-01',
+          'movie': {'id': 999, 'title': 'The Odyssey'}
+        }
+      ],
+      'showWatchlistWithWatchedStatus': [],
+    }));
+  } else {
+    narrow.complete(response(data));
+  }
   final readyAt = tester.binding.clock.now();
   await tester.pump();
   await tester.pump();
@@ -83,16 +116,27 @@ Future<void> watchlistOpeningJourney(WidgetTester tester,
           of: find.byKey(const ValueKey('watchlist-cards')),
           matching: find.byType(Scrollable))
       .first;
-  await tester.scrollUntilVisible(find.byType(WatchlistMovieRow), 200,
+  final alienRow = find.byWidgetPredicate(
+      (w) => w is WatchlistMovieRow && w.watchlistItem.movieId == 348);
+  await tester.scrollUntilVisible(alienRow, 200,
       scrollable: scrollable, maxScrolls: 30);
   final row =
       tester.widget<WatchlistMovieRow>(find.byType(WatchlistMovieRow).first);
   expect(row.watchlistItem.movie?.title, 'Alien');
   expect(row.isWatched, isTrue);
+  if (paged) {
+    final laterRow = find.byWidgetPredicate(
+        (w) => w is WatchlistMovieRow && w.watchlistItem.movieId == 999);
+    await tester.scrollUntilVisible(laterRow, 200,
+        scrollable: scrollable, maxScrolls: 30);
+    final later = tester.widget<WatchlistMovieRow>(laterRow);
+    expect(later.watchlistItem.movie?.title, 'The Odyssey');
+    expect(later.isWatched, isFalse);
+  }
   await tester.pump(const Duration(seconds: 4));
   expect(fixture.auth.libraryReady, isFalse);
-  expect(
-      requests.where((r) => r.url.path.endsWith('/watchlists')), hasLength(1));
+  expect(requests.where((r) => r.url.path.endsWith('/watchlists')),
+      hasLength(paged ? 2 : 1));
   expect(requests.where((r) => r.url.path.endsWith('/watchlist-opportunities')),
       isEmpty);
   fixture.releaseLibrary();
@@ -111,6 +155,10 @@ Future<void> watchlistOpeningJourney(WidgetTester tester,
 }
 
 void main() {
+  testWidgets('Watchlist opens only after the final saved page arrives',
+      (tester) async {
+    await watchlistOpeningJourney(tester, paged: true);
+  });
   for (final size in [
     const Size(390, 844),
     const Size(320, 568),

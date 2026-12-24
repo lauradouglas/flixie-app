@@ -75,31 +75,31 @@ class WatchlistController extends ChangeNotifier {
     _savedTitlesActivity = activity;
     final authSnapshot = _listSnapshot(_auth);
     _savedTitlesOwner = owner;
+    bool current() =>
+        !_disposed &&
+        generation == _savedTitlesGeneration &&
+        _auth.dbUser?.id == owner &&
+        activity == _savedActivity &&
+        authSnapshot == _listSnapshot(_auth);
     final future = () async {
+      var active = true;
       try {
         final snapshot = await _service
-            .getSavedTitles(owner)
+            .getSavedTitles(owner, current: () => active && current())
             .timeout(const Duration(seconds: 20));
-        if (_disposed ||
-            generation != _savedTitlesGeneration ||
-            _auth.dbUser?.id != owner ||
-            activity != _savedActivity ||
-            authSnapshot != _listSnapshot(_auth)) {
-          return;
-        }
+        if (!current()) return;
         _savedTitles = snapshot;
         _savedTitlesActivity = activity;
         loadWatchlist();
       } catch (_) {
-        if (_disposed ||
-            generation != _savedTitlesGeneration ||
-            _auth.dbUser?.id != owner) {
-          return;
-        }
+        if (!current()) return;
         _change(() {
           _loading = false;
           _loadError = 'Couldn’t load your watchlist';
         });
+      } finally {
+        // A timed-out HTTP response must not start another page.
+        active = false;
       }
     }();
     _savedTitlesInFlight = future;
