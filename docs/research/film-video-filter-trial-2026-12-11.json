@@ -1,0 +1,393 @@
+{
+  "date": "2026-12-11",
+  "method": "Manual relevance trial using live signed-out GB YouTube browser searches, selected expanded video descriptions, and limited publisher corroboration. No deployed classifier, official API search or statistical benchmark.",
+  "queries": [
+    "The Odyssey",
+    "The Odyssey interview",
+    "Alien interview",
+    "Alien 1979 Sigourney Weaver interview",
+    "Coherence interview",
+    "The Vast of Night interview",
+    "The Odyssey Royal Court"
+  ],
+  "films": {
+    "odyssey": {
+      "title": "The Odyssey",
+      "year": 2026,
+      "director": "Christopher Nolan"
+    },
+    "alien": {
+      "title": "Alien",
+      "year": 1979,
+      "director": "Ridley Scott"
+    },
+    "coherence": {
+      "title": "Coherence",
+      "year": 2013,
+      "director": "James Ward Byrkit"
+    },
+    "vast": {
+      "title": "The Vast of Night",
+      "year": 2019,
+      "director": "Andrew Patterson",
+      "note": "Festival year; the sampled launch interviews were published for its 2020 release."
+    }
+  },
+  "counts": {
+    "expandedVideoPages": 18,
+    "shortlist": 14,
+    "reserve": 3,
+    "heldPossibleDuplicate": 1,
+    "rejectedIllustrativeCandidates": 9,
+    "additionalUnverifiedCandidates": 2
+  },
+  "limitations": [
+    "Candidate selection was purposeful, not a frozen random or representative evaluation set.",
+    "Do not calculate classifier precision/recall from this manual trial.",
+    "Full videos were not watched; video/audio quality and exact spoiler content are not comprehensively assessed.",
+    "YouTube embedded playback, regional restrictions and public/private/deletion status were not checked through videos.list.",
+    "Browser search results may differ from API or personalised user results.",
+    "Publisher display names and verification badges observed in the UI are not a production channel-ID allowlist.",
+    "Possible MTV regional duplication was not confirmed by full content comparison."
+  ],
+  "checked": [
+    {
+      "film": "odyssey",
+      "videoId": "GkM5zdUHcaQ",
+      "url": "https://www.youtube.com/watch?v=GkM5zdUHcaQ",
+      "title": "WIRED cast questions",
+      "publisher": "WIRED",
+      "category": "cast_questions",
+      "decision": "shortlist",
+      "evidence": "Expanded description identifies the film, four actors and their characters, and links to its July 2026 cinema release.",
+      "evidenceLevel": "expanded_video_page"
+    },
+    {
+      "film": "odyssey",
+      "videoId": "40A0xGEPfcU",
+      "url": "https://www.youtube.com/watch?v=40A0xGEPfcU",
+      "title": "Matt Damon and Anne Hathaway on Royal Court",
+      "publisher": "Royal Court",
+      "category": "cast_appearance",
+      "decision": "shortlist",
+      "evidence": "Expanded description explicitly recommends The Odyssey, names Christopher Nolan and thanks the guests and Universal Pictures. The displayed title omits the film.",
+      "evidenceLevel": "expanded_video_page"
+    },
+    {
+      "film": "odyssey",
+      "videoId": "Cxs1EhuNPD4",
+      "url": "https://www.youtube.com/watch?v=Cxs1EhuNPD4",
+      "title": "The Odyssey cast play Would You Rather",
+      "publisher": "LADbible Entertainment",
+      "category": "cast_game",
+      "decision": "shortlist",
+      "evidence": "Expanded description explicitly calls the participants the cast of The Odyssey and identifies the actors taking part.",
+      "evidenceLevel": "expanded_video_page"
+    },
+    {
+      "film": "odyssey",
+      "videoId": "DKql9c7kq4A",
+      "url": "https://www.youtube.com/watch?v=DKql9c7kq4A",
+      "title": "The Secret of The Odyssey",
+      "publisher": "BBC Radio 1",
+      "category": "cast_director_interview",
+      "decision": "shortlist",
+      "evidence": "Expanded description names Nolan and the cast and states that they discuss their new film The Odyssey with Ali Plumb.",
+      "evidenceLevel": "expanded_video_page"
+    },
+    {
+      "film": "odyssey",
+      "videoId": "kghrUluKOeU",
+      "url": "https://www.youtube.com/watch?v=kghrUluKOeU",
+      "title": "The Odyssey cast play Who Even Am I?",
+      "publisher": "MTV UK",
+      "category": "cast_game",
+      "decision": "shortlist",
+      "evidence": "Expanded description identifies the film and participating cast and promotes its 17 July cinema release.",
+      "evidenceLevel": "expanded_video_page"
+    },
+    {
+      "film": "odyssey",
+      "videoId": "VI6zsIz8J0Q",
+      "url": "https://www.youtube.com/watch?v=VI6zsIz8J0Q",
+      "title": "The Odyssey breakdown and ending explained",
+      "publisher": "New Rockstars",
+      "category": "analysis",
+      "decision": "shortlist",
+      "evidence": "Expanded description specifies Christopher Nolan's 2026 film and its cast and describes a scene-by-scene analysis.",
+      "evidenceLevel": "expanded_video_page",
+      "spoilers": "Treat as spoiler-heavy; no scene details reproduced here."
+    },
+    {
+      "film": "alien",
+      "videoId": "SNVy9Woniqk",
+      "url": "https://www.youtube.com/watch?v=SNVy9Woniqk",
+      "title": "Sigourney Weaver: Alien, 1979",
+      "publisher": "The Bobbie Wygant Archive",
+      "category": "archive_interview",
+      "decision": "shortlist",
+      "evidence": "The archive's title explicitly identifies Weaver, Alien and 1979. The description links to Bobbie Wygant's archive.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2020-08-26",
+      "recordingYearFromTitle": 1979
+    },
+    {
+      "film": "alien",
+      "videoId": "FDBS_14q6jg",
+      "url": "https://www.youtube.com/watch?v=FDBS_14q6jg",
+      "title": "Sigourney Weaver recreates an Alien moment",
+      "publisher": "The Graham Norton Show",
+      "category": "retrospective_chat_show",
+      "decision": "shortlist",
+      "evidence": "The original show's title specifically identifies Weaver recreating an Alien moment. The description is generic; accepted in this manual trial using the unambiguous title and known participant.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2019-03-27",
+      "spoilers": "Scene-based retrospective; conservatively flag before presentation."
+    },
+    {
+      "film": "coherence",
+      "videoId": "-bk9dYWgJ_0",
+      "url": "https://www.youtube.com/watch?v=-bk9dYWgJ_0",
+      "title": "James Ward Byrkit: Coherence discussion",
+      "publisher": "DePaul Visiting Artists Series",
+      "category": "director_conversation",
+      "decision": "shortlist",
+      "evidence": "Title and description identify the director and film. The page includes a Making Coherence chapter at 5:25; DePaul's own event page corroborates a film screening and director conversation.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2017-05-20",
+      "startSeconds": 325,
+      "corroboration": "https://events.depaul.edu/event/visiting_artists_series_-_director_james_ward_byrkit_screening_of_coherence"
+    },
+    {
+      "film": "coherence",
+      "videoId": "TJ0X9zaMjeo",
+      "url": "https://www.youtube.com/watch?v=TJ0X9zaMjeo",
+      "title": "Emily Foxler and Hugo Armstrong talk Coherence",
+      "publisher": "coherence the movie",
+      "category": "cast_interview",
+      "decision": "shortlist",
+      "evidence": "Expanded description explicitly identifies both actors discussing the making of the 2013 feature. The distributor's trailer credits corroborate the cast.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2013-08-18",
+      "corroboration": "https://www.youtube.com/watch?v=sEceDz1Rodc",
+      "sourceCaveat": "Relevance accepted manually; do not infer verified official channel ownership merely from its display name."
+    },
+    {
+      "film": "coherence",
+      "videoId": "Eo6UjGl6_Kk",
+      "url": "https://www.youtube.com/watch?v=Eo6UjGl6_Kk",
+      "title": "How Coherence was made: director questions, Part 1",
+      "publisher": "Jim Byrkit",
+      "category": "director_making_of",
+      "decision": "shortlist",
+      "evidence": "Expanded description explicitly describes viewer questions about making Coherence and links to the director's filmmaking workshop site.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2026-04-11",
+      "viewsObserved": 2889,
+      "corroboration": "https://www.byrkitfilm.com/",
+      "sourceCaveat": "The linked site corroborates the director/workshop context; this is not independent proof of YouTube channel ownership."
+    },
+    {
+      "film": "vast",
+      "videoId": "aC4rUrzYavw",
+      "url": "https://www.youtube.com/watch?v=aC4rUrzYavw",
+      "title": "Jake Horowitz on making The Vast of Night",
+      "publisher": "HeyUGuys",
+      "category": "cast_interview",
+      "decision": "shortlist",
+      "evidence": "Expanded description identifies the film, director Andrew Patterson and cast and describes Horowitz being interviewed for its Amazon release.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2020-05-29",
+      "viewsObserved": 3067
+    },
+    {
+      "film": "vast",
+      "videoId": "vafDhDla48c",
+      "url": "https://www.youtube.com/watch?v=vafDhDla48c",
+      "title": "The Vast of Night: full one-shot commentary",
+      "publisher": "Prime Movies / Amazon Studios",
+      "category": "crew_commentary",
+      "decision": "shortlist",
+      "evidence": "Expanded description says the crew explain the film's one-shot sequence and gives the film's director, cast and Prime Video release context.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2020-07-20"
+    },
+    {
+      "film": "vast",
+      "videoId": "uzLTS_DDYS4",
+      "url": "https://www.youtube.com/watch?v=uzLTS_DDYS4",
+      "title": "Four Favorites with Sierra McCormick",
+      "publisher": "Letterboxd",
+      "category": "anniversary_cast_appearance",
+      "decision": "shortlist",
+      "evidence": "Expanded description explicitly says the appearance marks The Vast of Night's fifth anniversary, establishing the connection despite discussion of other films.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2025-05-16"
+    },
+    {
+      "film": "alien",
+      "videoId": "EEXta4yjUUU",
+      "url": "https://www.youtube.com/watch?v=EEXta4yjUUU",
+      "title": "Sigourney Weaver on Alien: Carolyn Jackson archive",
+      "publisher": "Texas Archive of the Moving Image",
+      "category": "archive_interview",
+      "decision": "reserve",
+      "evidence": "Expanded description explicitly identifies the Alien press junket and Weaver discussing Ellen Ripley. Source warns that deterioration of the original tape affects video quality.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2020-07-24",
+      "qualityWarning": "Publisher reports poor video quality at times."
+    },
+    {
+      "film": "alien",
+      "videoId": "M1ExNj56TvU",
+      "url": "https://www.youtube.com/watch?v=M1ExNj56TvU",
+      "title": "Ridley Scott on casting Sigourney Weaver",
+      "publisher": "Entertainment Weekly",
+      "category": "director_retrospective",
+      "decision": "reserve",
+      "evidence": "Title and expanded description specifically identify Scott discussing casting Weaver as Ripley in Alien.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2017-05-25"
+    },
+    {
+      "film": "vast",
+      "videoId": "J0YqqTHCWwA",
+      "url": "https://www.youtube.com/watch?v=J0YqqTHCWwA",
+      "title": "The Vast of Night cast interviews",
+      "publisher": "FOX 5 Washington DC",
+      "category": "cast_interview",
+      "decision": "reserve",
+      "evidence": "Expanded description identifies Kevin McCarthy interviewing Sierra McCormick and Jake Horowitz for The Vast of Night's Amazon release.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2020-05-29"
+    },
+    {
+      "film": "odyssey",
+      "videoId": "ZELPmYEvgMY",
+      "url": "https://www.youtube.com/watch?v=ZELPmYEvgMY",
+      "title": "The Odyssey cast play Who Even Am I?",
+      "publisher": "MTV ASIA",
+      "category": "cast_game",
+      "decision": "hold_duplicate_check",
+      "evidence": "Expanded description confirms the correct film and cast. Very similar premise, participants and runtime to the MTV UK upload; withhold a second card pending content comparison.",
+      "evidenceLevel": "expanded_video_page",
+      "published": "2026-07-28",
+      "possibleDuplicateOf": "kghrUluKOeU",
+      "duplicateConfirmed": false
+    }
+  ],
+  "rejected": [
+    {
+      "film": "odyssey",
+      "videoId": "VwdoA0_t2vI",
+      "url": "https://www.youtube.com/watch?v=VwdoA0_t2vI",
+      "title": "The Odyssey: Part 1 of 2, full movie",
+      "publisher": "Popcornflix",
+      "decision": "reject",
+      "evidence": "Full adaptation upload, not an interview, game, making-of or analysis extra; not the targeted Nolan press material.",
+      "evidenceLevel": "search_result_title_and_description"
+    },
+    {
+      "film": "odyssey",
+      "videoId": "QWtiXAroZ5c",
+      "url": "https://www.youtube.com/watch?v=QWtiXAroZ5c",
+      "title": "The Odyssey focus music",
+      "publisher": "Cinematic Focus",
+      "decision": "reject",
+      "evidence": "Music/ambient playlist rather than an admitted video format.",
+      "evidenceLevel": "search_result_title_and_description"
+    },
+    {
+      "film": "odyssey",
+      "videoId": "fCSJtdMSivA",
+      "url": "https://www.youtube.com/watch?v=fCSJtdMSivA",
+      "title": "Tom Holland and Robert Pattinson fan compilation",
+      "publisher": "alexa edits",
+      "decision": "reject",
+      "evidence": "Edited celebrity compilation rather than an original publisher interview or film analysis.",
+      "evidenceLevel": "search_result_title_and_description"
+    },
+    {
+      "film": "alien",
+      "videoId": "G2xXu8_2Exo",
+      "url": "https://www.youtube.com/watch?v=G2xXu8_2Exo",
+      "title": "Alien Interview Part 1",
+      "publisher": "MeniThings",
+      "decision": "reject",
+      "evidence": "Extraterrestrial-interview fiction/subject matter, not Ridley Scott's 1979 film.",
+      "evidenceLevel": "search_result_title_and_description"
+    },
+    {
+      "film": "alien",
+      "videoId": "d0e2Y9P6R6w",
+      "url": "https://www.youtube.com/watch?v=d0e2Y9P6R6w",
+      "title": "Aliens: Sigourney Weaver interview, 1986/87",
+      "publisher": "tarlanx",
+      "decision": "reject",
+      "evidence": "Same actor and franchise but the wrong film: Aliens rather than Alien (1979).",
+      "evidenceLevel": "search_result_title_and_description"
+    },
+    {
+      "film": "alien",
+      "videoId": "a3u4uDwLzNI",
+      "url": "https://www.youtube.com/watch?v=a3u4uDwLzNI",
+      "title": "Alien Resurrection basketball behind the scenes",
+      "publisher": "PatrickPredator",
+      "decision": "reject",
+      "evidence": "Behind-the-scenes footage for a different franchise entry.",
+      "evidenceLevel": "search_result_title_and_description"
+    },
+    {
+      "film": "coherence",
+      "videoId": "YGFXZtcP1vk",
+      "url": "https://www.youtube.com/watch?v=YGFXZtcP1vk",
+      "title": "Darius Wright on the other side",
+      "publisher": "Heart Coherence Collaborative",
+      "decision": "reject",
+      "evidence": "Spiritual discussion; Coherence appears in channel branding, not as the target film.",
+      "evidenceLevel": "search_result_title_and_description"
+    },
+    {
+      "film": "coherence",
+      "videoId": "OkL0686MuXc",
+      "url": "https://www.youtube.com/watch?v=OkL0686MuXc",
+      "title": "Unity, wholeness and coherence",
+      "publisher": "Schuman Legacy Foundation and Dr Joe Dispenza",
+      "decision": "reject",
+      "evidence": "Wellness discussion, not the 2013 film.",
+      "evidenceLevel": "search_result_title_and_description"
+    },
+    {
+      "film": "odyssey",
+      "videoId": "HSkxQslmZ8Q",
+      "url": "https://www.youtube.com/watch?v=HSkxQslmZ8Q",
+      "title": "David Corenswet on Royal Court",
+      "publisher": "Royal Court",
+      "decision": "reject",
+      "evidence": "Correct publisher/series but different guest and no demonstrated connection to The Odyssey.",
+      "evidenceLevel": "search_result_title_and_description"
+    }
+  ],
+  "holds": [
+    {
+      "film": "odyssey",
+      "videoId": "wCii5fUVaDE",
+      "title": "Nolan and Emma Thomas Q&A moderated by Ben Affleck",
+      "publisher": "Nolan Archives",
+      "decision": "hold_source_review",
+      "evidence": "Search metadata explicitly connects the Q&A to The Odyssey, but the trial did not establish publisher provenance. Not rejected as irrelevant.",
+      "evidenceLevel": "search_result_title_and_description",
+      "url": "https://www.youtube.com/watch?v=wCii5fUVaDE"
+    },
+    {
+      "film": "coherence",
+      "videoId": "tvqyqXN5cCE",
+      "title": "Coherence interview with James Ward Byrkit",
+      "publisher": "TheIndecisionist",
+      "decision": "hold_source_review",
+      "evidence": "Plausibly relevant, but this page/source was not fully inspected. Its low displayed view count is not a rejection reason.",
+      "evidenceLevel": "search_result_title_and_description",
+      "url": "https://www.youtube.com/watch?v=tvqyqXN5cCE"
+    }
+  ]
+}

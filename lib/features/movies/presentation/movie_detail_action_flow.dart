@@ -457,41 +457,33 @@ class MovieDetailActionFlow {
     final userId = auth.dbUser?.id;
     final movieId = data.movieId;
     if (userId == null || movieId == null) return;
-    await showModalBottomSheet<void>(
+    await showTitleRatingSheet(
       context: context,
-      useRootNavigator: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (sheet) => ConstrainedBox(
-          constraints:
-              BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * .85),
-          child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: TitleRatingEditor(
-                  title: 'How was ${data.movie?.title ?? 'the film'}?',
-                  initialRating: data.userRating,
-                  onSave: (rating, recommendation) async {
-                    await MovieService().addMovieRating(
-                        movieId,
-                        userId,
-                        rating,
-                        recommendation == null || recommendation == 'neutral'
-                            ? null
-                            : recommendation == 'recommend');
-                    if (!isCurrent || !sheet.mounted) return;
-                    data.change(() => data.userRating = rating);
-                    auth.markChanged(ActivityArea.recommendations);
-                    _tasteReady();
-                    analytics
-                        ?.ratingAdded(
-                            contentType: 'movie',
-                            contentId: movieId,
-                            source: 'movie_detail',
-                            recommendationChoice: recommendation,
-                            recommendation: this.recommendation)
-                        .catchError((Object _) {});
-                    Navigator.pop(sheet);
-                  }))),
+      builder: (sheet) => TitleRatingEditor(
+          title: 'How was ${data.movie?.title ?? 'the film'}?',
+          initialRating: data.userRating,
+          onSave: (rating, recommendation) async {
+            await MovieService().addMovieRating(
+                movieId,
+                userId,
+                rating,
+                recommendation == null || recommendation == 'neutral'
+                    ? null
+                    : recommendation == 'recommend');
+            if (!isCurrent || !sheet.mounted) return;
+            data.change(() => data.userRating = rating);
+            auth.markChanged(ActivityArea.recommendations);
+            _tasteReady();
+            analytics
+                ?.ratingAdded(
+                    contentType: 'movie',
+                    contentId: movieId,
+                    source: 'movie_detail',
+                    recommendationChoice: recommendation,
+                    recommendation: this.recommendation)
+                .catchError((Object _) {});
+            Navigator.pop(sheet);
+          }),
     );
   }
 

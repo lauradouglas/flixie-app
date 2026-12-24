@@ -13,6 +13,7 @@ class MovieWatchProvidersSection extends StatefulWidget {
   const MovieWatchProvidersSection(
       {super.key,
       this.onAddProviders,
+      this.compact = false,
       required this.providers,
       required this.userProviderIds,
       required this.userProviderMatchKeys,
@@ -20,6 +21,7 @@ class MovieWatchProvidersSection extends StatefulWidget {
       required this.onChangeRegion});
 
   final VoidCallback? onAddProviders;
+  final bool compact;
   final List<WatchProvider> providers;
   final Set<int> userProviderIds;
   final Set<String> userProviderMatchKeys;
@@ -36,51 +38,83 @@ class _MovieWatchProvidersSectionState
   WatchProviderTab _watchProviderTab = WatchProviderTab.stream;
   @override
   Widget build(BuildContext context) {
-    final providers = _providersForTab(_watchProviderTab);
-    final hasOptions =
-        WatchProviderTab.values.any((tab) => _providersForTab(tab).isNotEmpty);
-    final region = widget.region;
+    final options = {
+      for (final tab in WatchProviderTab.values) tab: _providersForTab(tab)
+    };
+    final first =
+        options.keys.where((tab) => options[tab]!.isNotEmpty).firstOrNull;
+    final setup =
+        widget.userProviderIds.isEmpty && widget.userProviderMatchKeys.isEmpty
+            ? widget.onAddProviders
+            : null;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       WatchProviderHeader(
-          region: region,
-          onChange: () async {
-            await widget.onChangeRegion();
-          }),
-      if (widget.onAddProviders != null &&
-          widget.userProviderIds.isEmpty &&
-          widget.userProviderMatchKeys.isEmpty) ...[
+          region: widget.region,
+          onChange: widget.onChangeRegion,
+          compact: widget.compact),
+      if (widget.compact && first != null)
+        _ProviderSummary(
+          tab: first,
+          providers: options[first]!,
+          onTap: () => _showAllProviderOptions(options, first, setup: setup),
+        )
+      else ...[
+        if (setup != null) _setupPrompt(setup),
+        _options(context, options, _watchProviderTab,
+            (tab) => setState(() => _watchProviderTab = tab),
+            expanded: false),
+      ],
+    ]);
+  }
+
+  Widget _setupPrompt(VoidCallback open) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const SizedBox(height: 8),
         const Text(
             'Add your streaming services to spot your options more easily.'),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-            onPressed: widget.onAddProviders,
+            onPressed: open,
             icon: const Icon(Icons.add_rounded),
             label: const Text('Add watch providers')),
         const SizedBox(height: 12),
-      ],
-      if (hasOptions)
-        Row(
-            children: WatchProviderTab.values
-                .map((tab) => Expanded(child: _watchProviderTabButton(tab)))
-                .toList()),
-      for (var index = 0; index < providers.take(3).length; index++)
-        _buildCompactProviderCard(providers[index],
-            showDivider: index < providers.take(3).length - 1),
-      if (providers.isEmpty) _emptyOptions(),
-      if (providers.length > 3)
+      ]);
+
+  Widget _options(
+      BuildContext context,
+      Map<WatchProviderTab, List<WatchProvider>> options,
+      WatchProviderTab selected,
+      ValueChanged<WatchProviderTab> onChanged,
+      {required bool expanded}) {
+    final providers = options[selected]!;
+    final visible = expanded ? providers : providers.take(3).toList();
+    final available = options.keys.where((tab) => options[tab]!.isNotEmpty);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (available.isNotEmpty)
+        Row(children: [
+          for (final tab in WatchProviderTab.values)
+            Expanded(
+                child: _watchProviderTabButton(
+                    context,
+                    tab,
+                    options[tab]!.length,
+                    tab == selected,
+                    () => onChanged(tab))),
+        ]),
+      for (var index = 0; index < visible.length; index++)
+        _buildCompactProviderCard(context, visible[index], selected,
+            showDivider: index < visible.length - 1),
+      if (providers.isEmpty) _emptyOptions(context, selected, available),
+      if (providers.length > visible.length)
         TextButton(
-            onPressed: () => _showAllProviderOptions(providers),
+            onPressed: () => _showAllProviderOptions(options, selected),
             child: Text(
-                'See all ${providers.length} ${_providerTabLabel(_watchProviderTab).toLowerCase()} options')),
+                'See all ${providers.length} ${_providerTabLabel(selected).toLowerCase()} options')),
     ]);
   }
 
-  Widget _emptyOptions() {
-    final alternatives = WatchProviderTab.values
-        .where((tab) =>
-            tab != _watchProviderTab && _providersForTab(tab).isNotEmpty)
-        .toList();
+  Widget _emptyOptions(BuildContext context, WatchProviderTab selected,
+      Iterable<WatchProviderTab> alternatives) {
     final actions = alternatives
         .map((tab) => switch (tab) {
               WatchProviderTab.stream => 'stream',
@@ -88,7 +122,7 @@ class _MovieWatchProvidersSectionState
               WatchProviderTab.buy => 'buy',
             })
         .join(' or ');
-    final title = switch (_watchProviderTab) {
+    final title = switch (selected) {
       WatchProviderTab.stream => 'No streaming options listed',
       WatchProviderTab.rent => 'No rental options listed',
       WatchProviderTab.buy => 'No purchase options listed',
@@ -118,13 +152,13 @@ class _MovieWatchProvidersSectionState
         ]));
   }
 
-  Widget _watchProviderTabButton(WatchProviderTab tab) {
-    final selected = _watchProviderTab == tab;
+  Widget _watchProviderTabButton(BuildContext context, WatchProviderTab tab,
+      int count, bool selected, VoidCallback onTap) {
     return Semantics(
         selected: selected,
         button: true,
         child: InkWell(
-          onTap: () => setState(() => _watchProviderTab = tab),
+          onTap: onTap,
           child: Container(
             constraints: const BoxConstraints(minHeight: 48),
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
@@ -138,7 +172,7 @@ class _MovieWatchProvidersSectionState
             alignment: Alignment.center,
             child: ProviderTabLabel(
                 label: _providerTabLabel(tab),
-                count: _providersForTab(tab).length,
+                count: count,
                 selected: selected),
           ),
         ));
@@ -165,13 +199,13 @@ class _MovieWatchProvidersSectionState
     );
   }
 
-  Widget _buildCompactProviderCard(WatchProvider provider,
+  Widget _buildCompactProviderCard(
+      BuildContext context, WatchProvider provider, WatchProviderTab tab,
       {bool showDivider = false}) {
-    final owned = _isUserProvider(provider) &&
-        _watchProviderTab == WatchProviderTab.stream;
-    final label = _watchProviderTab == WatchProviderTab.rent
+    final owned = _isUserProvider(provider) && tab == WatchProviderTab.stream;
+    final label = tab == WatchProviderTab.rent
         ? 'Available to rent'
-        : _watchProviderTab == WatchProviderTab.buy
+        : tab == WatchProviderTab.buy
             ? 'Available to buy'
             : owned
                 ? 'Your subscription'
@@ -199,15 +233,7 @@ class _MovieWatchProvidersSectionState
                             ? context.colors.success
                             : context.colors.tabBarBorder,
                         width: owned ? 2 : 1)),
-                child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: provider.logoPath.isEmpty
-                        ? Icon(Icons.tv, color: context.colors.light)
-                        : CachedNetworkImage(
-                            imageUrl: provider.logoUrl,
-                            fit: BoxFit.cover,
-                            errorWidget: (_, __, ___) =>
-                                Icon(Icons.tv, color: context.colors.light)))),
+                child: _ProviderLogo(provider)),
             const SizedBox(width: 12),
             Expanded(
                 child: Column(
@@ -240,52 +266,58 @@ class _MovieWatchProvidersSectionState
         ));
   }
 
-  void _showAllProviderOptions(List<WatchProvider> providers) {
-    showModalBottomSheet<void>(
+  Future<void> _showAllProviderOptions(
+      Map<WatchProviderTab, List<WatchProvider>> options,
+      WatchProviderTab initial,
+      {VoidCallback? setup}) async {
+    var selected = initial;
+    final openSetup = await showModalBottomSheet<bool>(
       context: context,
       useRootNavigator: true,
       useSafeArea: true,
       isScrollControlled: true,
-      constraints:
-          BoxConstraints.tightFor(width: MediaQuery.sizeOf(context).width),
       backgroundColor: context.colors.background,
       showDragHandle: true,
       builder: (sheetContext) => ConstrainedBox(
         constraints: BoxConstraints(
             maxHeight: MediaQuery.sizeOf(sheetContext).height * .8),
-        child: SizedBox(
-          width: double.infinity,
+        child: SafeArea(
+          top: false,
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-                16, 4, 16, 24 + MediaQuery.paddingOf(sheetContext).bottom),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${_providerTabLabel(_watchProviderTab)} options',
-                    style: TextStyle(
-                        color: context.colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800)),
-                const SizedBox(height: 12),
-                Column(
-                  children: [
-                    for (var index = 0; index < providers.length; index++)
-                      _buildCompactProviderCard(providers[index],
-                          showDivider: index < providers.length - 1)
-                  ],
-                ),
-                Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: Text('Availability by JustWatch · Opens TMDB',
-                        style: TextStyle(
-                            color: context.colors.light, fontSize: 12))),
-              ],
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+            child: StatefulBuilder(
+                builder: (context, update) => Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                            widget.compact
+                                ? 'Where to watch'
+                                : '${_providerTabLabel(selected)} options',
+                            style: TextStyle(
+                                color: context.colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800)),
+                        const SizedBox(height: 12),
+                        _options(context, options, selected,
+                            (tab) => update(() => selected = tab),
+                            expanded: true),
+                        if (setup != null)
+                          _setupPrompt(() => Navigator.pop(sheetContext, true)),
+                        Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Text(
+                                'Availability by JustWatch · Opens TMDB',
+                                style: TextStyle(
+                                    color: context.colors.light,
+                                    fontSize: 12))),
+                      ],
+                    )),
           ),
         ),
       ),
     );
+    if (mounted && openSetup == true) setup?.call();
   }
 
   Iterable<WatchProvider> _dedupeProviders(Iterable<WatchProvider> providers) {
@@ -315,4 +347,97 @@ class _MovieWatchProvidersSectionState
   bool _isUserProvider(WatchProvider provider) =>
       widget.userProviderIds.contains(provider.id) ||
       widget.userProviderMatchKeys.contains(provider.matchKey);
+}
+
+class _ProviderSummary extends StatelessWidget {
+  const _ProviderSummary(
+      {required this.providers, required this.tab, required this.onTap});
+
+  final List<WatchProvider> providers;
+  final WatchProviderTab tab;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final preview = providers.take(2).toList();
+    final names = preview
+        .map((p) => p.providerName == 'Amazon Prime Video'
+            ? 'Prime Video'
+            : p.providerName)
+        .join(', ');
+    final type = switch (tab) {
+      WatchProviderTab.stream => 'streaming',
+      WatchProviderTab.rent => 'rental',
+      WatchProviderTab.buy => 'purchase',
+    };
+    final label = providers.length == 1
+        ? 'View $type option'
+        : 'See all ${providers.length} $type options';
+    return Semantics(
+      button: true,
+      child: Material(
+        color: context.colors.surface,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 68),
+            padding: const EdgeInsets.all(12),
+            child: Row(children: [
+              ExcludeSemantics(
+                  child: Stack(children: [
+                for (var i = 0; i < preview.length; i++)
+                  Padding(
+                      padding: EdgeInsets.only(left: 30.0 * i),
+                      child: SizedBox.square(
+                          dimension: 38, child: _ProviderLogo(preview[i]))),
+              ])),
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(names,
+                        style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: context.colors.textPrimary)),
+                    const SizedBox(height: 3),
+                    Text(label,
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: context.colors.primaryText)),
+                  ])),
+              const SizedBox(width: 6),
+              Icon(Icons.chevron_right_rounded,
+                  color: context.colors.primaryText, size: 20),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProviderLogo extends StatelessWidget {
+  const _ProviderLogo(this.provider);
+  final WatchProvider provider;
+  @override
+  Widget build(BuildContext context) {
+    final fallback = Icon(Icons.tv, color: context.colors.light);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(7),
+      child: ColoredBox(
+        color: context.colors.surfaceElevated,
+        child: provider.logoPath.isEmpty
+            ? fallback
+            : CachedNetworkImage(
+                imageUrl: provider.logoUrl,
+                fit: BoxFit.contain,
+                errorWidget: (_, __, ___) => fallback),
+      ),
+    );
+  }
 }

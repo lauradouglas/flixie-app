@@ -131,46 +131,38 @@ class _FlixiePickFilmActionsState extends State<FlixiePickFilmActions> {
         );
         if (!mounted || !_current(owner)) return;
         if (intent == 'rate') {
-          await showModalBottomSheet<void>(
+          await showTitleRatingSheet(
               context: context,
-              useRootNavigator: true,
-              useSafeArea: true,
-              isScrollControlled: true,
               builder: (sheet) => AccountPromptGuard(
                   owner: owner,
-                  child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                          maxHeight: MediaQuery.sizeOf(sheet).height * .85),
-                      child: SingleChildScrollView(
-                          padding: const EdgeInsets.all(24),
-                          child: TitleRatingEditor(
-                              title: 'How was ${film.title}?',
-                              initialRating: rating.rating,
-                              initialRecommendation: rating.recommended == null
+                  child: TitleRatingEditor(
+                      title: 'How was ${film.title}?',
+                      initialRating: rating.rating,
+                      initialRecommendation: rating.recommended == null
+                          ? null
+                          : rating.recommended!
+                              ? 'recommend'
+                              : 'avoid',
+                      onSave: (value, recommendation) async {
+                        if (!mounted || !_current(owner)) return;
+                        if (film.isShow) {
+                          await ShowService.addShowRating(
+                              film.mediaId, owner, value,
+                              recommendation: recommendation);
+                        } else {
+                          await service!.addMovieRating(
+                              film.mediaId,
+                              owner,
+                              value,
+                              recommendation == null ||
+                                      recommendation == 'neutral'
                                   ? null
-                                  : rating.recommended!
-                                      ? 'recommend'
-                                      : 'avoid',
-                              onSave: (value, recommendation) async {
-                                if (!mounted || !_current(owner)) return;
-                                if (film.isShow) {
-                                  await ShowService.addShowRating(
-                                      film.mediaId, owner, value,
-                                      recommendation: recommendation);
-                                } else {
-                                  await service!.addMovieRating(
-                                      film.mediaId,
-                                      owner,
-                                      value,
-                                      recommendation == null ||
-                                              recommendation == 'neutral'
-                                          ? null
-                                          : recommendation == 'recommend');
-                                }
-                                if (!_current(owner) || !sheet.mounted) return;
-                                auth.markChanged(ActivityArea.recommendations);
-                                Navigator.pop(sheet);
-                              })))));
+                                  : recommendation == 'recommend');
+                        }
+                        if (!_current(owner) || !sheet.mounted) return;
+                        auth.markChanged(ActivityArea.recommendations);
+                        Navigator.pop(sheet);
+                      })));
         } else {
           final history = film.isShow
               ? null

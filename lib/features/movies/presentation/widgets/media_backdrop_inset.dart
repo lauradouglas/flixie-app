@@ -6,17 +6,19 @@ class MediaBackdropInset extends StatelessWidget {
       {super.key,
       required this.hasBackdrop,
       required this.width,
+      this.artworkHeight,
       required this.top,
       required this.bottom,
       required this.child,
       this.animate = false});
   final bool hasBackdrop, animate;
   final double width, top, bottom;
+  final double? artworkHeight;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final reserved = (width * .38).clamp(125.0, 190.0);
+    final reserved = artworkHeight ?? (width * .38).clamp(125.0, 190.0);
     final target = hasBackdrop ? reserved : 0.0;
     final motion = animate && !MediaQuery.disableAnimationsOf(context);
     return TweenAnimationBuilder<double>(

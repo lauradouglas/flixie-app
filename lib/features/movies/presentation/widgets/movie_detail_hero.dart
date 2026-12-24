@@ -93,16 +93,18 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
         final hasBackdrop = movie.backdropPath?.trim().isNotEmpty == true;
         final heroScrimHeight =
             safeTop + MovieDetailHeroTokens.heroTopScrimHeight;
-        final posterWidth = (constraints.maxWidth *
-                (compact
-                    ? MovieDetailHeroTokens.posterCompactWidthFactor
-                    : MovieDetailHeroTokens.posterRegularWidthFactor))
-            .clamp(MovieDetailHeroTokens.posterMinWidth,
-                tablet ? 220.0 : MovieDetailHeroTokens.posterMaxWidth);
-
-        final stacked = constraints.maxWidth < 330 ||
-            (MediaQuery.textScalerOf(context).scale(1) > 1.3 &&
-                constraints.maxWidth < 700);
+        final height = MediaQuery.sizeOf(context).height;
+        final maxPosterWidth = tablet
+            ? (height * .30).clamp(128.0, 220.0)
+            : MovieDetailHeroTokens.posterMaxWidth;
+        final posterWidth =
+            (constraints.maxWidth * .32).clamp(96.0, maxPosterWidth);
+        final stacked = constraints.maxWidth < 320 ||
+            (MediaQuery.textScalerOf(context).scale(14) > 19 &&
+                constraints.maxWidth < 560);
+        final gap = compact
+            ? MovieDetailHeroTokens.textBlockGapCompact
+            : MovieDetailHeroTokens.textBlockGapRegular;
         return Stack(
           children: [
             if (hasBackdrop)
@@ -110,36 +112,31 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
                   child: MovieHeaderBackdrop(path: movie.backdropPath!.trim())),
             Padding(
               padding: EdgeInsets.symmetric(
-                  horizontal: constraints.maxWidth >= 700 ? 24 : 0),
+                  horizontal: constraints.maxWidth >= 700
+                      ? 24
+                      : MovieDetailHeroTokens.movieContentInset),
               child: MediaBackdropInset(
                 animate: widget.animateBackdropInset,
                 hasBackdrop: hasBackdrop,
                 width: constraints.maxWidth,
+                artworkHeight: compact || height < 500
+                    ? (constraints.maxWidth * .07).clamp(20.0, 34.0)
+                    : null,
                 top: safeTop + MovieDetailHeroTokens.heroSurfaceTopPadding,
                 bottom: MovieDetailHeroTokens.heroSurfaceBottomPadding,
                 child: Flex(
                   direction: stacked ? Axis.vertical : Axis.horizontal,
                   crossAxisAlignment: stacked
                       ? CrossAxisAlignment.start
-                      : CrossAxisAlignment.end,
+                      : CrossAxisAlignment.center,
                   children: [
                     SizedBox(
                       width: posterWidth.toDouble(),
                       child: AspectRatio(
                         aspectRatio: MovieDetailHeroTokens.posterAspectRatio,
                         child: ClipRRect(
-                          borderRadius: tablet
-                              ? BorderRadius.circular(12)
-                              : const BorderRadius.only(
-                                  topLeft: Radius.circular(
-                                      MovieDetailHeroTokens.posterCornerRadius),
-                                  topRight: Radius.circular(
-                                      MovieDetailHeroTokens.posterRightRadius),
-                                  bottomLeft: Radius.circular(
-                                      MovieDetailHeroTokens.posterCornerRadius),
-                                  bottomRight: Radius.circular(
-                                      MovieDetailHeroTokens.posterRightRadius),
-                                ),
+                          borderRadius: BorderRadius.circular(
+                              MovieDetailHeroTokens.posterCornerRadius),
                           child: Hero(
                             tag: 'movie-poster-${movie.id}',
                             child: Material(
@@ -171,68 +168,20 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: MovieDetailHeroTokens.heroColumnGap),
+                    const SizedBox(
+                        width: MovieDetailHeroTokens.heroColumnGap, height: 12),
                     Expanded(
                       flex: stacked ? 0 : 1,
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                          right: MovieDetailHeroTokens.heroContentRightInset,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.only(
-                                top: compact ? 4 : 6,
-                              ),
-                              child: _buildTitleBlock(context, movie,
-                                  compact: compact),
-                            ),
-                            SizedBox(
-                              height: compact
-                                  ? MovieDetailHeroTokens.textBlockGapCompact
-                                  : MovieDetailHeroTokens.textBlockGapRegular,
-                            ),
-                            _buildHeroTmdbScoreBadge(context, movie),
-                            SizedBox(
-                              height: compact
-                                  ? MovieDetailHeroTokens.textBlockGapCompact
-                                  : MovieDetailHeroTokens.textBlockGapRegular,
-                            ),
-                            _buildHeroMetadataRow(movie, compact: compact),
-                            if ((movie.tagline ?? '').isNotEmpty) ...[
-                              SizedBox(
-                                height: compact
-                                    ? MovieDetailHeroTokens.textBlockGapCompact
-                                    : MovieDetailHeroTokens.textBlockGapRegular,
-                              ),
-                              Text(
-                                movie.tagline!,
-                                style: TextStyle(
-                                  color: context.colors.light,
-                                  fontSize: compact
-                                      ? MovieDetailHeroTokens.taglineCompact
-                                      : MovieDetailHeroTokens.taglineRegular,
-                                  fontWeight: FontWeight.w700,
-                                  height:
-                                      MovieDetailHeroTokens.taglineLineHeight,
-                                ),
-                              ),
-                            ],
-                            if (movie.videos?.any((video) =>
-                                    video.videoTypeName.trim().toLowerCase() ==
-                                        'trailer' &&
-                                    video.key.trim().isNotEmpty) ==
-                                true) ...[
-                              SizedBox(
-                                height: compact
-                                    ? MovieDetailHeroTokens.textBlockGapCompact
-                                    : MovieDetailHeroTokens.textBlockGapRegular,
-                              ),
-                              _buildHeroLinks(movie, compact: true),
-                            ],
-                          ],
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildTitleBlock(context, movie, compact: compact),
+                          SizedBox(height: gap),
+                          _buildHeroMetadataRow(movie, compact: compact),
+                          SizedBox(height: gap),
+                          _buildHeroTmdbScoreBadge(context, movie),
+                          _buildHeroLinks(movie),
+                        ],
                       ),
                     ),
                   ],
@@ -419,72 +368,30 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
     );
   }
 
-  Widget _buildHeroLinks(Movie movie, {required bool compact}) {
-    final videos = movie.videos ?? const [];
-    final trailer = videos
-        .where((video) =>
+  Widget _buildHeroLinks(Movie movie) {
+    final trailer = movie.videos
+        ?.where((video) =>
             video.videoTypeName.trim().toLowerCase() == 'trailer' &&
             video.key.trim().isNotEmpty)
         .firstOrNull;
-
     if (trailer == null) return const SizedBox.shrink();
-
-    return _heroTextAction(
-      icon: Icons.play_circle_outline_rounded,
-      label: 'Watch trailer',
-      iconColor: context.colors.danger,
-      compact: compact,
-      onTap: () => _openTrailer(trailer.key),
-    );
-  }
-
-  Widget _heroTextAction({
-    required IconData icon,
-    required String label,
-    Color iconColor = FlixieColors.light,
-    required bool compact,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius:
-          BorderRadius.circular(MovieDetailHeroTokens.textActionRadius),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-            vertical: MovieDetailHeroTokens.textActionVerticalPadding),
-        child: SizedBox(
-          height: compact
-              ? MovieDetailHeroTokens.textActionIconCompact
-              : MovieDetailHeroTokens.textActionIconRegular,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                color: iconColor,
-                size: compact
-                    ? MovieDetailHeroTokens.textActionIconCompact
-                    : MovieDetailHeroTokens.textActionIconRegular,
-              ),
-              const SizedBox(width: 6),
-              Center(
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: context.colors.light,
-                    fontSize: compact
-                        ? MovieDetailHeroTokens.textActionLabelCompact
-                        : MovieDetailHeroTokens.textActionLabelRegular,
-                    fontWeight: FontWeight.w600,
-                    height: 1,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+    return TextButton.icon(
+      onPressed: () => _openTrailer(trailer.key),
+      style: TextButton.styleFrom(
+        foregroundColor: context.colors.light,
+        minimumSize: const Size(0, 48),
+        padding: EdgeInsets.zero,
+        textStyle: Theme.of(context)
+            .textTheme
+            .labelLarge
+            ?.copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(
+            borderRadius:
+                BorderRadius.circular(MovieDetailHeroTokens.textActionRadius)),
       ),
+      icon: Icon(Icons.play_circle_outline_rounded,
+          color: context.colors.danger, size: 18),
+      label: const Text('Watch trailer'),
     );
   }
 

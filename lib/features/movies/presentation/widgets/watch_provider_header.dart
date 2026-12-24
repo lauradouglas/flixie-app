@@ -3,7 +3,11 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 
 class WatchProviderHeader extends StatelessWidget {
   const WatchProviderHeader(
-      {super.key, required this.region, required this.onChange});
+      {super.key,
+      this.compact = false,
+      required this.region,
+      required this.onChange});
+  final bool compact;
   final String region;
   final VoidCallback onChange;
 
@@ -14,7 +18,7 @@ class WatchProviderHeader extends StatelessWidget {
               child: Text('Where to watch',
                   style: TextStyle(
                       color: context.colors.white,
-                      fontSize: 20,
+                      fontSize: compact ? 18 : 20,
                       fontWeight: FontWeight.w700))),
           const SizedBox(width: 8),
           Semantics(
@@ -25,13 +29,23 @@ class WatchProviderHeader extends StatelessWidget {
                   minimumSize: const Size(48, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 8)),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (compact) ...[
+                  Icon(Icons.language_rounded,
+                      color: context.colors.light, size: 16),
+                  const SizedBox(width: 5),
+                ],
                 Text(region == 'GB' ? 'UK' : region,
                     style: TextStyle(
-                        color: context.colors.primaryText,
+                        color: compact
+                            ? context.colors.light
+                            : context.colors.primaryText,
+                        fontSize: compact ? 13 : null,
                         fontWeight: FontWeight.w700)),
-                const SizedBox(width: 4),
-                Icon(Icons.keyboard_arrow_down_rounded,
-                    color: context.colors.primaryText, size: 22),
+                if (!compact) ...[
+                  const SizedBox(width: 4),
+                  Icon(Icons.keyboard_arrow_down_rounded,
+                      color: context.colors.primaryText, size: 22)
+                ],
               ]),
             ),
           ),

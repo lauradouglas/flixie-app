@@ -330,6 +330,41 @@ void main() {
     expect(analytics.watched, [10]);
   });
 
+  for (final (platform, size, inset, scale) in [
+    (TargetPlatform.android, const Size(412, 914), 48.0, 1.0),
+    (TargetPlatform.android, const Size(800, 360), 24.0, 1.6),
+    (TargetPlatform.iOS, const Size(390, 844), 34.0, 1.0),
+  ]) {
+    testWidgets('show rating keeps Save reachable on $platform at $size',
+        (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = size;
+      tester.view.padding = FakeViewPadding(top: 24, bottom: inset);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      data.userRating = 8;
+      await mount(tester);
+      flow.showRatingSheet();
+      await tester.pumpAndSettle();
+
+      final score = find.text('10');
+      await tester.ensureVisible(score);
+      await tester.tap(score);
+      await tester.pumpAndSettle();
+      final save = find.widgetWithText(FilledButton, 'Save rating');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      final bottomGap = size.height - tester.getBottomRight(save).dy;
+      expect(bottomGap,
+          closeTo(platform == TargetPlatform.android ? inset + 24 : 24, .01));
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(data.userRating, 10);
+      expect(save, findsNothing);
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
   testWidgets('rating response preserves episode runtime and progress metadata',
       (tester) async {
     const episode = TvEpisode(

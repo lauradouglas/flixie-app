@@ -1,8 +1,40 @@
 # Flixie product marketing context
 
-**Document version:** v3
-**Last updated:** 2026-10-15
+**Document version:** v8
+**Last updated:** 2026-12-23
 **Status:** Working brief. Confirmed user facts are distinguished from hypotheses.
+
+## TikTok movie lists, confirmed 23 December 2026
+Make movie recommendation lists as swipeable photo carousels. The user wants
+to stop making videos of these lists. The New Year article adaptation is
+authorised for 1 January 2027 on TikTok. See `docs/tiktok-creative-guide.md`.
+
+## Previous campaign — confirmed 8 December 2026
+The user explicitly chooses to focus on marketing and asks for a two-week posting
+plan and professional Flixie promo videos showing different functionality.
+Faceless production remains the starting preference. The initial request
+authorised creative preparation. On 8 December the user subsequently approved
+one video tonight and scheduling the rest, explicitly TikTok only. All four v8
+videos are verified in @flixie_co’s native queue: Watchlist 8 Dec 20:00 London,
+Diary 13 Dec 18:00, TV progress 16 Dec 18:00, Watch Plans 20 Dec 18:00. Receipt:
+`design/marketing/feature-films-2026-12-08/tiktok-schedule-receipt.json`.
+This is one campaign’s approval, not standing permission for future publishing,
+Instagram, paid generation, promotion or app feature work.
+
+Assistant-proposed campaign for 8–21 December: four focused 15-second videos
+(Watchlist, film diary, TV progress and Watch Plans), with two film conversations
+between them. Reuse the videos on Reels and TikTok. The four video dates and final captions are now confirmed in the native TikTok
+queue. The user then requested the two conversation graphics. Both are now created
+as local drafts, with 1080×1440 TikTok and 1080×1920 Story exports plus captions.
+The user then approved scheduling both on TikTok. Native queue verified: December
+rewatch 11 December 20:00 London (7716986002190994710), group film pick
+18 December 18:00 (7716986586713312534). Both use Quick Slice / Muspace Lofi /
+00:19 from native Royalty-free sounds, with five recognised tags each.
+Receipt: `design/marketing/feature-films-2026-12-08/conversations/tiktok-schedule-receipt.json`.
+Review: `design/marketing/feature-films-2026-12-08/conversations/index.html`. The campaign uses exact
+native screenshot fixtures with fictional data and original local motion/sound;
+do not describe these as live interaction recordings. Production assets and
+status: `design/marketing/feature-films-2026-12-08/`.
 
 ## Product overview
 Flixie is a consumer movie and TV discovery, tracking and social app. Members can maintain watchlists, log viewing, rate/review, track TV progress, exchange recommendations and plan watches with friends. It does not stream films or episodes. User confirms app, corporate website and Instagram are live. Verify public-release availability before advertising a feature; local code and TestFlight are not proof of a public release. Business model and ongoing pricing need confirmation.
@@ -31,6 +63,19 @@ Research pending. Possible questions to investigate include starting another dia
 ## Founder taste and editorial starting points
 **User favourites:** Interstellar, Se7en, Alien; Hunter × Hunter, Attack on Titan (AoT), Succession. Cover films, live-action TV and anime. These titles establish founder taste, not a restriction on the account or proof of audience preferences. Assistant interpretation: potential starting themes include sci-fi, tense thrillers, character drama and anime; test rather than assume performance. Keep plot twists and anime outcomes spoiler-safe.
 
+**Anime editorial preferences confirmed 24 November 2026:** Recommend Hunter ×
+Hunter as a great anime to start with, highlighting beautiful friendships and
+great character development. Favourite characters supplied: Killua (Hunter ×
+Hunter), Reiner (Attack on Titan), Nanami (Jujutsu Kaisen). User chose AoT for
+people who want to go deep immediately, Demon Slayer for gorgeous art styles,
+and added Jujutsu Kaisen to the beginner list. Erased and Fruits Basket were
+removed because the user has not seen them. A favourite-character line is
+optional, not required on every card. User requests the list's personal framing
+“Anime I started with and recommend”. Do not invent chronological viewing order
+or further personal favourites. User rejected “Worth your evening?” for the
+long Hunter × Hunter series; current separate draft uses “Your next anime
+obsession”. These are editorial decisions, not approval to publish or schedule.
+
 ## Brand and creative rules
 - Handle: @flixie_co. Keep a broad entertainment identity with room for future interviews, film discussions and editorial posts. Do not rename without instruction.
 - Official Flixie text logo letter shapes. On dark backgrounds, **flix is white and ie is purple**, including a WHITE x. Some existing artwork has purple xie; recolour rather than copying that mistake.
@@ -54,6 +99,11 @@ Inspect available analytics before promising funnel reporting. Desired measures:
 Current pricing; editorial boundaries; access to useful performance analytics; review/publication workflow. Core value and 30-minute weekly founder allowance are now confirmed. Ask conversationally, avoid repeating confirmed facts.
 
 ## Changelog
+- v8 (2026-12-23) — User chooses photo carousels for TikTok movie lists going forward.
+- v7 (2026-12-08) — User approved scheduling the two conversation graphics on TikTok. Both natively verified for 11 Dec20:00 and 18 Dec18:00 London, with cleared-library lo-fi and five recognised tags each. Existing posts preserved; no spend.
+- v6 (2026-12-08) — User requested the two film-conversation posts. Completed December rewatch and group film-pick drafts, TikTok/Story formats, captions and review ZIP. No additional publishing, scheduling or spend.
+- v5 (2026-12-08) — User approved four v8 feature videos for TikTok only. Recorded all four verified native schedules, final captions/IDs, zero spend and the limits of this one campaign’s approval.
+- v4 (2026-12-08) — Confirmed marketing focus and requested professional feature promos; added the proposed two-week campaign and its draft-only scope.
 - v3 (2026-10-15) — Added founder rationale around trusted friends’ opinions and recommend/not-recommend signals, desired discovery/sharing outcome and 30-minute weekly marketing allowance.
 - v2 (2026-10-15) — Confirmed relaxed enthusiastic humour, worldwide English-speaking audience and founder favourite films/series.
 - v1 (2026-10-15) — Initial brief from user conversation; prioritised tracking/review enthusiasts and captured budget, brand corrections and open questions.
