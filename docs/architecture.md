@@ -396,6 +396,16 @@ The page is 1,199 lines, down from 3,881 before this batch. This improves naviga
 and responsibility boundaries; it does not establish a runtime speedup. See
 [performance baselines](performance-baselines.md) for recorded measurements.
 
+## Movie collections
+
+`MovieCollection.preview` reads three public films for the Movie Detail card.
+Opening the collection loads the full viewer-specific progress. When that
+response advertises `watchlistBatchSize`, `collection_watchlist.dart` sends
+up to 25 selected film IDs per request and checks that each receipt accounts
+for exactly those films and the signed-in owner. The Watch the rest sheet
+publishes confirmed saves once and keeps failed selections for retry.
+Older servers continue to use bounded single-film requests.
+
 ## TV Detail ownership
 
 `show_detail_screen.dart` composes the page, tabs, expansion controls and spoiler

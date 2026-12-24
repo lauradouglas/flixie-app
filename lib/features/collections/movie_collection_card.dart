@@ -19,7 +19,7 @@ class _MovieCollectionCardState extends State<MovieCollectionCard> {
     final id = int.tryParse('${widget.collection['id']}');
     if (id == null) return [];
     try {
-      return (await MovieCollection.load(id)).films.take(3).toList();
+      return await MovieCollection.preview(id);
     } catch (_) {
       return [];
     }
