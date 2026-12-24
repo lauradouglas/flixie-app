@@ -4,19 +4,25 @@ import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/models/movie_friend_activity.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
+import 'package:flixie_app/features/movies/domain/movie_friend_groups.dart';
+import 'movie_friend_preview.dart';
 import 'movie_social_opinions.dart';
 
-enum FriendActivityTab { all, watched, watchlist, ratings, reviews, lists }
+export 'package:flixie_app/features/movies/domain/movie_friend_groups.dart'
+    show FriendActivityTab;
 
 class MovieFriendsSection extends StatelessWidget {
   const MovieFriendsSection(
       {super.key,
       required this.movieId,
+      this.movieTitle,
+      this.onRate,
       this.isShow = false,
       required this.activities,
       required this.signedIn,
@@ -26,6 +32,8 @@ class MovieFriendsSection extends StatelessWidget {
       required this.hasError,
       required this.onReload});
   final int movieId;
+  final String? movieTitle;
+  final VoidCallback? onRate;
   final bool isShow;
   final List<MovieFriendActivity> activities;
   final bool signedIn;
@@ -52,63 +60,74 @@ class MovieFriendsSection extends StatelessWidget {
       );
     }
 
+    final hidden = hideMovieRatings(context, movieId, isShow: isShow);
+    final groups = MovieFriendGroups(activities, hideRatings: hidden);
+    final people = groups.friends;
+    final large = !isShow && people.length > 3;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Friends',
-                style: TextStyle(
-                  color: context.colors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
+        SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                Text(
+                  'Friends',
+                  style: TextStyle(
+                    color: context.colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-            ),
-            if (activities.isNotEmpty)
-              TextButton.icon(
-                onPressed: () => _showAllFriendsActivity(context, activities),
-                iconAlignment: IconAlignment.end,
-                icon: const Icon(Icons.chevron_right_rounded, size: 17),
-                label: const Text('View all'),
-                style: TextButton.styleFrom(
-                  foregroundColor: context.colors.primaryText,
-                  padding: EdgeInsets.zero,
-                  minimumSize: const Size(0, 30),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-              ),
-          ],
-        ),
-        MovieFriendsRatingSummary(
-            activities: activities, movieId: movieId, isShow: isShow),
-        const SizedBox(height: 12),
-        OpinionGroup(
-            children: activities
-                .take(5)
-                .map((activity) => _compactFriendRow(context, activity))
-                .toList()),
+                if (people.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => _showAllFriendsActivity(context),
+                    iconAlignment: IconAlignment.end,
+                    icon: const Icon(Icons.chevron_right_rounded, size: 17),
+                    label:
+                        Text(large ? 'View all ${people.length}' : 'View all'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: context.colors.primaryText,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 48),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+              ],
+            )),
+        if (large)
+          MovieFriendPreview(
+              groups: groups,
+              onRate: onRate,
+              onRatings: () => _showAllFriendsActivity(context, ratings: true),
+              onActivity: (tab) =>
+                  _showAllFriendsActivity(context, initial: tab))
+        else ...[
+          MovieFriendsRatingSummary(
+              activities: people, movieId: movieId, isShow: isShow),
+          const SizedBox(height: 12),
+          OpinionGroup(
+              children: people
+                  .take(5)
+                  .map((activity) => _compactFriendRow(context, activity))
+                  .toList()),
+        ],
       ],
     );
   }
 
   Widget _buildFriendsSummaryPanel(
-      BuildContext context, List<MovieFriendActivity> activities) {
-    final ratings = activities
-        .map((a) => a.rating)
-        .whereType<int>()
-        .where((r) => r >= 1 && r <= 10)
-        .toList();
-    final recommended = activities.where((a) => a.recommended == true).length;
-    final watchlisted = activities.where((a) => a.onWatchlist).length;
-    final favourites = activities.where((a) => a.favorited).length;
+      BuildContext context, MovieFriendGroups groups) {
+    final recommended = groups.tabs[FriendActivityTab.recommend]!.length;
+    final watchlisted = groups.tabs[FriendActivityTab.watchlist]!.length;
+    final favourites = groups.tabs[FriendActivityTab.favourites]!.length;
     final stats = <Widget>[
-      if (ratings.isNotEmpty &&
-          !hideMovieRatings(context, movieId, isShow: isShow))
+      if (groups.average case final average?)
         _summaryStat(context, Icons.star_rounded, context.colors.warning,
-            '${(ratings.reduce((a, b) => a + b) / ratings.length).toStringAsFixed(1)} average'),
+            '${average.toStringAsFixed(1)} average'),
       if (recommended > 0)
         _summaryStat(context, Icons.thumb_up_rounded, context.colors.success,
             '$recommended recommend'),
@@ -174,26 +193,28 @@ class MovieFriendsSection extends StatelessWidget {
                 style: TextStyle(fontSize: 14, color: context.colors.light))),
       ]);
 
-  Widget _compactFriendRow(
-          BuildContext context, MovieFriendActivity activity) =>
+  Widget _compactFriendRow(BuildContext context, MovieFriendActivity activity,
+          {BuildContext? sheet}) =>
       MovieFriendOpinionRow(
           movieId: movieId,
           isShow: isShow,
           activity: activity,
-          onTap: () => context.push('/friends/${activity.userId}'));
+          onTap: () {
+            if (sheet != null) Navigator.pop(sheet);
+            if (context.mounted) context.push('/friends/${activity.userId}');
+          });
 
-  Future<void> _showAllFriendsActivity(
-    BuildContext context,
-    List<MovieFriendActivity> activities,
-  ) {
-    var selectedTab = FriendActivityTab.all;
+  Future<void> _showAllFriendsActivity(BuildContext context,
+      {FriendActivityTab initial = FriendActivityTab.all,
+      bool ratings = false}) {
+    var selectedTab = initial;
     var query = '';
-    final watchedCount = activities.where((item) => item.watched).length;
-    final ratedCount = activities.where((item) => item.rating != null).length;
-    final recommendCount =
-        activities.where((item) => item.recommended == true).length;
-    final watchlistCount = activities.where((item) => item.onWatchlist).length;
-
+    var limit = 30;
+    final viewerId = context.read<MovieRatingPrivacy?>()?.userId;
+    FriendScoreGroup? selectedScore;
+    late final visibleGroups =
+        MovieFriendGroups(activities, hideRatings: false);
+    late final privateGroups = MovieFriendGroups(activities, hideRatings: true);
     return showModalBottomSheet<void>(
       useRootNavigator: true,
       useSafeArea: true,
@@ -202,161 +223,256 @@ class MovieFriendsSection extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (_) => StatefulBuilder(
         builder: (sheetContext, setSheetState) {
-          final visible = selectFriends(activities.where((activity) {
-            final matchesTab = switch (selectedTab) {
-              FriendActivityTab.all => true,
-              FriendActivityTab.watched => activity.watched,
-              FriendActivityTab.watchlist => activity.onWatchlist,
-              FriendActivityTab.ratings => activity.rating != null,
-              FriendActivityTab.reviews => activity.recommended == true,
-              FriendActivityTab.lists => true,
-            };
-            return matchesTab;
-          }),
+          if (!context.mounted ||
+              sheetContext.watch<MovieRatingPrivacy?>()?.userId != viewerId) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (sheetContext.mounted &&
+                  ModalRoute.isCurrentOf(sheetContext) == true) {
+                Navigator.pop(sheetContext);
+              }
+            });
+            return const SizedBox.shrink();
+          }
+          final hidden =
+              hideMovieRatings(sheetContext, movieId, isShow: isShow);
+          final groups = hidden ? privateGroups : visibleGroups;
+          final people = groups.friends;
+          final ratedCount = groups.rated.length;
+          final showingRatings = ratings && !hidden;
+          final score = hidden ? null : selectedScore;
+          final members = score?.friends ?? groups.tabs[selectedTab]!;
+          final all = score == null && selectedTab == FriendActivityTab.all;
+          final visible = selectFriends(members,
               userOf: (f) => FriendshipUser(
                   id: f.userId, username: f.username, firstName: f.firstName),
               starred: StarredPeople.instance.ids,
               query: query);
-          final tabs = <(FriendActivityTab, String, int)>[
-            (FriendActivityTab.all, 'All', activities.length),
-            (FriendActivityTab.watched, 'Watched', watchedCount),
-            (FriendActivityTab.ratings, 'Rated', ratedCount),
-            (FriendActivityTab.reviews, 'Recommend', recommendCount),
-            (FriendActivityTab.watchlist, 'Watchlist', watchlistCount),
+          final labels = {
+            FriendActivityTab.all: 'All',
+            FriendActivityTab.watched: 'Watched',
+            FriendActivityTab.ratings: 'Rated',
+            FriendActivityTab.recommend: 'Recommend',
+            FriendActivityTab.watchlist: 'Watchlist',
+            if (!isShow) ...{
+              FriendActivityTab.favourites: context.l10n.favourites,
+              FriendActivityTab.rewatched: 'Rewatched',
+              FriendActivityTab.reviews: 'Reviews',
+            }
+          };
+          final tabs = [
+            for (final tab in {initial, ...labels.keys})
+              if (tab == FriendActivityTab.all || groups.tabs[tab]!.isNotEmpty)
+                (tab, labels[tab]!, groups.tabs[tab]!.length)
           ];
+          void openPeople(FriendScoreGroup? filter) {
+            setSheetState(() {
+              selectedScore = filter;
+              selectedTab = FriendActivityTab.all;
+              ratings = false;
+              query = '';
+              limit = 30;
+            });
+          }
 
           return Padding(
             padding: EdgeInsets.only(
                 bottom: MediaQuery.viewInsetsOf(sheetContext).bottom),
             child: ConstrainedBox(
                 constraints: BoxConstraints(
-                    maxHeight: MediaQuery.sizeOf(sheetContext).height * .9 -
-                        MediaQuery.viewInsetsOf(sheetContext).bottom),
+                    maxHeight: (MediaQuery.sizeOf(sheetContext).height * .9 -
+                            MediaQuery.viewInsetsOf(sheetContext).bottom)
+                        .clamp(0.0, double.infinity)),
                 child: Container(
                   decoration: BoxDecoration(
                     color: context.colors.surface,
                     borderRadius:
                         const BorderRadius.vertical(top: Radius.circular(22)),
                   ),
-                  child: SingleChildScrollView(
-                      child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 4,
-                        margin: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          color: context.colors.medium,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Friends',
-                                style: TextStyle(
-                                  color: context.colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
+                  child: SafeArea(
+                      top: false,
+                      child: SingleChildScrollView(
+                          key: ValueKey(showingRatings),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 4,
+                                margin:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                                decoration: BoxDecoration(
+                                  color: context.colors.medium,
+                                  borderRadius: BorderRadius.circular(2),
                                 ),
                               ),
-                            ),
-                            IconButton(
-                              onPressed: () => Navigator.pop(sheetContext),
-                              icon: const Icon(Icons.close_rounded),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            ratedCount == activities.length
-                                ? '$ratedCount ${ratedCount == 1 ? 'friend rated' : 'friends rated'} this ${isShow ? 'show' : 'film'}'
-                                : '${activities.length} ${activities.length == 1 ? 'friend' : 'friends'} interacted with this ${isShow ? 'show' : 'film'}',
-                            style: TextStyle(
-                              color: context.colors.medium,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: _buildFriendsSummaryPanel(context, activities),
-                      ),
-                      const SizedBox(height: 12),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        child: TextField(
-                          onChanged: (value) => setSheetState(
-                            () => query = value.trim().toLowerCase(),
-                          ),
-                          style: TextStyle(
-                              color: context.colors.white, fontSize: 14),
-                          decoration: InputDecoration(
-                            hintText: 'Search friends',
-                            border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none),
-                            enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none),
-                            focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none),
-                            prefixIcon: const Icon(Icons.search_rounded),
-                            isDense: true,
-                            filled: true,
-                            fillColor: context.colors.surfaceElevated,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        height: 38,
-                        child: ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          itemCount: tabs.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 7),
-                          itemBuilder: (_, index) {
-                            final tab = tabs[index];
-                            final selected = selectedTab == tab.$1;
-                            return FlixiePill.choice(
-                                selected: selected,
-                                showCheckmark: false,
-                                label: Text('${tab.$2}  ${tab.$3}'),
-                                onSelected: (_) =>
-                                    setSheetState(() => selectedTab = tab.$1));
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(0, 0, 0, 16),
-                        child: visible.isEmpty
-                            ? Padding(
-                                padding: const EdgeInsets.all(20),
-                                child: Text('No matching friends',
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+                                child: Row(
+                                  children: [
+                                    if (score != null)
+                                      IconButton(
+                                          tooltip: 'Back to ratings',
+                                          onPressed: () => setSheetState(() {
+                                                ratings = true;
+                                                selectedScore = null;
+                                                query = '';
+                                              }),
+                                          icon: const Icon(
+                                              Icons.arrow_back_rounded)),
+                                    Expanded(
+                                      child: Text(
+                                        showingRatings
+                                            ? 'Friends’ ratings'
+                                            : score == null
+                                                ? 'Friends'
+                                                : 'Friends · ${scoreLabel(score)}',
+                                        style: TextStyle(
+                                          color: context.colors.white,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      onPressed: () =>
+                                          Navigator.pop(sheetContext),
+                                      icon: const Icon(Icons.close_rounded),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (showingRatings)
+                                MovieFriendRatings(
+                                    groups: groups,
+                                    title: movieTitle,
+                                    onScore: openPeople,
+                                    onAll: () => openPeople(null))
+                              else ...[
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 16),
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      !all
+                                          ? [
+                                              if (movieTitle?.isNotEmpty ==
+                                                  true)
+                                                movieTitle!,
+                                              '${members.length} ${members.length == 1 ? 'friend' : 'friends'}'
+                                            ].join(' · ')
+                                          : ratedCount == people.length
+                                              ? '$ratedCount ${ratedCount == 1 ? 'friend rated' : 'friends rated'} this ${isShow ? 'show' : 'film'}'
+                                              : '${people.length} ${people.length == 1 ? 'friend' : 'friends'} interacted with this ${isShow ? 'show' : 'film'}',
+                                      style: TextStyle(
+                                        color: context.colors.medium,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (all) ...[
+                                  const SizedBox(height: 12),
+                                  Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 14),
+                                      child: _buildFriendsSummaryPanel(
+                                          sheetContext, groups)),
+                                ],
+                                const SizedBox(height: 12),
+                                Padding(
+                                  key: const ValueKey('movie-friend-search'),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14),
+                                  child: TextField(
+                                    onChanged: (value) => setSheetState(
+                                      () {
+                                        query = value.trim().toLowerCase();
+                                        limit = 30;
+                                      },
+                                    ),
                                     style: TextStyle(
-                                        color: context.colors.medium)))
-                            : OpinionGroup(
-                                framed: false,
-                                children: visible
-                                    .map((activity) =>
-                                        _compactFriendRow(context, activity))
-                                    .toList()),
-                      ),
-                    ],
-                  )),
+                                        color: context.colors.white,
+                                        fontSize: 14),
+                                    decoration: InputDecoration(
+                                      hintText: 'Search friends',
+                                      border: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          borderSide: BorderSide.none),
+                                      enabledBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          borderSide: BorderSide.none),
+                                      focusedBorder: OutlineInputBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                          borderSide: BorderSide.none),
+                                      prefixIcon:
+                                          const Icon(Icons.search_rounded),
+                                      isDense: true,
+                                      filled: true,
+                                      fillColor: context.colors.surfaceElevated,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                SizedBox(
+                                  height: MediaQuery.textScalerOf(sheetContext)
+                                          .scale(14) +
+                                      34,
+                                  child: ListView.separated(
+                                    scrollDirection: Axis.horizontal,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14),
+                                    itemCount: tabs.length,
+                                    separatorBuilder: (_, __) =>
+                                        const SizedBox(width: 7),
+                                    itemBuilder: (_, index) {
+                                      final tab = tabs[index];
+                                      final selected = score == null &&
+                                          selectedTab == tab.$1;
+                                      return FlixiePill.choice(
+                                          selected: selected,
+                                          showCheckmark: false,
+                                          label: Text('${tab.$2}  ${tab.$3}'),
+                                          onSelected: (_) => setSheetState(() {
+                                                selectedTab = tab.$1;
+                                                selectedScore = null;
+                                                limit = 30;
+                                              }));
+                                    },
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(0, 0, 0, 16),
+                                  child: visible.isEmpty
+                                      ? Padding(
+                                          padding: const EdgeInsets.all(20),
+                                          child: Text('No matching friends',
+                                              style: TextStyle(
+                                                  color:
+                                                      context.colors.medium)))
+                                      : OpinionGroup(
+                                          framed: false,
+                                          children: visible
+                                              .take(limit)
+                                              .map((activity) =>
+                                                  _compactFriendRow(
+                                                      context, activity,
+                                                      sheet: sheetContext))
+                                              .toList()),
+                                ),
+                                if (visible.length > limit)
+                                  TextButton(
+                                      onPressed: () =>
+                                          setSheetState(() => limit += 30),
+                                      child: const Text('Show more friends')),
+                              ],
+                            ],
+                          ))),
                 )),
           );
         },

@@ -449,6 +449,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   'friend summary',
                   MovieFriendsSection(
                     movieId: movie.id,
+                    movieTitle: movie.title,
+                    onRate: _actionFlow.showRatingSheet,
                     activities: _data.friendsActivity,
                     signedIn: context.read<AuthProvider>().dbUser != null,
                     loading: _data.friendSummaryLoading,
