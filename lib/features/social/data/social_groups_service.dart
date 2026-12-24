@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/group.dart';
 import 'package:flixie_app/models/group_member.dart';
 import 'package:flixie_app/models/notification.dart';
@@ -10,32 +11,85 @@ class SocialGroupsSnapshot {
       required this.groups,
       required this.pending,
       required this.members,
-      required this.notifications});
+      required this.notifications,
+      this.inviters = const {}});
+
+  factory SocialGroupsSnapshot.fromCards(
+      Map<String, dynamic> data, String viewer) {
+    final confirmed = <Group>[];
+    final previews = <String, List<GroupMember>>{};
+    for (final card in (data['groups'] as List).cast<Map<String, dynamic>>()) {
+      final group = Group.fromJson(card);
+      confirmed.add(group);
+      // Keep the five-avatar preview separate from full rosters used by chat
+      // and Watch Plans. An empty preview never triggers a membership read.
+      previews[group.id!] = (card['memberPreview'] as List)
+          .cast<Map<String, dynamic>>()
+          .map(GroupMember.fromJson)
+          .toList(growable: false);
+    }
+    final groups = [...confirmed];
+    final pending = <String, GroupMember>{};
+    final inviters = <String, String>{};
+    for (final invite
+        in (data['invites'] as List).cast<Map<String, dynamic>>()) {
+      final group = Group.fromJson(invite);
+      final id = group.id!;
+      if (previews.containsKey(id) || pending.containsKey(id)) continue;
+      groups.add(group);
+      pending[id] = GroupMember(
+          groupId: id,
+          memberId: viewer,
+          role: 'MEMBER',
+          inviteStatus: 'PENDING');
+      if (invite['invitedByUsername'] case final String name) {
+        inviters[id] = name;
+      }
+    }
+    // The invitation transaction also closes the linked notification.
+    return SocialGroupsSnapshot(
+        confirmed: confirmed,
+        groups: groups,
+        pending: pending,
+        members: previews,
+        inviters: inviters,
+        notifications: {});
+  }
   final List<Group> confirmed, groups;
   final Map<String, GroupMember> pending;
   final Map<String, List<GroupMember>> members;
   final Map<String, FlixieNotification> notifications;
+  final Map<String, String> inviters;
 }
 
-/// Group/invitation projection with at most four membership reads in flight.
+/// One viewer-scoped read for group cards and pending invitations.
 class SocialGroupsService {
   const SocialGroupsService();
-  Future<List<Group>> groups(String viewer) =>
-      GroupService.getUserGroups(viewer);
+  Future<Object?> readGroups(String viewer) =>
+      ApiClient.get('/groups/user/$viewer', queryParams: {'view': 'social'});
   Future<List<FlixieNotification>> notifications(String viewer) =>
       NotificationService.getNotifications(viewer);
   Future<List<GroupMember>> members(String group) =>
       GroupService.getGroupMembers(group);
   Future<SocialGroupsSnapshot> load(String viewer,
       {bool Function()? owns}) async {
-    final results = await Future.wait<Object>([
-      groups(viewer),
-      notifications(viewer).catchError((_) => <FlixieNotification>[]),
-    ]);
-    final confirmed = results[0] as List<Group>;
+    final data = await readGroups(viewer);
+    if (data is Map<String, dynamic>) {
+      return SocialGroupsSnapshot.fromCards(data, viewer);
+    }
+
+    // Older servers ignore the view and return the normal list. Reuse it
+    // and request the inbox only on this path.
+    final confirmed = (data as List)
+        .cast<Map<String, dynamic>>()
+        .map(Group.fromJson)
+        .toList();
+    final notices = (owns?.call() ?? true)
+        ? await notifications(viewer).catchError((_) => <FlixieNotification>[])
+        : <FlixieNotification>[];
     final invites = <String, FlixieNotification>{};
     final extra = <Group>[];
-    for (final notice in results[1] as List<FlixieNotification>) {
+    for (final notice in notices) {
       final id = notice.groupInviteGroupId;
       if (notice.type != FlixieNotification.groupInvite ||
           id == null ||

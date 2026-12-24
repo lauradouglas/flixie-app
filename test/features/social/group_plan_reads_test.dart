@@ -14,7 +14,7 @@ void main() {
   const viewer = GroupWatchPlanFixture.viewer;
   const path = '/groups/user/$viewer';
   test(
-      'twelve groups need one read per view plus the inbox, including empty groups',
+      'older servers reuse the group list and read the inbox once, including empty groups',
       () async {
     final api = GroupWatchPlanFixture();
     final reads = <String>[];
@@ -80,7 +80,7 @@ void main() {
     expect(last.groupName, 'Alien Fans 10');
     expect(last.members.single.profileBadges, ['EARLY_ADOPTER']);
     expect(reads, [
-      path,
+      '$path?view=social',
       '/notifications/user/$viewer?page=true',
       '$path?view=planCounts',
       '$path?view=plans'

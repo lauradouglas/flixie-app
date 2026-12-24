@@ -20,6 +20,9 @@ class SocialGroupsController extends ChangeNotifier {
   Map<String, List<GroupMember>> groupMembers = {};
   Map<String, FlixieNotification> inviteNotifications = {};
   Map<String, int> memberCounts = {};
+  Map<String, String> _inviters = {};
+  String? inviterFor(String? id) =>
+      _inviters[id] ?? inviteNotifications[id]?.senderName;
   bool loading = false;
   String? error;
   int _generation = 0;
@@ -36,12 +39,16 @@ class SocialGroupsController extends ChangeNotifier {
       pendingInvites = result.pending;
       groupMembers = result.members;
       inviteNotifications = result.notifications;
+      _inviters = Map.of(result.inviters);
       memberCounts = {
-        for (final e in groupMembers.entries)
-          e.key: e.value.where((m) => m.isAccepted).length
+        for (final group in result.confirmed)
+          if (group.id case final id?)
+            id: group.memberCount ??
+                groupMembers[id]?.where((m) => m.isAccepted).length ??
+                0,
       };
       error = null;
-      auth.updateCachedGroups(result.confirmed);
+      _cacheConfirmed();
     } catch (_) {
       if (current()) error = groups.isEmpty ? 'Failed to load groups.' : null;
     } finally {
@@ -57,7 +64,7 @@ class SocialGroupsController extends ChangeNotifier {
     _generation++;
     groups = [...groups, group];
     loading = false;
-    auth.updateCachedGroups(groups);
+    _cacheConfirmed();
     notifyListeners();
   }
 
@@ -66,11 +73,16 @@ class SocialGroupsController extends ChangeNotifier {
     _generation++;
     pendingInvites.remove(id);
     inviteNotifications.remove(id);
+    _inviters.remove(id);
     if (!accepted) groups.removeWhere((g) => g.id == id);
     loading = false;
+    _cacheConfirmed();
+    notifyListeners();
+  }
+
+  void _cacheConfirmed() {
     auth.updateCachedGroups(
         groups.where((g) => !pendingInvites.containsKey(g.id)).toList());
-    notifyListeners();
   }
 
   @override

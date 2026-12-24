@@ -91,8 +91,9 @@ class Memberships extends SocialGroupsService {
   int active = 0, peak = 0, started = 0;
   final gates = <Completer<void>>[];
   @override
-  Future<List<Group>> groups(String viewer) async => List.generate(
-      12, (i) => Group(id: '$i', name: 'Group $i', ownerId: viewer));
+  Future<List<Map<String, dynamic>>> readGroups(String viewer) async =>
+      List.generate(
+          12, (i) => {'id': '$i', 'name': 'Group $i', 'ownerId': viewer});
   @override
   Future<List<FlixieNotification>> notifications(String viewer) async => [];
   @override

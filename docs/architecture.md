@@ -593,7 +593,7 @@ subscribes to the unread total in `SocialMessagesButton`, independently of the p
 |---|---|
 | `presentation/controllers/social_people_controller.dart` | Friends loading, stale-read rejection, single-flight request responses and confirmed cache updates |
 | `presentation/controllers/social_groups_controller.dart` | Group/invitation snapshot, refresh generations and confirmed creation/invite outcomes |
-| `data/social_groups_service.dart` | Groups/notifications projection and four-worker membership enrichment |
+| `data/social_groups_service.dart` | Social group cards and pending invites in one viewer-scoped read. Only legacy list responses need inbox and missing member reads. |
 | `presentation/widgets/social_people_view.dart` | Directory, pending requests and action feedback |
 | `presentation/widgets/social_groups_view.dart` | Group search, navigation, invite actions and create-sheet presentation |
 | `presentation/widgets/social_group_controls.dart` | Group search field, invitation summaries and empty states |
@@ -601,6 +601,12 @@ subscribes to the unread total in `SocialMessagesButton`, independently of the p
 | `presentation/widgets/social_activity_view.dart` | First-visit feed mounting, scope retention and feed visibility |
 | `presentation/widgets/social_account_sheet.dart` | Close root-navigator feed sheets when their opening account changes |
 | `presentation/pages/community_activity_feed.dart` | Community filters/paging/settings, account generations, relationship snapshot and foreground/visible polling |
+
+The Groups tab requests `view=social` from `/groups/user/:userId`. The accepted
+count is independent of the five-member avatar preview. The preview stays in
+the tab's snapshot and never serves as a chat or Watch Plan roster. Only
+confirmed groups enter the shared account cache. Pending invitations come
+from the current requests and memberships, independent of inbox paging.
 
 Around Flixie builds post cards as they enter the feed viewport. Saved pages
 advance by bookmark cursor even if all the posts on one page have since become
