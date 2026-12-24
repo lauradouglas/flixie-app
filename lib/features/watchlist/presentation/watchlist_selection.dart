@@ -16,6 +16,7 @@ class WatchlistSelection {
     required this.movies,
     required this.shows,
     required this.user,
+    required this.savedWatchedMovieIds,
     required this.movieFriends,
     required this.showFriends,
     required this.movieProviders,
@@ -35,6 +36,7 @@ class WatchlistSelection {
   final List<WatchlistMovie> movies;
   final List<WatchlistShowEntry> shows;
   final User? user;
+  final Set<int>? savedWatchedMovieIds;
   final Map<int, List<FriendRecommendationItem>> movieFriends, showFriends;
   final Map<int, List<WatchProvider>> movieProviders, showProviders;
   final Map<String, ExperienceFit> experienceFits;
@@ -52,10 +54,30 @@ class WatchlistSelection {
       ? 'movie:${item.movieId}'
       : 'show:${(item as WatchlistShowEntry).showId}';
 
+  // Keep titles that pass local checks even while their remote data is missing.
+  final _candidates = <Object>[];
+  Iterable<Object> get enrichmentCandidates => _candidates;
+  bool get _needsLookups =>
+      filters.tab == 1 || filters.servicesOnly || filters.friendsOnly;
+  // Paged Watchlist data already carries movie IDs and per-show watched flags.
+  late final _watchedMovieIds = savedWatchedMovieIds ??
+      user?.watchedMovies?.map((w) => w.movieId).toSet() ??
+      <int>{};
+  bool isMovieWatched(int id) => _watchedMovieIds.contains(id);
+  late final _watchedShowIds = (user?.watchedShows ?? const [])
+      .whereType<Map>()
+      .where((w) => w['removed'] != true)
+      .map((w) => watchlistInt(w['showId']))
+      .toSet();
+
   void _filter() {
     final query = searchQuery.toLowerCase();
 
     _filteredWatchlist = movies.where((item) {
+      if (filters.media == 2) return false;
+      if (filters.tab == 3 && !isMovieWatched(item.movieId)) {
+        return false;
+      }
       if (filters.opportunityMovieIds != null &&
           !filters.opportunityMovieIds!.contains(item.movieId)) {
         return false;
@@ -66,20 +88,18 @@ class WatchlistSelection {
       }
       final m = item.movie;
       if (m == null) return false;
+      if (filters.tab == 2 &&
+          releaseStatus(m.releaseDate) != ReleaseStatus.comingSoon) {
+        return false;
+      }
       if (filters.release != null &&
           releaseStatus(m.releaseDate) != filters.release) {
         return false;
       }
-      if (!fitsExperience('movie:${item.movieId}') ||
-          !matchesServices(movieProviders[item.movieId] ?? [])) {
-        return false;
-      }
-      if (filters.friendsOnly &&
-          !(movieFriends[item.movieId]?.any((f) => f.watched) ?? false)) {
-        return false;
-      }
       // Text search
-      if (!m.title.toLowerCase().contains(query)) return false;
+      if (query.isNotEmpty && !m.title.toLowerCase().contains(query)) {
+        return false;
+      }
       // Genre filter
       if (!_matchesGenre(m.genres)) {
         return false;
@@ -98,22 +118,36 @@ class WatchlistSelection {
       if (!fitsWatchTime(m.runtime, filters.maxRuntime)) {
         return false;
       }
-      return true;
-    }).toList();
-    _filteredShowWatchlist = shows.where((item) {
-      if (filters.opportunityMovieIds != null) return false;
-      if (filters.availableMovieIds != null) return false;
-      if (!item.title.toLowerCase().contains(query)) return false;
-      if (filters.release != null &&
-          releaseStatus(item.firstAirDate) != filters.release) {
-        return false;
-      }
-      if (!fitsExperience('show:${item.showId}') ||
-          !matchesServices(showProviders[item.showId] ?? [])) {
+      if (_needsLookups) _candidates.add(item);
+      if (!fitsExperience('movie:${item.movieId}') ||
+          !matchesServices(movieProviders[item.movieId] ?? [])) {
         return false;
       }
       if (filters.friendsOnly &&
-          !(showFriends[item.showId]?.any((f) => f.watched) ?? false)) {
+          !(movieFriends[item.movieId]?.any((f) => f.watched) ?? false)) {
+        return false;
+      }
+      return filters.tab != 1 || canWatchMovie(item.movieId);
+    }).toList();
+    _filteredShowWatchlist = shows.where((item) {
+      if (filters.media == 1) return false;
+      if (filters.tab == 3 &&
+          !item.watched &&
+          (savedWatchedMovieIds != null ||
+              !_watchedShowIds.contains(item.showId))) {
+        return false;
+      }
+      if (filters.tab == 2 &&
+          releaseStatus(item.firstAirDate) != ReleaseStatus.comingSoon) {
+        return false;
+      }
+      if (filters.opportunityMovieIds != null) return false;
+      if (filters.availableMovieIds != null) return false;
+      if (query.isNotEmpty && !item.title.toLowerCase().contains(query)) {
+        return false;
+      }
+      if (filters.release != null &&
+          releaseStatus(item.firstAirDate) != filters.release) {
         return false;
       }
       if (!_matchesGenre(item.genres)) {
@@ -132,23 +166,26 @@ class WatchlistSelection {
       if (!fitsWatchTime(item.runtime, filters.maxRuntime)) {
         return false;
       }
-      return true;
+      if (_needsLookups) _candidates.add(item);
+      if (!fitsExperience('show:${item.showId}') ||
+          !matchesServices(showProviders[item.showId] ?? [])) {
+        return false;
+      }
+      if (filters.friendsOnly &&
+          !(showFriends[item.showId]?.any((f) => f.watched) ?? false)) {
+        return false;
+      }
+      return filters.tab != 1 ||
+          (showProviders[item.showId] ?? const []).any((provider) =>
+              provider.isIncludedOffer && isUserProvider(provider));
     }).toList()
       ..sort(_compareWatchlistItems);
 
     // Apply sorting
     switch (filters.sort) {
       case 'runtimeAsc':
-        _filteredWatchlist.sort(_compareWatchlistItems);
-        break;
       case 'recent':
-        _filteredWatchlist.sort((a, b) {
-          final dateA = DateTime.tryParse(a.createdAt ?? '') ??
-              DateTime.fromMillisecondsSinceEpoch(0);
-          final dateB = DateTime.tryParse(b.createdAt ?? '') ??
-              DateTime.fromMillisecondsSinceEpoch(0);
-          return dateB.compareTo(dateA);
-        });
+        _filteredWatchlist.sort(_compareWatchlistItems);
         break;
       case 'titleAsc':
         _filteredWatchlist.sort(
@@ -213,75 +250,6 @@ class WatchlistSelection {
     return years.toList()..sort((a, b) => b.compareTo(a));
   }
 
-  List<WatchlistMovie> _visibleWatchlist() {
-    if (filters.media == 2) return const [];
-    if (filters.tab == 3) {
-      // Watched: watchlist items also in watchedMovies
-      final watchedIds =
-          user?.watchedMovies?.map((w) => w.movieId).toSet() ?? <int>{};
-      return _filteredWatchlist
-          .where((item) => watchedIds.contains(item.movieId))
-          .toList();
-    }
-    if (filters.tab == 2) {
-      final upcoming = _filteredWatchlist.where((item) {
-        return releaseStatus(item.movie?.releaseDate) ==
-            ReleaseStatus.comingSoon;
-      }).toList();
-      upcoming.sort((a, b) {
-        final dateA = DateTime.tryParse(a.movie?.releaseDate ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0);
-        final dateB = DateTime.tryParse(b.movie?.releaseDate ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0);
-        return dateA.compareTo(dateB);
-      });
-      return upcoming;
-    }
-    if (filters.tab == 1) {
-      return _filteredWatchlist
-          .where((item) => canWatchMovie(item.movieId))
-          .toList();
-    }
-    return _filteredWatchlist;
-  }
-
-  List<WatchlistShowEntry> _visibleShowWatchlist() {
-    if (filters.media == 1) return const [];
-    if (filters.tab == 3) {
-      final watched = user?.watchedShows ?? const [];
-      final ids = watched
-          .whereType<Map>()
-          .where((w) => w['removed'] != true)
-          .map((w) => watchlistInt(w['showId']))
-          .toSet();
-      return _filteredShowWatchlist
-          .where((item) => item.watched || ids.contains(item.showId))
-          .toList();
-    }
-    if (filters.tab == 1) {
-      return _filteredShowWatchlist.where((item) {
-        final providers = showProviders[item.showId] ?? const [];
-        return providers.any(
-          (provider) => provider.isIncludedOffer && isUserProvider(provider),
-        );
-      }).toList();
-    }
-    if (filters.tab == 2) {
-      final upcoming = _filteredShowWatchlist.where((item) {
-        return releaseStatus(item.firstAirDate) == ReleaseStatus.comingSoon;
-      }).toList();
-      upcoming.sort((a, b) {
-        final dateA = DateTime.tryParse(a.firstAirDate ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0);
-        final dateB = DateTime.tryParse(b.firstAirDate ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0);
-        return dateA.compareTo(dateB);
-      });
-      return upcoming;
-    }
-    return _filteredShowWatchlist;
-  }
-
   int _compareWatchlistItems(Object first, Object second) {
     if (filters.sort == 'runtimeAsc') {
       int value(Object item) =>
@@ -323,23 +291,28 @@ class WatchlistSelection {
         return filters.sort == 'yearAsc' ? a.compareTo(b) : b.compareTo(a);
       }
     }
-    final firstAddedAt = DateTime.tryParse(first is WatchlistMovie
-            ? first.createdAt ?? ''
-            : (first as WatchlistShowEntry).createdAt ?? '') ??
-        DateTime.fromMillisecondsSinceEpoch(0);
-    final secondAddedAt = DateTime.tryParse(second is WatchlistMovie
-            ? second.createdAt ?? ''
-            : (second as WatchlistShowEntry).createdAt ?? '') ??
-        DateTime.fromMillisecondsSinceEpoch(0);
-    return secondAddedAt.compareTo(firstAddedAt);
+    return _addedAt(second).compareTo(_addedAt(first));
   }
 
-  int get visibleCount => _visibleWatchlist().length + _visibleShowWatchlist().length;
+  // The same title participates in multiple comparisons during a sort.
+  final _dates = Map<Object, DateTime>.identity();
+  DateTime _addedAt(Object item) {
+    return _dates.putIfAbsent(item, () {
+      final date = item is WatchlistMovie
+          ? item.createdAt
+          : (item as WatchlistShowEntry).createdAt;
+      return DateTime.tryParse(date ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+    });
+  }
 
-  List<Object> get visibleItems {
-    final movieItems = _visibleWatchlist();
-    final showItems = _visibleShowWatchlist();
-    final items = <Object>[...movieItems, ...showItems];
+  int get visibleCount =>
+      _filteredWatchlist.length + _filteredShowWatchlist.length;
+
+  late final List<Object> visibleItems = List.unmodifiable(_buildItems());
+
+  List<Object> _buildItems() {
+    final items = <Object>[..._filteredWatchlist, ..._filteredShowWatchlist];
     if (filters.media == 0) items.sort(_compareWatchlistItems);
     if (usesExperience) {
       items.sort((a, b) =>

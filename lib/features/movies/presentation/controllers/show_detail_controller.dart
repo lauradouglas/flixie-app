@@ -33,6 +33,29 @@ class ShowDetailController extends ChangeNotifier {
   final _sectionVersions = <String, int>{};
   TvShow? show;
   List<TitleVideo> extras = const [];
+  Future<void>? _extrasRequest;
+
+  Future<void> ensureOverview() {
+    final id = showId;
+    if (_disposed ||
+        id == null ||
+        show?.id != id ||
+        auth.dbUser?.id != _viewer) {
+      return Future.value();
+    }
+    return _extrasRequest ??= _loadExtras(id, _generation, _viewer);
+  }
+
+  Future<void> _loadExtras(int id, int generation, String? viewer) async {
+    try {
+      final videos =
+          await service.extras(id, auth.dbUser?.watchProviderRegion ?? 'GB');
+      if (owns(generation, viewer)) change(() => extras = videos);
+    } catch (_) {
+      if (owns(generation, viewer)) change(() => extras = const []);
+    }
+  }
+
   List<WatchProvider> watchProviders = [];
   List<TvShowCredit> cast = [];
   bool hasMoreCast = false;
@@ -260,6 +283,7 @@ class ShowDetailController extends ChangeNotifier {
     crew = [];
     reviewPage = const TitleReviewPage([]);
     _reviewsRequested = false;
+    _extrasRequest = null;
     _loadReviews = null;
     watchProviders = [];
     friendSummary = null;
@@ -297,6 +321,8 @@ class ShowDetailController extends ChangeNotifier {
     if (_rawId != rawId || _viewer != auth.dbUser?.id) _reset();
     _rawId = rawId;
     _viewer = auth.dbUser?.id;
+    final refreshOverview = _extrasRequest != null;
+    _extrasRequest = null;
     final generation = ++_generation, id = showId;
     if (id == null || id <= 0) {
       change(() {
@@ -390,18 +416,9 @@ class ShowDetailController extends ChangeNotifier {
         : () => section('reviews', () => service.reviews(id, user.id),
             (value) => reviewPage = value);
     Future<void>? reviewsTask;
-    Future<void>? extrasTask;
-    void warmReviews() {
+    void refreshVisitedSections() {
       if (!current()) return;
-      extrasTask ??= () async {
-        try {
-          final videos =
-              await service.extras(id, user?.watchProviderRegion ?? 'GB');
-          if (current()) change(() => extras = videos);
-        } catch (_) {
-          if (current()) change(() => extras = const []);
-        }
-      }();
+      if (refreshOverview) unawaited(ensureOverview());
       if (user == null) {
         reviewsLoading = false;
         return;
@@ -422,7 +439,7 @@ class ShowDetailController extends ChangeNotifier {
           show = value;
           isLoading = false;
         });
-        warmReviews();
+        refreshVisitedSections();
       }
       if (canRetryMetadata) {
         canRetryMetadata = false;
@@ -444,7 +461,7 @@ class ShowDetailController extends ChangeNotifier {
       isLoading = false;
       selectedSeasonNumber = resolveSelectedSeasonNumber(value);
       unawaited(loadSeason(selectedSeasonNumber!));
-      warmReviews();
+      refreshVisitedSections();
     });
     final optional = <Future<void>>[
       details,
@@ -483,7 +500,7 @@ class ShowDetailController extends ChangeNotifier {
           show = value;
           isLoading = false;
         });
-        warmReviews();
+        refreshVisitedSections();
       } catch (_) {
         // The main response may still succeed.
       }
@@ -506,7 +523,7 @@ class ShowDetailController extends ChangeNotifier {
     }
     await Future.wait(optional);
     if (reviewsTask != null) await reviewsTask;
-    if (extrasTask != null) await extrasTask;
+    if (refreshOverview && current()) await _extrasRequest;
   }
 
   Future<void> loadListsContainingShow(String viewer, int id) async {

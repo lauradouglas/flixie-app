@@ -38,7 +38,12 @@ class GuestAuth extends ChangeNotifier implements AuthProvider {
 
 class DelayedMovies extends MovieService {
   @override
-  Future<List<TitleVideo>> getExtras(int id, String region) async => [];
+  Future<List<TitleVideo>> getExtras(int id, String region) async {
+    extraCalls++;
+    return [];
+  }
+
+  int extraCalls = 0;
   final core = <int, Completer<Movie>>{};
   var reviews = Completer<List<Review>>();
   var providers = Completer<List<WatchProvider>>();
@@ -159,6 +164,8 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(find.text('Useful movie'), findsWidgets);
+    expect(movies.imageCalls, 0);
+    expect(movies.extraCalls, 0);
     expect(find.text('Save for later'), findsOneWidget);
     expect(find.text('Share'), findsOneWidget);
     expect(find.text('Rate & log'), findsOneWidget);
@@ -178,7 +185,10 @@ void main() {
     }
     expect(movies.reviewCalls, 0,
         reason: 'guest detail must not call authenticated review endpoints');
+    await tester.ensureVisible(find.text('Overview').first);
+    await tester.pump();
     expect(movies.imageCalls, 1);
+    expect(movies.extraCalls, 1);
     expect(movies.reviews.isCompleted, false);
     expect(movies.providers.isCompleted, false);
     await tester.scrollUntilVisible(find.byType(GuestMovieWatchOptions), 200,

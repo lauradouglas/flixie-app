@@ -512,7 +512,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
   Widget _buildContent() {
     final items = _watchlist.visibleItems;
     _watchlist.prepareEnrichment(items);
-    final user = _watchlist.user;
+    final user = context.read<AuthProvider>().dbUser;
     final hasItems = _watchlist.allWatchlist.isNotEmpty ||
         _watchlist.allShowWatchlist.isNotEmpty;
 
@@ -655,10 +655,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
       if (_watchlist.filters.friendsOnly &&
           !_watchlist.loadingFriends &&
           !_watchlist.hasPendingEnrichment &&
-          (_watchlist.recommendationsByMovieId.length <
-                  _watchlist.allWatchlist.length ||
-              _watchlist.friendsByShowId.length <
-                  _watchlist.allShowWatchlist.length))
+          _watchlist.missingFriendResults)
         TextButton(
             onPressed: () {
               _watchlist.resetEnrichment();
@@ -669,10 +666,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
           !_watchlist.loadingWatchProviderAvailability &&
           !_watchlist.loadingShowWatchProviderAvailability &&
           !_watchlist.hasPendingEnrichment &&
-          (_watchlist.movieWatchProviders.length <
-                  _watchlist.allWatchlist.length ||
-              _watchlist.showWatchProviders.length <
-                  _watchlist.allShowWatchlist.length))
+          _watchlist.missingProviderResults)
         TextButton(
             onPressed: () {
               _watchlist.resetEnrichment();
@@ -802,7 +796,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
                   .experienceFits[_watchlist.experienceKey(item)]!.reasons
                   .join(' · '))),
         item is WatchlistMovie
-            ? _buildWatchlistRow(item, user, gallery: gallery)
+            ? _buildWatchlistRow(item, gallery: gallery)
             : _buildShowWatchlistRow(item as WatchlistShowEntry,
                 gallery: gallery),
       ]);
@@ -1000,9 +994,8 @@ class _WatchlistScreenState extends State<WatchlistScreen>
         ),
       );
 
-  Widget _buildWatchlistRow(WatchlistMovie item, dynamic user,
-      {bool gallery = false}) {
-    final isWatched = user?.isMovieWatched(item.movieId) ?? false;
+  Widget _buildWatchlistRow(WatchlistMovie item, {bool gallery = false}) {
+    final isWatched = _watchlist.isMovieWatched(item.movieId);
     final pending =
         !_watchlist.completedEnrichment.contains('movie:${item.movieId}');
     final isLoadingProviders =

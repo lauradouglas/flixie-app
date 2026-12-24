@@ -94,6 +94,9 @@ void main() {
     await Future.wait([controller.ensureReviews(), controller.ensureReviews()]);
     expect(service.reviewCalls, 1);
     expect(controller.reviewCount, 0);
+    expect(service.imageCalls, 0);
+    await Future.wait(
+        [controller.ensureOverview(), controller.ensureOverview()]);
     expect(service.imageCalls, 1);
     expect(service.unusedReads, 0);
     expect(controller.friendSummaryLoading, false);

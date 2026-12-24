@@ -50,8 +50,10 @@ void main() {
     await flush();
     expect(data.isLoading, false);
     expect(data.extras, isEmpty);
+    expect(service.extraReads, isEmpty);
+    final firstOverview = data.ensureOverview();
     service.extraReads[348]!.complete([interview]);
-    await first;
+    await Future.wait([first, firstOverview]);
     expect(data.extras.single.id, interview.id);
     final next = data.load('1368337');
     await flush();
@@ -59,8 +61,9 @@ void main() {
     service.core[1368337]!
         .complete(const Movie(id: 1368337, title: 'The Odyssey'));
     await flush();
+    final nextOverview = data.ensureOverview();
     service.extraReads[1368337]!.complete([]);
-    await next;
+    await Future.wait([next, nextOverview]);
     expect(data.extras, isEmpty);
   });
   test(
@@ -76,16 +79,18 @@ void main() {
     await flush();
     service.core[348]!.complete(const Movie(id: 348, title: 'Alien'));
     await flush();
+    final firstOverview = data.ensureOverview();
     final next = data.load('1368337');
     await flush();
     service.core[1368337]!
         .complete(const Movie(id: 1368337, title: 'The Odyssey'));
     await flush();
+    final nextOverview = data.ensureOverview();
     service.extraReads[348]!.complete([interview]);
-    await first;
+    await Future.wait([first, firstOverview]);
     expect(data.extras, isEmpty);
     service.extraReads[1368337]!.complete([]);
-    await next;
+    await Future.wait([next, nextOverview]);
     expect(data.extras, isEmpty);
   });
   test(
@@ -104,17 +109,20 @@ void main() {
     await flush();
     expect(data.isLoading, false);
     expect(data.extras, isEmpty);
+    expect(service.extraReads, isEmpty);
+    final firstOverview = data.ensureOverview();
     final next = data.load('42009');
     await flush();
     service.summaries[42009]!.complete(const TvShow(id: 42009, name: 'Dark'));
     service.full['42009:viewer']!
         .complete(const TvShow(id: 42009, name: 'Dark'));
     await flush();
+    final nextOverview = data.ensureOverview();
     service.extraReads[95396]!.complete([interview]);
-    await first;
+    await Future.wait([first, firstOverview]);
     expect(data.extras, isEmpty);
     service.extraReads[42009]!.complete([]);
-    await next;
+    await Future.wait([next, nextOverview]);
     expect(data.show!.name, 'Dark');
     expect(data.extras, isEmpty);
     expect(data.detailErrors, isEmpty);

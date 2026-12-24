@@ -68,6 +68,10 @@ class GalleryFixture {
     movies.core[348]!.complete(const Movie(id: 348, title: 'Alien'));
     await tester.pump();
     await tester.pump();
+    expect(reads, isEmpty);
+    await tester.ensureVisible(find.text('Overview').first);
+    await tester.pump();
+    await tester.pump();
     await tester.ensureVisible(find.text('See all (25)'));
     await tester.pump();
   }
@@ -147,6 +151,23 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  test('refresh only reloads photos after Overview was reached', () async {
+    final fixture = GalleryFixture();
+    final data =
+        MovieDetailController(auth: fixture.auth, service: fixture.movies);
+    addTearDown(data.dispose);
+    final initial = data.load('348');
+    fixture.movies.core[348]!.complete(const Movie(id: 348, title: 'Alien'));
+    await initial;
+    await data.load('348');
+    expect(fixture.reads, isEmpty);
+    await Future.wait([data.ensureOverview(), data.ensureOverview()]);
+    expect(fixture.reads, ['/movies/348/images?detail']);
+    await data.load('348');
+    await data.ensureOverview();
+    expect(fixture.reads, List.filled(2, '/movies/348/images?detail'));
+  });
+
   test('incomplete galleries stay retryable and cannot replace the preview',
       () async {
     final fixture = GalleryFixture()..partial = true;
@@ -156,6 +177,7 @@ void main() {
     final load = data.load('348');
     fixture.movies.core[348]!.complete(const Movie(id: 348, title: 'Alien'));
     await load;
+    await data.ensureOverview();
     final preview = data.movieImages;
     expect(await data.ensureFullGallery(), isNull);
     expect(data.movieImages, same(preview));
@@ -222,11 +244,13 @@ void main() {
     final first = data.load('348');
     fixture.movies.core[348]!.complete(const Movie(id: 348, title: 'Alien'));
     await first;
+    await data.ensureOverview();
     final pending = data.ensureFullGallery();
     final next = data.load('550');
     fixture.movies.core[550]!
         .complete(const Movie(id: 550, title: 'Fight Club'));
     await next;
+    await data.ensureOverview();
     fixture.hold!.complete();
     expect(await pending, isNull);
     expect(data.movie?.id, 550);

@@ -9,6 +9,7 @@ import 'package:flixie_app/core/utils/genre_catalogue.dart';
 import '../widgets/rating_score_info_sheet.dart';
 import '../widgets/guest_movie_conversion.dart';
 import '../../../settings/presentation/widgets/watch_providers_sheet.dart';
+import '../widgets/on_detail_visible.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/review_count_label.dart';
 import 'package:flixie_app/core/widgets/flixie_adaptive_content.dart';
 import '../widgets/movie_detail_loading_sections.dart';
@@ -1117,41 +1118,49 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Widget _buildSelectedMovieTab(BuildContext context, Movie movie,
       {bool showHistory = true}) {
     return switch (_movieDetailTab) {
-      MovieDetailTab.overview => _tabContent([
-          if (movie.genres?.any((genre) => isVisibleGenre(genre.name)) == true)
-            OverviewGenres(genres: movie.genres!.map((genre) => genre.name)),
-          if (movie.collection != null)
-            MovieCollectionCard(
-                collection: movie.collection!,
-                onReturn: () {
-                  if (!mounted) return;
-                  setState(() => _data.inWatchlist = context
-                          .read<AuthProvider>()
-                          .dbUser
-                          ?.isMovieInWatchlist(movie.id) ??
-                      false);
-                }),
-          if (movie.videos?.isNotEmpty == true)
-            MovieTrailersSection(movie: movie),
-          if (_data.extras.isNotEmpty)
-            TitleVideosSection(
-                key: ValueKey('movie-extras-${movie.id}'),
-                videos: _data.extras),
-          _optionalSection(
-              'credits', 'cast and crew', _buildTopCastSection(context)),
-          _optionalSection(
-              'images',
-              'images',
-              MoviePhotosSection(
-                  key: ValueKey('photos-${movie.id}-${_data.generation}'),
-                  movie: movie,
-                  images: _data.movieImages,
-                  loading: _data.movieImagesLoading,
-                  galleryState: _data.sectionStates['gallery'],
-                  loadGallery: _data.ensureFullGallery)),
-          _optionalSection(
-              'similar', 'similar films', _buildMoreLikeThisSection(context)),
-        ]),
+      MovieDetailTab.overview => OnDetailVisible(
+          key: ValueKey(_data.generation),
+          onVisible: () {
+            if (_movieDetailTab == MovieDetailTab.overview) {
+              _data.ensureOverview();
+            }
+          },
+          child: _tabContent([
+            if (movie.genres?.any((genre) => isVisibleGenre(genre.name)) ==
+                true)
+              OverviewGenres(genres: movie.genres!.map((genre) => genre.name)),
+            if (movie.collection != null)
+              MovieCollectionCard(
+                  collection: movie.collection!,
+                  onReturn: () {
+                    if (!mounted) return;
+                    setState(() => _data.inWatchlist = context
+                            .read<AuthProvider>()
+                            .dbUser
+                            ?.isMovieInWatchlist(movie.id) ??
+                        false);
+                  }),
+            if (movie.videos?.isNotEmpty == true)
+              MovieTrailersSection(movie: movie),
+            if (_data.extras.isNotEmpty)
+              TitleVideosSection(
+                  key: ValueKey('movie-extras-${movie.id}'),
+                  videos: _data.extras),
+            _optionalSection(
+                'credits', 'cast and crew', _buildTopCastSection(context)),
+            _optionalSection(
+                'images',
+                'images',
+                MoviePhotosSection(
+                    key: ValueKey('photos-${movie.id}-${_data.generation}'),
+                    movie: movie,
+                    images: _data.movieImages,
+                    loading: _data.movieImagesLoading,
+                    galleryState: _data.sectionStates['gallery'],
+                    loadGallery: _data.ensureFullGallery)),
+            _optionalSection(
+                'similar', 'similar films', _buildMoreLikeThisSection(context)),
+          ])),
       MovieDetailTab.reviews => _tabContent([
           _optionalSection(
               'reviews', 'reviews', _buildUserReviewsSection(context)),

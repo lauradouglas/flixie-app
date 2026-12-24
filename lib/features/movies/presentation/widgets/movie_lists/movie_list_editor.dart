@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/utils/request_batches.dart';
 import 'package:flixie_app/core/widgets/flixie_editor_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -198,18 +199,22 @@ class _MovieListEditorState extends State<_MovieListEditor> {
       if (ok && isEdit && scope == ListScope.friends) {
         final added = selectedFriends.difference(originalFriends);
         final removed = originalFriends.difference(selectedFriends);
-        for (final id in added) {
-          if (!active) return;
-          await UserService.addMovieListMember(
-              widget.userId, widget.listId!, id);
-          originalFriends.add(id);
-        }
-        for (final id in removed) {
-          if (!active) return;
-          await UserService.removeMovieListMember(
-              widget.userId, widget.listId!, id);
-          originalFriends.remove(id);
-        }
+        // Preserve sharing notifications and checkpoint each success so
+        // retrying a partial failure only sends the outstanding changes.
+        await runRequestBatches(added.toList(),
+            isCurrent: () => active,
+            run: (id) async {
+              await UserService.addMovieListMember(
+                  widget.userId, widget.listId!, id);
+              originalFriends.add(id);
+            });
+        await runRequestBatches(removed.toList(),
+            isCurrent: () => active,
+            run: (id) async {
+              await UserService.removeMovieListMember(
+                  widget.userId, widget.listId!, id);
+              originalFriends.remove(id);
+            });
       }
       if (ok && isEdit && active) {
         await widget.provider.loadLists();
