@@ -261,7 +261,9 @@ class _MovieListsViewState extends State<_MovieListsView> {
       if (!context.mounted ||
           current == null ||
           context.read<AuthProvider>().dbUser?.id != provider.userId ||
-          ModalRoute.of(context)?.isCurrent != true) return;
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
       await showMovieListEditor(context,
           listId: current.id,
           initialName: current.name,

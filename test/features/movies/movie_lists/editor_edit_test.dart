@@ -174,13 +174,15 @@ void main() {
     final writes = <String>[];
     final selections = <Object?>[];
     useApiFixture(MockClient((request) async {
-      if (request.url.path.contains('/friends/'))
+      if (request.url.path.contains('/friends/')) {
         return friendsResponse(['old', 'new']);
+      }
       if (request.method == 'GET') return http.Response('[]', 200);
       writes.add(request.method);
       selections.add(jsonDecode(request.body)['collaboratorIds']);
-      if (writes.length == 1)
+      if (writes.length == 1) {
         return http.Response('{"error":"Unavailable"}', 503);
+      }
       return http.Response(
           '{"id":"existing","sharingNotificationsHandled":true}', 200);
     }));

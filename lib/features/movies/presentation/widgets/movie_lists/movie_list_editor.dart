@@ -250,7 +250,7 @@ class _MovieListEditorState extends State<_MovieListEditor> {
         return;
       }
     }
-    if (!active) return;
+    if (!mounted || !widget.isCurrentUser()) return;
     // The write is committed. A failed overview refresh has its own retry UI.
     if (isEdit) unawaited(widget.provider.loadLists());
     feedback(isEdit ? 'List saved' : 'List created', FlixieToastType.success);
