@@ -16,6 +16,7 @@ import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/models/movie.dart';
 import 'package:flixie_app/models/movie_credits.dart';
 import 'package:flixie_app/models/movie_images.dart';
+import 'package:flixie_app/features/movies/data/media_review_service.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/similar_movie.dart';
 import 'package:flixie_app/models/watch_provider.dart';
@@ -46,9 +47,9 @@ class DelayedMovies extends MovieService {
   Future<Movie> getMovieById(int id, {String? userId}) =>
       (core[id] ??= Completer<Movie>()).future;
   @override
-  Future<List<Review>> getMovieReviews(int id, {String? userId}) {
+  Future<TitleReviewPage> getMovieReviews(int id, {String? userId}) {
     reviewCalls++;
-    return reviews.future;
+    return reviews.future.then(TitleReviewPage.new);
   }
 
   @override

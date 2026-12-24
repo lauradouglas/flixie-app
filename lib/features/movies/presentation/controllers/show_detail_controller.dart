@@ -5,6 +5,7 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/show.dart';
 import 'package:flixie_app/models/movie_list.dart';
+import 'package:flixie_app/features/movies/data/media_review_service.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import '../../data/show_detail_service.dart';
@@ -36,11 +37,11 @@ class ShowDetailController extends ChangeNotifier {
   List<TvShowCredit> cast = [];
   bool hasMoreCast = false;
   List<TvShowCredit> crew = [];
-  List<Review> reviews = [];
+  TitleReviewPage reviewPage = const TitleReviewPage([]);
   int? get reviewCount => _viewer == null
       ? null
       : !reviewsLoading && !reviewsFailed
-          ? reviews.length
+          ? reviewPage.total
           : friendSummary?.reviewCount;
   bool get needsReviewFallback =>
       _viewer != null &&
@@ -257,7 +258,7 @@ class ShowDetailController extends ChangeNotifier {
     cast = [];
     hasMoreCast = false;
     crew = [];
-    reviews = [];
+    reviewPage = const TitleReviewPage([]);
     _reviewsRequested = false;
     _loadReviews = null;
     watchProviders = [];
@@ -387,7 +388,7 @@ class ShowDetailController extends ChangeNotifier {
     _loadReviews = user == null
         ? null
         : () => section('reviews', () => service.reviews(id, user.id),
-            (value) => reviews = List.unmodifiable(value));
+            (value) => reviewPage = value);
     Future<void>? reviewsTask;
     Future<void>? extrasTask;
     void warmReviews() {
@@ -532,7 +533,7 @@ class ShowDetailController extends ChangeNotifier {
 
   Future<void> reloadReviews() => retrySection('reviews');
   void addReview(Review review) =>
-      change(() => reviews = List.unmodifiable([review, ...reviews]));
+      change(() => reviewPage = reviewPage.withReview(review));
   @override
   void dispose() {
     if (_disposed) return;

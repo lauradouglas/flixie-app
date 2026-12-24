@@ -7,7 +7,6 @@ import 'package:flixie_app/models/movie.dart';
 import 'package:flixie_app/models/movie_images.dart';
 import 'package:flixie_app/models/movie_credits.dart';
 import 'package:flixie_app/models/movie_friend_activity.dart';
-import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/similar_movie.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/top_rated_movie.dart';
@@ -228,7 +227,7 @@ class MovieService {
     }
   }
 
-  Future<List<Review>> getMovieReviews(int movieId, {String? userId}) =>
+  Future<TitleReviewPage> getMovieReviews(int movieId, {String? userId}) =>
       MediaReviewService.getReviews(ReviewMediaType.movie, movieId,
           userId: userId);
 

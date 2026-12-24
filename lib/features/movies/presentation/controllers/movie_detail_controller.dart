@@ -8,6 +8,7 @@ import 'package:flixie_app/models/movie_friend_activity.dart';
 import 'package:flixie_app/models/movie_friend_list_entry.dart';
 import 'package:flixie_app/models/movie_list.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
+import 'package:flixie_app/features/movies/data/media_review_service.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/similar_movie.dart';
 import 'package:flixie_app/models/watch_provider.dart';
@@ -44,9 +45,10 @@ class MovieDetailController extends ChangeNotifier {
 
   Movie? movie;
   List<TitleVideo> extras = const [];
-  List<Review> reviews = [];
+  TitleReviewPage reviewPage = const TitleReviewPage([]);
+  List<Review> get reviews => reviewPage.items;
   int? get reviewCount => loadedSections.contains('reviews')
-      ? reviews.length
+      ? reviewPage.total
       : friendSummary?.reviewCount;
   bool get needsReviewFallback =>
       _viewer != null && !friendSummaryLoading && reviewCount == null;
@@ -68,7 +70,7 @@ class MovieDetailController extends ChangeNotifier {
     await _optional(
         'reviews',
         () => service.getMovieReviews(id, userId: viewer),
-        (value) => reviews = value);
+        (value) => reviewPage = value);
   }
 
   List<SimilarMovie> similar = [];
@@ -183,7 +185,7 @@ class MovieDetailController extends ChangeNotifier {
         watchProviders = [];
         movieImages = const MovieImages();
         userRating = null;
-        reviews = [];
+        reviewPage = const TitleReviewPage([]);
         friendsActivity = [];
         friendSummary = null;
         movieWatchHistory = [];

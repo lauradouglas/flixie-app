@@ -1321,7 +1321,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   Widget _buildUserReviewsSection(BuildContext context) => MediaReviewsSection(
         key: ValueKey(widget.movieId),
         onRate: _actionFlow.showRatingSheet,
-        reviews: _data.reviews,
+        page: _data.reviewPage,
         mediaTitle: _data.movie?.title,
         mediaPoster: _data.movie?.posterPath,
         onJoin: () => _guestAccount(intent: 'read-reviews'),
