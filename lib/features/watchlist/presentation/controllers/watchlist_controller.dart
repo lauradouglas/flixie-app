@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/utils/app_logger.dart';
 import 'package:flixie_app/features/watchlist/domain/release_status.dart';
@@ -364,16 +365,36 @@ class WatchlistController extends ChangeNotifier {
       'includeUnknownContent': false
     };
     try {
-      // The API accepts up to 25 titles. Keep only two batches in flight.
-      for (var i = 0; i < titles.length; i += 50) {
-        final results = await Future.wait([
-          for (var j = i; j < min(i + 50, titles.length); j += 25)
-            _service.getExperienceFits(body: {
-              ...preferences,
-              'titles': titles.sublist(j, min(j + 25, titles.length))
-            }),
-        ]);
+      // The first two requests also negotiate the limit, without a preflight.
+      // Keep it local to this filter run and require both servers to agree.
+      const expandedSize = 100;
+      var size = watchlistBatchSize;
+      var offset = 0;
+      var legacyOnly = false;
+      while (offset < titles.length && current()) {
+        final end = min(offset + 2 * size, titles.length);
+        final List<dynamic> results;
+        try {
+          results = await Future.wait([
+            for (var start = offset; start < end; start += size)
+              _service.getExperienceFits(body: {
+                ...preferences,
+                'titles': titles.sublist(start, min(start + size, end))
+              }),
+          ]);
+        } on ApiException catch (error) {
+          // A rolling deploy can send a larger read to an older server.
+          if (error.statusCode != 400 || size == watchlistBatchSize) rethrow;
+          size = watchlistBatchSize;
+          legacyOnly = true;
+          continue;
+        }
         if (!current()) return;
+        offset = end;
+        size = !legacyOnly &&
+                results.every((data) => data['maxTitles'] == expandedSize)
+            ? expandedSize
+            : watchlistBatchSize;
         for (final data in results) {
           _experienceMessage = data['message'] as String?;
           for (final row in data['results'] as List) {

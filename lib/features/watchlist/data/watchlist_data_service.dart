@@ -52,7 +52,8 @@ class WatchlistDataService {
   }
 
   Future<dynamic> getExperienceFits({required Map<String, dynamic> body}) =>
-      ApiClient.post('/recommendations/watchlist-fit', body: body);
+      ApiClient.post('/recommendations/watchlist-fit',
+          logRequestBody: false, body: {...body, 'batch': true});
 
   Future<Map<int, FriendRecommendationResponse>> getMovieFriends(
     Iterable<int> ids, {
