@@ -120,6 +120,8 @@ class SignupServicesStep extends StatelessWidget {
             TextButton(
                 onPressed: controller.busy ? null : controller.clearProviders,
                 child: const Text('I don’t use streaming services')),
+            Text('Availability by JustWatch via TMDB',
+                style: Theme.of(context).textTheme.bodySmall),
           ],
           if (!controller.servicesLoading)
             SignupAccountChoices(

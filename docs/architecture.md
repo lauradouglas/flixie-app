@@ -972,6 +972,13 @@ the phone’s region against the existing country catalogue independently of
 the app’s English locale. Continue submits the visible country ID with the
 profile. A cleared or unavailable choice stays optional.
 
+Signup, Settings and Watchlist service filters use the regional streaming
+catalogue in `settings/data/reference_data_service.dart`. Preserve the server's
+order. Settings keeps previously saved IDs outside the current catalogue
+until explicitly removed. Only the Pick for Us logo lookup uses the legacy
+global list. The backend verifies streaming offers with TMDB and handles
+regional caching. Keep the JustWatch availability credit in the UI.
+
 `authentication/presentation/pages/signup_journey_page.dart` owns the current
 first-task chooser for Watchlist, Favourites, logging, avatar selection
 and streaming services.

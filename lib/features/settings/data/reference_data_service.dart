@@ -40,6 +40,7 @@ class ReferenceDataService {
         .map((e) => IconColor.fromJson(e as Map<String, dynamic>));
   });
 
+  /// Only use the legacy catalogue to look up artwork by ID.
   static Future<List<WatchProvider>> getWatchProviders() =>
       _watchProviders.read();
   static final _watchProviders = ReferenceCatalogue<WatchProvider>(() async {
@@ -53,4 +54,34 @@ class ReferenceDataService {
         .where((provider) =>
             provider.providerName.trim().toLowerCase() != 'disney+');
   });
+
+  /// Signup, Settings and filters share the backend's regional streaming order.
+  /// Never substitute the unfiltered artwork list when a regional lookup fails.
+  static Future<List<WatchProvider>> streamingProviders(int countryId,
+      {String? expectedRegion}) async {
+    final data = await ApiClient.get('/utils/streaming-providers/$countryId',
+        authenticated: false);
+    if (data is! Map ||
+        data['countryId'] != countryId ||
+        (expectedRegion != null && data['region'] != expectedRegion) ||
+        data['watchProviders'] is! List) {
+      throw const FormatException('Invalid regional streaming catalogue');
+    }
+    final seen = <int>{};
+    return (data['watchProviders'] as List)
+        .map((row) => WatchProvider.fromJson(row as Map<String, dynamic>))
+        .where((provider) =>
+            provider.id > 0 && provider.isVisible && seen.add(provider.id))
+        .toList();
+  }
+
+  static Future<List<WatchProvider>> streamingProvidersForRegion(
+      String region) async {
+    String normalize(String code) => code == 'UK' ? 'GB' : code;
+    final code = normalize(region.trim().toUpperCase());
+    final countries = await getCountries();
+    final country = countries.firstWhere(
+        (entry) => normalize(entry.abbreviation.toUpperCase()) == code);
+    return streamingProviders(country.id, expectedRegion: code);
+  }
 }
