@@ -1,6 +1,10 @@
 import 'package:flixie_app/models/profile_avatar.dart';
 
+/// Older APIs save access on PATCH but only send sharing notices on POST.
+enum MovieListEditReceipt { complete, legacy }
+
 class MovieList {
+  static const maxCollaborators = 50;
   final String id;
   final String? userId;
   final String name;

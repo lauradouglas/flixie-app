@@ -2,8 +2,10 @@ import 'package:flixie_app/features/social/presentation/widgets/friend_search_sc
 import 'package:flutter/material.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/models/movie_list.dart';
+import 'package:flixie_app/models/friendship.dart';
 import '../../controllers/list_editor_relationships.dart';
 import 'list_editor_layout.dart';
+import 'list_friend_limit_notice.dart';
 
 class ListCollaboratorPicker extends StatelessWidget {
   const ListCollaboratorPicker(
@@ -80,8 +82,8 @@ class ListCollaboratorPicker extends StatelessWidget {
         else if (relationships.friends.isEmpty)
           const Text('No accepted friends available.')
         else
-          _FriendsPicker(
-              relationships: relationships,
+          ListFriendPicker(
+              friends: relationships.friends,
               selected: selectedFriends,
               onChanged: onFriend),
       ],
@@ -115,60 +117,37 @@ class ListCollaboratorPicker extends StatelessWidget {
   }
 }
 
-class _FriendsPicker extends StatefulWidget {
-  const _FriendsPicker(
-      {required this.relationships,
-      required this.selected,
-      required this.onChanged});
-  final ListEditorRelationships relationships;
+/// Both list creation flows and the editor share the same selection limit.
+class ListFriendPicker extends StatelessWidget {
+  const ListFriendPicker({
+    super.key,
+    required this.friends,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<FriendshipUser> friends;
   final Set<String> selected;
   final void Function(String, bool) onChanged;
-  @override
-  State<_FriendsPicker> createState() => _FriendsPickerState();
-}
-
-class _FriendsPickerState extends State<_FriendsPicker>
-    with StarredFriendsState<_FriendsPicker> {
-  String query = '';
-  final search = TextEditingController();
-
-  @override
-  void dispose() {
-    search.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    final q = query.trim().toLowerCase();
-    final friends = orderedFriends(widget.relationships.friends, (f) => f, q);
+    final full = selected.length >= MovieList.maxCollaborators;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      TextField(
-          controller: search,
-          onChanged: (value) => setState(() => query = value),
-          decoration: InputDecoration(
-              hintText: 'Search friends',
-              prefixIcon: const Icon(Icons.search_rounded),
-              suffixIcon: query.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      onPressed: () {
-                        search.clear();
-                        setState(() => query = '');
-                      },
-                      icon: const Icon(Icons.close_rounded)))),
-      const SizedBox(height: 10),
-      if (friends.isEmpty)
-        const Text('No friends match your search.')
-      else
-        Wrap(spacing: 8, runSpacing: 6, children: [
-          for (final friend in friends)
-            FlixiePill.filter(
-                label: Text('@${friend.username}'),
-                selected: widget.selected.contains(friend.id),
-                onSelected: (value) => widget.onChanged(friend.id, value)),
-        ]),
+      if (full) const ListFriendLimitNotice(),
+      FriendSearchScope<FriendshipUser>(
+          items: friends,
+          userOf: (friend) => friend,
+          builder: (context, visible) =>
+              Wrap(spacing: 8, runSpacing: 6, children: [
+                for (final friend in visible)
+                  FlixiePill.filter(
+                      label: Text('@${friend.username}'),
+                      selected: selected.contains(friend.id),
+                      onSelected: full && !selected.contains(friend.id)
+                          ? null
+                          : (value) => onChanged(friend.id, value)),
+              ])),
     ]);
   }
 }

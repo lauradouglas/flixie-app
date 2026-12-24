@@ -732,6 +732,18 @@ first, and exposes the complete active count only after all sources load. Partia
 loads keep retry access instead of claiming an exact total. It replaces the
 duplicated Home preview sections while preserving their existing detail routes.
 
+## Shared list saves
+
+The owner editor sends the complete friend selection in one list PATCH.
+When the API returns `sharingNotificationsHandled: true`, the list, membership
+and sharing notices have committed together. Only older API responses use
+the per-friend fallback. Both creation sheets and the editor share the same
+50-friend picker. The owner does not count towards the limit.
+
+A confirmed edit closes the sheet immediately. The lists screen owns refresh
+and retry feedback. `MovieListsProvider.listForEditing` waits for fresh membership
+after a write so a second edit cannot restore an outdated selection.
+
 ## Movie List Detail ownership
 
 `movie_list_detail_screen.dart` is the 348-line composition entry point. The list

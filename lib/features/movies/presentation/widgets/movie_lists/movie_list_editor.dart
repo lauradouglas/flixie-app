@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flixie_app/core/utils/request_batches.dart';
 import 'package:flixie_app/core/widgets/flixie_editor_sheet.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import 'package:flixie_app/features/profile/data/user_service.dart';
 import 'package:flixie_app/models/movie_list.dart';
 import '../../controllers/movie_lists_controller.dart';
 import '../../controllers/list_editor_relationships.dart';
+import '../movie_list_detail/movie_list_account_sheet.dart';
 import 'list_collaborator_picker.dart';
 import 'list_editor_layout.dart';
 
@@ -37,18 +40,21 @@ Future<void> showMovieListEditor(
     isDismissible: false,
     builder: (ctx) {
       route = ModalRoute.of(ctx);
-      return _MovieListEditor(
-          provider: provider,
-          userId: userId,
-          isCurrentUser: () => auth.dbUser?.id == userId,
-          listId: listId,
-          initialName: initialName,
-          initialDescription: initialDescription,
-          initialVisibility: initialVisibility,
-          initialWhoCanAddMovies: initialWhoCanAddMovies,
-          initialScope: initialScope,
-          initialGroupId: initialGroupId,
-          initialCollaborators: initialCollaborators);
+      return MovieListAccountSheet(
+        viewer: userId,
+        child: _MovieListEditor(
+            provider: provider,
+            userId: userId,
+            isCurrentUser: () => auth.dbUser?.id == userId,
+            listId: listId,
+            initialName: initialName,
+            initialDescription: initialDescription,
+            initialVisibility: initialVisibility,
+            initialWhoCanAddMovies: initialWhoCanAddMovies,
+            initialScope: initialScope,
+            initialGroupId: initialGroupId,
+            initialCollaborators: initialCollaborators),
+      );
     },
   );
   await route?.completed;
@@ -143,6 +149,7 @@ class _MovieListEditorState extends State<_MovieListEditor> {
 
   void changeScope(String value) {
     setState(() {
+      relationshipError = null;
       scope = value;
       if (!isEdit || scope != ListScope.group) groupId = null;
       if (!isEdit || scope == ListScope.personal) selectedFriends.clear();
@@ -166,6 +173,12 @@ class _MovieListEditorState extends State<_MovieListEditor> {
       saveError = null;
     });
     if (nameError != null) return;
+    if (scope == ListScope.friends &&
+        selectedFriends.length > MovieList.maxCollaborators) {
+      setState(() => relationshipError =
+          'Choose up to ${MovieList.maxCollaborators} friends.');
+      return;
+    }
     if (scope == ListScope.friends && selectedFriends.isEmpty) {
       setState(() => relationshipError = 'Select at least one friend.');
       return;
@@ -177,26 +190,38 @@ class _MovieListEditorState extends State<_MovieListEditor> {
     FocusScope.of(context).unfocus();
     setState(() => saving = true);
     MovieList? created;
-    var ok = false;
-    try {
-      ok = isEdit
-          ? await widget.provider.renameList(widget.listId!, name.text.trim(),
-              description: description.text.trim(),
-              visibility: visibility,
-              whoCanAddMovies: whoCanAdd,
-              scope: scope,
-              groupId: groupId,
-              collaboratorIds: selectedFriends.toList())
-          : (created = await widget.provider.createList(name.text.trim(),
-                  description: description.text.trim(),
-                  visibility: visibility,
-                  whoCanAddMovies: whoCanAdd,
-                  scope: scope,
-                  groupId: groupId,
-                  collaboratorIds: selectedFriends.toList())) !=
-              null;
-      if (!active) return;
-      if (ok && isEdit && scope == ListScope.friends) {
+    MovieListEditReceipt? receipt;
+    final collaborators = scope == ListScope.friends
+        ? selectedFriends.toList()
+        : const <String>[];
+    if (isEdit) {
+      receipt = await widget.provider.renameList(
+          widget.listId!, name.text.trim(),
+          description: description.text.trim(),
+          visibility: visibility,
+          whoCanAddMovies: whoCanAdd,
+          scope: scope,
+          groupId: groupId,
+          collaboratorIds: collaborators);
+    } else {
+      created = await widget.provider.createList(name.text.trim(),
+          description: description.text.trim(),
+          visibility: visibility,
+          whoCanAddMovies: whoCanAdd,
+          scope: scope,
+          groupId: groupId,
+          collaboratorIds: collaborators);
+    }
+    if (!active) return;
+    if (receipt == null && created == null) {
+      setState(() {
+        saving = false;
+        saveError = 'Couldn’t confirm your changes. Your edits are still here.';
+      });
+      return;
+    }
+    if (receipt == MovieListEditReceipt.legacy && scope == ListScope.friends) {
+      try {
         final added = selectedFriends.difference(originalFriends);
         final removed = originalFriends.difference(selectedFriends);
         // Preserve sharing notifications and checkpoint each success so
@@ -215,24 +240,20 @@ class _MovieListEditorState extends State<_MovieListEditor> {
                   widget.userId, widget.listId!, id);
               originalFriends.remove(id);
             });
+      } catch (_) {
+        if (!active) return;
+        setState(() {
+          saving = false;
+          saveError =
+              'Couldn’t save all list changes. Access was updated, but some friends may not have been notified.';
+        });
+        return;
       }
-      if (ok && isEdit && active) {
-        await widget.provider.loadLists();
-        ok = widget.provider.error == null;
-      }
-    } catch (_) {
-      ok = false;
-    } finally {
-      if (mounted && !widget.isCurrentUser()) setState(() => saving = false);
     }
-    if (!mounted || !active) return;
-    if (!ok) {
-      setState(() => saving = false);
-      setState(() => saveError =
-          'Couldn’t save all list changes. Your edits are still here.');
-      return;
-    }
-    feedback(isEdit ? 'List renamed' : 'List created', FlixieToastType.success);
+    if (!active) return;
+    // The write is committed. A failed overview refresh has its own retry UI.
+    if (isEdit) unawaited(widget.provider.loadLists());
+    feedback(isEdit ? 'List saved' : 'List created', FlixieToastType.success);
     Navigator.pop(context, created);
   }
 
@@ -294,6 +315,7 @@ class _MovieListEditorState extends State<_MovieListEditor> {
                   onScope: changeScope,
                   onGroup: (value) => setState(() => groupId = value),
                   onFriend: (id, selected) => setState(() {
+                        relationshipError = null;
                         if (selected) {
                           selectedFriends.add(id);
                         } else {

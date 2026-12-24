@@ -214,6 +214,26 @@ void main() {
     expect(find.text('2 members'), findsNothing);
     expect(api.unexpected, isEmpty);
   });
+  testWidgets(
+      'member limit counts friends without the owner and keeps removal available',
+      (tester) async {
+    final api = MovieListDetailFixture();
+    api.members.addAll(List.generate(48, (i) => 'fan$i'));
+    await mount(tester, api);
+    await members(tester);
+    expect(find.text('Add'), findsOneWidget);
+    Navigator.of(tester.element(find.text('50 members'))).pop();
+    await tester.pumpAndSettle();
+    api.members.add('last');
+    await mount(tester, api);
+    await members(tester);
+    expect(find.text('51 members'), findsOneWidget);
+    expect(find.text('Add'), findsNothing);
+    expect(find.textContaining('up to 50 friends'), findsOneWidget);
+    expect(find.byTooltip('Remove member'), findsWidgets);
+    expect(api.writes, isEmpty);
+  });
+
   testWidgets('failed member read shows feedback and leaves sheet usable',
       (tester) async {
     final api = MovieListDetailFixture();

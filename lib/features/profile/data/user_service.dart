@@ -643,7 +643,7 @@ class UserService {
     return MovieList.fromJson(data as Map<String, dynamic>);
   }
 
-  static Future<MovieList> renameMovieList(
+  static Future<MovieListEditReceipt> renameMovieList(
     String userId,
     String listId,
     UpdateMovieListRequest request,
@@ -655,7 +655,12 @@ class UserService {
         body: request.toJson(),
       ),
     );
-    return MovieList.fromJson(data as Map<String, dynamic>);
+    if (data is! Map || (data['id'] != null && data['id'] != listId)) {
+      throw const FormatException('Invalid list edit response');
+    }
+    return data['sharingNotificationsHandled'] == true
+        ? MovieListEditReceipt.complete
+        : MovieListEditReceipt.legacy;
   }
 
   static Future<void> deleteMovieList(String userId, String listId) async {
