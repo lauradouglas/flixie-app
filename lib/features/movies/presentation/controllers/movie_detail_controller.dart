@@ -15,7 +15,6 @@ import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/watchlist/presentation/controllers/watchlist_actions_controller.dart';
-import 'package:flixie_app/models/friend_summary.dart';
 import '../../models/title_video.dart';
 
 enum ListUpdateType { watchlist, watched, favorite }
@@ -49,7 +48,7 @@ class MovieDetailController extends ChangeNotifier {
   List<Review> get reviews => reviewPage.items;
   int? get reviewCount => loadedSections.contains('reviews')
       ? reviewPage.total
-      : friendSummary?.reviewCount;
+      : _previewReviewCount;
   bool get needsReviewFallback =>
       _viewer != null && !friendSummaryLoading && reviewCount == null;
   String? _viewer;
@@ -118,9 +117,10 @@ class MovieDetailController extends ChangeNotifier {
   int? userRating;
   ListUpdateType? currentlyUpdating;
   List<MovieFriendActivity> friendsActivity = [];
-  FriendSummaryResponse? friendSummary;
-  bool get friendSummaryLoading => sectionStates['friend summary'] == 'loading';
-  Object? friendSummaryError;
+  int? _previewReviewCount;
+  bool get friendSummaryLoading =>
+      sectionStates['activity'] == 'loading' ||
+      sectionStates['friend summary'] == 'loading';
   List<MovieList> myListsContainingMovie = [];
   List<MovieFriendListEntry> friendsListsContainingMovie = [];
   bool get listsContainingMovieLoading => sectionStates['lists'] == 'loading';
@@ -187,7 +187,7 @@ class MovieDetailController extends ChangeNotifier {
         userRating = null;
         reviewPage = const TitleReviewPage([]);
         friendsActivity = [];
-        friendSummary = null;
+        _previewReviewCount = null;
         movieWatchHistory = [];
         watchHistoryLoaded = false;
         myListsContainingMovie = [];
@@ -238,11 +238,9 @@ class MovieDetailController extends ChangeNotifier {
             (value) {
           userRating = value.rating;
         }),
-        _optional('activity', () => service.getFriendsMovieActivity(id, userId),
-            (value) => friendsActivity = value),
+        loadFriendActivity(id, userId),
         loadWatchHistory(userId, id),
         loadListsContainingMovie(userId, id),
-        loadFriendSummary(id),
       ],
     ];
     try {
@@ -313,8 +311,23 @@ class MovieDetailController extends ChangeNotifier {
         isWatched = value.isNotEmpty;
       });
 
-  Future<void> loadFriendSummary(int id) => _optional('friend summary',
-      () => service.getFriendSummary(id), (value) => friendSummary = value);
+  Future<void> loadFriendActivity(int id, String userId) async {
+    Future<void>? legacySummary;
+    await _optional('activity', () => service.getMovieFriendDetails(id, userId),
+        (detail) {
+      friendsActivity = detail.activities;
+      _previewReviewCount = detail.reviewCount;
+      // Only start the legacy read after the section's viewer and generation
+      // checks. Publish the activities even if the optional count fails.
+      if (detail.legacy) legacySummary = loadFriendSummary(id);
+    });
+    await legacySummary;
+  }
+
+  Future<void> loadFriendSummary(int id) => _optional(
+      'friend summary',
+      () => service.getFriendSummary(id),
+      (value) => _previewReviewCount = value.reviewCount);
 
   Future<void> loadListsContainingMovie(String userId, int id) =>
       _optional('lists', () async {

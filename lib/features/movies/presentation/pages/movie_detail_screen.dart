@@ -441,26 +441,22 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             ],
             _buildSynopsis(context, movie),
             if (_data.friendsActivity.isNotEmpty ||
-                _data.friendSummaryLoading ||
-                _data.friendSummaryError != null) ...[
+                _data.sectionStates.containsKey('activity')) ...[
               const SizedBox(height: 18),
               _optionalSection(
-                  'friend summary',
-                  'friend summary',
+                  'activity',
+                  'friend activity',
                   MovieFriendsSection(
                     movieId: movie.id,
                     movieTitle: movie.title,
                     onRate: _actionFlow.showRatingSheet,
                     activities: _data.friendsActivity,
                     signedIn: context.read<AuthProvider>().dbUser != null,
-                    loading: _data.friendSummaryLoading,
-                    summaryLoaded:
-                        _data.loadedSections.contains('friend summary'),
-                    hasSummary: _data.friendSummary?.friendCount != null,
-                    hasError: _data.friendSummaryError != null,
-                    onReload: () {
-                      _data.loadFriendSummary(movie.id);
-                    },
+                    loading: _data.sectionStates['activity'] == 'loading',
+                    summaryLoaded: _data.loadedSections.contains('activity'),
+                    hasSummary: _data.loadedSections.contains('activity'),
+                    hasError: _data.sectionStates['activity'] == 'error',
+                    onReload: () => _data.sectionRetries['activity']?.call(),
                   )),
             ],
             if (context.read<AuthProvider>().dbUser?.id
@@ -471,8 +467,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   movieId: movie.id,
                   viewerId: viewerId),
             ],
-            _optionalSection(
-                'activity', 'friend activity', const SizedBox.shrink()),
             _optionalSection('friend recommendations', 'friend recommendations',
                 const SizedBox.shrink()),
             _optionalSection('your providers', 'your streaming services',

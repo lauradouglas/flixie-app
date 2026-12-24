@@ -924,9 +924,9 @@ class MovieDetailActionFlow {
           data.change(() => data.reviewPage = data.reviewPage
               .withReview(review, editing: initialReview != null));
           // A companion review can be posted without an open detail page.
-          // Only a count supplied by the summary needs another request.
+          // Only the badge needs refreshing if the review page is unopened.
           if (initialReview == null &&
-              data.friendSummary?.reviewCount != null &&
+              data.reviewCount != null &&
               !data.loadedSections.contains('reviews')) {
             unawaited(data.loadFriendSummary(movieId));
           }

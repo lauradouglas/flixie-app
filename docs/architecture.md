@@ -1113,8 +1113,11 @@ Movie and show detail request `includePreviews=true` to get counts and posters
 only for matching lists. Older servers return IDs alone, so detail falls back to
 the overview when there are matches. Pickers already have their own metadata
 and permissions and use the default ID-only query. Both paths use the signed-in
-overview visibility rules. Movie Detail also shares the pending friends activity
-read between the activity and list sections through `movieFriendRows`. A new
+overview visibility rules. Movie Detail shares the pending `friends-activity?view=detail`
+read between friend cards, list previews and the signed-in viewer's review
+count. The total follows the review page's author visibility rules and can
+include non-friends. Legacy arrays still use the friend summary for the count.
+If the count is unavailable the tab loads its first page when visible. A new
 session, viewer or movie cache revision keeps refreshes separate.
 `MovieListsProvider` propagates membership errors; Add to List shows retry/cancel
 rather than presenting failed reads as empty selection. Backend-first rollout is
