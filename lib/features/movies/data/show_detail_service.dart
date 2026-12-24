@@ -2,7 +2,7 @@ import 'package:flixie_app/models/show.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import '../models/episode_catch_up.dart';
 import 'package:flixie_app/models/movie_list.dart';
-import 'package:flixie_app/models/review.dart';
+import 'package:flixie_app/features/movies/data/media_review_service.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/features/profile/data/user_service.dart';
 import 'show_service.dart';
@@ -71,7 +71,7 @@ class ShowDetailService {
       ShowService.getShowWatchProviders(id, region);
   Future<TvShowCredits> credits(int id) =>
       ShowService.getShowCredits(id, preview: true);
-  Future<List<Review>> reviews(int id, String? viewer) =>
+  Future<TitleReviewPage> reviews(int id, String? viewer) =>
       ShowService.getShowReviews(id, userId: viewer);
   void invalidateViewerProviders() => UserService.clearViewerProviders();
   Future<List<WatchProvider>> userProviders(String viewer) =>

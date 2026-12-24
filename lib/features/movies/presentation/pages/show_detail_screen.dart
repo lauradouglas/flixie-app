@@ -402,7 +402,7 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
   Widget _buildReviewsTab() => MediaReviewsSection(
         key: ValueKey(widget.showId),
         onRate: _flow.showRatingSheet,
-        reviews: _data.reviews,
+        page: _data.reviewPage,
         mediaTitle: _data.show?.name,
         mediaPoster: _data.show?.posterPath,
         onJoin: _joinForReview,

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/show.dart';
 import 'package:flixie_app/models/movie_list.dart';
-import 'package:flixie_app/models/review.dart';
+import 'package:flixie_app/features/movies/data/media_review_service.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/features/movies/data/show_detail_service.dart';
@@ -110,9 +110,9 @@ class ShowData extends ShowDetailService {
   }
 
   @override
-  Future<List<Review>> reviews(int id, String? viewer) async {
+  Future<TitleReviewPage> reviews(int id, String? viewer) async {
     call('reviews');
-    return [];
+    return const TitleReviewPage([]);
   }
 
   @override

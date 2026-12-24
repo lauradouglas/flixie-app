@@ -4,7 +4,6 @@ import 'package:flixie_app/features/movies/data/media_review_service.dart';
 import 'package:flixie_app/models/friend_recommendation.dart';
 import 'package:flixie_app/models/show.dart';
 import 'package:flixie_app/models/continue_watching_show.dart';
-import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 
@@ -288,7 +287,7 @@ class ShowService {
     await ApiClient.delete('/users/$userId/show/favorite/$showId');
   }
 
-  static Future<List<Review>> getShowReviews(int showId, {String? userId}) =>
+  static Future<TitleReviewPage> getShowReviews(int showId, {String? userId}) =>
       MediaReviewService.getReviews(ReviewMediaType.show, showId,
           userId: userId);
 

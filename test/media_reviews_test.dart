@@ -9,6 +9,7 @@ import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/movies/data/show_service.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/media_reviews_section.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/review_card.dart';
+import 'package:flixie_app/features/movies/data/media_review_service.dart';
 import 'package:flixie_app/models/review.dart';
 
 void main() {
@@ -31,14 +32,14 @@ void main() {
                   child: Padding(
                       padding: const EdgeInsets.all(20),
                       child: MediaReviewsSection(
-                          reviews: guest
+                          page: TitleReviewPage(guest
                               ? [
                                   Review.fromJson({
                                     'id': 'private',
                                     'body': 'Not for guests'
                                   })
                                 ]
-                              : [],
+                              : []),
                           currentUserId: guest ? null : 'viewer',
                           onWriteReview: () => wrote++,
                           onRate: () => ratings++,
@@ -153,9 +154,10 @@ void main() {
   for (final type in ['MOVIE', 'SHOW']) {
     test('$type retrieves persisted reviews with author badges', () async {
       await http.runWithClient(() async {
-        final reviews = type == 'SHOW'
+        final page = type == 'SHOW'
             ? await ShowService.getShowReviews(42, userId: 'viewer')
             : await MovieService().getMovieReviews(42, userId: 'viewer');
+        final reviews = page.items;
         expect(reviews.single.showId, type == 'SHOW' ? 42 : null);
         expect(reviews.single.rating, 8);
         expect(reviews.single.user!.profileBadges, ['founder']);
@@ -190,7 +192,7 @@ void main() {
         tester.pumpWidget(MaterialApp(
             home: Scaffold(
                 body: MediaReviewsSection(
-          reviews: const [],
+          page: const TitleReviewPage([]),
           currentUserId: 'review-viewer-fixture',
           loading: loading,
           failed: failed,
@@ -233,7 +235,7 @@ void main() {
         home: Scaffold(
             body: SingleChildScrollView(
                 child: MediaReviewsSection(
-          reviews: reviews,
+          page: TitleReviewPage(reviews),
           currentUserId: 'viewer',
           onWriteReview: () {},
         )))));

@@ -921,10 +921,8 @@ class MovieDetailActionFlow {
         onSubmitted: (review) {
           if (!context.mounted || !isCurrent) return;
           final auth = context.read<AuthProvider>();
-          data.change(() => data.reviews = [
-                review,
-                ...data.reviews.where((item) => item.id != review.id)
-              ]);
+          data.change(() => data.reviewPage = data.reviewPage
+              .withReview(review, editing: initialReview != null));
           // A companion review can be posted without an open detail page.
           // Only a count supplied by the summary needs another request.
           if (initialReview == null &&

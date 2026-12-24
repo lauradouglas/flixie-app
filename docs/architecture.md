@@ -396,6 +396,16 @@ The page is 1,199 lines, down from 3,881 before this batch. This improves naviga
 and responsibility boundaries; it does not establish a runtime speedup. See
 [performance baselines](performance-baselines.md) for recorded measurements.
 
+## Movie and TV reviews
+
+The detail controllers load a viewer's first four reviews on demand and use
+the visible total for both the tab and the See all button. The initial page
+belongs to that detail screen. The All Reviews sheet reuses it, requests up
+to 20 more on open and follows the next cursor only as the reader approaches
+the end. Failed pages retain their cursor for retry. Changing account closes
+the sheet and discards pending results. Legacy array responses are complete
+and need no continuation. Review pages stay out of the public title cache.
+
 ## Movie collections
 
 `MovieCollection.preview` reads three public films for the Movie Detail card.
