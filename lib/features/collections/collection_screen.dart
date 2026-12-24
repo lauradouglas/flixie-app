@@ -1,4 +1,3 @@
-import 'package:flixie_app/core/utils/request_batches.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -7,9 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
-import 'package:flixie_app/features/profile/data/user_service.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/watch_request_sheet.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
+import 'collection_watchlist.dart';
 import 'movie_collection.dart';
 
 class CollectionScreen extends StatefulWidget {
@@ -379,34 +378,39 @@ class _WatchRestSheetState extends State<_WatchRestSheet> {
       _saving = true;
       _error = null;
     });
-    final failed = <int>{};
-    final added = <int, WatchlistMovie>{};
     final selected =
         widget.collection.toAdd.where((f) => _selected.contains(f.id)).toList();
     bool current() => auth.dbUser?.id == user.id;
-    await runRequestBatches(selected, isCurrent: current, run: (film) async {
-      try {
-        final entry = await UserService.addToWatchlist(user.id, film.id);
-        if (!current()) return;
-        film.onWatchlist = true;
-        added[film.id] = WatchlistMovie.fromJson({
-          ...entry.toJson(),
-          'movie': {
-            'id': film.id,
-            'title': film.title,
-            'posterPath': film.posterPath,
-            'releaseDate': film.releaseDate?.toIso8601String(),
-          }
-        });
-      } catch (_) {
-        failed.add(film.id);
-      }
-    });
+    final saved = await saveCollectionFilms(
+      user.id,
+      selected.map((film) => film.id),
+      batchSize: widget.collection.watchlistBatchSize,
+      isCurrent: current,
+    );
     if (!current()) {
       if (mounted && ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context);
       }
       return;
+    }
+    final failed = <int>{};
+    final added = <int, WatchlistMovie>{};
+    for (final film in selected) {
+      final entry = saved[film.id];
+      if (entry == null) {
+        failed.add(film.id);
+        continue;
+      }
+      film.onWatchlist = true;
+      added[film.id] = WatchlistMovie.fromJson({
+        ...entry.toJson(),
+        'movie': {
+          'id': film.id,
+          'title': film.title,
+          'posterPath': film.posterPath,
+          'releaseDate': film.releaseDate?.toIso8601String(),
+        }
+      });
     }
     if (added.isNotEmpty) {
       auth.updateUserList(movieWatchlist: [
