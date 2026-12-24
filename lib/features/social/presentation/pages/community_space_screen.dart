@@ -304,6 +304,7 @@ class _SpaceCollectionState extends State<SpaceCollection>
       final page =
           await widget.service.get(widget.communityId, '/${widget.section}', {
         if (more) _queryField: _next.toString(),
+        if (widget.section == 'discussions') 'pollPreview': 'true',
         if (widget.section == 'discover') 'filter': _discoverFilter,
       });
       if (!mounted || revision != _generation) return;

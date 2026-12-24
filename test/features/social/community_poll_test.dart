@@ -100,7 +100,104 @@ class PollFixture extends SpaceFixture {
   }
 }
 
+class PagedPollFixture extends PollFixture {
+  PagedPollFixture() {
+    selected = 'film-option';
+    options.first['votes'] = 1;
+    options.addAll([
+      {
+        'id': 'b',
+        'mediaId': 149,
+        'kind': 'movie',
+        'title': 'Akira',
+        'votes': 10
+      },
+      {
+        'id': 'c',
+        'mediaId': 4977,
+        'kind': 'movie',
+        'title': 'Paprika',
+        'votes': 9
+      },
+      {
+        'id': 'd',
+        'mediaId': 128,
+        'kind': 'movie',
+        'title': 'Princess Mononoke',
+        'votes': 8
+      },
+    ]);
+  }
+
+  final queries = <Map<String, String>>[];
+
+  @override
+  Future<Map<String, dynamic>> get(int id, String path,
+      [Map<String, String> query = const {}]) async {
+    if (path != '/discussions') return super.get(id, path, query);
+    queries.add(query);
+    if (query['cursor'] == null) {
+      return {
+        'items': [
+          {...thread(false), 'id': 'other', 'title': 'Welcome', 'poll': null}
+        ],
+        'nextCursor': 'page-two',
+      };
+    }
+    return {
+      'items': [
+        {
+          ...thread(false),
+          'poll': {
+            'optionCount': 5,
+            'totalVotes': 40,
+            'selectedOptionId': 'film-option',
+            'options': [
+              {'id': 'show-option', 'title': 'Attack on Titan', 'votes': 12},
+              {'id': 'b', 'title': 'Akira', 'votes': 10},
+              {'id': 'c', 'title': 'Paprika', 'votes': 9},
+              {'id': 'film-option', 'title': 'Spirited Away', 'votes': 1},
+            ]
+          }
+        }
+      ],
+    };
+  }
+}
+
 void main() {
+  testWidgets(
+      'paging requests ranked previews and opens a full poll for voting',
+      (t) async {
+    final fixture = PagedPollFixture();
+    await showSpace(
+        t,
+        Scaffold(
+            body: SpaceCollection(
+                communityId: -1,
+                service: fixture,
+                section: 'discussions',
+                joined: true)));
+    await tapSpace(t, 'Load more');
+    expect(fixture.queries, [
+      {'pollPreview': 'true'},
+      {'cursor': 'page-two', 'pollPreview': 'true'},
+    ]);
+    await t.scrollUntilVisible(find.text('+2 more titles'), 200,
+        scrollable: find.byType(Scrollable).first);
+    expect(find.text('Your pick: Spirited Away'), findsOneWidget);
+    expect(find.text('30%'), findsOneWidget);
+    expect(find.text('40 votes'), findsOneWidget);
+    expect(find.text('Spirited Away'), findsNothing);
+    expect(find.text('Princess Mononoke'), findsNothing);
+    await tapSpace(t, 'Vote or add a title');
+    expect(fixture.calls, contains('/discussions/thread:{}'));
+    expect(find.byType(CommunityPoll), findsOneWidget);
+    expect(find.text('Princess Mononoke'), findsOneWidget);
+    expect(find.text('Spirited Away'), findsOneWidget);
+    expect(fixture.posts, 0);
+  });
+
   testWidgets('ordinary members cannot see poll creation', (t) async {
     final fixture = PollFixture()..canCreatePoll = false;
     await showSpace(t, CommunitySpaceScreen(communityId: -1, service: fixture));
