@@ -618,6 +618,14 @@ private. Discover and Following poll for the first post’s type and ID using
 `view=head` with `limit=1` for older servers. The banner pauses further checks
 until the reader refreshes. Full cards remain in place while it is visible.
 
+Opening Following in People requests the first 25 visible profiles, with
+starred people first and names in alphabetical order. Startup and Friends skip
+the directory. `GET /community/following/people?view=directory` searches the
+full visible directory by name or username. Load more keeps the search and
+cursor together. The account cache shares pending reads, rejects stale pages
+and preserves confirmed follows and unfollows. Legacy servers still supply an
+ID-ordered directory for local filtering when Following is opened.
+
 People loads its own friends rather than prefetching activity and groups. The
 Friends feed loads activity when visited. Existing shared auth snapshots remain;
 this cleanup adds no global cache or new state-management framework. Membership

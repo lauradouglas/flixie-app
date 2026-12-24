@@ -3,7 +3,6 @@ import 'package:flixie_app/core/widgets/watchlist_widget_sync.dart';
 import 'package:flixie_app/features/movies/data/show_service.dart';
 import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flixie_app/features/social/data/people_cache.dart';
-import 'package:flixie_app/features/social/data/community_service.dart';
 import 'package:flixie_app/features/profile/data/milestone_cache.dart';
 import 'package:flixie_app/features/profile/data/milestone_badge_cache.dart';
 import 'package:flixie_app/features/profile/data/milestone_badge_service.dart';
@@ -749,7 +748,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   VoidCallback? _pendingStartupWarmup;
   bool _startupWarmupReleased = false;
 
-  /// Give first-screen data priority over inbox, follows and background warming.
+  /// Give first-screen data priority over inbox and background warming.
   void releaseStartupWarmup(String userId) {
     if (_disposed || _dbUser?.id != userId) return;
     _startupWarmupReleased = true;
@@ -792,10 +791,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
   void _runPrefetch(String userId, {String? region}) {
     PeopleCache.instance.selectAccount(userId);
     unawaited(StarredPeople.instance.refresh().catchError((_) {}));
-    unawaited(
-        PeopleCache.instance.load(const CommunityService().followedPeople));
-    // Independent of startup readiness and all other prefetch work.
-    // Milestone details load when the milestone screen is opened.
+    // Following and milestone details load when their screens are opened.
     final session = _sessionGeneration;
     final generation = ++_prefetchGeneration;
     bool current() =>

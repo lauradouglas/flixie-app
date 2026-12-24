@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/api/api_client.dart';
@@ -32,12 +33,10 @@ class PeopleDirectory extends StatefulWidget {
 class _PeopleDirectoryState extends State<PeopleDirectory>
     with WidgetsBindingObserver {
   Set<String> get _stars => StarredPeople.instance.ids;
-  List<FriendshipUser> _following = [];
+  final _cache = PeopleCache.instance;
+  Timer? _search;
   String _query = '';
-  bool _showFollowing = false,
-      _loading = false,
-      _failed = false,
-      _saving = false;
+  bool _showFollowing = false, _saving = false;
   bool _starsFailed = false, _needsStarsRefresh = false;
   final Set<String> _busy = {};
   @override
@@ -47,9 +46,7 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
     PeopleCache.instance.selectAccount(widget.userId);
     StarredPeople.instance.addListener(_starsChanged);
     _readStars();
-    _following = List.of(PeopleCache.instance.following ?? []);
-    PeopleCache.instance.addListener(_cacheChanged);
-    _loadFollowing();
+    _cache.addListener(_cacheChanged);
   }
 
   @override
@@ -57,11 +54,10 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.userId != widget.userId) {
       PeopleCache.instance.selectAccount(widget.userId);
-      _following = [];
+      _search?.cancel();
       _query = '';
-      _failed = _saving = _starsFailed = false;
+      _showFollowing = _saving = _starsFailed = false;
       _busy.clear();
-      _loadFollowing();
       _needsStarsRefresh = true;
     }
     if (!identical(oldWidget.friends, widget.friends)) {
@@ -130,7 +126,14 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
     if (_saving) return;
     setState(() => _saving = true);
     try {
-      await StarredPeople.instance.setStar(id, !_stars.contains(id));
+      final starred = !_stars.contains(id);
+      await StarredPeople.instance.setStar(id, starred);
+      if (starred && _cache.userId == userId) {
+        _cache.starredOutsidePage(id);
+        if (mounted && _showFollowing && _cache.following == null) {
+          _loadFollowing();
+        }
+      }
     } catch (_) {
       if (mounted && widget.userId == userId) {
         _message('Couldn’t save starred friends. Try again.');
@@ -142,31 +145,31 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
 
   void _cacheChanged() {
     if (!mounted || PeopleCache.instance.userId != widget.userId) return;
-    setState(() {
-      _following = List.of(PeopleCache.instance.following ?? []);
-      _loading = false;
-      _failed = PeopleCache.instance.failed;
-    });
+    setState(() {});
   }
 
   @override
   void dispose() {
-    PeopleCache.instance.removeListener(_cacheChanged);
+    _search?.cancel();
+    _cache.removeListener(_cacheChanged);
     StarredPeople.instance.removeListener(_starsChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
-  Future<void> _loadFollowing({bool refresh = false}) async {
-    if (PeopleCache.instance.following == null) {
-      setState(() {
-        _loading = true;
-        _failed = false;
-      });
-    }
-    await PeopleCache.instance
-        .load(widget.service.followedPeople, refresh: refresh);
-    _cacheChanged();
+  void _loadFollowing({bool refresh = false, bool more = false}) {
+    _search?.cancel();
+    if (!mounted || !_showFollowing || _cache.userId != widget.userId) return;
+    unawaited(_cache.load(widget.service.followedPeople,
+        query: _query, refresh: refresh, more: more));
+    setState(() {});
+  }
+
+  void _searchChanged(String value) {
+    _search?.cancel();
+    setState(() => _query = value.trim().toLowerCase());
+    if (!_showFollowing || _cache.covers(_query)) return;
+    _search = Timer(const Duration(milliseconds: 250), _loadFollowing);
   }
 
   Future<void> _unfollow(FriendshipUser person) async {
@@ -175,9 +178,6 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
     setState(() => _busy.add(person.id));
     try {
       await widget.service.follow('profiles/${person.id}', false);
-      if (mounted && widget.userId == userId) {
-        setState(() => _following.removeWhere((u) => u.id == person.id));
-      }
     } catch (_) {
       if (mounted && widget.userId == userId) {
         _message('Couldn’t unfollow. Try again.');
@@ -197,8 +197,7 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
           .isEmpty
       ? u.username
       : [u.firstName, u.lastName].whereType<String>().join(' ').trim();
-  Widget _row(FriendshipUser u) {
-    final isFriend = widget.friends.any((f) => f.id == u.id);
+  Widget _row(FriendshipUser u, {bool isFriend = false}) {
     return Row(children: [
       Expanded(
           child: InkWell(
@@ -272,7 +271,16 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
 
   @override
   Widget build(BuildContext context) {
-    final people = (_showFollowing ? _following : widget.friends)
+    final friendIds = {
+      if (_showFollowing)
+        for (final friend in widget.friends) friend.id
+    };
+    final current = _cache.userId == widget.userId && _cache.covers(_query);
+    final loading = !current || _cache.loading;
+    final following = current ? _cache.following : null;
+    final people = (_showFollowing
+            ? following ?? const <FriendshipUser>[]
+            : widget.friends)
         .where(
             (u) => '${_name(u)} ${u.username}'.toLowerCase().contains(_query))
         .toList()
@@ -286,6 +294,7 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
     final starred = people.where((u) => _stars.contains(u.id)).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextField(
+          key: ValueKey(widget.userId),
           style: const TextStyle(fontSize: 14),
           decoration: InputDecoration(
               hintText: 'Search people',
@@ -300,7 +309,7 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
               border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none)),
-          onChanged: (v) => setState(() => _query = v.trim().toLowerCase())),
+          onChanged: _searchChanged),
       const SizedBox(height: 12),
       if (widget.actions != null) ...[
         widget.actions!,
@@ -310,7 +319,10 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
         FlixiePill.choice(
             label: Text('Friends ${widget.friends.length}'),
             selected: !_showFollowing,
-            onSelected: (_) => setState(() => _showFollowing = false)),
+            onSelected: (_) {
+              _search?.cancel();
+              setState(() => _showFollowing = false);
+            }),
         FlixiePill.choice(
             label: const Text('Following'),
             selected: _showFollowing,
@@ -330,17 +342,22 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
             ]),
       if (_showFollowing) ...[
         const Text('People whose posts appear in your Following feed'),
-        if (_loading && _following.isEmpty)
+        for (final person in people)
+          _row(person, isFriend: friendIds.contains(person.id)),
+        if (loading)
           const Padding(
               padding: EdgeInsets.all(24),
               child: Center(child: CircularProgressIndicator()))
-        else if (_failed && PeopleCache.instance.following == null)
+        else if (_cache.failed)
           TextButton(
-              onPressed: _loadFollowing,
+              onPressed: () =>
+                  _loadFollowing(refresh: true, more: _cache.retryMore),
               child: const Text('Couldn’t load following. Retry'))
-        else
-          ...people.map(_row),
-        if (!_loading && !_failed && people.isEmpty)
+        else if (_cache.hasMore)
+          TextButton(
+              onPressed: () => _loadFollowing(more: true),
+              child: const Text('Load more people'))
+        else if (people.isEmpty)
           const Padding(
               padding: EdgeInsets.symmetric(vertical: 20),
               child: Text('No people found.')),

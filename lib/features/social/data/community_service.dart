@@ -115,17 +115,40 @@ class CommunityService {
     await ApiClient.put('${postPath(item)}/bookmark', body: {'saved': saved});
   }
 
-  Future<List<FriendshipUser>> followedPeople() async {
-    final users = <FriendshipUser>[];
-    String? cursor;
-    do {
-      final data = await ApiClient.get('/community/following/people',
-          queryParams: {if (cursor != null) 'cursor': cursor}) as Map;
-      users.addAll((data['items'] as List)
-          .map((u) => FriendshipUser.fromJson(Map<String, dynamic>.from(u))));
-      cursor = data['nextCursor'] as String?;
-    } while (cursor != null);
-    return users;
+  Future<FollowingPage> followedPeople(String query, String? cursor) async {
+    const path = '/community/following/people';
+    final session = ApiClient.sessionGeneration;
+    final data = await ApiClient.get(path, queryParams: {
+      'view': 'directory',
+      if (query.isNotEmpty) 'q': query,
+      if (cursor != null) 'cursor': cursor,
+    }) as Map;
+    List<FriendshipUser> people(Map page) => [
+          for (final row in page['items'] as List)
+            FriendshipUser.fromJson(Map<String, dynamic>.from(row))
+        ];
+    final items = people(data);
+    var next = data['nextCursor'] as String?;
+    if (data['view'] == 'directory') {
+      if (next != null && next.isEmpty) {
+        throw const FormatException('Invalid Following cursor');
+      }
+      return FollowingPage(items, nextCursor: next);
+    }
+    // Older servers only support ID order. Complete their local search index
+    // on first use, never during startup or while browsing Friends.
+    if (cursor != null) throw const FormatException('Directory changed');
+    final seen = <String>{};
+    while (next != null) {
+      if (session != ApiClient.sessionGeneration || !seen.add(next)) {
+        throw const FormatException('Stale Following page');
+      }
+      final page =
+          await ApiClient.get(path, queryParams: {'cursor': next}) as Map;
+      items.addAll(people(page));
+      next = page['nextCursor'] as String?;
+    }
+    return FollowingPage(items, legacy: true);
   }
 
   Future<List<Map<String, dynamic>>> people() async =>
@@ -179,8 +202,11 @@ class CommunityService {
         PeopleCache.instance.add(FriendshipUser.fromJson(person));
       } else {
         // Older servers only return the new boolean state.
-        PeopleCache.instance.invalidateRead();
-        await PeopleCache.instance.load(followedPeople, refresh: true);
+        final cache = PeopleCache.instance;
+        if (cache.following != null || cache.loading) {
+          cache.invalidateRead();
+          await cache.load(followedPeople, refresh: true);
+        }
       }
     }
   }
