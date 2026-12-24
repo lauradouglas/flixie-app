@@ -147,7 +147,7 @@ class JourneySetup extends SetupService {
             nativeName: 'United Kingdom')
       ];
   @override
-  Future<List<WatchProvider>> providers() async => const [
+  Future<List<WatchProvider>> providers(int countryId) async => const [
         WatchProvider(
             id: 1,
             providerName: 'Netflix',

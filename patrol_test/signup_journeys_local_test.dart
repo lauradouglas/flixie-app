@@ -344,9 +344,9 @@ void main() {
         'first save');
     await h.tap(find.descendant(
         of: find.byType(SignupJourneyPage), matching: find.text('Continue')));
-    await h.until(() => find.text('Select country').evaluate().isNotEmpty,
-        'country selector');
-    await h.tap(find.text('Select country'));
+    final countryPicker = find.byKey(const ValueKey('signup-country-picker'));
+    await h.until(() => countryPicker.evaluate().isNotEmpty, 'country selector');
+    await h.tap(countryPicker);
     await h.text(find.byType(TextField).last, 'United Kingdom');
     await h.tap(find.widgetWithText(ListTile, 'United Kingdom'));
     await h.until(

@@ -13,7 +13,7 @@ import '../../support/api_fixture.dart';
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   test(
-      'setup keeps services with absent regional flags and ranks familiar brands first',
+      'setup keeps the regional ranking when the legacy UK and US flags are absent',
       () {
     WatchProvider provider(String name, int priority) =>
         WatchProvider.fromJson({
@@ -30,17 +30,39 @@ void main() {
       provider('Netflix', 5),
       provider('Apple TV', 6),
     ];
-    expect(setupProviders(catalogue).map((p) => p.providerName), [
-      'Apple TV',
-      'Netflix',
-      'Disney Plus',
-      'HBO Max',
-      'Amazon Prime Video',
-      'NOW TV Cinema',
-      'MUBI',
-    ]);
+    // A different region can have exactly the opposite popularity order.
+    expect(setupProviders(catalogue), orderedEquals(catalogue));
+    expect(
+        setupProviders(catalogue.reversed.toList()).map((p) => p.providerName),
+        [
+          'Apple TV',
+          'Netflix',
+          'Disney Plus',
+          'HBO Max',
+          'Amazon Prime Video',
+          'NOW TV Cinema',
+          'MUBI',
+        ]);
     expect(setupProviders(catalogue, query: ' NETFLIX ').single.providerName,
         'Netflix');
+  });
+
+  test('setup rejects global lists and lists for a different country',
+      () async {
+    int? returnedId;
+    useApiFixture(MockClient((request) async => http.Response(
+        jsonEncode({
+          if (returnedId != null) 'countryId': returnedId,
+          'watchProviders': [
+            {'id': 15, 'providerName': 'Hulu'}
+          ]
+        }),
+        200,
+        headers: {'content-type': 'application/json'})));
+    const service = SetupService();
+    await expectLater(service.providers(1), throwsFormatException);
+    returnedId = 2;
+    await expectLater(service.providers(1), throwsFormatException);
   });
 
   test('movie suggestions mix current hits and classics without duplicates',
