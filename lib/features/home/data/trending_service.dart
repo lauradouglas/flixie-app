@@ -4,6 +4,8 @@ import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/storage/movie_cache_service.dart';
 
+typedef HomeTrendingPage = ({List<MovieShort> movies, bool detailsPending});
+
 class TrendingService {
   @visibleForTesting
   static void clearSessionCacheForTesting() {
@@ -54,6 +56,33 @@ class TrendingService {
     return media;
   }
 
+  // Home alone opts into an early response. Other surfaces and older servers
+  // keep the ordinary movie array. ApiClient shares concurrent session GETs.
+  static Future<HomeTrendingPage> homeMovies(String scope,
+      {bool refresh = false}) async {
+    final key = 'home:${ApiClient.sessionGeneration}:$scope';
+    final cached = refresh ? null : _cache.getTrendingMovies(key);
+    if (cached != null) return (movies: cached, detailsPending: false);
+    final data = await ApiClient.get('/trending/movie/day?preview=true',
+        requestScope: scope);
+    final preview = data is Map<String, dynamic> ? data : null;
+    final movies = _movies(preview == null ? data : preview['items']);
+    final pending = preview?['detailsPending'] == true && movies.isNotEmpty;
+    if (!pending) _cache.cacheTrendingMovies(key, movies);
+    return (movies: movies, detailsPending: pending);
+  }
+
+  static Future<List<MovieShort>> homeDetails(String scope) async {
+    final data =
+        await ApiClient.get('/trending/movie/day', requestScope: scope);
+    return _movies(data);
+  }
+
+  static List<MovieShort> _movies(dynamic data) => (data as List)
+      .map((e) => MovieShort.fromJson(e as Map<String, dynamic>))
+      .where((movie) => !movie.isShow)
+      .toList();
+
   static Future<List<MovieShort>> getTrendingMovies(
       {String timeWindow = 'day', bool refresh = false}) async {
     // Check cache first
@@ -78,10 +107,7 @@ class TrendingService {
 
   static Future<List<MovieShort>> _fetchMovies(String timeWindow) async {
     final data = await ApiClient.get('/trending/movie/$timeWindow');
-    final movies = (data as List<dynamic>)
-        .map((e) => MovieShort.fromJson(e as Map<String, dynamic>))
-        .where((movie) => !movie.isShow)
-        .toList();
+    final movies = _movies(data);
     _cache.cacheTrendingMovies(timeWindow, movies);
     return movies;
   }

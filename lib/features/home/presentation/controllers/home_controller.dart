@@ -7,6 +7,7 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/auth/startup_trace.dart';
 import 'package:flixie_app/core/utils/app_logger.dart';
 import 'package:flixie_app/features/home/data/home_data_service.dart';
+import 'package:flixie_app/features/home/data/home_trending_store.dart';
 import 'package:flixie_app/features/home/data/recommendation_service.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
@@ -31,10 +32,13 @@ class HomeController {
         _continueStore = continueStore ?? ContinueWatchingStore.shared,
         _service = service {
     _userId = auth.dbUser?.id;
+    _trendingScope = _scopeFor(auth.dbUser);
     watchPlans.selectUser(_userId);
     _lastActivityVersion = auth.activityVersion;
     final snapshot = _sessionSnapshot;
-    if (snapshot != null && snapshot.userId == _userId) {
+    if (snapshot != null &&
+        snapshot.userId == _userId &&
+        snapshot.trendingScope == _trendingScope) {
       trending.update(data: snapshot.trending, loading: false);
       recommendations.update(data: snapshot.recommendations);
       continueWatching.update(
@@ -84,6 +88,10 @@ class HomeController {
   static _HomeSnapshot? _sessionSnapshot;
   bool _disposed = false, _started = false, _restored = false;
   bool _snapshotIncomplete = false;
+  bool _trendingIncomplete = false;
+  late String _trendingScope;
+  static String _scopeFor(User? user) =>
+      user == null ? 'guest' : HomeTrendingStore.scope(user);
   int _diaryRequest = 0, _membershipRequest = 0;
   bool _watchlistLoadStarted = false;
   bool _legacyPreview = false;
@@ -177,6 +185,12 @@ class HomeController {
       }
       return;
     }
+    final scope = _scopeFor(_auth.dbUser);
+    if (scope != _trendingScope) {
+      _trendingScope = scope;
+      trending.update(data: const [], loading: true, clearError: true);
+      unawaited(_loadTrending(_generation, id, refresh: true));
+    }
     final activity = _auth.activityVersion;
     if (id == null || activity == _lastActivityVersion) {
       return;
@@ -230,6 +244,8 @@ class HomeController {
     _recommendationsGeneration++;
     _accountVersion++;
     _userId = id;
+    _trendingScope = _scopeFor(_auth.dbUser);
+    _trendingIncomplete = false;
     _watchlistLoadStarted = false;
     _legacyPreview = false;
     _lastActivityVersion = _auth.activityVersion;
@@ -279,17 +295,35 @@ class HomeController {
     unawaited(_loadAfterReveal(generation, id,
         refresh: refreshRecommendations,
         refreshProfile: refreshRecommendations && refreshProfile));
+    await _loadTrending(generation, id, refresh: refreshRecommendations);
+  }
+
+  int _trendingRequest = 0;
+  Future<void> _loadTrending(int generation, String? id,
+      {required bool refresh}) async {
+    final request = ++_trendingRequest;
+    final scope = _trendingScope;
+    bool current() => _current(generation, id) && request == _trendingRequest;
+    _trendingIncomplete = true;
+    if (id != null && trending.value.data.isEmpty) {
+      unawaited(_restoreTrending(scope, current));
+    }
     try {
-      final movies = await _service.trending(refresh: refreshRecommendations);
-      if (!_current(generation, id)) {
-        return;
-      }
-      trending.update(
-          data: List.unmodifiable(movies), loading: false, clearError: true);
+      final page = await _service.trending(scope, refresh: refresh);
+      if (!current()) return;
+      _trendingIncomplete = page.detailsPending;
+      final movies = List<MovieShort>.unmodifiable(page.movies);
+      trending.update(data: movies, loading: false, clearError: true);
       onTrendingReady?.call(movies, _auth.dbUser);
+      if (id != null) {
+        unawaited(HomeTrendingStore.write(scope, movies, isCurrent: current));
+      }
+      if (page.detailsPending) {
+        unawaited(_completeTrending(scope, movies, current));
+      }
     } catch (error) {
       logger.w('[Home] trending failed: $error');
-      if (!_current(generation, id)) {
+      if (!current()) {
         return;
       }
       trending.update(
@@ -300,6 +334,47 @@ class HomeController {
       if (trending.value.data.isNotEmpty) {
         secondaryError.value = 'Couldn’t refresh Home.';
       }
+    }
+  }
+
+  Future<void> _restoreTrending(String scope, bool Function() current) async {
+    final cached = await HomeTrendingStore.read(scope);
+    if (cached == null ||
+        !current() ||
+        !_trendingIncomplete ||
+        trending.value.data.isNotEmpty) {
+      return;
+    }
+    trending.update(data: cached, loading: false, clearError: true);
+    onTrendingReady?.call(cached, _auth.dbUser);
+  }
+
+  Future<void> _completeTrending(
+      String scope, List<MovieShort> ranked, bool Function() current) async {
+    try {
+      final details = await _service.trendingDetails(scope);
+      if (!current()) return;
+      final byId = {for (final movie in details) movie.homeKey: movie};
+      // A change of chart during the follow-up must not reset the visible
+      // page, replace a card or attach another movie's trailer.
+      final updated = List<MovieShort>.unmodifiable(ranked.map((movie) {
+        final detail = byId[movie.homeKey];
+        if (detail == null) return movie;
+        return MovieShort.fromJson({
+          ...movie.toJson(),
+          'trailer': (detail.trailer ?? movie.trailer)?.toJson(),
+          'voteAverage': detail.voteAverage ?? movie.voteAverage,
+          'tagline': detail.tagline ?? movie.tagline,
+        });
+      }));
+      _trendingIncomplete =
+          ranked.any((movie) => !byId.containsKey(movie.homeKey));
+      trending.update(data: updated);
+      if (_userId != null) {
+        unawaited(HomeTrendingStore.write(scope, updated, isCurrent: current));
+      }
+    } catch (_) {
+      // Keep the preview usable. An incomplete remount can retry.
     }
   }
 
@@ -723,6 +798,7 @@ class HomeController {
         trending.value.error == null) {
       _sessionSnapshot = _HomeSnapshot(
           _userId!,
+          _trendingScope,
           trending.value.data,
           recommendations.value.data
               .map((movie) => movie.friendEndorsements.isEmpty
@@ -740,7 +816,8 @@ class HomeController {
           watchPlans.requestsNeedingResponse,
           watchPlans.hasUsedPlans,
           _lastActivityVersion,
-          recommendations.value.data
+          _trendingIncomplete ||
+              recommendations.value.data
                   .any((m) => m.friendEndorsements.isNotEmpty) ||
               recommendations.value.loading ||
               continueWatching.value.loading ||
@@ -773,6 +850,7 @@ class HomeController {
 class _HomeSnapshot {
   const _HomeSnapshot(
       this.userId,
+      this.trendingScope,
       this.trending,
       this.recommendations,
       this.continueWatching,
@@ -786,7 +864,7 @@ class _HomeSnapshot {
       this.secondaryError,
       this.latestDiary,
       this.tasteRevision);
-  final String userId;
+  final String userId, trendingScope;
   final List<MovieShort> trending, recommendations;
   final List<ContinueWatchingShow> continueWatching;
   final Map<int, List<FriendMediaInteraction>> friends;

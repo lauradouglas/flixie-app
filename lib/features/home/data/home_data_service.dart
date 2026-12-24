@@ -20,8 +20,10 @@ class HomeDataService {
   void invalidateContinueWatching() => ShowService.invalidateContinueWatching();
   Future<MovieWatchEntry?> latestDiaryEntry(String userId) =>
       UserService.getLatestDiaryEntry(userId);
-  Future<List<MovieShort>> trending({bool refresh = false}) =>
-      TrendingService.getTrendingMovies(refresh: refresh);
+  Future<HomeTrendingPage> trending(String scope, {bool refresh = false}) =>
+      TrendingService.homeMovies(scope, refresh: refresh);
+  Future<List<MovieShort>> trendingDetails(String scope) =>
+      TrendingService.homeDetails(scope);
   Future<List<MovieShort>> recommendations(String userId,
           {bool refresh = false}) =>
       RecommendationService.getUserRecommendations(userId, refresh: refresh);

@@ -63,8 +63,14 @@ activation. Profile's `ProfileWatchHistoryShortcut` composes known library
 totals and selects `/watchlist?view=watched`; it owns no history API/cache.
 See `docs/watch-history-access.md` for fixtures and regression commands.
 
-Home uses one daily Trending request with trailer metadata and one compact
-Continue Watching request for up to ten shows. Cached progress stays read-only
+Home requests the daily movie chart with `preview=true`. An older server's
+array and a complete preview both take one request. Only an explicit
+`detailsPending` response triggers a single full read for optional metadata.
+The first cards stay usable and keep their order, including when that read fails.
+A single public chart of at most 12 movies (64 KiB, under 24 hours old) can
+paint while the same account and market refresh. It never supplies friend
+activity or watchlist membership. Continue Watching uses one compact request
+for up to ten shows. Cached progress stays read-only
 until fresh data arrives. Account and removal guards reject stale responses.
 `ActivityArea` revisions let Home follow only the sections affected by an edit.
 A save updates local membership, Watch Soon and the saved rail. Personal edits
