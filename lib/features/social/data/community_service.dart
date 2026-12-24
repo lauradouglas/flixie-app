@@ -3,6 +3,8 @@ import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
 import 'package:flixie_app/models/friendship.dart';
 
+typedef CommunityHead = ({ActivityListType type, String id});
+
 class CommunityPage {
   const CommunityPage(this.items, this.nextCursor);
   final List<ActivityListItem> items;
@@ -49,6 +51,33 @@ class CommunityService {
         saved ? '/community/saved' : '/community/activity',
         queryParams: query) as Map;
     return CommunityPage.fromJson(data);
+  }
+
+  /// The foreground poll only compares identities. Older servers ignore view
+  /// and return one ordinary card, which needs no model or artwork decoding.
+  Future<CommunityHead?> feedHead({
+    required bool following,
+    required String filter,
+    required String sort,
+  }) async {
+    final data = await ApiClient.get('/community/activity', queryParams: {
+      'view': 'head',
+      'limit': '1',
+      if (following) 'audience': 'following',
+      'filter': filter,
+      'sort': sort,
+    }) as Map;
+    final row = data.containsKey('head')
+        ? data['head']
+        : (data['items'] as List).firstOrNull;
+    if (row == null) return null;
+    if (row case {'type': String raw, 'id': String id}) {
+      final type = ActivityListType.fromString(raw);
+      if (type != ActivityListType.unknown && id.isNotEmpty) {
+        return (type: type, id: id);
+      }
+    }
+    throw const FormatException('Invalid Community post identity');
   }
 
   Future<Map<String, dynamic>> settings() async =>

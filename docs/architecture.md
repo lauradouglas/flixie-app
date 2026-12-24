@@ -602,6 +602,12 @@ subscribes to the unread total in `SocialMessagesButton`, independently of the p
 | `presentation/widgets/social_account_sheet.dart` | Close root-navigator feed sheets when their opening account changes |
 | `presentation/pages/community_activity_feed.dart` | Community filters/paging/settings, account generations, relationship snapshot and foreground/visible polling |
 
+Around Flixie builds post cards as they enter the feed viewport. Saved pages
+advance by bookmark cursor even if all the posts on one page have since become
+private. Discover and Following poll for the first post’s type and ID using
+`view=head` with `limit=1` for older servers. The banner pauses further checks
+until the reader refreshes. Full cards remain in place while it is visible.
+
 People loads its own friends rather than prefetching activity and groups. The
 Friends feed loads activity when visited. Existing shared auth snapshots remain;
 this cleanup adds no global cache or new state-management framework. Membership

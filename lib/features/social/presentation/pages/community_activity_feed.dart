@@ -252,6 +252,7 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
     if (!_active ||
         !TickerMode.valuesOf(context).enabled ||
         _checking ||
+        _newPosts ||
         _loading ||
         _savedOnly ||
         (_sort != 'latest' && _sort != 'for-you') ||
@@ -262,17 +263,15 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
     _checking = true;
     final generation = _generation;
     try {
-      final page = _following
-          ? await widget.service
-              .following(filter: _filter, sort: _sort, limit: 1)
-          : await widget.service.load(filter: _filter, sort: _sort, limit: 1);
+      final head = await widget.service
+          .feedHead(following: _following, filter: _filter, sort: _sort);
       if (mounted &&
           _active &&
           generation == _generation &&
+          (ModalRoute.of(context)?.isCurrent ?? true) &&
           _items.isNotEmpty &&
-          page.items.isNotEmpty &&
-          '${page.items.first.type.value}:${page.items.first.id}' !=
-              '${_items.first.type.value}:${_items.first.id}') {
+          head != null &&
+          head != (type: _items.first.type, id: _items.first.id)) {
         setState(() => _newPosts = true);
       }
     } catch (_) {/* Keep the current feed readable when offline. */} finally {
@@ -474,17 +473,51 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                         ])))));
   }
 
+  Key _postKey(ActivityListItem item) =>
+      ValueKey('community:${item.type.value}:${item.id}');
+
+  Widget _post(ActivityListItem item) => ActivityTile(
+      key: _postKey(item),
+      item: item,
+      community: true,
+      feedStyle: true,
+      onCommunityProfile: () =>
+          context.push('/community/profiles/${item.userId}'),
+      onDiscussion: () => context.push(widget.service.postPath(item)),
+      onOptions: () => _postOptions(item),
+      headerAction: _connections == null
+          ? null
+          : CommunityFriendButton(
+              iconOnly: true,
+              connections: _connections!,
+              author: FriendshipUser(
+                  id: item.userId,
+                  username: item.username,
+                  firstName: item.firstName,
+                  lastName: item.lastName,
+                  avatar: item.avatar,
+                  profileBadges: item.profileBadges)),
+      saveAction: CommunityBookmarkButton(
+          key: ValueKey('bookmark:${item.type.value}:${item.id}:$_savedOnly'),
+          item: item,
+          service: widget.service,
+          initiallySaved: _savedOnly,
+          iconOnly: true,
+          onChanged: (saved) {
+            if (!saved && _savedOnly) {
+              setState(() => _items
+                  .removeWhere((p) => p.id == item.id && p.type == item.type));
+            }
+          }),
+      detailSource: DetailSource.communityActivity);
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     return FlixieRefresh(
         onRefresh: _refresh,
-        child: ListView(
-          key: PageStorageKey('community-feed-${widget.initialFollowing}'),
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.fromLTRB(16, widget.showAudienceSelector ? 12 : 0,
-              16, 28 + MediaQuery.paddingOf(context).bottom),
-          children: [
+        child: _feedList(
+          header: [
             if (widget.showAudienceSelector)
               Wrap(
                   spacing: 8,
@@ -599,7 +632,7 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
             if (_loading && _items.isEmpty)
               const ActivityRowsSkeleton()
             else ...[
-              if (_items.isEmpty && _error == null)
+              if (_items.isEmpty && _error == null && _cursor == null)
                 Padding(
                     padding: const EdgeInsets.symmetric(vertical: 48),
                     child: Column(children: [
@@ -621,58 +654,47 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                                   : 'Try another filter, or check back when people share more reviews and public lists.',
                           textAlign: TextAlign.center)
                     ])),
-              for (final item in _items)
-                ActivityTile(
-                    key: ValueKey('community:${item.type.value}:${item.id}'),
-                    item: item,
-                    community: true,
-                    feedStyle: true,
-                    onCommunityProfile: () =>
-                        context.push('/community/profiles/${item.userId}'),
-                    onDiscussion: () =>
-                        context.push(widget.service.postPath(item)),
-                    onOptions: () => _postOptions(item),
-                    headerAction: _connections == null
-                        ? null
-                        : CommunityFriendButton(
-                            iconOnly: true,
-                            connections: _connections!,
-                            author: FriendshipUser(
-                                id: item.userId,
-                                username: item.username,
-                                firstName: item.firstName,
-                                lastName: item.lastName,
-                                avatar: item.avatar,
-                                profileBadges: item.profileBadges)),
-                    saveAction: CommunityBookmarkButton(
-                        key: ValueKey(
-                            'bookmark:${item.type.value}:${item.id}:$_savedOnly'),
-                        item: item,
-                        service: widget.service,
-                        initiallySaved: _savedOnly,
-                        iconOnly: true,
-                        onChanged: (saved) {
-                          if (!saved && _savedOnly) {
-                            setState(() => _items.removeWhere(
-                                (p) => p.id == item.id && p.type == item.type));
-                          }
-                        }),
-                    detailSource: DetailSource.communityActivity),
-              if (_error != null)
-                Column(children: [
-                  Text(_error!),
-                  TextButton(
-                      onPressed: () =>
-                          _load(more: _items.isNotEmpty && _cursor != null),
-                      child: const Text('Try again'))
-                ]),
-              if (_cursor != null && _error == null)
-                TextButton(
-                    onPressed: _loadingMore ? null : () => _load(more: true),
-                    child: LoadingActionLabel(
-                        loading: _loadingMore, text: 'Show more')),
             ],
           ],
+          footer: [
+            if (_error != null)
+              Column(children: [
+                Text(_error!),
+                TextButton(
+                    onPressed: () => _load(more: _cursor != null),
+                    child: const Text('Try again'))
+              ]),
+            if (_cursor != null && _error == null)
+              TextButton(
+                  onPressed: _loadingMore ? null : () => _load(more: true),
+                  child: LoadingActionLabel(
+                      loading: _loadingMore, text: 'Show more')),
+          ],
         ));
+  }
+
+  ListView _feedList(
+      {required List<Widget> header, required List<Widget> footer}) {
+    // Keep stateful tiles attached to their post when an earlier post is
+    // removed. Delay building cards and actions until the list asks for them.
+    final posts = List.of(_items, growable: false);
+    late final positions = {
+      for (var i = 0; i < posts.length; i++)
+        _postKey(posts[i]): header.length + i,
+    };
+    return ListView.builder(
+      key: PageStorageKey('community-feed-${widget.initialFollowing}'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(16, widget.showAudienceSelector ? 12 : 0, 16,
+          28 + MediaQuery.paddingOf(context).bottom),
+      itemCount: header.length + posts.length + footer.length,
+      findChildIndexCallback: (key) => positions[key],
+      itemBuilder: (_, index) {
+        if (index < header.length) return header[index];
+        final i = index - header.length;
+        if (i < posts.length) return _post(posts[i]);
+        return footer[i - posts.length];
+      },
+    );
   }
 }
