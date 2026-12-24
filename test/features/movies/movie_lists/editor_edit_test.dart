@@ -134,6 +134,66 @@ void main() {
     expect(overviewReads, 1);
     expect(find.text('Edit fixture'), findsOneWidget);
   });
+  testWidgets(
+      'collaborator edits limit concurrency and retry only unfinished shares',
+      (tester) async {
+    final gate = Completer<void>();
+    final added = <String>[];
+    var overviewReads = 0;
+    const ids = ['one', 'two', 'three', 'four', 'five'];
+    useApiFixture(MockClient((request) async {
+      if (request.url.path.contains('/friends/')) {
+        return http.Response(
+            jsonEncode({
+              'friendships': [
+                for (final id in ['old', ...ids])
+                  {
+                    'id': id,
+                    'friend': {'id': id, 'username': id}
+                  }
+              ],
+              'pendingFriends': [],
+              'requestedFriends': []
+            }),
+            200);
+      }
+      if (request.method == 'GET' && request.url.path.endsWith('/lists')) {
+        overviewReads++;
+      }
+      if (request.method == 'PATCH') return http.Response('{}', 200);
+      if (request.method == 'POST') {
+        final id = jsonDecode(request.body)['collaboratorId'] as String;
+        added.add(id);
+        await gate.future;
+        if (id == 'two' && added.where((value) => value == id).length == 1) {
+          return http.Response('{}', 400);
+        }
+        return http.Response('{}', 200);
+      }
+      return http.Response('[]', 200);
+    }));
+    await openEditor(tester, ListScope.friends);
+    for (final id in ids) {
+      await tester.ensureVisible(find.text('@$id'));
+      await tester.tap(find.text('@$id'));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(added, ids.take(4));
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(
+        find.textContaining('Couldn’t save all list changes'), findsOneWidget);
+    expect(added, ids.take(4));
+    expect(overviewReads, 0);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(added, [...ids.take(4), 'two', 'five']);
+    expect(overviewReads, 1);
+    expect(find.text('Edit fixture'), findsOneWidget);
+  });
+
   testWidgets('account switch during edit blocks collaborator follow-up writes',
       (tester) async {
     final auth = SwitchingAuth();

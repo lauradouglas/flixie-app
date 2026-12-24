@@ -303,6 +303,73 @@ void main() {
       await drain();
     }
 
+    test('local filters narrow both remote checks before results exist',
+        () async {
+      auth.ids = List.generate(300, (i) => i + 1);
+      auth.includeShow = true;
+      controller.loadWatchlist();
+      controller.updateFilters((f) => f
+        ..friendsOnly = true
+        ..servicesOnly = true
+        ..genre = 'Science Fiction'
+        ..maxRuntime = 120);
+      expect(controller.visibleItems, isEmpty);
+      expect(controller.missingProviderResults, isTrue);
+      expect(controller.missingFriendResults, isTrue);
+      await runView();
+      expect(auth.providerRequests.single, [2]);
+      expect(data.requests.single, [2]);
+      expect(auth.showProviderRequests, isEmpty);
+      expect(controller.missingProviderResults, isFalse);
+      expect(controller.missingFriendResults, isFalse);
+
+      controller.setSearchQuery('Odyssey');
+      await runView();
+      expect(auth.providerRequests, hasLength(1));
+      expect(data.requests, hasLength(1));
+      controller.updateFilters((f) => f.maxRuntime = null);
+      await runView();
+      expect(auth.providerRequests.last, [1]);
+      expect(data.requests.last, [1]);
+
+      controller.setSearchQuery('');
+      await runView();
+      expect(auth.providerRequests.expand((batch) => batch),
+          unorderedEquals(auth.ids));
+      expect(data.requests.expand((batch) => batch), unorderedEquals(auth.ids));
+      expect(auth.showProviderRequests, isEmpty);
+      expect(data.catalogues, [auth.owner]);
+    });
+
+    test('opportunity and media switches use the active titles for retries',
+        () async {
+      auth.includeShow = true;
+      controller.loadWatchlist();
+      controller.updateFilters((f) => f
+        ..tab = 1
+        ..opportunityMovieIds = {1});
+      await runView();
+      expect(auth.providerRequests.single, [1]);
+      expect(controller.missingProviderResults, isFalse);
+      controller.updateFilters((f) => f.opportunityMovieIds = {2});
+      await runView();
+      expect(auth.providerRequests.last, [2]);
+      expect(auth.showProviderRequests, isEmpty);
+
+      controller.updateFilters((f) => f
+        ..opportunityMovieIds = null
+        ..media = 2
+        ..friendsOnly = true);
+      await runView();
+      expect(auth.showProviderRequests, [1]);
+      expect(controller.missingProviderResults, isFalse);
+      // The fixture omits show friends. Movie 1 cannot satisfy show 1.
+      expect(controller.missingFriendResults, isTrue);
+      controller.setSearchQuery('Alien');
+      await runView();
+      expect(controller.missingFriendResults, isFalse);
+    });
+
     test(
         'services check 300 films once, share a catalogue with shows and only fetch additions',
         () async {

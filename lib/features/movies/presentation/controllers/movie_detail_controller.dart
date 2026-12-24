@@ -44,6 +44,30 @@ class MovieDetailController extends ChangeNotifier {
 
   Movie? movie;
   List<TitleVideo> extras = const [];
+  Future<void>? _overviewRequest;
+
+  Future<void> ensureOverview() {
+    final id = movieId;
+    if (_disposed ||
+        id == null ||
+        movie?.id != id ||
+        _viewer != auth.dbUser?.id) {
+      return Future.value();
+    }
+    return _overviewRequest ??= _loadOverview(id);
+  }
+
+  Future<void> _loadOverview(int id) async {
+    await Future.wait([
+      _optional(
+          'extras',
+          () => service.getExtras(id, auth.dbUser?.watchProviderRegion ?? 'GB'),
+          (value) => extras = value),
+      _optional('images', () => service.getMovieImages(id),
+          (value) => movieImages = value),
+    ]);
+  }
+
   TitleReviewPage reviewPage = const TitleReviewPage([]);
   List<Review> get reviews => reviewPage.items;
   int? get reviewCount => loadedSections.contains('reviews')
@@ -160,6 +184,8 @@ class MovieDetailController extends ChangeNotifier {
     }
     _rawId = rawId;
     final generation = ++_loadGeneration;
+    final refreshOverview = movie != null && _overviewRequest != null;
+    _overviewRequest = null;
     _galleryRequest = null;
     final id = movieId;
     if (id == null || id <= 0) {
@@ -279,29 +305,20 @@ class MovieDetailController extends ChangeNotifier {
         isLoading = false;
       });
     }
-    // Extras and photos belong to Overview. Refresh reviews only if the
-    // viewer already reached the tab strip on this title.
+    // Refresh only the sections already visited on this title.
     if (!_disposed &&
         generation == _loadGeneration &&
         userId == auth.dbUser?.id &&
         movie != null) {
       optional.addAll([
-        _optional(
-            'extras',
-            () =>
-                service.getExtras(id, auth.dbUser?.watchProviderRegion ?? 'GB'),
-            (value) => extras = value),
+        if (refreshOverview) ensureOverview(),
         if (refreshReviews) ensureReviews(),
-        _loadMovieImages(id),
       ]);
     }
     // Pull-to-refresh completes only once its optional work has settled.
     // Rendering above does not wait for it.
     await Future.wait(optional);
   }
-
-  Future<void> _loadMovieImages(int id) => _optional('images',
-      () => service.getMovieImages(id), (value) => movieImages = value);
 
   Future<void> loadWatchHistory(String userId, int id) =>
       _optional('history', () => actions.getMovieWatchHistory(userId, id),

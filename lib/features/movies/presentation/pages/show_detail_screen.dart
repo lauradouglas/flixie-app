@@ -6,6 +6,7 @@ import 'package:flixie_app/l10n/localization.dart';
 import '../widgets/genre_chip.dart';
 import 'package:flixie_app/core/utils/genre_catalogue.dart';
 import '../../../settings/presentation/widgets/watch_providers_sheet.dart';
+import '../widgets/on_detail_visible.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/review_count_label.dart';
 import '../widgets/show_viewing_timeline.dart';
 import 'package:flixie_app/features/sharing/presentation/media_chat_share.dart';
@@ -352,17 +353,21 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
                 child.child == null &&
                 child.height == 0))
             .toList();
-        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (show.genres.any(isVisibleGenre))
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: OverviewGenres(genres: show.genres),
-            ),
-          for (var index = 0; index < sections.length; index++) ...[
-            if (index > 0 && !(hasSynopsis && index == 1)) _sectionGap(),
-            sections[index],
-          ],
-        ]);
+        return OnDetailVisible(
+            key: ValueKey(_data.generation),
+            onVisible: _data.ensureOverview,
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (show.genres.any(isVisibleGenre))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: OverviewGenres(genres: show.genres),
+                ),
+              for (var index = 0; index < sections.length; index++) ...[
+                if (index > 0 && !(hasSynopsis && index == 1)) _sectionGap(),
+                sections[index],
+              ],
+            ]));
       case _ShowDetailTab.episodes:
         return _buildSeasonsAndEpisodesSection(show);
       case _ShowDetailTab.ratings:

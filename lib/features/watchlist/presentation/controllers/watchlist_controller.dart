@@ -1123,7 +1123,10 @@ class WatchlistController extends ChangeNotifier {
         searchQuery: searchQuery,
         movies: _allWatchlist,
         shows: _allShowWatchlist,
-        user: user,
+        user: _auth.dbUser,
+        savedWatchedMovieIds: _savedTitlesOwner == _auth.dbUser?.id
+            ? _savedTitles?.watchedMovieIds
+            : null,
         movieFriends: _recommendationsByMovieId,
         showFriends: _friendsByShowId,
         movieProviders: _movieWatchProviders,
@@ -1138,9 +1141,26 @@ class WatchlistController extends ChangeNotifier {
 
   List<Object> get visibleItems => _selection.visibleItems;
 
+  bool isMovieWatched(int id) => _selection.isMovieWatched(id);
+
+  bool get missingFriendResults =>
+      _selection.enrichmentCandidates.any((item) => item is WatchlistMovie
+          ? !_recommendationsByMovieId.containsKey(item.movieId)
+          : !_friendsByShowId.containsKey((item as WatchlistShowEntry).showId));
+
+  bool get missingProviderResults =>
+      _selection.enrichmentCandidates.any((item) => item is WatchlistMovie
+          ? !_movieWatchProviders.containsKey(item.movieId)
+          : !_showWatchProviders
+              .containsKey((item as WatchlistShowEntry).showId));
+
   void prepareEnrichment(List<Object> items) {
     final view = (
       _membershipRevision,
+      _allWatchlist,
+      _allShowWatchlist,
+      _filters.availableMovieIds,
+      _filters.opportunityMovieIds,
       _filters.media,
       _filters.tab,
       _filters.friendsOnly,
@@ -1162,10 +1182,8 @@ class WatchlistController extends ChangeNotifier {
           (job) => _finished.contains(job) || _inFlight.contains(job));
       final providers = _filters.tab == 1 || _filters.servicesOnly;
       if (_filters.friendsOnly || providers) {
-        scheduleEnrichment([
-          if (_filters.media != 2) ..._allWatchlist,
-          if (_filters.media != 1) ..._allShowWatchlist,
-        ], providers: providers, friends: _filters.friendsOnly);
+        scheduleEnrichment(_selection.enrichmentCandidates,
+            providers: providers, friends: _filters.friendsOnly);
       }
     }
     scheduleEnrichment(items.take(20));

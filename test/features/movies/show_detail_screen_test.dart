@@ -176,6 +176,24 @@ Future<void> openTvEpisodes(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('show extras wait for Overview and load once across scrolls',
+      (tester) async {
+    final fixture = TvDetailFixture()..seasonCount = 2;
+    fixture.install();
+    addTearDown(fixture.dispose);
+    final extras = fixture.reads.where((r) => r.url.path.endsWith('/extras'));
+    await tester.pumpWidget(tvDetailApp(fixture));
+    await tester.pumpAndSettle();
+    expect(extras, isEmpty);
+    await scrollTvControlIntoView(tester, find.text('Seasons'));
+    expect(extras, hasLength(1));
+    await tester.drag(
+        find.byType(CustomScrollView).first, const Offset(0, 900));
+    await tester.pumpAndSettle();
+    await scrollTvControlIntoView(tester, find.text('Seasons'));
+    expect(extras, hasLength(1));
+  });
+
   for (final count in [2, 3, 4]) {
     testWidgets('season overview shows up to three of $count seasons',
         (tester) async {
