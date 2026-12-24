@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/home/data/home_data_service.dart';
+import 'package:flixie_app/features/home/data/trending_service.dart';
 import 'package:flixie_app/features/home/presentation/controllers/home_controller.dart';
 import 'package:flixie_app/features/home/presentation/controllers/home_watch_plans_controller.dart';
 import 'package:flixie_app/features/social/data/watch_request_cache.dart';
@@ -94,11 +95,19 @@ class Data extends HomeDataService {
   Future<List<MovieShort>> Function(bool)? trendingRequest;
   Future<List<MovieShort>> Function(String, bool)? recommendationRequest;
   Future<List<FriendMediaInteraction>> Function(String, int)? friendRequest;
+  bool detailsPending = false;
+  final details = Completer<List<MovieShort>>();
   @override
-  Future<List<MovieShort>> trending({bool refresh = false}) {
+  Future<HomeTrendingPage> trending(String scope,
+      {bool refresh = false}) async {
     calls.add('trending:$refresh');
-    return trendingRequest?.call(refresh) ?? Future.value([alien]);
+    final movies =
+        await (trendingRequest?.call(refresh) ?? Future.value([alien]));
+    return (movies: movies, detailsPending: detailsPending);
   }
+
+  @override
+  Future<List<MovieShort>> trendingDetails(String scope) => details.future;
 
   @override
   Future<List<MovieShort>> recommendations(String id, {bool refresh = false}) {
@@ -356,6 +365,41 @@ void main() {
     expect(home.watchlist.value.data.ids, isEmpty);
     expect(data.calls, isNot(contains('watchlist:second')));
   });
+
+  test('a failed details read leaves the ranked movie usable', () async {
+    data.detailsPending = true;
+    await home.load();
+    expect(home.trending.value.data, [alien]);
+    data.details.completeError(StateError('offline'));
+    await flush();
+    expect(home.trending.value.data, [alien]);
+    expect(home.trending.value.error, isNull);
+    expect(home.trending.value.loading, isFalse);
+  });
+
+  for (final switchAccount in [true, false]) {
+    test(
+        'late details cannot overwrite a newer chart (account change: $switchAccount)',
+        () async {
+      data.detailsPending = true;
+      home.start();
+      await flush();
+      expect(home.trending.value.data, [alien]);
+      data.detailsPending = false;
+      data.trendingRequest = (_) async => [odyssey, alien];
+      if (switchAccount) {
+        auth.select(viewer('second'));
+        await flush();
+      } else {
+        await home.load(refreshRecommendations: true);
+      }
+      data.details
+          .complete([const MovieShort(id: 13, name: 'Alien', voteAverage: 1)]);
+      await flush();
+      expect(home.trending.value.data, [odyssey, alien]);
+      expect(home.trending.value.data.last.voteAverage, isNull);
+    });
+  }
 
   test('mixed trending separates movie/show membership and friend results',
       () async {

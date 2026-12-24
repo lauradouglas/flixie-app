@@ -58,7 +58,9 @@ void main() {
     expect(await GuestWatchlistStore.instance.read(), hasLength(1));
     GuestAccess.clear();
     paths.clear();
-    final films = await const HomeDataService().trending(refresh: true);
+    final page = await const HomeDataService().trending('guest', refresh: true);
+    expect(page.detailsPending, isFalse);
+    final films = page.movies;
     expect(films.map((film) => film.id), [348]);
     expect(films.any((film) => film.isShow), isFalse);
     expect(paths, ['/trending/movie/day']);
