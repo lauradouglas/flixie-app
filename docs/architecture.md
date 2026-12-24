@@ -1059,7 +1059,13 @@ movie replacement. Movie and TV membership now use the ID-only batch endpoint fo
 `UserService.getMyListsContainingMovie` fetches matching IDs from the authenticated
 `/users/:userId/lists/containing/movie/:movieId` endpoint, then intersects those IDs
 with list metadata. It never downloads each list's contents or caches membership.
-The backend reuses the signed-in overview visibility predicate and selects IDs only.
+Movie and show detail request `includePreviews=true` to get counts and posters
+only for matching lists. Older servers return IDs alone, so detail falls back to
+the overview when there are matches. Pickers already have their own metadata
+and permissions and use the default ID-only query. Both paths use the signed-in
+overview visibility rules. Movie Detail also shares the pending friends activity
+read between the activity and list sections through `movieFriendRows`. A new
+session, viewer or movie cache revision keeps refreshes separate.
 `MovieListsProvider` propagates membership errors; Add to List shows retry/cancel
 rather than presenting failed reads as empty selection. Backend-first rollout is
 required. See [the benchmark report](performance/2026-10-09-list-membership-batch.md).

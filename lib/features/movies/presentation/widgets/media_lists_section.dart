@@ -17,6 +17,7 @@ class MediaDetailListItem {
     this.ownerId,
     this.ownerUsername,
     this.ownerAvatar,
+    this.ownerBadges = const [],
   });
 
   final String id;
@@ -27,6 +28,7 @@ class MediaDetailListItem {
   final String? ownerId;
   final String? ownerUsername;
   final ProfileAvatar? ownerAvatar;
+  final List<String> ownerBadges;
 }
 
 class MediaListsSection extends StatelessWidget {
@@ -321,6 +323,7 @@ class _FriendAvatarStack extends StatelessWidget {
                   color: context.colors.background, shape: BoxShape.circle),
               child: ProfileAvatarView(
                 avatar: entry.value.ownerAvatar,
+                profileBadges: entry.value.ownerBadges,
                 fallbackText: name.isEmpty ? '?' : name[0].toUpperCase(),
                 fallbackColor: FlixieColors.primary,
                 size: 27,

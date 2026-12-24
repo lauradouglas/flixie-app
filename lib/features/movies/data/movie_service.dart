@@ -17,6 +17,7 @@ import 'package:flixie_app/core/utils/activity_feed_ranking.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/storage/movie_cache_service.dart';
 import '../models/title_video.dart';
+import 'movie_friend_rows.dart';
 import 'title_video_service.dart';
 
 class MovieService {
@@ -222,12 +223,10 @@ class MovieService {
   Future<List<MovieFriendActivity>> getFriendsMovieActivity(
       int movieId, String userId) async {
     apiLogger.d('Fetching friends activity for movie $movieId');
-    final data = await _get('/movies/id/$movieId/friends-activity',
-        queryParams: {'userId': userId});
-    final activities = (data as List<dynamic>)
-        .where(
-            (entry) => entry is Map<String, dynamic> && entry['list'] == null)
-        .map((e) => MovieFriendActivity.fromJson(e as Map<String, dynamic>))
+    final rows = await movieFriendRows(movieId, userId);
+    final activities = rows
+        .where((entry) => entry['list'] == null)
+        .map(MovieFriendActivity.fromJson)
         .toList();
     return rankMovieFriendActivities(activities);
   }

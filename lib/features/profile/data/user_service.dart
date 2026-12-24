@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/movies/data/movie_friend_rows.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
 import 'package:flixie_app/models/movie_list.dart';
@@ -814,16 +815,33 @@ class UserService {
     if (lists != null && lists.isEmpty) return const <MovieList>[];
 
     final data = await ApiClient.get(
-        '/users/$userId/lists/containing/${isShow ? 'show' : 'movie'}/$mediaId');
+        '/users/$userId/lists/containing/${isShow ? 'show' : 'movie'}/$mediaId',
+        queryParams: lists == null ? const {'includePreviews': 'true'} : null);
     if (data is! Map<String, dynamic> ||
         data['listIds'] is! List ||
         (data['listIds'] as List).any((id) => id is! String)) {
       throw const FormatException('Invalid list membership response');
     }
     final ids = (data['listIds'] as List).cast<String>().toSet();
-    // Detail pages need the overview only for matches. A picker already has
-    // its own current overview, including shared lists and their permissions.
     if (ids.isEmpty) return const <MovieList>[];
+    // Pickers keep their full metadata and permissions. Older servers return
+    // only IDs, so detail pages still need the overview on those servers.
+    if (lists == null && data.containsKey('lists')) {
+      final previews = data['lists'];
+      if (previews is! List) {
+        throw const FormatException('Invalid list previews');
+      }
+      final matches = <String, MovieList>{};
+      for (final row in previews) {
+        if (row is! Map<String, dynamic> || !ids.contains(row['id'])) continue;
+        final list = MovieList.fromJson(row);
+        if (!list.removed) matches[list.id] = list;
+      }
+      if (matches.length != ids.length) {
+        throw const FormatException('Incomplete list previews');
+      }
+      return matches.values.toList(growable: false);
+    }
     final availableLists = lists ?? await getMovieLists(userId);
     return availableLists
         .where((list) => !list.removed && ids.contains(list.id))
@@ -947,12 +965,9 @@ class UserService {
     String userId,
     int movieId,
   ) async {
-    final data = await ApiClient.get(
-      '/movies/id/$movieId/friends-activity',
-      queryParams: {'userId': userId},
-    );
-    return (data as List<dynamic>)
-        .whereType<Map<String, dynamic>>()
+    final rows = await movieFriendRows(movieId, userId);
+    return rows
+        .where((entry) => entry['list'] != null || entry['id'] != null)
         .map(MovieFriendListEntry.fromJson)
         .where(
             (entry) => entry.listId.isNotEmpty && entry.friendUserId.isNotEmpty)
