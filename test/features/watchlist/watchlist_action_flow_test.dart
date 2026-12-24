@@ -73,7 +73,8 @@ class ClearData extends WatchlistDataService {
   final calls = <List<int>>[];
 
   @override
-  Future<WatchlistSnapshot> getSavedTitles(String owner) async {
+  Future<WatchlistSnapshot> getSavedTitles(String owner,
+      {required bool Function() current}) async {
     refreshes++;
     return WatchlistSnapshot([
       for (final id in [3, for (var i = 26; i <= 50; i++) i, 52])

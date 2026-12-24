@@ -62,7 +62,8 @@ class ActionData extends WatchlistDataService {
   }
 
   @override
-  Future<WatchlistSnapshot> getSavedTitles(String owner) async {
+  Future<WatchlistSnapshot> getSavedTitles(String owner,
+      {required bool Function() current}) async {
     final data = savedTitles(empty: removed || owner != account.id);
     final rows = data['movieWatchlistWithWatchedStatus'] as List;
     if (owner == account.id) {

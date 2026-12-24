@@ -16,6 +16,7 @@ class WatchlistSnapshot {
         data['showWatchlistWithWatchedStatus'] is! List) {
       throw const FormatException('Incomplete saved-title response');
     }
+    final paged = data.containsKey('nextCursor');
     List<Map<String, dynamic>> rows(String key, String media) => [
           for (final row in data[key] as List)
             if (row is Map &&
@@ -23,8 +24,12 @@ class WatchlistSnapshot {
                 row['${media}Id'] > 0 &&
                 row['watched'] is bool &&
                 row[media] is Map &&
+                (!paged ||
+                    (row[media]['id'] == row['${media}Id'] &&
+                        row['removed'] != true)) &&
                 (row['userId'] == null || row['userId'] == owner))
               Map<String, dynamic>.from(row)
+                ..addAll(paged ? {'userId': owner, 'removed': false} : const {})
             else
               throw const FormatException('Invalid saved title'),
         ];

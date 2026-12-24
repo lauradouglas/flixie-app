@@ -229,8 +229,16 @@ confirmation, quiet baselines, regional release windows and local fixtures.
 `WatchlistController` owns its initial saved-title read through
 `WatchlistDataService.getSavedTitles` and `WatchlistSnapshot`. Watchlist bypasses
 the full-library route gate, uses already-ready saved/watched collections when
-available, or reads `/users/:id/watchlists?includeDetails=true`. The endpoint
-returns saved metadata plus watched flags without diary bodies or favourites.
+available, or reads `/users/:id/watchlists?includeDetails=true&view=saved`.
+Each private page holds up to 400 saved films and shows combined. The cursor
+follows ascending film IDs, then ascending show IDs. Watchlist and offline sync
+read all pages before publishing so counts, search, filtering and bulk actions
+always cover the same full set. This bounds each response, while total client
+memory still scales with the size of the list. A failed page keeps the last
+complete snapshot. A stale read stops before fetching another page. Older
+servers ignore the view and return the original single detailed response.
+The endpoint returns saved metadata and watched flags without diary bodies
+or favourites.
 Those skinny flags remain feature-local and never mark Auth's library complete.
 Loading/error/empty states stay distinct, with retry and offline-copy recovery;
 refresh retains ready titles. Owner, activity, collection and request generations

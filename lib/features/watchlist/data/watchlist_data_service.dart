@@ -19,14 +19,65 @@ class WatchlistDataService {
   const WatchlistDataService();
   static int _savedTitlesRead = 0;
 
-  Future<WatchlistSnapshot> getSavedTitles(String owner) async =>
-      WatchlistSnapshot.fromJson(
-          await ApiClient.get(
-              '/users/${Uri.encodeComponent(owner)}/watchlists?includeDetails=true',
-              // The controller joins concurrent opens. A superseding read after
-              // an edit must not join the transport's older in-flight GET.
-              requestScope: 'watchlist:${++_savedTitlesRead}'),
-          owner);
+  /// Filters, counts and bulk actions use the whole list. Keep pages private
+  /// until the last one succeeds, including during offline refresh.
+  Future<WatchlistSnapshot> getSavedTitles(String owner,
+      {required bool Function() current}) async {
+    // Superseding reads after an edit must never join older in-flight GETs.
+    final scope = 'watchlist:${++_savedTitlesRead}';
+    final movies = <WatchlistMovie>[];
+    final shows = <Map<String, dynamic>>[];
+    final watched = <int>{};
+    String? cursor;
+    do {
+      final data =
+          await ApiClient.get('/users/${Uri.encodeComponent(owner)}/watchlists',
+              queryParams: {
+                'includeDetails': 'true',
+                'view': 'saved',
+                if (cursor != null) 'cursor': cursor,
+              },
+              requestScope: scope);
+      if (!current()) throw StateError('Saved title read cancelled');
+      if (data is! Map) throw const FormatException('Invalid saved titles');
+      // Earlier servers ignore view=saved and return one detailed snapshot.
+      if (cursor == null &&
+          !data.containsKey('nextCursor') &&
+          !data.containsKey('ownerId')) {
+        return WatchlistSnapshot.fromJson(data, owner);
+      }
+      if (data['ownerId'] != owner || !data.containsKey('nextCursor')) {
+        throw const FormatException('Invalid saved title page');
+      }
+      final page = WatchlistSnapshot.fromJson(data, owner);
+      for (final entry in page.movies) {
+        if (shows.isNotEmpty ||
+            (movies.isNotEmpty && entry.movieId <= movies.last.movieId)) {
+          throw const FormatException('Out of order saved movie');
+        }
+        movies.add(entry);
+      }
+      for (final entry in page.shows) {
+        if (shows.isNotEmpty && entry['showId'] <= shows.last['showId']) {
+          throw const FormatException('Out of order saved show');
+        }
+        shows.add(entry);
+      }
+      watched.addAll(page.watchedMovieIds);
+      final next = data['nextCursor'];
+      if (next == null) break;
+      final expected = page.shows.isNotEmpty
+          ? 'show:${page.shows.last['showId']}'
+          : page.movies.isNotEmpty
+              ? 'movie:${page.movies.last.movieId}'
+              : null;
+      if (next is! String || next != expected) {
+        throw const FormatException('Invalid saved title cursor');
+      }
+      cursor = next;
+    } while (true);
+    return WatchlistSnapshot(movies, shows, watched);
+  }
 
   Future<Set<int>> getNewlyAvailableMovies(String date) async {
     final response = await ApiClient.get(

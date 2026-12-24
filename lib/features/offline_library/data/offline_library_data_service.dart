@@ -16,8 +16,10 @@ typedef DiaryUpdate = ({
 /// Read-only access to the existing library APIs; no mutation queue is created.
 class OfflineLibraryDataService {
   const OfflineLibraryDataService();
-  Future<User> savedTitles(User owner) async =>
-      (await const WatchlistDataService().getSavedTitles(owner.id))
+  Future<User> savedTitles(User owner,
+          {required bool Function() current}) async =>
+      (await const WatchlistDataService()
+              .getSavedTitles(owner.id, current: current))
           .forSelection(owner);
 
   // The first page's server time is the next checkpoint. Never publish a

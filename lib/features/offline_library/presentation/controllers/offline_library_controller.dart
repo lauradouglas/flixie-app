@@ -301,9 +301,16 @@ class OfflineLibraryController extends ChangeNotifier
       bool current() => valid() && _foreground;
       if (!current()) return;
       // Offline needs saved titles, never all favourites, history and genres.
-      final user = account.hasLibrarySnapshot
-          ? account
-          : await service.savedTitles(account);
+      var user = account;
+      if (!account.hasLibrarySnapshot) {
+        try {
+          user = await service.savedTitles(account, current: current);
+        } catch (_) {
+          // Cancellation during a page read isn't a failed offline sync.
+          if (!current()) return;
+          rethrow;
+        }
+      }
       if (!current() || user.id != account.id) return;
       final sources = <String, Object>{};
       var next = _capture(user, sources);

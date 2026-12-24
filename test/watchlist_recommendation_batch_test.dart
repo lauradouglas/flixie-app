@@ -332,7 +332,8 @@ void main() {
       expect(savedReads, 2);
       expect(priorityReads, 2, reason: "Watch Soon has one resume observer");
       expect(batches, 7);
-      expect(savedQueries, List.filled(2, {'includeDetails': 'true'}));
+      expect(savedQueries,
+          List.filled(2, {'includeDetails': 'true', 'view': 'saved'}));
       expect(tester.takeException(), isNull);
     },
         () => MockClient((request) async {
