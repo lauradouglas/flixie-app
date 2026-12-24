@@ -245,8 +245,12 @@ request only the data the filter needs. Regional offers for movies and shows
 share one POST to `/media/watch-providers/batch` per page, with up to 25 titles
 for a full services scan. Results are keyed by media type and ID. Only confirmed
 offers, including empty groups, enter the cache. Unknown results can be retried.
-The account cache publishes once per page. Experience filters check up to two
-batches of 25 titles at a time and reuse results across edits. Clear watched
+The account cache publishes once per page. Experience filters start with two
+concurrent batches of up to 25 titles. When both responses to
+`POST /recommendations/watchlist-fit` with `batch: true` advertise
+`maxTitles: 100`, the remaining requests can each carry up to 100 titles.
+A 400 on a larger read returns that filter run to batches of 25. Results remain
+scoped to the account and criteria and are reused across edits. Clear watched
 submits only confirmed IDs to `/users/me/watchlist/clear-watched` in sequential
 groups of 25. Only acknowledged removals update membership directly. Skipped or
 uncertain responses trigger one saved-title refresh without touching the diary.
