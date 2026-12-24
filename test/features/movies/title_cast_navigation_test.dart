@@ -59,6 +59,40 @@ Future<void> castReturnJourney(WidgetTester tester,
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
   for (final isShow in [false, true]) {
+    for (final supportsPreviews in [true, false]) {
+      testWidgets(
+          '${isShow ? 'TV' : 'film'} detail opens a searchable full cast with preview support $supportsPreviews',
+          (tester) async {
+        final fixture = CastNavigationFixture()
+          ..supportsPreviews = supportsPreviews
+          ..install();
+        addTearDown(fixture.dispose);
+        final path = '/${isShow ? 'shows' : 'movies'}/101';
+        fixture.router.go(path);
+        await tester.pumpWidget(fixture.app());
+        await tester.pumpAndSettle();
+        expect(fixture.creditViews, ['detail']);
+        final button =
+            isShow ? find.text('View all') : find.text('See all').first;
+        await tester.scrollUntilVisible(button, 250,
+            scrollable: find.byType(Scrollable).first, maxScrolls: 10);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(find.byType(TitleCastScreen), findsOneWidget);
+        expect(find.text(isShow ? 'Alien: Earth' : 'Alien'), findsOneWidget);
+        expect(find.text('45 cast members'), findsOneWidget);
+        expect(fixture.creditViews,
+            ['detail', if (supportsPreviews) isShow ? 'full' : 'legacy']);
+        await tester.enterText(find.byType(TextField), 'Fixture 45');
+        await tester.pumpAndSettle();
+        expect(find.text('Casey Fixture 45'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        expect(fixture.router.routeInformationProvider.value.uri.path, path);
+        expect(tester.takeException(), isNull);
+      });
+    }
     testWidgets(
         'full ${isShow ? 'show' : 'film'} cast returns from a person with search, sort and scroll intact',
         (tester) => castReturnJourney(tester, isShow: isShow));
@@ -90,6 +124,24 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  testWidgets('a failed full cast retries without losing the preview title',
+      (tester) async {
+    final fixture = CastNavigationFixture()
+      ..install()
+      ..failCast = true;
+    addTearDown(fixture.dispose);
+    fixture.router
+        .go('/movies/101/cast', extra: const TitleCast.preview('Alien'));
+    await tester.pumpWidget(fixture.app());
+    await tester.pumpAndSettle();
+    expect(find.text('Couldn’t load the cast.'), findsOneWidget);
+    fixture.failCast = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Alien'), findsOneWidget);
+    expect(find.text('45 cast members'), findsOneWidget);
+    expect(fixture.creditViews, ['legacy', 'legacy']);
+  });
   testWidgets(
       'cast failure can retry and a direct entry has a parent Back route',
       (tester) async {

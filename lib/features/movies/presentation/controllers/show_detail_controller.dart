@@ -34,6 +34,7 @@ class ShowDetailController extends ChangeNotifier {
   List<TitleVideo> extras = const [];
   List<WatchProvider> watchProviders = [];
   List<TvShowCredit> cast = [];
+  bool hasMoreCast = false;
   List<TvShowCredit> crew = [];
   List<Review> reviews = [];
   int? get reviewCount => _viewer == null
@@ -254,6 +255,7 @@ class ShowDetailController extends ChangeNotifier {
     isLoading = true;
     error = null;
     cast = [];
+    hasMoreCast = false;
     crew = [];
     reviews = [];
     _reviewsRequested = false;
@@ -451,6 +453,7 @@ class ShowDetailController extends ChangeNotifier {
           (value) => watchProviders = List.unmodifiable(value)),
       section('cast', () => service.credits(id), (value) {
         cast = List.unmodifiable(value.cast);
+        hasMoreCast = value.hasMoreCast;
         crew = List.unmodifiable(value.crew);
       }),
       if (user != null) ...[

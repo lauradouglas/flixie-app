@@ -73,6 +73,7 @@ class MovieDetailController extends ChangeNotifier {
 
   List<SimilarMovie> similar = [];
   List<MovieCastMember> cast = [];
+  bool hasMoreCast = false;
   MovieImages movieImages = const MovieImages();
   bool get movieImagesLoading => sectionStates['images'] == 'loading';
   List<WatchProvider> watchProviders = [];
@@ -148,6 +149,7 @@ class MovieDetailController extends ChangeNotifier {
       if (movie == null) {
         similar = [];
         cast = [];
+        hasMoreCast = false;
         director = null;
         writers = [];
         producers = [];
@@ -169,8 +171,10 @@ class MovieDetailController extends ChangeNotifier {
     final optional = <Future<void>>[
       _optional('similar', () => service.getMovieRecommendations(id),
           (value) => similar = value),
-      _optional('credits', () => service.getMovieCredits(id), (credits) {
+      _optional('credits', () => service.getMovieCredits(id, preview: true),
+          (credits) {
         cast = credits.castMembers;
+        hasMoreCast = credits.hasMoreCast == true;
         director = credits.crewMembers
             .where((crew) => crew.job == 'Director')
             .firstOrNull;

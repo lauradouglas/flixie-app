@@ -717,16 +717,19 @@ class TvShowCredit {
 }
 
 class TvShowCredits {
+  final bool hasMoreCast;
   final List<TvShowCredit> cast;
   final List<TvShowCredit> crew;
 
   const TvShowCredits({
+    this.hasMoreCast = false,
     this.cast = const [],
     this.crew = const [],
   });
 
   factory TvShowCredits.fromJson(Map<String, dynamic> json) {
     return TvShowCredits(
+      hasMoreCast: json['hasMoreCast'] as bool? ?? false,
       cast: _mapList(
           json['cast'] ?? json['castMembers'] ?? json['credits']?['cast'],
           TvShowCredit.fromJson),

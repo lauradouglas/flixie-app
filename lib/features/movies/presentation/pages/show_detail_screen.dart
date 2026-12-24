@@ -453,7 +453,8 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
       ShowInfoSection(show: show, credits: _data.crew);
 
   Widget _buildCastSection(BuildContext context, TvShow show) =>
-      ShowCastSection(show: show, credits: _data.cast);
+      ShowCastSection(
+          show: show, credits: _data.cast, hasMoreCast: _data.hasMoreCast);
 
   Widget _buildSimilarSection(BuildContext context, TvShow show) =>
       ShowSimilarSection(show: show);

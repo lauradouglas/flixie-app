@@ -57,7 +57,7 @@ class DelayedMovies extends MovieService {
   @override
   Future<List<SimilarMovie>> getMovieRecommendations(int id) async => [];
   @override
-  Future<MovieCredits> getMovieCredits(int id) async {
+  Future<MovieCredits> getMovieCredits(int id, {bool preview = false}) async {
     creditCalls++;
     if (creditCalls == 1) throw Exception('fixture credits failure');
     return const MovieCredits(castMembers: [], crewMembers: []);

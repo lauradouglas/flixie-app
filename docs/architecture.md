@@ -89,7 +89,13 @@ Full title casts use `/movies/:id/cast` and `/shows/:id/cast`, owned by
 `movies/presentation/pages/title_cast_screen.dart`. `models/title_cast.dart`
 projects existing film/TV credits into immutable public display metadata;
 `data/title_cast_service.dart` reuses the existing credit APIs for direct entry.
-Title pages supply their ready cast as route data. Query, sort and scroll belong
+Film and TV details request `view=detail` for the first six and twelve actors
+respectively. Only a response with `hasMoreCast: true` defers the complete
+cast read until the user opens Cast. The route carries the title across that
+read and retries. Complete casts, including older API responses, travel as
+route data. A cached film preview never satisfies a full credits request.
+The TV full read uses `view=full` to omit duplicate compatibility fields.
+Query, sort and scroll belong
 to the retained Cast page; person navigation pushes without closing it. Public
 cast reading bypasses the personal-library readiness gate. Direct-entry Back
 falls back to the corresponding title. Shared-list member sheets forward

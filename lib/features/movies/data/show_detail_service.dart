@@ -69,7 +69,8 @@ class ShowDetailService {
 
   Future<List<WatchProvider>> providers(int id, String region) =>
       ShowService.getShowWatchProviders(id, region);
-  Future<TvShowCredits> credits(int id) => ShowService.getShowCredits(id);
+  Future<TvShowCredits> credits(int id) =>
+      ShowService.getShowCredits(id, preview: true);
   Future<List<Review>> reviews(int id, String? viewer) =>
       ShowService.getShowReviews(id, userId: viewer);
   void invalidateViewerProviders() => UserService.clearViewerProviders();

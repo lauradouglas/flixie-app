@@ -1,14 +1,18 @@
 class MovieCredits {
   final List<MovieCastMember> castMembers;
   final List<CrewMember> crewMembers;
+  // Absent on full responses, including those from older servers.
+  final bool? hasMoreCast;
 
   const MovieCredits({
     required this.castMembers,
     required this.crewMembers,
+    this.hasMoreCast,
   });
 
   factory MovieCredits.fromJson(Map<String, dynamic> json) {
     return MovieCredits(
+      hasMoreCast: json['hasMoreCast'] as bool?,
       castMembers: _listFrom(json['castMembers'] ?? json['cast'])
           .map(MovieCastMember.fromJson)
           .toList(),
@@ -20,6 +24,7 @@ class MovieCredits {
 
   Map<String, dynamic> toJson() {
     return {
+      if (hasMoreCast != null) 'hasMoreCast': hasMoreCast,
       'castMembers': castMembers.map((e) => e.toJson()).toList(),
       'crewMembers': crewMembers.map((e) => e.toJson()).toList(),
     };
