@@ -279,7 +279,7 @@ void main() {
       (tester) async {
     final cache = PeopleCache.instance..selectAccount('viewer');
     addTearDown(() => cache.selectAccount(null));
-    await cache.load(() async => []);
+    await cache.load((_, __) async => const FollowingPage([]));
     final requests = <String>[];
     useApiFixture(MockClient((request) async {
       requests.add('${request.method} ${request.url.path}');

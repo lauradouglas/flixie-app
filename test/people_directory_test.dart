@@ -7,13 +7,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/features/social/data/community_service.dart';
+import 'package:flixie_app/features/social/data/people_cache.dart';
 import 'package:flixie_app/features/social/presentation/widgets/people_directory.dart';
 
 class _Service extends CommunityService {
   bool followed = true;
   @override
-  Future<List<FriendshipUser>> followedPeople() async =>
-      [const FriendshipUser(id: 'a', username: 'Avery')];
+  Future<FollowingPage> followedPeople(String query, String? cursor) async =>
+      const FollowingPage([FriendshipUser(id: 'a', username: 'Avery')]);
   @override
   Future<void> follow(String path, bool value, {bool list = false}) async {
     followed = value;

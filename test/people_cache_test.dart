@@ -9,9 +9,9 @@ void main() {
     final cache = PeopleCache()..selectAccount('me');
     final response = Completer<List<FriendshipUser>>();
     var calls = 0;
-    Future<List<FriendshipUser>> load() {
+    Future<FollowingPage> load(String query, String? cursor) {
       calls++;
-      return response.future;
+      return response.future.then(FollowingPage.new);
     }
 
     final first = cache.load(load);
@@ -26,15 +26,18 @@ void main() {
       'unfollow cannot be undone by a stale read; account switch clears people',
       () async {
     final cache = PeopleCache()..selectAccount('me');
-    await cache.load(() async => [person]);
+    await cache.load((_, __) async => const FollowingPage([person]));
     final response = Completer<List<FriendshipUser>>();
-    final pending = cache.load(() => response.future, refresh: true);
+    final pending = cache.load(
+        (_, __) => response.future.then(FollowingPage.new),
+        refresh: true);
     cache.remove('a');
     response.complete([person]);
     await pending;
     expect(cache.following, isEmpty);
     final other = Completer<List<FriendshipUser>>();
-    final old = cache.load(() => other.future, refresh: true);
+    final old = cache.load((_, __) => other.future.then(FollowingPage.new),
+        refresh: true);
     cache.selectAccount('other');
     other.complete([person]);
     await old;
@@ -45,7 +48,8 @@ void main() {
       () async {
     final cache = PeopleCache()..selectAccount('me');
     final response = Completer<List<FriendshipUser>>();
-    final pending = cache.load(() => response.future);
+    final pending =
+        cache.load((_, __) => response.future.then(FollowingPage.new));
     const updated =
         FriendshipUser(id: 'a', username: 'Avery', profileBadges: ['FOUNDER']);
     cache.add(updated);
@@ -59,8 +63,9 @@ void main() {
   });
   test('failed refresh preserves visible people', () async {
     final cache = PeopleCache()..selectAccount('me');
-    await cache.load(() async => [person]);
-    await cache.load(() async => throw StateError('offline'), refresh: true);
+    await cache.load((_, __) async => const FollowingPage([person]));
+    await cache.load((_, __) async => throw StateError('offline'),
+        refresh: true);
     expect(cache.following!.single.id, 'a');
   });
 }
