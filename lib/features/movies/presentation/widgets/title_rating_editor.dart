@@ -1,6 +1,32 @@
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+
+Future<void> showTitleRatingSheet({
+  required BuildContext context,
+  required WidgetBuilder builder,
+}) =>
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (sheet) => ConstrainedBox(
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(sheet).height * .85),
+        // The modal route protects the top and sides only. Keep Android's
+        // navigation bar outside the scrollable area, even on short screens.
+        child: SafeArea(
+          top: false,
+          bottom: !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: builder(sheet),
+          ),
+        ),
+      ),
+    );
 
 /// The same score and recommendation controls in a sheet or a full page.
 class TitleRatingEditor extends StatefulWidget {

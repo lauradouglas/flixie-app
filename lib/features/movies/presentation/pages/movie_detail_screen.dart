@@ -21,6 +21,7 @@ import '../widgets/movie_friends_section.dart';
 export '../widgets/movie_friends_section.dart' show FriendActivityTab;
 import '../widgets/movie_detail_hero.dart';
 import '../widgets/movie_detail_hero_tokens.dart';
+import '../widgets/movie_watch_actions.dart';
 import '../widgets/movie_watch_history_section.dart';
 import '../widgets/movie_photos_section.dart';
 import '../widgets/movie_trailers_section.dart';
@@ -89,7 +90,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   PendingCatalogueOpen? _view;
   MovieDetailTab _movieDetailTab = MovieDetailTab.overview;
   bool _showFullSynopsis = false;
-  final _movieTabContentKey = GlobalKey();
+  final _watchHistoryKey = GlobalKey();
   MovieDetailActionFlow get _actionFlow => MovieDetailActionFlow(
       context: context, data: _data, recommendation: widget.recommendation);
 
@@ -344,10 +345,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                         child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _buildProviders(movie),
+                              _buildProviders(),
                               const SizedBox(height: 32),
                               if (context.read<AuthProvider>().dbUser != null)
-                                _buildWatchHistory(),
+                                KeyedSubtree(
+                                    key: _watchHistoryKey,
+                                    child: _buildWatchHistory()),
                             ]),
                       )),
                 )))
@@ -375,7 +378,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     context.push(signIn ? '/auth/login' : '/auth/signup?entry=movie_detail');
   }
 
-  Widget _buildProviders(Movie movie) =>
+  Widget _buildProviders({bool compact = false}) =>
       context.watch<AuthProvider>().dbUser == null
           ? GuestMovieWatchOptions(
               onSignup: _guestAccount,
@@ -385,6 +388,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               'watch providers',
               MovieWatchProvidersSection(
                 key: _providersKey,
+                compact: compact,
                 providers: _data.watchProviders,
                 onAddProviders: context.watch<AuthProvider>().dbUser == null ||
                         !_data.loadedSections.contains('your providers')
@@ -427,17 +431,20 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   Widget _buildPageSections(Movie movie, {required bool tablet}) => Padding(
         padding: const EdgeInsets.symmetric(
-            horizontal: MovieDetailHeroTokens.pageHorizontalPadding),
+            horizontal: MovieDetailHeroTokens.movieContentInset),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: MovieDetailHeroTokens.heroToWatchSectionGap),
-            _buildActionButtons(),
+            _buildActionButtons(tablet: tablet),
             SizedBox(
                 height: context.watch<AuthProvider>().dbUser == null ? 4 : 18),
             if (!tablet) ...[
-              _buildProviders(movie),
-              const SizedBox(height: 18),
+              _buildProviders(compact: true),
+              if (movie.overview?.isNotEmpty == true)
+                Divider(height: 36, color: context.colors.tabBarBorder)
+              else
+                const SizedBox(height: 18),
             ],
             _buildSynopsis(context, movie),
             if (_data.friendsActivity.isNotEmpty ||
@@ -481,18 +488,17 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             const SizedBox(height: 14),
             _buildMovieDetailTabs(),
             const SizedBox(height: 18),
-            Container(
-                key: _movieTabContentKey,
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 220),
-                  switchInCurve: Curves.easeOut,
-                  switchOutCurve: Curves.easeIn,
-                  child: KeyedSubtree(
-                    key: ValueKey(_movieDetailTab),
-                    child: _buildSelectedMovieTab(context, movie,
-                        showHistory: !tablet),
-                  ),
-                )),
+            AnimatedSwitcher(
+              key: tablet ? null : _watchHistoryKey,
+              duration: const Duration(milliseconds: 220),
+              switchInCurve: Curves.easeOut,
+              switchOutCurve: Curves.easeIn,
+              child: KeyedSubtree(
+                key: ValueKey(_movieDetailTab),
+                child: _buildSelectedMovieTab(context, movie,
+                    showHistory: !tablet),
+              ),
+            ),
             const SizedBox(height: 110),
           ],
         ),
@@ -618,7 +624,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
 
   // ---- CTA buttons ---------------------------------------------------------
 
-  Widget _buildActionButtons() {
+  Widget _buildActionButtons({required bool tablet}) {
     final signedIn = context.watch<AuthProvider>().dbUser != null;
     if (!signedIn) {
       return GuestMovieActions(
@@ -633,407 +639,111 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         onSignup: _guestAccount,
       );
     }
+    final enabled = _data.currentlyUpdating == null;
+    final movie = _data.movie!;
+    final listed = _data.myListsContainingMovie.isNotEmpty;
+
+    void track(String action) {
+      context
+          .read<AnalyticsController?>()
+          ?.detailActionTapped(contentType: 'movie', action: action);
+    }
+
+    Widget secondaryAction(String label, IconData icon, VoidCallback onTap,
+        {bool active = false, bool loading = false, int flex = 2}) {
+      return Expanded(
+          flex: flex,
+          child: MediaDetailAction(
+            compact: true,
+            mutedLabel: true,
+            icon: icon,
+            label: label,
+            isActive: active,
+            isLoading: loading,
+            onTap: !enabled
+                ? null
+                : () {
+                    track(label.toLowerCase());
+                    onTap();
+                  },
+          ));
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (signedIn)
-          _buildWatchEntryStatusRow()
-        else
-          FilledButton.icon(
-            onPressed: () => _actionFlow.showLogWatchSheet(),
-            icon: const Icon(Icons.edit_note_outlined),
-            label: const Text('Rate & log'),
-          ),
-        if (signedIn && _data.inWatchlist && _data.movie != null)
+        MovieWatchActions(
+          entries: _data.movieWatchHistory,
+          formatDate: _formatWatchDate,
+          loading: _data.watchHistoryLoading && !_data.watchHistoryLoaded,
+          onRetry: _data.sectionStates['history'] == 'error'
+              ? _data.sectionRetries['history']
+              : null,
+          onHistory: () => _openHistory(tablet: tablet),
+          onLog: !enabled
+              ? null
+              : () {
+                  track('log_watch');
+                  _actionFlow.showLogWatchSheet();
+                },
+          onRate: !enabled
+              ? null
+              : (entry) {
+                  track('rate');
+                  _actionFlow.showLogWatchSheet(entry: entry);
+                },
+          saved: _data.inWatchlist,
+          saving: _data.currentlyUpdating == ListUpdateType.watchlist,
+          onWatchlist: !enabled
+              ? null
+              : () {
+                  track('watchlist');
+                  _actionFlow.toggleWatchlist();
+                },
+        ),
+        if (_data.inWatchlist)
           Align(
               alignment: Alignment.centerLeft,
               child: WatchSoonButton(
                   movie: WatchlistMovieDetails(
-                id: _data.movie!.id,
-                title: _data.movie!.title,
-                posterPath: _data.movie!.posterPath,
-                releaseDate: _data.movie!.releaseDate,
+                id: movie.id,
+                title: movie.title,
+                posterPath: movie.posterPath,
+                releaseDate: movie.releaseDate,
               ))),
         const SizedBox(height: 14),
-        Container(
-          decoration: BoxDecoration(
-              color: context.colors.surface,
-              borderRadius: BorderRadius.circular(14)),
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          child: IntrinsicHeight(
-              child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _statusActionItem(
-                  icon: _data.inWatchlist
-                      ? Icons.bookmark
-                      : Icons.bookmark_outline,
-                  label: 'Watchlist',
-                  color: context.colors.warning,
-                  isActive: _data.inWatchlist,
-                  isLoading:
-                      _data.currentlyUpdating == ListUpdateType.watchlist,
-                  onTap: _data.currentlyUpdating != null
-                      ? null
-                      : _actionFlow.toggleWatchlist,
-                ),
-              ),
-              _actionDivider(),
-              if (signedIn)
-                Expanded(
-                  child: _statusActionItem(
-                    icon: _data.isFavorite
-                        ? Icons.favorite
-                        : Icons.favorite_outline,
-                    label: context.l10n.favourite,
-                    color: context.colors.danger,
-                    isActive: _data.isFavorite,
-                    isLoading:
-                        _data.currentlyUpdating == ListUpdateType.favorite,
-                    onTap: _data.currentlyUpdating != null
-                        ? null
-                        : _actionFlow.toggleFavorite,
-                  ),
-                ),
-              _actionDivider(),
-              if (signedIn)
-                Expanded(
-                  child: _statusActionItem(
-                    icon: _data.myListsContainingMovie.isNotEmpty
-                        ? Icons.playlist_add_check_rounded
-                        : Icons.playlist_add_rounded,
-                    label: 'List',
-                    color: context.colors.secondary,
-                    isActive: _data.myListsContainingMovie.isNotEmpty,
-                    isLoading: _data.listsContainingMovieLoading,
-                    onTap: _data.currentlyUpdating != null
-                        ? null
-                        : _actionFlow.showAddToListSheet,
-                  ),
-                ),
-              _actionDivider(),
-              if (signedIn)
-                Expanded(
-                  child: _statusActionItem(
-                    icon: Icons.group_add_outlined,
-                    label: 'Plan',
-                    color: FlixieColors.primary,
-                    isActive: false,
-                    isLoading: false,
-                    onTap: _data.currentlyUpdating != null
-                        ? null
-                        : _showWatchRequestSheet,
-                  ),
-                ),
-            ],
-          )),
-        ),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          secondaryAction(
+              context.l10n.favourite,
+              _data.isFavorite ? Icons.favorite : Icons.favorite_outline,
+              _actionFlow.toggleFavorite,
+              flex: MediaQuery.textScalerOf(context).scale(12) > 17 ? 3 : 2,
+              active: _data.isFavorite,
+              loading: _data.currentlyUpdating == ListUpdateType.favorite),
+          secondaryAction(
+              'List',
+              listed
+                  ? Icons.playlist_add_check_rounded
+                  : Icons.playlist_add_rounded,
+              _actionFlow.showAddToListSheet,
+              active: listed,
+              loading: _data.listsContainingMovieLoading),
+          secondaryAction(
+              'Plan', Icons.group_add_outlined, _showWatchRequestSheet),
+        ]),
       ],
     );
   }
 
-  /// The movie header always shows one watch-entry component. Its evidence and
-  /// CTA change with the latest entry, rather than mixing a movie-level rating
-  /// with a separate watch-history action.
-  Widget _buildWatchEntryStatusRow() {
-    if (_data.watchHistoryLoading && !_data.watchHistoryLoaded) {
-      return const MovieWatchEntrySkeleton();
-    }
-    if (_data.sectionStates['history'] == 'error') {
-      return TextButton.icon(
-          onPressed: () {
-            final user = context.read<AuthProvider>().dbUser;
-            if (user != null && _data.movie != null) {
-              _data.loadWatchHistory(user.id, _data.movie!.id);
-            }
-          },
-          icon: const Icon(Icons.refresh),
-          label: const Text('Retry watch history'));
-    }
-
-    final entries = [..._data.movieWatchHistory]..sort((a, b) {
-        final left = DateTime.tryParse(a.watchedAt ?? '') ?? DateTime(0);
-        final right = DateTime.tryParse(b.watchedAt ?? '') ?? DateTime(0);
-        return right.compareTo(left);
-      });
-    final latest = entries.isEmpty ? null : entries.first;
-    final previousRated =
-        entries.skip(1).where((entry) => entry.rating != null).firstOrNull;
-    final latestRated = latest?.rating != null;
-    final watchedCount = entries.length;
-    final isRewatch = watchedCount > 1;
-    final hasAnyRating = entries.any((entry) => entry.rating != null);
-    final canInteract = _data.currentlyUpdating == null;
-
-    final title = watchedCount == 0
-        ? 'Not watched yet'
-        : watchedCount == 1
-            ? 'Watched once'
-            : 'Watched $watchedCount times';
-    final icon = watchedCount == 0
-        ? Icons.history_rounded
-        : isRewatch
-            ? Icons.replay_rounded
-            : Icons.check_rounded;
-    final iconColor = context.colors.success;
-    final iconBackground = watchedCount == 0
-        ? FlixieColors.primary.withValues(alpha: .18)
-        : context.colors.success.withValues(alpha: .12);
-
-    final dateText = latest?.watchedAt == null
-        ? (watchedCount == 0
-            ? 'Start your watch history'
-            : 'Watch date not saved')
-        : _formatWatchDate(latest!.watchedAt);
-    final watchDetailText = latestRated
-        ? '${isRewatch ? 'Latest · ' : ''}$dateText'
-        : watchedCount == 0
-            ? 'Start your watch history'
-            : isRewatch
-                ? 'Latest · $dateText  Not rated'
-                : '$dateText  Not rated';
-    final ratingText =
-        latestRated ? '★ ${latest!.rating!.toStringAsFixed(0)}/10' : null;
-    final recommendationLabel = latest?.recommended == true
-        ? 'Recommended'
-        : latest?.recommended == false
-            ? 'Wouldn’t recommend'
-            : null;
-    final recommendationIcon = latest?.recommended == true
-        ? Icons.thumb_up_outlined
-        : Icons.thumb_down_outlined;
-
-    void openHistory() {
-      setState(() => _movieDetailTab = MovieDetailTab.activity);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final target = _movieTabContentKey.currentContext;
-        if (mounted && target != null) {
-          Scrollable.ensureVisible(target,
-              alignment: .1, duration: const Duration(milliseconds: 250));
-        }
-      });
-    }
-
-    void logAgain() {
-      context
-          .read<AnalyticsController?>()
-          ?.detailActionTapped(contentType: 'movie', action: 'log_watch');
-      _actionFlow.showLogWatchSheet();
-    }
-
-    void rateLatest() {
-      context
-          .read<AnalyticsController?>()
-          ?.detailActionTapped(contentType: 'movie', action: 'rate');
-      _actionFlow.showLogWatchSheet(entry: latest);
-    }
-
-    final needsRating = watchedCount > 0 && !latestRated;
-    final primaryLabel = watchedCount == 0
-        ? 'Rate & log'
-        : needsRating
-            ? (isRewatch ? 'Rate latest' : 'Add rating')
-            : 'Log again';
-    final primaryAction =
-        watchedCount == 0 || latestRated ? logAgain : rateLatest;
-    final primaryButton = TextButton.icon(
-      onPressed: canInteract ? primaryAction : null,
-      style: TextButton.styleFrom(
-        minimumSize: const Size(0, 40),
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-      ),
-      icon: const Icon(Icons.add_rounded, size: 18),
-      label: Text(primaryLabel),
-    );
-
-    final latestRating = latest?.rating;
-    final previousRating = previousRated?.rating;
-    final previousComparison = isRewatch &&
-            latestRating != null &&
-            previousRating != null
-        ? '${previousRating.toStringAsFixed(0)}/10 → ${latestRating.toStringAsFixed(0)}/10'
-        : null;
-    final delta = previousComparison == null
-        ? null
-        : latestRating!.round() - previousRating!.round();
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: watchedCount == 0 ? null : openHistory,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final stackAction = constraints.maxWidth < 326 ||
-                  MediaQuery.textScalerOf(context).scale(1) > 1.2;
-              final details = Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Your watch',
-                      style: TextStyle(
-                          color: context.colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 3),
-                  Text('$title · $watchDetailText',
-                      style: TextStyle(
-                          color: context.colors.medium, fontSize: 12)),
-                  if (ratingText != null) ...[
-                    const SizedBox(height: 4),
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: [
-                        Text(
-                          ratingText,
-                          style: TextStyle(
-                            color: context.colors.warning,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        if (recommendationLabel != null) ...[
-                          const SizedBox(width: 7),
-                          Text(
-                            '·',
-                            style: TextStyle(
-                              color: context.colors.medium,
-                              fontSize: 13,
-                            ),
-                          ),
-                          const SizedBox(width: 7),
-                          Text(
-                            recommendationLabel,
-                            style: TextStyle(
-                              color: context.colors.medium,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Icon(recommendationIcon,
-                              size: 16,
-                              color: latest?.recommended == true
-                                  ? context.colors.success
-                                  : context.colors.danger),
-                        ],
-                      ],
-                    ),
-                  ],
-                ],
-              );
-              final leading = Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                    color: iconBackground, shape: BoxShape.circle),
-                child: Icon(icon, color: iconColor, size: 20),
-              );
-              final action = needsRating && !isRewatch
-                  ? Row(mainAxisSize: MainAxisSize.min, children: [
-                      OutlinedButton(
-                        onPressed: canInteract ? rateLatest : null,
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 40),
-                          padding: const EdgeInsets.symmetric(horizontal: 10),
-                          textStyle: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w600),
-                        ),
-                        child: const Text('Add rating'),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filled(
-                        tooltip: 'Log again',
-                        onPressed: canInteract ? logAgain : null,
-                        icon: const Icon(Icons.replay_rounded),
-                      ),
-                    ])
-                  : primaryButton;
-
-              return Column(mainAxisSize: MainAxisSize.min, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Padding(
-                      padding: const EdgeInsets.only(top: 2), child: leading),
-                  const SizedBox(width: 10),
-                  Expanded(child: details),
-                  if (!stackAction) ...[const SizedBox(width: 8), action],
-                ]),
-                if (stackAction) ...[
-                  const SizedBox(height: 14),
-                  Align(alignment: Alignment.centerRight, child: action),
-                ],
-                if (isRewatch &&
-                    (previousComparison != null || !hasAnyRating)) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.only(left: 12),
-                    decoration: const BoxDecoration(
-                      border: Border(
-                          left: BorderSide(
-                              color: FlixieColors.primary, width: 2)),
-                    ),
-                    child: Row(children: [
-                      Expanded(
-                        child: Text(
-                          previousComparison == null
-                              ? 'Previous watches · No ratings yet'
-                              : 'Previous rating',
-                          style: TextStyle(
-                              color: context.colors.medium, fontSize: 13),
-                        ),
-                      ),
-                      if (previousComparison != null)
-                        Text(
-                          '$previousComparison${delta == null || delta == 0 ? '' : delta > 0 ? '  ↑$delta' : '  ↓${delta.abs()}'}',
-                          style: TextStyle(
-                              color: context.colors.warning,
-                              fontWeight: FontWeight.w600),
-                        ),
-                    ]),
-                  ),
-                ],
-              ]);
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _actionDivider() => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: VerticalDivider(
-          width: 1, thickness: 1, color: context.colors.tabBarBorder));
-
-  Widget _statusActionItem({
-    required IconData icon,
-    required String label,
-    String? badge,
-    required Color color,
-    required bool isActive,
-    required bool isLoading,
-    required VoidCallback? onTap,
-  }) {
-    return MediaDetailAction(
-        compact: true,
-        icon: icon,
-        label: label,
-        badge: badge,
-        isActive: isActive,
-        isLoading: isLoading,
-        onTap: onTap == null
-            ? null
-            : () {
-                context.read<AnalyticsController?>()?.detailActionTapped(
-                    contentType: 'movie', action: label.toLowerCase());
-                onTap();
-              });
+  void _openHistory({required bool tablet}) {
+    if (!tablet) setState(() => _movieDetailTab = MovieDetailTab.activity);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _watchHistoryKey.currentContext;
+      if (mounted && target != null) {
+        Scrollable.ensureVisible(target,
+            alignment: .1, duration: const Duration(milliseconds: 250));
+      }
+    });
   }
 
   String _formatWatchDate(String? iso) {
@@ -1164,6 +874,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           _optionalSection('lists', 'lists', _buildListsSection(context)),
         ]),
       MovieDetailTab.details => _tabContent([
+          if (movie.tagline?.trim().isNotEmpty == true)
+            Text(movie.tagline!, style: Theme.of(context).textTheme.bodyMedium),
           RegionalTitleInfo(
               id: movie.id,
               region:

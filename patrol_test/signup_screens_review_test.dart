@@ -69,7 +69,7 @@ class _Setup extends JourneySetup {
               t.name.toLowerCase().contains(query.toLowerCase()))
           .toList();
   @override
-  Future<List<WatchProvider>> providers() async => [
+  Future<List<WatchProvider>> providers(int countryId) async => [
         for (final p in [
           (8, 'Netflix', 'netflix.jpg'),
           (9, 'Amazon Prime Video', 'prime.jpg'),

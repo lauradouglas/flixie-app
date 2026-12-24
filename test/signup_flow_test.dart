@@ -121,6 +121,7 @@ void main() {
                   firstName: 'Casey',
                   lastName: '',
                   username: 'casey_fixture',
+                  countryId: 42,
                 ),
                 isTrue);
             expect(await provider.completeSignupWithDefaultAvatar(), isTrue);
@@ -136,6 +137,7 @@ void main() {
                   final body = jsonDecode(request.body) as Map<String, dynamic>;
                   expect(body['signupPlatform'],
                       platform == TargetPlatform.iOS ? 'ios' : 'android');
+                  expect(body['countryId'], avatarFlow ? 42 : null);
                   expect(body.containsKey('analyticsConsent'), isFalse);
                   creates++;
                   return http.Response(

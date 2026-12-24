@@ -29,11 +29,10 @@ import 'package:flixie_app/features/movies/presentation/widgets/external_watch_i
 import 'package:flixie_app/features/social/data/friend_service.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
 import 'package:flixie_app/models/review.dart';
-import 'package:flixie_app/models/country.dart';
 import '../../data/setup_service.dart';
 import '../../data/signup_journey_service.dart';
 import '../../models/signup_journey.dart';
-import 'signup_screen.dart' show SignupCountryPickerSheet;
+import 'signup_screen.dart' show showSignupCountryPicker;
 
 enum SignupJourneyStep {
   purpose,
@@ -541,6 +540,8 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
         service: widget.setup,
         userId: journey.userId,
         countryId: context.read<AuthProvider>().dbUser?.countryId,
+        deviceRegion:
+            WidgetsBinding.instance.platformDispatcher.locale.countryCode,
         isCurrentUser: () => _active)
       ..addListener(_providerChanged);
     await _watching!.load();
@@ -548,34 +549,39 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
 
   Future<void> _chooseCountry() async {
     final owner = _watching!;
-    final country = await showModalBottomSheet<Country>(
-        context: context,
-        useRootNavigator: true,
-        useSafeArea: true,
-        isScrollControlled: true,
-        builder: (_) => SignupCountryPickerSheet(
-            countries: owner.countries, selected: owner.country));
+    final country =
+        await showSignupCountryPicker(context, owner.countries, owner.country);
     if (!mounted || !_active || country == null) return;
     _providerSearch.clear();
-    owner.chooseCountry(country);
+    await owner.chooseCountry(country);
   }
 
   Future<void> _saveAndBack() async {
     if (_navigationBusy || !_active) return;
     if (_step == SignupJourneyStep.providers) {
+      if (!_watching!.canSave) return;
       setState(() {
         _busy = true;
         _error = null;
       });
       _watching!.setBusy(true);
       var saved = false;
+      final countryOnly = _watching!.countryOnly;
       try {
         await _watching!.persistWatching();
+        if (!mounted || !_active) return;
+        final auth = context.read<AuthProvider>();
+        final country = _watching!.country!;
+        auth.updateCachedUser(auth.dbUser!
+            .copyWith(countryId: country.id, country: country.toJson()));
+        if (!countryOnly) {
+          auth.updateCachedUserWatchProviderIds(_watching!.selectedProviders);
+        }
         saved = true;
       } catch (_) {
         if (_active) {
-          setState(
-              () => _error = 'Couldn’t save your services. Please try again.');
+          setState(() => _error =
+              'Couldn’t save your watch preferences. Please try again.');
         }
       } finally {
         if (_active) {
@@ -736,29 +742,45 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
 
   Widget _providerList() {
     final owner = _watching!;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _heading('Where do you watch?',
-          'Add your streaming services to help find watch options for your watchlist. You can change these later.'),
-      if (owner.error != null) Text(owner.error!, semanticsLabel: owner.error),
-      SignupServicesStep(
-          controller: owner,
-          search: _providerSearch,
-          onCountry: _chooseCountry),
-      const SizedBox(height: 24),
+    final actions =
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       FilledButton(
-          onPressed: _busy ||
-                  owner.loading ||
-                  owner.country == null ||
-                  (owner.availabilityAlertsChoice == true &&
-                      owner.selectedProviders.isEmpty) ||
-                  owner.error != null
-              ? null
-              : _saveAndBack,
+          onPressed: _navigationBusy || !owner.canSave ? null : _saveAndBack,
           child: const Text('Save and go back')),
       TextButton(
           onPressed: _navigationBusy ? null : _returnToPurpose,
           child: const Text('Skip for now')),
     ]);
+    return LayoutBuilder(builder: (context, constraints) {
+      // Keep country-only saves within reach even with a long provider list.
+      final pinActions = constraints.maxHeight >= 480 &&
+          MediaQuery.textScalerOf(context).scale(14) <= 22 &&
+          MediaQuery.viewInsetsOf(context).bottom <= 0;
+      return Column(children: [
+        Expanded(
+            child: _scroll(Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _heading('Where do you watch?',
+                'We’ll show you where to stream, rent or buy films and shows in this country.'),
+            if (owner.error != null)
+              Text(owner.error!, semanticsLabel: owner.error),
+            SignupServicesStep(
+                controller: owner,
+                search: _providerSearch,
+                onCountry: _chooseCountry),
+            if (!pinActions) ...[const SizedBox(height: 24), actions],
+          ],
+        ))),
+        if (pinActions)
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
+                child: actions),
+          ),
+      ]);
+    });
   }
 
   Future<void> _chooseAvatar() async {
@@ -841,6 +863,8 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
             _hasActiveShows(user.watchedShows),
         avatarComplete: user.avatar != null,
         onAvatar: _chooseAvatar,
+        onServices: _loadProviders,
+        servicesComplete: _watching?.saved ?? false,
         onWatchlist: () {
           _rememberStep();
           setState(() {
@@ -1020,7 +1044,7 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
     } else if (_step == SignupJourneyStep.suggestions) {
       body = _scroll(_suggestionList());
     } else if (_step == SignupJourneyStep.providers) {
-      body = _scroll(_providerList());
+      body = _providerList();
     } else if (_step == SignupJourneyStep.reviewSaved) {
       body = _scroll(
           Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -1073,13 +1097,7 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
                               : 'Save and go back',
                           onPressed: _navigationBusy ||
                                   (_step == SignupJourneyStep.providers &&
-                                      (_watching!.loading ||
-                                          _watching!.country == null ||
-                                          _watching!.error != null ||
-                                          (_watching!.availabilityAlertsChoice ==
-                                                  true &&
-                                              _watching!
-                                                  .selectedProviders.isEmpty)))
+                                      !_watching!.canSave)
                               ? null
                               : (_step == SignupJourneyStep.action ||
                                       _step == SignupJourneyStep.watch)

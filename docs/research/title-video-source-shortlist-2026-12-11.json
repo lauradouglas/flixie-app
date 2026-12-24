@@ -1,0 +1,344 @@
+{
+  "checkedAt": "2026-12-11T21:44:42.798Z",
+  "note": "Research only. Handles resolved through the official YouTube Data API; channel identity is not automatic approval of every upload or conclusive proof of brand ownership. No runtime allowlist or production cache changes.",
+  "channels": [
+    {
+      "group": "film",
+      "handle": "NEONrated",
+      "id": "UCpy5dRhZd-JbZP4NsrnLt1w",
+      "title": "NEON",
+      "customUrl": "@neonrated",
+      "description": "𝕎𝕒𝕥𝕔𝕙 ℕ𝕠𝕨: Paper Tiger, Naza, Once Upon a Time in Harlem, Fjord\nℂ𝕠𝕞𝕚𝕟𝕘 𝕊𝕠𝕠𝕟: All of a Sudden, Artificial & more\n",
+      "url": "https://www.youtube.com/channel/UCpy5dRhZd-JbZP4NsrnLt1w",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "film",
+      "handle": "A24",
+      "id": "UCuPivVjnfNo4mb3Oog_frZg",
+      "title": "A24",
+      "customUrl": "@a24",
+      "description": "Now Playing: THE DEBUT & CLUB KID\nComing Soon: SLAYGROUND & THE LAND OF NOD\n\nThe studio behind BACKROOMS, MARTY SUPREME, EVERYTHING EVERYWHERE ALL AT ONCE, MIDSOMMAR, MOONLIGHT, EUPHORIA on HBO & more.\n",
+      "url": "https://www.youtube.com/channel/UCuPivVjnfNo4mb3Oog_frZg",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "film",
+      "handle": "FocusFeatures",
+      "id": "UCU4SM3j_9TNWaSu8KdGV50g",
+      "title": "Focus Features",
+      "customUrl": "@focusfeatures",
+      "description": "Focus Features is a motion picture production, financing, and worldwide distribution company committed to bringing moviegoers the most original stories from the world's most innovative filmmakers.",
+      "url": "https://www.youtube.com/channel/UCU4SM3j_9TNWaSu8KdGV50g",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "film",
+      "handle": "SearchlightPictures",
+      "id": "UCor9rW6PgxSQ9vUPWQdnaYQ",
+      "title": "SearchlightPictures",
+      "customUrl": "@searchlightpictures",
+      "description": "Your favorite movie is a Searchlight movie",
+      "url": "https://www.youtube.com/channel/UCor9rW6PgxSQ9vUPWQdnaYQ",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "film",
+      "handle": "ParamountPictures",
+      "id": "UCF9imwPMSGz4Vq1NiTWCC7g",
+      "title": "Paramount Pictures",
+      "customUrl": "@paramountpictures",
+      "description": "The official YouTube channel for Paramount Pictures! \n",
+      "url": "https://www.youtube.com/channel/UCF9imwPMSGz4Vq1NiTWCC7g",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "film",
+      "handle": "studiocanalinternational",
+      "id": "UCwsZQonex0zei1ZRWdUU8QA",
+      "title": "STUDIOCANAL",
+      "customUrl": "@studiocanalinternational",
+      "description": "🎬 Europe’s leading movie & television studio with one of the world’s largest film libraries 🎞 A CANAL+ Company.\n\nThe official STUDIOCANAL YouTube channel showcases the latest trailers for upcoming releases + clips and exclusive content from our extensive and celebrated library. Enjoy - and subscribe for more!\n",
+      "url": "https://www.youtube.com/channel/UCwsZQonex0zei1ZRWdUU8QA",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "film",
+      "handle": "WarnerBrosPictures",
+      "found": false,
+      "reviewStatus": "Unresolved handle; verify through publisher website before considering"
+    },
+    {
+      "group": "film",
+      "handle": "SonyPictures",
+      "id": "UCz97F7dMxBNOfGYu3rx8aCw",
+      "title": "Sony Pictures Entertainment",
+      "customUrl": "@sonypictures",
+      "description": "Welcome to the official channel for Sony Pictures Entertainment. Subscribe now to get weekly first looks at our films, including the latest movie trailers, exclusive movie clips, and vignettes! Stay tuned for some behind the scenes moments and messages from your favorite actors!",
+      "url": "https://www.youtube.com/channel/UCz97F7dMxBNOfGYu3rx8aCw",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "film",
+      "handle": "WaltDisneyStudios",
+      "found": false,
+      "reviewStatus": "Unresolved handle; verify through publisher website before considering"
+    },
+    {
+      "group": "film",
+      "handle": "LionsgateMovies",
+      "id": "UCJ6nMHaJPZvsJ-HmUmj1SeA",
+      "title": "Lionsgate Movies",
+      "customUrl": "@lionsgatemovies",
+      "description": "Welcome to the official YouTube channel for Lionsgate! Subscribe and follow for latest movie trailers, exclusive special features and official clips from our upcoming films.\n\n\n",
+      "url": "https://www.youtube.com/channel/UCJ6nMHaJPZvsJ-HmUmj1SeA",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "film",
+      "handle": "20thCenturyStudios",
+      "id": "UC2-BeLxzUBSs0uSrmzWhJuQ",
+      "title": "20th Century Studios",
+      "customUrl": "@20thcenturystudios",
+      "description": "Official YouTube Channel for 20th Century Studios. \n\nAt The Walt Disney Company, we are committed to bringing great stories, characters, and experiences to guests around the world. We strive to foster an inclusive, diverse, respectful, and safe environment for all fans. We ask the same of our fan communities. As such, we reserve the right to take action including but not limited to hiding, deleting, blocking, and reporting any posts on this account or page. Please also be aware that The Walt Disney Company does not accept or consider unsolicited idea submissions.\n",
+      "url": "https://www.youtube.com/channel/UC2-BeLxzUBSs0uSrmzWhJuQ",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "tv",
+      "handle": "Channel4",
+      "id": "UCiZ47iCEOmqsyZU_6XP9ekg",
+      "title": "Channel 4",
+      "customUrl": "@channel4",
+      "description": "Welcome to Channel 4 on YouTube. \n\nHere you will find all your favourite Channel 4 content, from full episodes to your favourite moments. There's YouTube original stuff as well as shorts, exclusive content from your favourite shows and celebrities, and occasionally the social media manager having a moment in the community tab. \n\nLike, Subscribe, get involved in the comments, and make sure to stay Altogether Different. Enjoy!\n",
+      "url": "https://www.youtube.com/channel/UCiZ47iCEOmqsyZU_6XP9ekg",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "tv",
+      "handle": "amc",
+      "found": false,
+      "reviewStatus": "Unresolved handle; verify through publisher website before considering"
+    },
+    {
+      "group": "tv",
+      "handle": "ITV",
+      "id": "UCoEqHpK5VNVEBRvwL0EW8Gw",
+      "title": "ITV",
+      "customUrl": "@itv",
+      "description": "Welcome to the official ITV YouTube channel! Your home of must-see Drama, Entertainment, Reality, Sport & News.\nThere’s no place like ITV.\n",
+      "url": "https://www.youtube.com/channel/UCoEqHpK5VNVEBRvwL0EW8Gw",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "tv",
+      "handle": "BBC",
+      "id": "UCCj956IF62FbT7Gouszaj9w",
+      "title": "BBC",
+      "customUrl": "@bbc",
+      "description": "The BBC is the world’s leading public service broadcaster.\n\nWe’re impartial and independent, and every day we create distinctive, world-class programmes and content which inform, educate and entertain millions of people in the UK and around the world.\n\nSUBSCRIBE to our YouTube channel to get the best of BBC entertainment and comedy programmes, stories from science and nature documentaries, and much more! 👉 https://bit.ly/2IXqEIn\n\nGet ALL your fresh TV, and sofa-hugging box sets on iPlayer 👉 https://bbc.in/2J18jYJ",
+      "url": "https://www.youtube.com/channel/UCCj956IF62FbT7Gouszaj9w",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "tv",
+      "handle": "Peacock",
+      "id": "UCPgMAS8woHJ_o_OZdTR7kcQ",
+      "title": "Peacock",
+      "customUrl": "@peacock",
+      "description": "History is a dirty business.\n\n#Dig is now streaming on Peacock.\n",
+      "url": "https://www.youtube.com/channel/UCPgMAS8woHJ_o_OZdTR7kcQ",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "tv",
+      "handle": "hulu",
+      "id": "UCE5mQnNl8Q4H2qcv4ikaXeA",
+      "title": "Hulu",
+      "customUrl": "@hulu",
+      "description": "TONS OF SHOWS AND MOVIES\nEvery single season of Scrubs? Yep, it's all here. Fan favorites like Bob's Burgers and Modern Family? Obviously. Fresh new hits like Love Story? You bet. And that's before you even get to the massive library of TV and movies waiting for you.\n\nORIGINALS YOU CAN'T STOP WATCHING\nAnyone else watching Paradise? Also, have you heard that The Testaments is on its way? Throw in favorites like Only Murders in the Building and Shoresy, Hulu Original documentaries, and yeah… you're going to need more couch time.\n\nLIVE TV FOR SPORTS AND NEWS\nOver 95 live channels! Sports, news, and everything in between. Catch every game, every ",
+      "url": "https://www.youtube.com/channel/UCE5mQnNl8Q4H2qcv4ikaXeA",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "tv",
+      "handle": "paramountplus",
+      "id": "UCrRttZIypNTA1Mrfwo745Sg",
+      "title": "Paramount Plus",
+      "customUrl": "@paramountplus",
+      "description": "📍Welcome to the Mountain\n\nThe stars have aligned! Paramount+ is the streaming home of SHOWTIME®. Get the Paramount+ Premium Plan - hit movies, can't-miss series, and live sports await.\n\nWith Paramount+ you can stream over 40,000 episodes and movies from CBS, BET, Comedy Central, MTV, Nickelodeon, Smithsonian Channel, Paramount Pictures, and SHOWTIME® including exclusive originals, live sports, and news.\n\nPlus, you can count on Paramount+ for the most iconic movies and the latest in live sports and news with your local CBS station, CBS News, CBS Sports HQ, and Mixible.\n\nSubscribe now and get streaming! https://bit.ly/SubscribeToPPlus\n",
+      "url": "https://www.youtube.com/channel/UCrRttZIypNTA1Mrfwo745Sg",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "tv",
+      "handle": "DisneyPlus",
+      "id": "UCIrgJInjLS2BhlHOMDW7v0g",
+      "title": "Disney Plus",
+      "customUrl": "@disneyplus",
+      "description": "So much to watch, so little reason to leave the couch.\n\n📍🌎 \nwww.disneyplus.com\n\nThis is the official Disney+ YouTube channel.\n\nAt The Walt Disney Company, we are committed to bringing great stories, characters, and experiences to guests around the world. We strive to foster an inclusive, diverse, respectful, and safe environment for all fans. We ask the same of our fan communities. As such, we reserve the right to take action including but not limited to hiding, deleting, blocking, and reporting any posts on this account or page. Please also be aware that The Walt Disney Company does not accept or consider unsolicited idea submissions.not l",
+      "url": "https://www.youtube.com/channel/UCIrgJInjLS2BhlHOMDW7v0g",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "tv",
+      "handle": "STARZ",
+      "id": "UCXVxMuWK6l_pCyxEk07EIRw",
+      "title": "STARZ",
+      "customUrl": "@starz",
+      "description": "We're all adults here.\n\nSubscribe to the STARZ channel to stay up to date on your favorite series.\n",
+      "url": "https://www.youtube.com/channel/UCXVxMuWK6l_pCyxEk07EIRw",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "interviews",
+      "handle": "hollywoodreporter",
+      "id": "UCZ8Sxmkweh65HetaZfR8YuA",
+      "title": "The Hollywood Reporter",
+      "customUrl": "@hollywoodreporter",
+      "description": "The premier destination and most-widely trusted resource for entertainment news, reviews, videos and analysis.",
+      "url": "https://www.youtube.com/channel/UCZ8Sxmkweh65HetaZfR8YuA",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "interviews",
+      "handle": "IndieWire",
+      "id": "UCtHwCi9Em8nWcpyF4z3aTNw",
+      "title": "IndieWire",
+      "customUrl": "@indiewire",
+      "description": "IndieWire, known in the industry as \"the creators' trade,\" is the premier destination for filmmakers, industry professionals, and cinephiles—delivering the latest news, insights, and networking opportunities for independent-minded creators and audiences alike.",
+      "url": "https://www.youtube.com/channel/UCtHwCi9Em8nWcpyF4z3aTNw",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "interviews",
+      "handle": "DeadlineHollywood",
+      "found": false,
+      "reviewStatus": "Unresolved handle; verify through publisher website before considering"
+    },
+    {
+      "group": "anime",
+      "handle": "CrunchyrollPresents",
+      "id": "UCBXn1nJgmCeM3gt0CI99b6g",
+      "title": "Crunchyroll Presents",
+      "customUrl": "@crunchyrollpresents",
+      "description": "From The Anime Effect podcast to video essays, interviews, and deep dives on your favorites, Crunchyroll Presents takes you closer to the world of anime.\n\nSubscribe to Crunchyroll:\nhttps://www.youtube.com/subscription_center?add_user=crunchyroll\n",
+      "url": "https://www.youtube.com/channel/UCBXn1nJgmCeM3gt0CI99b6g",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "anime",
+      "handle": "Crunchyroll",
+      "id": "UC6pGDc4bFGD1_36IKv3FnYg",
+      "title": "Crunchyroll",
+      "customUrl": "@crunchyroll",
+      "description": "Crunchyroll brings you clips, anime openings, anime endings, trailers, teasers, and full episodes every week from the best titles anime has to offer!\n\n",
+      "url": "https://www.youtube.com/channel/UC6pGDc4bFGD1_36IKv3FnYg",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "anime",
+      "handle": "CrunchyrollDubs",
+      "id": "UCVi2lI40LetxLBKn-rtWC3A",
+      "title": "Crunchyroll Dubs",
+      "customUrl": "@crunchyrolldubs",
+      "description": "Crunchyroll Dubs brings you clips and full episodes every week from the best titles anime has to offer - all dubbed in English!\n\nPrefer subs? Check out our Crunchyroll Collection channel!\n\nhttps://www.youtube.com/user/crunchyrollcollection\n",
+      "url": "https://www.youtube.com/channel/UCVi2lI40LetxLBKn-rtWC3A",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "anime",
+      "handle": "KodanshaUS",
+      "id": "UCwXsvLxZF6XFpkb8pd2bGAg",
+      "title": "Kodansha USA",
+      "customUrl": "@kodanshaus",
+      "description": "Inspire Impossible Stories! The manga & books publisher of Attack on Titan, The Ghost in the Shell, Sailor Moon, AKIRA & more! \nFor more info, visit our website: http://kodansha.us/",
+      "url": "https://www.youtube.com/channel/UCwXsvLxZF6XFpkb8pd2bGAg",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "anime",
+      "handle": "GKIDSfilms",
+      "id": "UCJXUTDi2Lc8Qub4bxICcPCA",
+      "title": "gkidsfilmssz",
+      "customUrl": "@gkidsfilms",
+      "description": "",
+      "url": "https://www.youtube.com/channel/UCJXUTDi2Lc8Qub4bxICcPCA",
+      "reviewStatus": "Excluded from shortlist: resolved display name gkidsfilmssz does not establish GKIDS ownership; trace original publisher website/video instead"
+    },
+    {
+      "group": "anime",
+      "handle": "TOHOanimation",
+      "id": "UC14Yc2Qv92DMuyNRlHvpo2Q",
+      "title": "TOHO animation チャンネル",
+      "customUrl": "@tohoanimation",
+      "description": "東宝株式会社のアニメレーベル【TOHO animation】の公式チャンネルです。\nTOHO animationが手掛ける最新アニメ作品の映像や情報をお届けします。\n",
+      "url": "https://www.youtube.com/channel/UC14Yc2Qv92DMuyNRlHvpo2Q",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "anime",
+      "handle": "KADOKAWAanime",
+      "id": "UCY5fcqgSrQItPAX_Z5Frmwg",
+      "title": "KADOKAWAanime",
+      "customUrl": "@kadokawaanime",
+      "description": "『KADOKAWA Anime Channel』はKADOKAWAが手掛ける\nアニメ作品の映像・情報をお届けする公式チャンネルになります。\n\n気になるアニメがございましたら各作品公式サイト、\n公式オンラインショップ『KADOKAWA ANIME STORE』をチェック！\n",
+      "url": "https://www.youtube.com/channel/UCY5fcqgSrQItPAX_Z5Frmwg",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "anime",
+      "handle": "aniplexusa",
+      "id": "UCDb0peSmF5rLX7BvuTcJfCw",
+      "title": "Aniplex USA",
+      "customUrl": "@aniplexusa",
+      "description": "Aniplex of America, Inc. (Santa Monica, California) is a subsidiary of Aniplex, Inc. (headquartered in Tokyo, Japan), a division of Sony Music Entertainment (Japan), Inc., and a leading provider of anime content and music production and distribution in Japan. The company's ever-growing lineup of shows includes: Sword Art Online, FULLMETAL ALCHEMIST: BROTHERHOOD, Fate/stay night [Unlimited Blade Works], Fate/Zero, KILL la KILL, GURREN LAGANN, Monogatari series, anohana -The Flower We Saw That Day-, Kaguya-sama: Love Is War, Lycoris Recoil, Demon Slayer: Kimetsu no Yaiba,  and many more. The company released the English version of the popular m",
+      "url": "https://www.youtube.com/channel/UCDb0peSmF5rLX7BvuTcJfCw",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    },
+    {
+      "group": "anime",
+      "handle": "vizmedia",
+      "id": "UCV1da9peoqEwqr45bpTJsbQ",
+      "title": "vizmedia",
+      "customUrl": "@vizmedia",
+      "description": "Your #1 destination for anime and manga for over three decades! ✨",
+      "url": "https://www.youtube.com/channel/UCV1da9peoqEwqr45bpTJsbQ",
+      "reviewStatus": "Metadata resolved; ownership and representative uploads require review before runtime admission"
+    }
+  ],
+  "identityFollowup": {
+    "checkedAt": "2026-12-11T21:45:59.316Z",
+    "results": [
+      {
+        "lookup": "legacy username",
+        "username": "WarnerBrosPictures",
+        "id": "UCjmJDM5pRKbUlVIzDYYWb6g",
+        "title": "Warner Bros.",
+        "customUrl": "@warnerbros"
+      },
+      {
+        "username": "DisneyMovieTrailers",
+        "found": false
+      },
+      {
+        "username": "DeadlineHollywoodDaily",
+        "found": false
+      },
+      {
+        "lookup": "legacy username",
+        "username": "amc",
+        "id": "UCmWyesNAlftV3kJlFhD6q6w",
+        "title": "The Walking Dead",
+        "customUrl": "@thewalkingdead"
+      },
+      {
+        "lookup": "Video linked from https://gkids.com/",
+        "videoId": "VcPbbUvW5BI",
+        "videoTitle": "PERFECT BLUE | 4K Collector's Edition First Look",
+        "id": "UCb9ME2w6Y_4jChUVlWdltVg",
+        "title": "GKIDS Films"
+      }
+    ]
+  }
+}

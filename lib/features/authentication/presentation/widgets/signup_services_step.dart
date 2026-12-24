@@ -1,4 +1,5 @@
 import 'signup_account_choices.dart';
+import 'signup_country_field.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import '../controllers/signup_services_controller.dart';
@@ -21,41 +22,40 @@ class SignupServicesStep extends StatelessWidget {
         if (controller.loading)
           const Center(child: CircularProgressIndicator())
         else ...[
-          Row(children: [
-            if (MediaQuery.textScalerOf(context).scale(1) < 1.5)
-              const Text('Country'),
-            const SizedBox(width: 12),
-            Expanded(
-                child: OutlinedButton(
+          SignupCountryField(
+              country: controller.country,
               onPressed: controller.busy || controller.countries.isEmpty
                   ? null
-                  : onCountry,
-              style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 44),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12))),
-              child: Row(children: [
-                Expanded(
-                    child: Text(controller.country?.name ?? 'Select country')),
-                const Icon(Icons.keyboard_arrow_down, size: 20),
-              ]),
-            )),
-          ]),
-          if (controller.country == null) ...[
-            const SizedBox(height: 8),
-            const Text(
-                'Watch options vary by country. Choose yours to add your services.'),
-          ],
-          if (controller.error != null)
+                  : onCountry),
+          if (controller.servicesLoading)
+            Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: LinearProgressIndicator(
+                    semanticsLabel:
+                        'Loading streaming services for ${controller.country?.name}')),
+          if (controller.servicesUnavailable && controller.error == null)
+            const Padding(
+                padding: EdgeInsets.only(top: 16),
+                child: Text(
+                    'Couldn’t load streaming services. You can still save your country.')),
+          if (controller.error != null || controller.servicesUnavailable)
             TextButton(
-                onPressed: controller.load, child: const Text('Retry setup')),
+                onPressed: controller.busy ? null : controller.load,
+                child: const Text('Retry setup')),
           const SizedBox(height: 8),
-          if (controller.country != null) ...[
-            const SizedBox(height: 8),
-            Text('Your services',
-                style: Theme.of(context).textTheme.titleSmall),
+          if (controller.country != null &&
+              controller.countryOnly &&
+              !controller.servicesLoading &&
+              !controller.servicesUnavailable &&
+              controller.error == null)
+            Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Text(
+                    'We don’t have streaming listings for ${controller.country!.name} yet. You can still save your country.')),
+          if (controller.country != null && !controller.countryOnly) ...[
+            const SizedBox(height: 16),
+            Text('Streaming services (optional)',
+                style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 8),
             TextField(
                 controller: search,
@@ -69,6 +69,7 @@ class SignupServicesStep extends StatelessWidget {
             const SizedBox(height: 12),
             for (final provider in controller.visibleProviders)
               Padding(
+                key: ValueKey(provider.id),
                 padding: const EdgeInsets.only(bottom: 1),
                 child: Material(
                   animationDuration: MediaQuery.disableAnimationsOf(context)
@@ -109,6 +110,10 @@ class SignupServicesStep extends StatelessWidget {
                   ),
                 ),
               ),
+            if (controller.canShowMore)
+              TextButton(
+                  onPressed: controller.showAllServices,
+                  child: const Text('Show all services')),
             if (controller.visibleProviders.isEmpty)
               const Text(
                   'No matching services. You can continue without selecting one.'),
@@ -116,8 +121,10 @@ class SignupServicesStep extends StatelessWidget {
                 onPressed: controller.busy ? null : controller.clearProviders,
                 child: const Text('I don’t use streaming services')),
           ],
-          SignupAccountChoices(
-              key: ValueKey(controller.userId), controller: controller),
+          if (!controller.servicesLoading)
+            SignupAccountChoices(
+                key: ValueKey((controller.userId, controller.country?.id)),
+                controller: controller),
         ],
       ];
 }

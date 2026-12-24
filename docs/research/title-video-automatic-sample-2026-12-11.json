@@ -1,0 +1,396 @@
+{
+  "checkedAt": "2026-12-11T13:24:42.903Z",
+  "note": "Production identity/client/selection code; live public metadata; no database writes. Not a playback test.",
+  "results": [
+    {
+      "title": "The Odyssey",
+      "mediaType": "movie",
+      "titleId": 1368337,
+      "region": "GB",
+      "items": [
+        {
+          "id": "GkM5zdUHcaQ",
+          "title": "‘The Odyssey’ Cast Answer The 50 Most Searched Questions",
+          "channelTitle": "WIRED",
+          "category": "cast",
+          "publishedAt": "2026-07-16T16:00:07Z",
+          "durationSeconds": 638,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "DKql9c7kq4A",
+          "title": "The Secret Of The Odyssey - with Christopher Nolan, Matt Damon, Anne Hathaway, Tom Holland & Zendaya",
+          "channelTitle": "BBC Radio 1",
+          "category": "interview",
+          "publishedAt": "2026-07-17T13:20:55Z",
+          "durationSeconds": 2503,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "9rO0FGivAvQ",
+          "title": "“How?!” Matt Damon, Anne Hathaway & Tom Holland on Christopher Nolan’s Film Methods in ‘The Odyssey’",
+          "channelTitle": "Fandango",
+          "category": "making_of",
+          "publishedAt": "2026-07-03T14:00:24Z",
+          "durationSeconds": 1094,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "VI6zsIz8J0Q",
+          "title": "THE ODYSSEY BREAKDOWN: Details You Missed & Ending Explained",
+          "channelTitle": "New Rockstars",
+          "category": "analysis",
+          "publishedAt": "2026-07-17T02:34:56Z",
+          "durationSeconds": 2844,
+          "spoilers": true,
+          "seasonNumber": null
+        },
+        {
+          "id": "Cxs1EhuNPD4",
+          "title": "The Odyssey Cast Play Would You Rather (Tom Holland, Robert Pattinson, Matt Damon & Anne Hathaway)",
+          "channelTitle": "LADbible Entertainment",
+          "category": "cast",
+          "publishedAt": "2026-07-13T16:00:40Z",
+          "durationSeconds": 733,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "ZELPmYEvgMY",
+          "title": "“Am I Ugly?” 😂 The Odyssey Cast Play A Chaotic Game of Who Even Am I? | MTV Movies",
+          "channelTitle": "MTV ASIA",
+          "category": "cast",
+          "publishedAt": "2026-07-28T12:00:24Z",
+          "durationSeconds": 1431,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "t7i1d4GIOzE",
+          "title": "THE ODYSSEY Cast Interview | Matt Damon, Anne Hathaway, Tom Holland, Zendaya Talk Nolan's IMAX Epic",
+          "channelTitle": "Jake's Takes",
+          "category": "interview",
+          "publishedAt": "2026-07-02T21:00:02Z",
+          "durationSeconds": 1045,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "NpsfMv1S1KQ",
+          "title": "'The Odyssey' Cast Explains How Christopher Nolan Shoots Blockbusters Like Independent Films",
+          "channelTitle": "Entertainment Weekly",
+          "category": "interview",
+          "publishedAt": "2026-07-17T16:00:09Z",
+          "durationSeconds": 1519,
+          "spoilers": false,
+          "seasonNumber": null
+        }
+      ]
+    },
+    {
+      "title": "Alien",
+      "mediaType": "movie",
+      "titleId": 348,
+      "region": "GB",
+      "items": [
+        {
+          "id": "SNVy9Woniqk",
+          "title": "Sigourney Weaver \"Alien\" 1979 - Bobbie Wygant Archive",
+          "channelTitle": "The Bobbie Wygant Archive",
+          "category": "interview",
+          "publishedAt": "2020-08-26T03:16:30Z",
+          "durationSeconds": 527,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "QXPmY6cAjKM",
+          "title": "ALIEN Behind The Scenes #4 (1979) Sci-Fi",
+          "channelTitle": "JoBlo Behind-the-Scenes + Bloopers",
+          "category": "making_of",
+          "publishedAt": "2024-06-11T13:15:01Z",
+          "durationSeconds": 502,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "rs2I7jkFqvg",
+          "title": "Ridley Scott on advertising, Alien, Rita Hayworth on the state of movies today | BFI in Conversation",
+          "channelTitle": "BFI",
+          "category": "interview",
+          "publishedAt": "2025-10-16T10:01:36Z",
+          "durationSeconds": 4324,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "S6yqymaqt-U",
+          "title": "ALIEN and FLASH GORDON miniature effects",
+          "channelTitle": "piercefilm productions",
+          "category": "interview",
+          "publishedAt": "2022-09-09T15:06:39Z",
+          "durationSeconds": 398,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "h1-grd9aFwQ",
+          "title": "Ripley Remembers Episode #5 | ALIEN ANTHOLOGY",
+          "channelTitle": "Alien Anthology",
+          "category": "interview",
+          "publishedAt": "2019-07-17T17:00:11Z",
+          "durationSeconds": 69,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "JzrIZAQ8Ycw",
+          "title": "Ridley Scott \"Alien\" 1979 - Bobbie Wygant Archive",
+          "channelTitle": "The Bobbie Wygant Archive",
+          "category": "interview",
+          "publishedAt": "2020-08-26T03:15:22Z",
+          "durationSeconds": 685,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "p-7xAJmLpvQ",
+          "title": "Tom Skerritt \"Alien\" 1979 - Bobbie Wygant Archive",
+          "channelTitle": "The Bobbie Wygant Archive",
+          "category": "interview",
+          "publishedAt": "2020-08-26T03:14:38Z",
+          "durationSeconds": 564,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "RQhUAwJNliU",
+          "title": "ALIEN Behind The Scenes #3 (1979) Sci-Fi",
+          "channelTitle": "JoBlo Behind-the-Scenes + Bloopers",
+          "category": "making_of",
+          "publishedAt": "2024-06-10T16:15:02Z",
+          "durationSeconds": 608,
+          "spoilers": false,
+          "seasonNumber": null
+        }
+      ]
+    },
+    {
+      "title": "Coherence",
+      "mediaType": "movie",
+      "titleId": 220289,
+      "region": "GB",
+      "items": [
+        {
+          "id": "TJ0X9zaMjeo",
+          "title": "Emily Foxler and Hugo Armstrong talk Coherence",
+          "channelTitle": "coherence the movie",
+          "category": "interview",
+          "publishedAt": "2013-08-18T21:48:54Z",
+          "durationSeconds": 130,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "Eq4bx7DsmHU",
+          "title": "How COHERENCE Was Made: Director James Ward Byrkit Answers Your Questions (Part 2)",
+          "channelTitle": "Jim Byrkit",
+          "category": "making_of",
+          "publishedAt": "2026-04-24T17:30:35Z",
+          "durationSeconds": 976,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "Eo6UjGl6_Kk",
+          "title": "How COHERENCE Was Made: Director James Ward Byrkit Answers Your Questions (Part 1)",
+          "channelTitle": "Jim Byrkit",
+          "category": "making_of",
+          "publishedAt": "2026-04-11T18:38:36Z",
+          "durationSeconds": 213,
+          "spoilers": false,
+          "seasonNumber": null
+        }
+      ]
+    },
+    {
+      "title": "The Vast of Night",
+      "mediaType": "movie",
+      "titleId": 565743,
+      "region": "GB",
+      "items": [
+        {
+          "id": "uzLTS_DDYS4",
+          "title": "Four Favorites with Sierra McCormick (The Vast of Night)",
+          "channelTitle": "Letterboxd",
+          "category": "cast",
+          "publishedAt": "2025-05-16T01:55:29Z",
+          "durationSeconds": 241,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "J0YqqTHCWwA",
+          "title": "THE VAST OF NIGHT interviews - Sierra McCormick & Jake Horowitz - Amazon Prime",
+          "channelTitle": "FOX 5 Washington DC",
+          "category": "interview",
+          "publishedAt": "2020-05-29T17:19:14Z",
+          "durationSeconds": 827,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "aC4rUrzYavw",
+          "title": "Jake Horowitz Interview - The Vast of Night & the making of the new jaw-dropping Sci-Fi film",
+          "channelTitle": "HeyUGuys",
+          "category": "making_of",
+          "publishedAt": "2020-05-29T12:30:04Z",
+          "durationSeconds": 653,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "7t9KC7XB-4g",
+          "title": "THE VAST OF NIGHT: Jake Horowitz Exclusive Interview | ScreenSlam",
+          "channelTitle": "ScreenSlam",
+          "category": "making_of",
+          "publishedAt": "2020-05-20T23:37:16Z",
+          "durationSeconds": 365,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "vafDhDla48c",
+          "title": "The Vast of Night – Full One Shot Commentary | Amazon Studios",
+          "channelTitle": "Prime Movies",
+          "category": "making_of",
+          "publishedAt": "2020-07-20T07:00:21Z",
+          "durationSeconds": 262,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "uX_wymo6E-o",
+          "title": "THE VAST OF NIGHT Stars Talk THAT Ending! Spoiler Interview with Sierra McCormick and Jake Horowitz",
+          "channelTitle": "Jake's Takes",
+          "category": "interview",
+          "publishedAt": "2020-05-29T18:06:37Z",
+          "durationSeconds": 550,
+          "spoilers": true,
+          "seasonNumber": null
+        },
+        {
+          "id": "RyzsMoWVW4A",
+          "title": "The Vast Of Night – Marcus Ross One Shot Commentary | Amazon Studios",
+          "channelTitle": "Prime Movies",
+          "category": "making_of",
+          "publishedAt": "2020-07-20T16:00:10Z",
+          "durationSeconds": 61,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "ImJ2a54iJ9A",
+          "title": "The Vast of Night: Exclusive Featurette with Sierra McCormick and Jake Horowitz | ScreenSlam",
+          "channelTitle": "ScreenSlam",
+          "category": "making_of",
+          "publishedAt": "2020-05-24T01:52:17Z",
+          "durationSeconds": 140,
+          "spoilers": false,
+          "seasonNumber": null
+        }
+      ]
+    },
+    {
+      "title": "Severance",
+      "mediaType": "tv",
+      "titleId": 95396,
+      "region": "GB",
+      "items": [
+        {
+          "id": "qyGeQK6PeTE",
+          "title": "\"Severance\" Cast Finds Out Which Characters They Really Are",
+          "channelTitle": "BuzzFeed Celeb",
+          "category": "cast",
+          "publishedAt": "2025-01-21T20:00:24Z",
+          "durationSeconds": 638,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "yJ_zI1h7B28",
+          "title": "Adam Scott & the Cast of 'Severance' Admit Who is Most Like Their \"Innie\"",
+          "channelTitle": "Variety",
+          "category": "interview",
+          "publishedAt": "2025-01-15T19:03:42Z",
+          "durationSeconds": 633,
+          "spoilers": true,
+          "seasonNumber": 2
+        },
+        {
+          "id": "VOeFQ2ghR3U",
+          "title": "Ben Stiller & Adam Scott Break Down 'Severance' Season 2 Opening Scene | Vanity Fair",
+          "channelTitle": "Vanity Fair",
+          "category": "analysis",
+          "publishedAt": "2025-01-21T17:00:01Z",
+          "durationSeconds": 727,
+          "spoilers": true,
+          "seasonNumber": 2
+        },
+        {
+          "id": "7zyMaA-XIec",
+          "title": "Adam Scott Talks Severance Season 3, Compares His Audition for The Office to John Krasinski's",
+          "channelTitle": "The Tonight Show Starring Jimmy Fallon",
+          "category": "interview",
+          "publishedAt": "2026-08-14T04:01:38Z",
+          "durationSeconds": 494,
+          "spoilers": true,
+          "seasonNumber": 3
+        },
+        {
+          "id": "12MZQPn4FGs",
+          "title": "Adam Scott and Britt Lower for ‘Severance’ | Conversations at the SAG-AFTRA Foundation",
+          "channelTitle": "SAG-AFTRA Foundation",
+          "category": "interview",
+          "publishedAt": "2025-12-06T17:00:02Z",
+          "durationSeconds": 1500,
+          "spoilers": false,
+          "seasonNumber": null
+        },
+        {
+          "id": "gKkeqASFDaI",
+          "title": "Adam Scott Breaks Down 10 of Severance’s Biggest Moments",
+          "channelTitle": "GQ",
+          "category": "analysis",
+          "publishedAt": "2025-03-25T16:00:06Z",
+          "durationSeconds": 962,
+          "spoilers": true,
+          "seasonNumber": 1
+        },
+        {
+          "id": "tq6xJxTVrXw",
+          "title": "Severance Season 2 Cast on the War Between the Innies and the Outies | Interview",
+          "channelTitle": "IGN",
+          "category": "interview",
+          "publishedAt": "2025-01-15T14:13:00Z",
+          "durationSeconds": 918,
+          "spoilers": true,
+          "seasonNumber": 2
+        },
+        {
+          "id": "2VG9i_W13CY",
+          "title": "Adam Scott Hilariously Pranks The Severance Cast 😂 | You Decide | MTV Movies",
+          "channelTitle": "MTV UK",
+          "category": "interview",
+          "publishedAt": "2025-04-01T15:15:00Z",
+          "durationSeconds": 852,
+          "spoilers": false,
+          "seasonNumber": null
+        }
+      ]
+    }
+  ]
+}

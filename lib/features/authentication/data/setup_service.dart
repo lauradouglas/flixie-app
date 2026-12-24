@@ -4,6 +4,7 @@ import 'package:flixie_app/features/social/data/community_service.dart';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/models/country.dart';
+import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/features/settings/data/reference_data_service.dart';
@@ -57,13 +58,31 @@ class SetupService {
   Future<void> setSharing(bool value) =>
       const CommunityService().setSharing(value);
   Future<List<Country>> countries() => ReferenceDataService.getCountries();
-  Future<List<WatchProvider>> providers() =>
-      ReferenceDataService.getWatchProviders();
+  Future<List<WatchProvider>> providers(int countryId) async {
+    final data = await ApiClient.get('/utils/streaming-providers/$countryId',
+        authenticated: false);
+    if (data is! Map ||
+        data['countryId'] != countryId ||
+        data['watchProviders'] is! List) {
+      throw const FormatException('Invalid regional streaming catalogue');
+    }
+    final seen = <int>{};
+    return (data['watchProviders'] as List)
+        .map((row) => WatchProvider.fromJson(row as Map<String, dynamic>))
+        .where((provider) =>
+            provider.id > 0 && provider.isVisible && seen.add(provider.id))
+        .toList();
+  }
+
   Future<List<WatchProvider>> savedProviders(String id) =>
       UserService.getUserWatchProviders(id);
+  Future<void> saveCountry(String id, Country country) async {
+    await UserService.updateUserField(id, 'countryId', country.id);
+  }
+
   Future<void> saveWatching(
       String id, Country country, Set<int> providers) async {
-    await UserService.updateUserField(id, 'countryId', country.id);
+    await saveCountry(id, country);
     await SettingsController.instance
         .updateUserWatchProviders(id, providers.toList());
   }
@@ -156,31 +175,18 @@ class SetupService {
       : MovieService().addToWatchlist(userId, title.id);
 }
 
-/// Put familiar services first, retaining the catalogue priority for the rest.
-/// Region flags in the catalogue are incomplete; title availability is regional.
+/// The regional endpoint ranks by local selections and catalogue priority.
+/// Searching must preserve that order, including services with non-Latin names.
 List<WatchProvider> setupProviders(List<WatchProvider> providers,
     {String query = ''}) {
-  int priority(WatchProvider provider) => switch (provider.matchKey) {
-        'appletv' || 'appletvplus' => 0,
-        'netflix' => 1,
-        'disneyplus' || 'disney' => 2,
-        'hbo' || 'hbomax' || 'max' => 3,
-        'amazonprimevideo' || 'primevideo' => 4,
-        'now' || 'nowtv' || 'nowtvcinema' => 5,
-        _ => 6,
-      };
-  final search = canonicalWatchProviderName(query);
+  final input = query.trim().toLowerCase();
+  final search = canonicalWatchProviderName(input);
   return providers
-      .where((p) => p.isVisible && p.matchKey.contains(search))
-      .toList()
-    ..sort((a, b) {
-      final popular = priority(a).compareTo(priority(b));
-      if (popular != 0) return popular;
-      final catalogue = a.displayPriority.compareTo(b.displayPriority);
-      return catalogue != 0
-          ? catalogue
-          : a.providerName.compareTo(b.providerName);
-    });
+      .where((p) =>
+          p.isVisible &&
+          (p.providerName.toLowerCase().contains(input) ||
+              (search.isNotEmpty && p.matchKey.contains(search))))
+      .toList();
 }
 
 /// Preserve upstream popularity and all-time rating ranks while giving both

@@ -923,34 +923,26 @@ class ShowDetailActionFlow {
     }
     if (!context.mounted) return;
     if (!context.mounted || !mounted) return;
-    await showModalBottomSheet<void>(
+    await showTitleRatingSheet(
       context: context,
-      useRootNavigator: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      builder: (sheetContext) => ConstrainedBox(
-          constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(sheetContext).height * .85),
-          child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: TitleRatingEditor(
-                  title: 'Rate this show',
-                  subtitle: 'Your rating for the overall series',
-                  mediaTitle: _data.show?.name,
-                  posterPath: _data.show?.posterPath,
-                  metadata: [
-                    if ((_data.show?.firstAirDate ?? '').length >= 4)
-                      '${_data.show!.firstAirDate!.substring(0, 4)}${(_data.show?.lastAirDate ?? '').length >= 4 ? '–${_data.show!.lastAirDate!.substring(0, 4)}' : ''}',
-                    if (_data.show?.numberOfSeasons != null)
-                      '${_data.show!.numberOfSeasons} seasons',
-                  ].join(' · '),
-                  onClose: () => Navigator.pop(sheetContext),
-                  initialRating: _data.userRating,
-                  initialRecommendation: _data.userRecommendation,
-                  onSave: (rating, recommendation) async {
-                    Navigator.pop(sheetContext);
-                    await setUserRating(rating, recommendation: recommendation);
-                  }))),
+      builder: (sheetContext) => TitleRatingEditor(
+          title: 'Rate this show',
+          subtitle: 'Your rating for the overall series',
+          mediaTitle: _data.show?.name,
+          posterPath: _data.show?.posterPath,
+          metadata: [
+            if ((_data.show?.firstAirDate ?? '').length >= 4)
+              '${_data.show!.firstAirDate!.substring(0, 4)}${(_data.show?.lastAirDate ?? '').length >= 4 ? '–${_data.show!.lastAirDate!.substring(0, 4)}' : ''}',
+            if (_data.show?.numberOfSeasons != null)
+              '${_data.show!.numberOfSeasons} seasons',
+          ].join(' · '),
+          onClose: () => Navigator.pop(sheetContext),
+          initialRating: _data.userRating,
+          initialRecommendation: _data.userRecommendation,
+          onSave: (rating, recommendation) async {
+            Navigator.pop(sheetContext);
+            await setUserRating(rating, recommendation: recommendation);
+          }),
     );
   }
 

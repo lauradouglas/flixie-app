@@ -10,15 +10,19 @@ class SignupPurposeChoices extends StatelessWidget {
     required this.onFavourites,
     required this.onLog,
     required this.onAvatar,
+    this.onServices,
     required this.onExplore,
     this.busy = false,
     this.watchlistComplete = false,
     this.favouritesComplete = false,
     this.logComplete = false,
     this.avatarComplete = false,
+    this.servicesComplete = false,
   });
 
   final VoidCallback onWatchlist, onFavourites, onLog, onAvatar, onExplore;
+  final VoidCallback? onServices;
+  final bool servicesComplete;
   final bool busy;
   final bool watchlistComplete, favouritesComplete, logComplete, avatarComplete;
 
@@ -52,10 +56,10 @@ class SignupPurposeChoices extends StatelessWidget {
         }),
         const SizedBox(height: 14),
         Text(
-            'Let’s start building your taste and profile. Pick a starting point below — you can add more whenever you like.',
+            'Start building your taste and profile. Pick any option or explore now.',
             style: text.bodyMedium?.copyWith(
                 fontSize: 14, height: 1.5, color: context.colors.light)),
-        const SizedBox(height: 32),
+        const SizedBox(height: 20),
         _PurposeRow(
             key: const ValueKey('signup-purpose-watchlist'),
             icon: Icons.bookmark_border_rounded,
@@ -87,7 +91,17 @@ class SignupPurposeChoices extends StatelessWidget {
             title: 'Choose an avatar',
             detail: 'Make your profile feel like you.',
             onTap: busy ? null : onAvatar),
-        const SizedBox(height: 28),
+        if (onServices != null) ...[
+          const Divider(height: 1),
+          _PurposeRow(
+              key: const ValueKey('signup-purpose-services'),
+              icon: Icons.live_tv_rounded,
+              completed: servicesComplete,
+              title: 'Choose streaming services',
+              detail: 'See what’s available on your subscriptions.',
+              onTap: busy ? null : onServices),
+        ],
+        const SizedBox(height: 20),
         FilledButton(
             onPressed: busy ? null : onExplore,
             child: Text(busy ? 'Finishing…' : 'I’ll explore now')),
@@ -118,7 +132,7 @@ class _PurposeRow extends StatelessWidget {
             onPressed: onTap,
             style: TextButton.styleFrom(
               foregroundColor: context.colors.textPrimary,
-              padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 4),
+              padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 4),
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12)),
             ),
