@@ -36,7 +36,19 @@ class MovieImages {
     this.posters = const [],
     this.backdrops = const [],
     this.logos = const [],
-  });
+    int? galleryCount,
+  }) : _galleryCount = galleryCount;
+
+  final int? _galleryCount;
+
+  /// Only the preview supplies a count larger than the photos in this response.
+  int get galleryCount {
+    final loaded = backdrops.length + posters.length;
+    final total = _galleryCount ?? loaded;
+    return total > loaded ? total : loaded;
+  }
+
+  bool get hasMore => galleryCount > backdrops.length + posters.length;
 
   final List<MovieImage> posters;
   final List<MovieImage> backdrops;
@@ -46,6 +58,7 @@ class MovieImages {
         posters: _list(json['posters']),
         backdrops: _list(json['backdrops']),
         logos: _list(json['logos']),
+        galleryCount: _int(json['galleryCount']),
       );
 
   List<MovieImage> get gallery => [...backdrops, ...posters];

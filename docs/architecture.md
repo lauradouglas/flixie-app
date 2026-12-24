@@ -383,6 +383,12 @@ stays in this flow; widgets receive explicit callbacks.
 `MovieDetailHero` owns poster palette/contrast state and the header. `MovieFriendsSection`
 owns the full friends sheet and its search/tab state, preserving each avatar's
 badge border. Providers, photos, trailers and watch history remain separate widgets.
+
+Movie Detail requests `/movies/:id/images?view=detail` for up to 12 photos and
+the total gallery count. Opening a photo, choosing See all or scrolling near the
+end of the strip shares one `view=gallery` read through `MovieDetailController`.
+The preview stays visible on failure. Servers without a count already return the
+whole gallery, so the app skips that second read.
 Dormant private dashboard/social/list implementations and an unused rating sheet
 were removed. Live rating remains available through the watch-log sheet.
 

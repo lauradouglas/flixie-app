@@ -1149,9 +1149,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               'images',
               'images',
               MoviePhotosSection(
+                  key: ValueKey('photos-${movie.id}-${_data.generation}'),
                   movie: movie,
                   images: _data.movieImages,
-                  loading: _data.movieImagesLoading)),
+                  loading: _data.movieImagesLoading,
+                  galleryState: _data.sectionStates['gallery'],
+                  loadGallery: _data.ensureFullGallery)),
           _optionalSection(
               'similar', 'similar films', _buildMoreLikeThisSection(context)),
         ]),

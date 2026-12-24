@@ -76,6 +76,32 @@ class MovieDetailController extends ChangeNotifier {
   bool hasMoreCast = false;
   MovieImages movieImages = const MovieImages();
   bool get movieImagesLoading => sectionStates['images'] == 'loading';
+  Future<MovieImages?>? _galleryRequest;
+
+  /// A scroll near the end and a tap can ask for the same gallery together.
+  Future<MovieImages?> ensureFullGallery() {
+    final id = movieId;
+    if (_disposed ||
+        id == null ||
+        movie?.id != id ||
+        movieImagesLoading ||
+        _viewer != auth.dbUser?.id) {
+      return Future.value(null);
+    }
+    if (!movieImages.hasMore) return Future.value(movieImages);
+    return _galleryRequest ??= _loadGallery(id, _loadGeneration);
+  }
+
+  Future<MovieImages?> _loadGallery(int id, int generation) async {
+    MovieImages? result;
+    await _optional('gallery', () => service.getMovieGallery(id), (value) {
+      result = movieImages = value;
+    });
+    if (_disposed || generation != _loadGeneration) return null;
+    _galleryRequest = null;
+    return _viewer == auth.dbUser?.id ? result : null;
+  }
+
   List<WatchProvider> watchProviders = [];
   Set<int> userProviderIds = {};
   Set<String> userProviderMatchKeys = {};
@@ -132,6 +158,7 @@ class MovieDetailController extends ChangeNotifier {
     }
     _rawId = rawId;
     final generation = ++_loadGeneration;
+    _galleryRequest = null;
     final id = movieId;
     if (id == null || id <= 0) {
       change(() {
