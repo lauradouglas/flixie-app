@@ -85,6 +85,19 @@ class FixtureCommunity extends CommunityService {
   }
 
   @override
+  Future<CommunityHead?> feedHead({
+    required bool following,
+    required String filter,
+    required String sort,
+  }) async {
+    final page = following
+        ? await this.following(filter: filter, sort: sort, limit: 1)
+        : await load(filter: filter, sort: sort, limit: 1);
+    final first = page.items.firstOrNull;
+    return first == null ? null : (type: first.type, id: first.id);
+  }
+
+  @override
   Future<CommunityPage> load(
       {String? cursor,
       String filter = 'all',
