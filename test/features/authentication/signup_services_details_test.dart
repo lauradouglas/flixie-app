@@ -33,7 +33,8 @@ class _Providers extends JourneySetup {
       supportsGb: true,
       supportsUs: true);
   @override
-  Future<List<WatchProvider>> providers() async => [netflix, missing];
+  Future<List<WatchProvider>> providers(int countryId) async =>
+      [netflix, missing];
 }
 
 // Real Image.network decoding, with deterministic fixture bytes rather than a CDN.

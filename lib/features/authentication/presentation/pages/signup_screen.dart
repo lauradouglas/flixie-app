@@ -1,5 +1,7 @@
 import 'package:flixie_app/features/flixie_picks/presentation/widgets/pick_collection_signup_context.dart';
 import 'package:flixie_app/l10n/localization.dart';
+import '../../models/signup_country.dart';
+import '../widgets/signup_country_field.dart';
 import '../widgets/signup_sharing_choice.dart';
 import 'package:flixie_app/features/guest/presentation/widgets/bookmark_signup_context.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/watch_invite_signup_context.dart';
@@ -55,6 +57,8 @@ class _SignupScreenState extends State<SignupScreen> {
   final _formKey = GlobalKey<FormState>();
   bool _termsAccepted = false;
   bool _communitySharing = true;
+  List<Country>? _countries;
+  Country? _country;
 
   final _displayNameController = TextEditingController();
   final _usernameController = TextEditingController();
@@ -82,6 +86,7 @@ class _SignupScreenState extends State<SignupScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadCountries());
     final analytics = context.read<AnalyticsController>();
     _analytics = analytics;
     analytics.addListener(_recordSignupView);
@@ -106,6 +111,32 @@ class _SignupScreenState extends State<SignupScreen> {
         }
       });
     }
+  }
+
+  Future<void> _loadCountries() async {
+    if (_countries != null) setState(() => _countries = null);
+    try {
+      final countries = await ReferenceDataService.getCountries();
+      if (!mounted) return;
+      setState(() {
+        _countries = countries;
+        _country = signupCountry(countries,
+            deviceRegion:
+                WidgetsBinding.instance.platformDispatcher.locale.countryCode);
+      });
+    } catch (_) {
+      // The catalogue can be retried without blocking account creation.
+      if (mounted) setState(() => _countries = const []);
+    }
+  }
+
+  Future<void> _chooseCountry() async {
+    final countries = _countries;
+    if (countries == null) return;
+    if (countries.isEmpty) return _loadCountries();
+    final selected =
+        await showSignupCountryPicker(context, countries, _country);
+    if (mounted && selected != null) setState(() => _country = selected);
   }
 
   void _recordSignupView() {
@@ -251,6 +282,8 @@ class _SignupScreenState extends State<SignupScreen> {
 
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    // Never submit a default that appeared after Continue was pressed.
+    final country = _country;
     final auth = context.read<AuthProvider>();
     final analytics = context.read<AnalyticsController>();
 
@@ -300,6 +333,7 @@ class _SignupScreenState extends State<SignupScreen> {
     final success = await auth.beginAvatarSignUp(
       termsAccepted: _termsAccepted,
       communitySharing: _communitySharing,
+      countryId: country?.id,
       email: _emailController.text.trim(),
       password: _passwordController.text,
       firstName: _displayNameController.text.trim(),
@@ -310,6 +344,15 @@ class _SignupScreenState extends State<SignupScreen> {
 
     if (!mounted) return;
     if (success) {
+      // Creation can return just the ID. Make the confirmed region available
+      // to the first title opened before the full profile is refreshed.
+      final user = auth.dbUser;
+      if (country != null &&
+          user != null &&
+          user.countryId == country.id &&
+          user.country == null) {
+        auth.updateCachedUser(user.copyWith(country: country.toJson()));
+      }
       TextInput.finishAutofillContext(shouldSave: true);
       await _completeSignup();
       return;
@@ -636,6 +679,21 @@ class _SignupScreenState extends State<SignupScreen> {
                 ),
               ],
               const SizedBox(height: 22),
+              Text('Which country do you watch in?',
+                  style: textTheme.titleMedium),
+              const SizedBox(height: 6),
+              Text(
+                  'We’ll show you where to stream, rent or buy films and shows. You can change this later.',
+                  style: textTheme.bodyMedium),
+              const SizedBox(height: 12),
+              SignupCountryField(
+                  country: _country,
+                  loading: _countries == null,
+                  retry: _countries?.isEmpty == true,
+                  onPressed: isLoading ? null : _chooseCountry,
+                  onClear:
+                      isLoading ? null : () => setState(() => _country = null)),
+              const SizedBox(height: 16),
               SignupSharingChoice(
                   value: _communitySharing,
                   onChanged: isLoading
@@ -693,6 +751,16 @@ class _SignupScreenState extends State<SignupScreen> {
 // Country picker field (tappable, mimics AppTextField style)
 // ---------------------------------------------------------------------------
 
+Future<Country?> showSignupCountryPicker(
+        BuildContext context, List<Country> countries, Country? selected) =>
+    showModalBottomSheet<Country>(
+        context: context,
+        useRootNavigator: true,
+        useSafeArea: true,
+        isScrollControlled: true,
+        builder: (_) =>
+            SignupCountryPickerSheet(countries: countries, selected: selected));
+
 class SignupCountryPickerSheet extends StatefulWidget {
   const SignupCountryPickerSheet(
       {super.key, required this.countries, this.selected});
@@ -706,14 +774,14 @@ class SignupCountryPickerSheet extends StatefulWidget {
 
 class _CountryPickerSheetState extends State<SignupCountryPickerSheet> {
   final _searchController = TextEditingController();
-  late List<Country> _filtered;
+  late List<Country> _countries;
   bool _loadingCountries = false;
 
   @override
   void initState() {
     super.initState();
-    _filtered = widget.countries;
-    if (_filtered.isEmpty) _reloadCountries();
+    _countries = widget.countries;
+    if (_countries.isEmpty) _reloadCountries();
   }
 
   Future<void> _reloadCountries() async {
@@ -721,7 +789,7 @@ class _CountryPickerSheetState extends State<SignupCountryPickerSheet> {
     try {
       final countries = await ReferenceDataService.getCountries();
       if (!mounted) return;
-      setState(() => _filtered = countries);
+      setState(() => _countries = countries);
     } catch (error) {
       apiLogger.e('Unable to load countries: $error');
     } finally {
@@ -735,25 +803,23 @@ class _CountryPickerSheetState extends State<SignupCountryPickerSheet> {
     super.dispose();
   }
 
-  void _onSearch(String query) {
-    final q = query.trim().toLowerCase();
-    setState(() {
-      _filtered = q.isEmpty
-          ? widget.countries
-          : widget.countries
-              .where((c) => c.name.toLowerCase().contains(q))
-              .toList();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
+    final query = _searchController.text.trim().toLowerCase();
+    final filtered = query.isEmpty
+        ? _countries
+        : _countries
+            .where((country) =>
+                country.name.toLowerCase().contains(query) ||
+                country.nativeName.toLowerCase().contains(query) ||
+                country.abbreviation.toLowerCase() == query)
+            .toList();
     final bottom = MediaQuery.viewInsetsOf(context)
         .bottom
         .clamp(0.0, double.infinity)
         .toDouble();
     return Container(
-      height: MediaQuery.sizeOf(context).height * 0.78,
+      height: MediaQuery.sizeOf(context).height * (bottom > 0 ? 1 : 0.78),
       clipBehavior: Clip.antiAlias,
       padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + bottom),
       decoration: BoxDecoration(
@@ -765,95 +831,104 @@ class _CountryPickerSheetState extends State<SignupCountryPickerSheet> {
       ),
       child: SafeArea(
         top: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: context.colors.medium,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Select Country',
-              style: TextStyle(
-                color: context.colors.textPrimary,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: _searchController,
-              onChanged: _onSearch,
-              autofocus: true,
-              style: TextStyle(color: context.colors.textPrimary),
-              decoration: InputDecoration(
-                hintText: 'Search countries...',
-                hintStyle: TextStyle(color: context.colors.medium),
-                prefixIcon: Icon(Icons.search, color: context.colors.medium),
-                filled: true,
-                fillColor: context.colors.surfaceElevated,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: context.colors.tabBarBorder.withValues(alpha: 0.85),
-                  ),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(
-                    color: context.colors.tabBarBorder.withValues(alpha: 0.85),
-                  ),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(
-                    color: FlixieColors.primary,
-                    width: 1.6,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Expanded(
-              child: _loadingCountries
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView.builder(
-                      itemCount: _filtered.length,
-                      itemBuilder: (context, index) {
-                        final country = _filtered[index];
-                        final isSelected = country.id == widget.selected?.id;
-                        return Material(
-                          type: MaterialType.transparency,
-                          child: ListTile(
-                            tileColor: Colors.transparent,
-                            title: Text(
-                              country.name,
-                              style: TextStyle(
-                                color: isSelected
-                                    ? FlixieColors.primary
-                                    : context.colors.textPrimary,
-                                fontWeight: isSelected
-                                    ? FontWeight.w700
-                                    : FontWeight.normal,
-                              ),
-                            ),
-                            trailing: isSelected
-                                ? const Icon(Icons.check_rounded,
-                                    color: FlixieColors.primary)
-                                : null,
-                            onTap: () => Navigator.of(context).pop(country),
-                          ),
-                        );
-                      },
+        child: CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverToBoxAdapter(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: context.colors.medium,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
                     ),
-            ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Select Country',
+                    style: TextStyle(
+                      color: context.colors.textPrimary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _searchController,
+                    onChanged: (_) => setState(() {}),
+                    autofocus: true,
+                    style: TextStyle(color: context.colors.textPrimary),
+                    decoration: InputDecoration(
+                      hintText: 'Search countries...',
+                      hintStyle: TextStyle(color: context.colors.medium),
+                      prefixIcon:
+                          Icon(Icons.search, color: context.colors.medium),
+                      filled: true,
+                      fillColor: context.colors.surfaceElevated,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: context.colors.tabBarBorder
+                              .withValues(alpha: 0.85),
+                        ),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(
+                          color: context.colors.tabBarBorder
+                              .withValues(alpha: 0.85),
+                        ),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: const BorderSide(
+                          color: FlixieColors.primary,
+                          width: 1.6,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ])),
+            if (_loadingCountries)
+              const SliverToBoxAdapter(
+                  child: Center(child: CircularProgressIndicator()))
+            else if (filtered.isEmpty)
+              const SliverToBoxAdapter(child: Text('No matching countries.'))
+            else
+              SliverList.builder(
+                itemCount: filtered.length,
+                itemBuilder: (context, index) {
+                  final country = filtered[index];
+                  final isSelected = country.id == widget.selected?.id;
+                  return Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      tileColor: Colors.transparent,
+                      title: Text(
+                        country.name,
+                        style: TextStyle(
+                          color: isSelected
+                              ? context.colors.primaryText
+                              : context.colors.textPrimary,
+                          fontWeight:
+                              isSelected ? FontWeight.w700 : FontWeight.normal,
+                        ),
+                      ),
+                      trailing: isSelected
+                          ? Icon(Icons.check_rounded,
+                              color: context.colors.primaryText)
+                          : null,
+                      onTap: () => Navigator.of(context).pop(country),
+                    ),
+                  );
+                },
+              ),
           ],
         ),
       ),

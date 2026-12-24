@@ -41,30 +41,33 @@ class _AccountChoicesState extends State<SignupAccountChoices> {
     final owner = widget.controller;
     final ready = owner.country != null && owner.selectedProviders.isNotEmpty;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      const SizedBox(height: 24),
-      Text('Your watchlist updates',
-          style: Theme.of(context).textTheme.titleLarge),
-      ListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Watchlist availability alerts'),
-          subtitle: Text(ready
-              ? 'New subscription availability for saved films and shows. Checked daily; rentals and purchases are excluded.'
-              : 'Choose your country and at least one service above to enable alerts.'),
-          trailing: PreferenceSwitch(
-              loading: _error == null,
-              value: _enabled,
-              onChanged:
-                  owner.busy || (!ready && _enabled != true) || _enabled == null
-                      ? null
-                      : (value) {
-                          setState(() => _enabled = value);
-                          owner.chooseAvailabilityAlerts(value);
-                        })),
-      const Text(
-          'Turn this on to get updates in Flixie. When you save, we’ll ask for phone notification permission too.'),
-      if (_error != null) ...[
-        Text(_error!),
-        TextButton(onPressed: _load, child: const Text('Retry alerts'))
+      if (!owner.countryOnly) ...[
+        const SizedBox(height: 24),
+        Text('Your watchlist updates',
+            style: Theme.of(context).textTheme.titleLarge),
+        ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Watchlist availability alerts'),
+            subtitle: Text(ready
+                ? 'New subscription availability for saved films and shows. Checked daily; rentals and purchases are excluded.'
+                : 'Choose your country and at least one service above to enable alerts.'),
+            trailing: PreferenceSwitch(
+                loading: _error == null,
+                value: _enabled,
+                onChanged: owner.busy ||
+                        (!ready && _enabled != true) ||
+                        _enabled == null
+                    ? null
+                    : (value) {
+                        setState(() => _enabled = value);
+                        owner.chooseAvailabilityAlerts(value);
+                      })),
+        const Text(
+            'Turn this on to get updates in Flixie. When you save, we’ll ask for phone notification permission too.'),
+        if (_error != null) ...[
+          Text(_error!),
+          TextButton(onPressed: _load, child: const Text('Retry alerts'))
+        ],
       ],
       const SizedBox(height: 24),
       Text('Around Flixie', style: Theme.of(context).textTheme.titleLarge),

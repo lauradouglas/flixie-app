@@ -128,7 +128,7 @@ void main() {
         () => find.text('Save and go back').evaluate().isNotEmpty,
         'optional provider screen');
     await capture('04-optional-providers');
-    await h.tap(find.text('Select country'));
+    await h.tap(find.byKey(const ValueKey('signup-country-picker')));
     await h.text(find.byType(TextField).last, 'United Kingdom');
     FocusManager.instance.primaryFocus?.unfocus();
     await $.pump();

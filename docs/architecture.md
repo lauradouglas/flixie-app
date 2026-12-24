@@ -966,8 +966,15 @@ and focused checks.
 
 ## Signup flow ownership
 
+`authentication/presentation/pages/signup_screen.dart` offers a viewing country
+on the email and social profile forms. `models/signup_country.dart` matches
+the phone’s region against the existing country catalogue independently of
+the app’s English locale. Continue submits the visible country ID with the
+profile. A cleared or unavailable choice stays optional.
+
 `authentication/presentation/pages/signup_journey_page.dart` owns the current
-first-task chooser: Watchlist, Favourites, logging and optional avatar selection.
+first-task chooser for Watchlist, Favourites, logging, avatar selection
+and streaming services.
 Each successful task remains available with a completion tick. Saved watches and
 reviews return to the chooser; skipping tasks does not complete the account.
 Only the chooser's explicit Explore action finishes optional setup (deferred
@@ -984,6 +991,20 @@ removed at the user's request on 7 November 2026.
 
 `presentation/controllers/signup_services_controller.dart` owns the retained
 country/services/availability state, stale-result guards and explicit persistence.
+Draft and saved country IDs take priority over the phone region. The chooser
+and watchlist suggestions open the same services step. On country change,
+the controller hides the old list immediately, ignores late results and
+keeps selections that are available in the new list. While service data
+is loading, empty or unavailable, only the selected country is written.
+
+`data/setup_service.dart` requests `GET /utils/streaming-providers/:countryId`
+only for a known country. It checks the returned country ID and preserves
+the regional order in the preview, full list and search. The backend checks
+the country's movie and TV catalogues against streaming offer types and
+known provider IDs. It ranks providers with at least five local selections
+by selection count and uses regional display priority for ties and other
+services. Signup never falls back to a global provider list.
+
 `signup_services_step.dart` and `signup_account_choices.dart` render these optional
 controls. Settings retains score/spoiler preferences, Profile retains taste tools,
 and Social retains communities. Public favourites, ratings and community joining
