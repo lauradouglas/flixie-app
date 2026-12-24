@@ -77,9 +77,20 @@ class MovieService {
     }
   }
 
-  Future<MovieImages> getMovieImages(int id) async {
-    final data = await _get('/movies/$id/images');
-    return MovieImages.fromJson(data as Map<String, dynamic>);
+  Future<MovieImages> getMovieImages(int id) => _images(id, 'detail');
+
+  Future<MovieImages> getMovieGallery(int id) => _images(id, 'gallery');
+
+  Future<MovieImages> _images(int id, String view) async {
+    final data = await _get('/movies/$id/images', queryParams: {'view': view});
+    final images = MovieImages.fromJson(data as Map<String, dynamic>);
+    if (view == 'gallery' && (images.hasMore || images.galleryCount == 0)) {
+      throw const FormatException('Incomplete film gallery');
+    }
+    if (images.hasMore && images.backdrops.isEmpty && images.posters.isEmpty) {
+      throw const FormatException('Empty film photo preview');
+    }
+    return images;
   }
 
   Future<List<Movie>> getMoviesByIds(List<int> ids) async {
