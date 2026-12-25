@@ -1,12 +1,17 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flixie_app/app/theme/app_theme.dart';
+import 'support/context_sheet_capture.dart' show loadSheetFonts;
 import 'support/navigation_structure_fixture.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'support/watchlist_auth.dart';
 
 void main() {
+  // Layout depends on real glyph widths. Flutter's square test font makes
+  // the five labels wider than the maximum phone capsule even at 100%.
+  setUpAll(loadSheetFonts);
   for (final size in [
     const Size(320, 568),
     const Size(402, 874),
@@ -99,7 +104,9 @@ void main() {
     final auth = TestAuth();
     addTearDown(auth.dispose);
     await t.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
-        value: auth, child: MaterialApp.router(routerConfig: router)));
+        value: auth,
+        child: MaterialApp.router(
+            theme: AppTheme.darkTheme, routerConfig: router)));
     await t.pumpAndSettle();
     final labels = ['Home', 'Search', 'Watchlist', 'Social', 'Profile'];
     final paths = ['/', '/search', '/watchlist', '/social', '/profile'];
