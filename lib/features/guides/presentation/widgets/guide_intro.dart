@@ -6,18 +6,22 @@ import 'episode_summary.dart';
 import 'film_examples.dart';
 
 class GuideIntro extends StatelessWidget {
-  const GuideIntro({super.key, required this.guide, this.title});
+  const GuideIntro(
+      {super.key, required this.guide, this.title, this.stepsOnly = false});
   final Walkthrough guide;
   final String? title;
+  final bool stepsOnly;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context).textTheme;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Semantics(
-          header: true,
-          child: Text(title ?? guide.title, style: theme.headlineMedium)),
-      const SizedBox(height: 4),
+      if (!stepsOnly) ...[
+        Semantics(
+            header: true,
+            child: Text(title ?? guide.title, style: theme.headlineMedium)),
+        const SizedBox(height: 4),
+      ],
       for (final (index, (before, action, after)) in guide.steps.indexed)
         Padding(
           padding: const EdgeInsets.only(top: 12),
@@ -46,10 +50,11 @@ class GuideIntro extends StatelessWidget {
             ],
           )),
         ),
-      if (guide == Walkthrough.episodeCatchUp)
-        const EpisodeSummary()
-      else
-        FilmPreview(guide: guide),
+      if (!stepsOnly)
+        if (guide == Walkthrough.episodeCatchUp)
+          const EpisodeSummary()
+        else
+          FilmPreview(guide: guide),
     ]);
   }
 }

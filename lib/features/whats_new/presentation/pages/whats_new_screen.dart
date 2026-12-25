@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../models/app_update.dart';
 import 'package:flixie_app/features/guides/presentation/widgets/guide_intro.dart';
 import '../widgets/whats_new_prompt.dart';
+import '../widgets/update_highlights.dart';
 
 class WhatsNewScreen extends StatelessWidget {
   const WhatsNewScreen({super.key, this.updates = appUpdates});
@@ -34,7 +35,13 @@ class WhatsNewScreen extends StatelessWidget {
                     Text('Earlier updates', style: theme.titleLarge),
                     const SizedBox(height: 18),
                   ],
-                  if (update.walkthrough case final guide?) ...[
+                  if (update.highlights.isNotEmpty)
+                    UpdateHighlights(
+                        key: ValueKey(update.revision),
+                        update: update,
+                        onStart: (guide, start) => showUpdate(context, update,
+                            start: start, lesson: guide))
+                  else if (update.walkthrough case final guide?) ...[
                     GuideIntro(guide: guide, title: update.title),
                     const SizedBox(height: 20),
                     GuideActions(
@@ -43,26 +50,7 @@ class WhatsNewScreen extends StatelessWidget {
                     ),
                   ] else
                     Text(update.title, style: theme.headlineSmall),
-                  if (update.notes.isNotEmpty &&
-                      update.walkthrough != null) ...[
-                    const SizedBox(height: 22),
-                    Text('Other improvements', style: theme.titleLarge),
-                  ],
-                  for (final note in update.notes)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.only(top: 7, right: 12),
-                              child: Icon(Icons.circle,
-                                  size: 7, color: context.colors.primaryText),
-                            ),
-                            Expanded(
-                                child: Text(note, style: theme.bodyMedium)),
-                          ]),
-                    ),
+                  UpdateNotes(update: update),
                 ],
               );
             },

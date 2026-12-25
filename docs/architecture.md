@@ -47,6 +47,12 @@ guide priority over a review request. The root sheet opens once and waits
 for a signed-in, set-up viewer, startup, consent and an idle Home. Manual
 replay in Settings → Support → What’s new works independently of eligibility.
 
+The upgrade sheet and Settings share `UpdateHighlights`. Each highlight
+uses bundled artwork and can open a lesson without changing the selected
+page. Swiping and the previous/next buttons change pages. Only the current
+lesson renders steps and starts playback on request. Keep the release's
+walkthrough as the first card. A notes-only entry needs no cards.
+
 For each announcement, prepend a higher revision to `appUpdates` in
 `lib/features/whats_new/models/app_update.dart`. Keep earlier entries for
 replay. Omit `walkthrough` for a list-only release. Only the latest entry
