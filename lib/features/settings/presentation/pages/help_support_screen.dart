@@ -2,6 +2,7 @@ import 'package:flixie_app/l10n/localization.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/features/guides/presentation/widgets/how_to_guides.dart';
 
 class HelpSupportScreen extends StatelessWidget {
   const HelpSupportScreen({super.key});
@@ -9,14 +10,14 @@ class HelpSupportScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: context.colors.background,
       appBar: AppBar(
         backgroundColor: context.colors.background,
         elevation: 0,
         title: Text(
           'Help & Support',
           style: TextStyle(
-            color: context.colors.white,
+            color: context.colors.textPrimary,
             fontSize: 22,
             fontWeight: FontWeight.bold,
           ),
@@ -25,6 +26,8 @@ class HelpSupportScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          const HowToGuides(),
+          const SizedBox(height: 26),
           const _SectionHeader('Getting Started'),
           const _FaqTile(
             question: 'What is Flixie?',
@@ -67,9 +70,8 @@ class HelpSupportScreen extends StatelessWidget {
           ),
           const _FaqTile(
             question: 'How do I mark a film as watched?',
-            answer: 'On a film\'s detail page, tap "Mark as Watched". '
-                'It will appear in your Watch History on your profile, '
-                'keeping a record of your cinematic journey.',
+            answer: 'Open the film, tap Rate & log, then Save watch. '
+                'A rating is optional. Tap Log again to record another viewing.',
           ),
           _FaqTile(
             question: context.l10n.howDoIAddAMovieToMyFavourites,
@@ -117,8 +119,8 @@ class HelpSupportScreen extends StatelessWidget {
           const _SectionHeader('Ratings & Reviews'),
           const _FaqTile(
             question: 'How do I rate a film?',
-            answer: 'Open a film\'s detail page. After marking it as watched, '
-                'you can tap the star icon to leave a rating and review.',
+            answer: 'Tap Rate & log and choose a score from 1 to 10. '
+                'For an unrated watch, tap Add rating or Rate latest on the film.',
           ),
           const _FaqTile(
             question: 'Where can I see all my reviews?',

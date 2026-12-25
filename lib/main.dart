@@ -47,6 +47,8 @@ import 'package:flixie_app/core/utils/app_icon_badge_service.dart';
 import 'package:flixie_app/core/utils/app_logger.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/social/data/watch_request_cache.dart';
+import 'package:flixie_app/features/guest/data/first_open_store.dart';
+import 'package:flixie_app/features/whats_new/data/whats_new_store.dart';
 
 final _importMessenger = GlobalKey<ScaffoldMessengerState>();
 
@@ -172,8 +174,10 @@ Future<void> main() async {
     ),
   );
 
-  final appearance =
-      AppearanceController(await SharedPreferences.getInstance());
+  final preferences = await SharedPreferences.getInstance();
+  final appearance = AppearanceController(preferences);
+  final whatsNew = WhatsNewStore(preferences,
+      existingInstall: preferences.get(FirstOpenStore.welcomeSeenKey) == true);
   await warmStartupWordmarks().catchError((Object error) {
     logger.w('Could not prepare startup branding: $error');
   });
@@ -181,6 +185,7 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
+        Provider<WhatsNewStore>.value(value: whatsNew),
         ChangeNotifierProvider<AppearanceController>.value(value: appearance),
         ChangeNotifierProvider<AnalyticsController>.value(
           value: analyticsController,

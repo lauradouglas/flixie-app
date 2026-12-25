@@ -3,12 +3,17 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../auth/auth_provider.dart';
+import '../widgets/startup_projection.dart';
 import 'app_review_service.dart';
 
 /// Review requests wait until the user returns Home and stops interacting.
 class AppReviewIdleGate extends StatefulWidget {
-  const AppReviewIdleGate({super.key, required this.child});
+  const AppReviewIdleGate(
+      {super.key, required this.child, this.onIdleBeforeReview});
   final Widget child;
+
+  /// Return true when another Home prompt took this idle opportunity.
+  final bool Function(BuildContext, String)? onIdleBeforeReview;
   @override
   State<AppReviewIdleGate> createState() => _AppReviewIdleGateState();
 }
@@ -16,6 +21,7 @@ class AppReviewIdleGate extends StatefulWidget {
 class _AppReviewIdleGateState extends State<AppReviewIdleGate>
     with WidgetsBindingObserver {
   Timer? _idle;
+  bool _available = false;
   GoRouter? _router;
   int _generation = 0;
   @override
@@ -28,6 +34,10 @@ class _AppReviewIdleGateState extends State<AppReviewIdleGate>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Resume the idle wait after startup, another sheet or the keyboard.
+    _available = ModalRoute.isCurrentOf(context) == true &&
+        StartupProjectionScope.maybeOf(context)?.covering != true &&
+        MediaQuery.viewInsetsOf(context).bottom == 0;
     final router = GoRouter.of(context);
     if (_router != router) {
       _router?.routeInformationProvider.removeListener(_schedule);
@@ -48,10 +58,12 @@ class _AppReviewIdleGateState extends State<AppReviewIdleGate>
   void _schedule() {
     _idle?.cancel();
     final generation = ++_generation;
-    if (!mounted) return;
+    if (!mounted || !_available) return;
     final user = context.read<AuthProvider>().dbUser;
     if (user == null || !user.completedSetup) return;
     _idle = Timer(const Duration(seconds: 4), () {
+      if (generation != _generation || !_safe(user.id)) return;
+      if (widget.onIdleBeforeReview?.call(context, user.id) == true) return;
       AppReviewService.requestIfEligible(user.id,
           canPrompt: () => generation == _generation && _safe(user.id));
     });

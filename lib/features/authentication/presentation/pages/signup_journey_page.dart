@@ -60,6 +60,18 @@ class SignupJourneyPage extends StatefulWidget {
 }
 
 class _SignupJourneyPageState extends State<SignupJourneyPage> {
+  final _guidesKey = GlobalKey();
+
+  void _showGuides() {
+    final target = _guidesKey.currentContext;
+    if (target == null) return;
+    Scrollable.ensureVisible(target,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 300),
+        curve: Curves.easeOutCubic);
+  }
+
   late final SignupJourney? _entryJourney =
       widget.journey ?? GuestAccess.journey;
   late SignupJourney? _journey = _entryJourney;
@@ -849,6 +861,7 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
       ]));
     } else if (_step == SignupJourneyStep.purpose) {
       body = _scroll(SignupPurposeChoices(
+        guidesKey: _guidesKey,
         busy: _busy,
         watchlistComplete: _watchlistAdded.isNotEmpty ||
             user.movieWatchlist?.any((entry) => entry.removed != true) ==
@@ -1089,6 +1102,18 @@ class _SignupJourneyPageState extends State<SignupJourneyPage> {
                             icon: const Icon(Icons.arrow_back_ios_new_rounded)),
                     title: const FlixieWordmark(),
                     actions: [
+                      if (_step == SignupJourneyStep.purpose && !_loading)
+                        if (MediaQuery.textScalerOf(context).scale(16) > 22 ||
+                            MediaQuery.sizeOf(context).width < 350)
+                          IconButton(
+                              tooltip: 'How-to guides',
+                              onPressed: _navigationBusy ? null : _showGuides,
+                              icon: const Icon(Icons.help_outline_rounded))
+                        else
+                          TextButton.icon(
+                              onPressed: _navigationBusy ? null : _showGuides,
+                              icon: const Icon(Icons.help_outline_rounded),
+                              label: const Text('Guides')),
                       if (_step != SignupJourneyStep.purpose)
                         IconButton(
                           tooltip: _step == SignupJourneyStep.action ||

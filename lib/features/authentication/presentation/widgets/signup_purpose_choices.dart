@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/features/guides/presentation/widgets/how_to_guides.dart';
 import 'package:flixie_app/l10n/localization.dart';
 
 /// First task choices, available immediately without remote artwork or motion.
 class SignupPurposeChoices extends StatelessWidget {
   const SignupPurposeChoices({
     super.key,
+    this.guidesKey,
     required this.onWatchlist,
     required this.onFavourites,
     required this.onLog,
@@ -21,6 +23,7 @@ class SignupPurposeChoices extends StatelessWidget {
   });
 
   final VoidCallback onWatchlist, onFavourites, onLog, onAvatar, onExplore;
+  final Key? guidesKey;
   final VoidCallback? onServices;
   final bool servicesComplete;
   final bool busy;
@@ -105,6 +108,11 @@ class SignupPurposeChoices extends StatelessWidget {
         FilledButton(
             onPressed: busy ? null : onExplore,
             child: Text(busy ? 'Finishing…' : 'I’ll explore now')),
+        const SizedBox(height: 32),
+        HowToGuides(key: guidesKey, enabled: !busy),
+        const SizedBox(height: 12),
+        Text('Find these again in Settings → Help Center.',
+            style: text.bodyMedium?.copyWith(color: context.colors.light)),
       ],
     );
   }
