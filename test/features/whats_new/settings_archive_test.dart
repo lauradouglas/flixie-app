@@ -58,6 +58,10 @@ void main() {
     await t.tap(find.text('What’s new'));
     await t.pumpAndSettle();
     expect(find.text('Other improvements'), findsOneWidget);
+    expect(find.textContaining('Home loads your next episode'), findsOneWidget);
+    expect(find.textContaining('Interviews & extras'), findsOneWidget);
+    expect(find.textContaining('Watch Plan'), findsOneWidget);
+    expect(find.textContaining('six step-by-step guides'), findsOneWidget);
     expect(find.textContaining('last episode you finished', findRichText: true),
         findsOneWidget);
     expect(find.byType(EpisodeWalkthrough), findsNothing);
