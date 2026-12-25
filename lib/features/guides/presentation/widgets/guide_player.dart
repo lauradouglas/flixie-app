@@ -125,7 +125,7 @@ abstract class GuidePlayerState<T extends GuidePlayer> extends State<T>
     final size = MediaQuery.sizeOf(context);
     final compact =
         size.width - 40 < MediaQuery.textScalerOf(context).scale(270);
-    final progress = compact ? '${step}/4' : '${step} of 4';
+    final progress = compact ? '$step/4' : '$step of 4';
     return FlixieSheetLayout(
       bodyKey: ValueKey(step),
       fillHeight: _trailer && !done,

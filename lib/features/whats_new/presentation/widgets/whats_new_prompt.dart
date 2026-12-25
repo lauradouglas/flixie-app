@@ -19,7 +19,9 @@ bool maybeShowWhatsNew(BuildContext context, String owner) {
       auth.recoveryError != null ||
       context.read<AnalyticsController?>()?.consent ==
           AnalyticsConsent.unknown ||
-      Navigator.of(context, rootNavigator: true).canPop()) return false;
+      Navigator.of(context, rootNavigator: true).canPop()) {
+    return false;
+  }
 
   unawaited(showUpdate(context, update, owner: owner));
   return true;

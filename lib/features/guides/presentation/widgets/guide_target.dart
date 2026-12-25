@@ -2,7 +2,7 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 
 class GuideInstruction extends StatelessWidget {
-  const GuideInstruction(this.title, this.description);
+  const GuideInstruction(this.title, this.description, {super.key});
   final String title, description;
 
   @override
@@ -23,7 +23,7 @@ class GuideInstruction extends StatelessWidget {
 
 /// The pointer is decorative. Keep the full button hit target and semantics.
 class GuideTarget extends StatefulWidget {
-  const GuideTarget({required this.child});
+  const GuideTarget({super.key, required this.child});
   final Widget child;
   @override
   State<GuideTarget> createState() => _GuideTargetState();
