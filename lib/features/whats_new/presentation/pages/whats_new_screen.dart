@@ -50,7 +50,7 @@ class WhatsNewScreen extends StatelessWidget {
                     ),
                   ] else
                     Text(update.title, style: theme.headlineSmall),
-                  UpdateNotes(update: update),
+                  if (update.highlights.isEmpty) UpdateNotes(update: update),
                 ],
               );
             },

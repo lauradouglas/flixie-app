@@ -29,6 +29,8 @@ void main() {
           home: const WhatsNewScreen()));
       await t.pumpAndSettle();
       expect(find.text(UpdateHighlight.catchUp.title), findsOneWidget);
+      expect(find.text('Other improvements'), findsNothing);
+      expect(find.text(appUpdates.first.notes.first), findsNothing);
       final art = find.descendant(
           of: find.byType(UpdateHighlights), matching: find.byType(PageView));
       await t.drag(art, const Offset(-350, 0));
@@ -57,6 +59,16 @@ void main() {
         expect(find.text(card.title), findsOneWidget);
       }
       expect(find.textContaining('while Home refreshes'), findsOneWidget);
+      expect(find.text('Other improvements'), findsNothing);
+      await t.tap(find.byTooltip('Next highlight'));
+      await t.pumpAndSettle();
+      expect(find.text('Other improvements'), findsOneWidget);
+      expect(find.byType(UpdateNotes), findsOneWidget);
+      expect(art, findsNothing);
+      expect(trailer, findsNothing);
+      for (final note in appUpdates.first.notes) {
+        expect(find.text(note), findsOneWidget);
+      }
       expect(
           find
               .byType(IconButton)
@@ -66,6 +78,13 @@ void main() {
               .single
               .onPressed,
           isNull);
+      await t.ensureVisible(find.text('Other improvements'));
+      await t.pumpAndSettle();
+      await t.drag(find.text('Other improvements'), const Offset(205, 0));
+      await t.pumpAndSettle();
+      expect(find.text(UpdateHighlight.speed.title), findsOneWidget);
+      await t.ensureVisible(find.byTooltip('Previous highlight'));
+      await t.pumpAndSettle();
       await t.tap(find.byTooltip('Previous highlight'));
       await t.pumpAndSettle();
       expect(find.text(UpdateHighlight.plans.title), findsOneWidget);

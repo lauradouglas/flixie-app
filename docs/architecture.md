@@ -51,7 +51,9 @@ The upgrade sheet and Settings share `UpdateHighlights`. Each highlight
 uses bundled artwork and can open a lesson without changing the selected
 page. Swiping and the previous/next buttons change pages. Only the current
 lesson renders steps and starts playback on request. Keep the release's
-walkthrough as the first card. A notes-only entry needs no cards.
+walkthrough as the first card. If a carousel has release notes, they form
+a final text-only page called Other improvements. A notes-only entry
+needs no cards and lists its changes directly in the archive.
 
 For each announcement, prepend a higher revision to `appUpdates` in
 `lib/features/whats_new/models/app_update.dart`. Keep earlier entries for

@@ -68,16 +68,10 @@ class _UpdateSheet extends StatelessWidget {
           Flexible(
               child: SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        UpdateHighlights(
-                            update: update,
-                            onStart: (lesson, start) => showGuide(
-                                context, lesson,
-                                owner: owner, start: start)),
-                        UpdateNotes(update: update),
-                      ]))),
+                  child: UpdateHighlights(
+                      update: update,
+                      onStart: (lesson, start) => showGuide(context, lesson,
+                          owner: owner, start: start)))),
         ]));
   }
 }

@@ -57,11 +57,21 @@ void main() {
         scrollable: find.byType(Scrollable).first);
     await t.tap(find.text('What’s new'));
     await t.pumpAndSettle();
+    expect(find.text('Other improvements'), findsNothing);
+    for (final _ in appUpdates.first.highlights) {
+      await t.tap(find.byTooltip('Next highlight'));
+      await t.pumpAndSettle();
+    }
     expect(find.text('Other improvements'), findsOneWidget);
     expect(find.textContaining('Home loads your next episode'), findsOneWidget);
     expect(find.textContaining('Interviews & extras'), findsOneWidget);
     expect(find.textContaining('Watch Plan'), findsOneWidget);
     expect(find.textContaining('six step-by-step guides'), findsOneWidget);
+    for (final _ in appUpdates.first.highlights) {
+      await t.tap(find.byTooltip('Previous highlight'));
+      await t.pumpAndSettle();
+    }
+    expect(find.text('Other improvements'), findsNothing);
     expect(find.textContaining('last episode you finished', findRichText: true),
         findsOneWidget);
     expect(find.byType(EpisodeWalkthrough), findsNothing);
