@@ -47,7 +47,8 @@ class GuestCommunityFeedState extends State<GuestCommunityFeed> {
       setState(() {
         if (!more) _items.clear();
         final keys = _items.map((r) => '${r.type.value}:${r.id}').toSet();
-        _items.addAll(rows.where((r) => keys.add('${r.type.value}:${r.id}')));
+        _items.addAll(rows.where((r) =>
+            r.type.isRatingOrReview && keys.add('${r.type.value}:${r.id}')));
         _cursor = data['nextCursor'] as String?;
       });
     } catch (_) {
@@ -89,7 +90,7 @@ class GuestCommunityFeedState extends State<GuestCommunityFeed> {
       if (!_loading && _error == null && _items.isEmpty)
         const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
-            child: Text('Public ratings, reviews and lists will appear here.')),
+            child: Text('Shared ratings and reviews will appear here.')),
     ]);
     if (widget.preview) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

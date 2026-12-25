@@ -23,7 +23,27 @@ void main() {
     ]));
     expect(content.listPosters, ['/alien', '/odyssey', '/spider', '/romulus']);
   });
+  test('show milestones retain progress, the show and the author border', () {
+    ActivityListItem progress(int season, int episode) =>
+        ActivityListItem.fromJson({
+          'type': 'show_progress',
+          'id': 'step',
+          'userId': 'jamie',
+          'showId': 15621,
+          'show': {'title': 'The Newsroom'},
+          'profileBadges': ['FOUNDER'],
+          'seasonNumber': season,
+          'episodeNumber': episode,
+        }).copyWith();
+    expect(HomeActivityPresentation(progress(1, 1)).label, 'Started watching');
+    final update = HomeActivityPresentation(progress(2, 4));
+    expect(update.label, 'Got to season 2, episode 4');
+    expect(update.title, 'The Newsroom');
+    expect(update.item.profileBadges, ['FOUNDER']);
+    expect(progress(0, 3).episodeProgress, isNull);
+  });
   const labels = {
+    ActivityListType.showProgress: 'Updated viewing progress',
     ActivityListType.movieWatchlist: 'Added to watchlist',
     ActivityListType.showWatchlist: 'Added to watchlist',
     ActivityListType.movieWatched: 'Logged a watch',

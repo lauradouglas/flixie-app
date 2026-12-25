@@ -1,3 +1,4 @@
+import 'package:flixie_app/models/show_episode_progress.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -52,6 +53,7 @@ ActivityListItem _example(ActivityListType type) {
   final show = {
     ActivityListType.showReview,
     ActivityListType.showRating,
+    ActivityListType.showProgress,
     ActivityListType.showWatched,
     ActivityListType.showWatchlist,
     ActivityListType.favoriteShow
@@ -69,6 +71,9 @@ ActivityListItem _example(ActivityListType type) {
     createdAt: '2026-11-12',
     updatedAt: '2026-11-12',
     type: type,
+    episodeProgress: type == ActivityListType.showProgress
+        ? const ShowEpisodeProgress(2, 4)
+        : null,
     profileBadges: const ['EARLY_ADOPTER'],
     movieId: show || person ? null : 348,
     showId: show ? 15621 : null,

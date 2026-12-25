@@ -271,7 +271,7 @@ class _GuestHomeScreenState extends State<GuestHomeScreen> {
                                 icon: Icons.article_outlined,
                                 title: 'Around Flixie',
                                 subtitle:
-                                    'Explore public ratings, reviews and lists',
+                                    'Explore public ratings and reviews',
                                 onTap: () => context.push('/around-flixie')),
                             const SizedBox(height: 28),
                             GuestSignupSection(

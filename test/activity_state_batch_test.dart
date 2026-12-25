@@ -58,6 +58,51 @@ void main() {
     await load('0');
     expect(calls, 1);
   });
+  test('linked watch invalidates only its own review in either direction',
+      () async {
+    final calls = <List>[];
+    ApiClient.useClientForTesting(MockClient((request) async {
+      final targets = jsonDecode(request.body)['targets'] as List;
+      calls.add(targets.map((row) => row['activityId']).toList());
+      return response([
+        for (final target in targets)
+          {
+            ...target,
+            if (target['activityId'] == 'watch')
+              'reactionTarget': {
+                'ownerId': 'friend',
+                'activityType': 'movie-review',
+                'activityId': 'review',
+              },
+          }
+      ]);
+    }));
+    Future<void> read() async {
+      await Future.wait([
+        load('review'),
+        load('other'),
+        ActivityStateBatch.load(
+            viewer: 'viewer',
+            owner: 'friend',
+            type: 'watched-movie',
+            id: 'watch',
+            community: false)
+      ]);
+    }
+
+    await read();
+    ActivityStateBatch.invalidate(
+        viewer: 'viewer', owner: 'friend', type: 'watched-movie', id: 'watch');
+    await read();
+    ActivityStateBatch.invalidate(
+        viewer: 'viewer', owner: 'friend', type: 'movie-review', id: 'review');
+    await read();
+    expect(calls, [
+      ['review', 'other', 'watch'],
+      ['review', 'watch'],
+      ['review', 'watch']
+    ]);
+  });
   test('a write drops both feeds for its target and leaves queued reads intact',
       () async {
     final batches = <List>[];

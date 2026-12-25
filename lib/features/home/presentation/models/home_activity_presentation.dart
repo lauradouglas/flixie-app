@@ -24,6 +24,7 @@ class HomeActivityPresentation {
         ActivityListType.showRating =>
           HomeActivityKind.rating,
         ActivityListType.movieWatched ||
+        ActivityListType.showProgress ||
         ActivityListType.showWatched =>
           HomeActivityKind.watch,
         ActivityListType.movieWatchlist ||
@@ -45,6 +46,7 @@ class HomeActivityPresentation {
       const {
         ActivityListType.showReview,
         ActivityListType.showRating,
+        ActivityListType.showProgress,
         ActivityListType.showWatched,
         ActivityListType.showWatchlist,
         ActivityListType.favoriteShow,
@@ -90,6 +92,9 @@ class HomeActivityPresentation {
         HomeActivityKind.rating when item.watchLogged =>
           item.isRewatch ? 'Watched again and rated' : 'Watched and rated',
         HomeActivityKind.rating => isShow ? 'Rated a show' : 'Rated a film',
+        HomeActivityKind.watch
+            when item.type == ActivityListType.showProgress =>
+          item.progressLabel,
         HomeActivityKind.watch when rating != null =>
           item.isRewatch ? 'Watched again and rated' : 'Watched and rated',
         HomeActivityKind.watch => item.isRewatch

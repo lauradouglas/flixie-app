@@ -6,9 +6,13 @@ import 'package:flixie_app/core/api/api_client.dart';
 
 /// Coalesces visible cards and bookmark buttons into bounded, viewer-scoped reads.
 class ActivityStateBatch {
-  static final _cache =
-      LruCache<String, ({DateTime time, Future<Map<String, dynamic>> value})>(
-          200);
+  static final _cache = LruCache<
+      String,
+      ({
+        DateTime time,
+        Future<Map<String, dynamic>> value,
+        String reaction
+      })>(200);
   static final _pending = <String,
       ({
     Map<String, dynamic> target,
@@ -39,9 +43,12 @@ class ActivityStateBatch {
     required String id,
   }) {
     if (viewer != _viewer) return;
-    for (final community in [true, false]) {
-      _cache.remove(jsonEncode([community, owner, type, id]));
-    }
+    // Keep each audience's comments and bookmarks separate. Only the
+    // reaction identity may be shared with an explicitly linked watch.
+    final original = jsonEncode([owner, type, id]);
+    final linked = _cache.peek(jsonEncode([false, owner, type, id]))?.reaction;
+    _cache.removeWhere(
+        (_, value) => value.reaction == original || value.reaction == linked);
   }
 
   static void _forgetFailed(String key, Future<Map<String, dynamic>> request) {
@@ -86,7 +93,11 @@ class ActivityStateBatch {
       },
       result: completer
     );
-    _cache[key] = (time: DateTime.now(), value: completer.future);
+    _cache[key] = (
+      time: DateTime.now(),
+      value: completer.future,
+      reaction: jsonEncode([owner, type, id])
+    );
     _timer ??= Timer(Duration.zero, _flush);
     return completer.future;
   }
@@ -138,6 +149,22 @@ class ActivityStateBatch {
             entry.value.result
                 .completeError(StateError('Activity is unavailable'));
           } else {
+            final cached = _cache.peek(entry.key);
+            if (cached != null &&
+                identical(cached.value, entry.value.result.future)) {
+              if (value['reactionTarget']
+                  case {
+                    'ownerId': String owner,
+                    'activityType': String type,
+                    'activityId': String id
+                  } when owner == value['ownerId']) {
+                _cache[entry.key] = (
+                  time: cached.time,
+                  value: cached.value,
+                  reaction: jsonEncode([owner, type, id])
+                );
+              }
+            }
             entry.value.result.complete(value);
           }
         }

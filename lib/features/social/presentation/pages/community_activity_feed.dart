@@ -230,6 +230,7 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
         }
         final keys = _items.map((i) => '${i.type.value}:${i.id}').toSet();
         _items.addAll(page.items.where((i) =>
+            (_savedOnly || i.type.isRatingOrReview) &&
             !SafetyService.isBlocked(i.userId) &&
             keys.add('${i.type.value}:${i.id}')));
         _cursor = page.nextCursor;
@@ -363,7 +364,7 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                                     icon: const Icon(Icons.close))
                               ]),
                               const Text(
-                                  'Share your existing and future film and show ratings and reviews, and public personal lists with everyone on Flixie. Watch history, watchlists and watch plans stay out of Around Flixie. Turning this off stops sharing reviews and lists through Around Flixie and community review feeds; Friends is unchanged. Discussions and public replies you publish are separate and remain until you delete them.'),
+                                  'Share your existing and future film and show ratings and reviews in Around Flixie. Your public lists can also appear on your community profile. Episode progress stays in Friends. Turning sharing off leaves Friends, discussions and public replies unchanged.'),
                               if (_settingsError != null)
                                 TextButton(
                                     onPressed: () async {
@@ -564,7 +565,6 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                               'all': 'All',
                               'films': 'Films',
                               'shows': 'Shows',
-                              'lists': 'Lists'
                             }.entries)
                               Semantics(
                                   selected: !_savedOnly && _filter == entry.key,
@@ -576,10 +576,10 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                                           tapTargetSize:
                                               MaterialTapTargetSize.shrinkWrap,
                                           visualDensity: VisualDensity.standard,
-                                          foregroundColor: !_savedOnly &&
-                                                  _filter == entry.key
-                                              ? context.colors.white
-                                              : context.colors.light,
+                                          foregroundColor:
+                                              !_savedOnly && _filter == entry.key
+                                                  ? context.colors.white
+                                                  : context.colors.light,
                                           backgroundColor:
                                               !_savedOnly && _filter == entry.key
                                                   ? context.colors.primaryText
@@ -588,7 +588,10 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                                           shape: RoundedRectangleBorder(
                                               borderRadius:
                                                   BorderRadius.circular(8))),
-                                      child: Text(entry.value, style: TextStyle(fontSize: 14, fontWeight: !_savedOnly && _filter == entry.key ? FontWeight.w700 : FontWeight.w400)))),
+                                      child: Text(entry.value,
+                                          style: TextStyle(
+                                              fontSize: 14,
+                                              fontWeight: !_savedOnly && _filter == entry.key ? FontWeight.w700 : FontWeight.w400)))),
                           ]))),
                   if (widget.showSettingsButton)
                     IconButton(
@@ -651,7 +654,7 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                               ? 'Save reviews and public lists to find them again. Only posts that are still public can appear here.'
                               : _following
                                   ? 'Your friends appear here automatically when they share publicly. You can also follow other people from their profiles.'
-                                  : 'Try another filter, or check back when people share more reviews and public lists.',
+                                  : 'Try another filter, or check back when people share more ratings and reviews.',
                           textAlign: TextAlign.center)
                     ])),
             ],

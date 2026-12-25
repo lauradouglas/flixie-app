@@ -69,6 +69,10 @@ class MovieFriendOpinionRow extends StatelessWidget {
               isShow: isShow),
           recommended: activity.recommended,
           details: Wrap(spacing: 12, runSpacing: 6, children: [
+            if (isShow && activity.episodeProgress != null && !activity.watched)
+              Text(activity.episodeProgress!.label,
+                  style: TextStyle(
+                      fontSize: 13, color: context.colors.primaryText)),
             if (activity.watched)
               Text(count == 1 ? 'Watched once' : 'Watched $count times',
                   style: TextStyle(fontSize: 13, color: context.colors.light)),

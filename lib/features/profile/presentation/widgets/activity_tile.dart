@@ -83,13 +83,14 @@ class _ActivityTileState extends State<ActivityTile>
         change == null ||
         change.actor != context.read<AuthProvider?>()?.dbUser?.id ||
         change.owner != item.userId ||
-        change.key != _key) {
+        change.key != (_reactionKey ?? _key)) {
       return;
     }
     ++_generation;
     setState(() => _reactions = change.summary);
   }
 
+  String? _reactionKey;
   String get _key => '${item.type.value}:${item.id}';
   String get _path => widget.community
       ? '/community/reactions/${item.userId}/${item.type.value}/${item.id}'
@@ -115,6 +116,7 @@ class _ActivityTileState extends State<ActivityTile>
         _reactions = const ActivityReactionSummary();
         _saving = false;
         _commentCount = null;
+        _reactionKey = null;
       }
       _load();
     }
@@ -151,6 +153,16 @@ class _ActivityTileState extends State<ActivityTile>
         setState(() {
           _reactions = ActivityReactionSummary.fromJson(
               Map<String, dynamic>.from(data['reactions'] as Map));
+          _reactionKey = switch (data['reactionTarget']) {
+            {
+              'ownerId': String owner,
+              'activityType': String type,
+              'activityId': String id
+            }
+                when owner == item.userId =>
+              '$type:$id',
+            _ => null,
+          };
           _commentCount = (data['commentCount'] as num?)?.toInt();
         });
       }
@@ -163,6 +175,7 @@ class _ActivityTileState extends State<ActivityTile>
     if (_saving || !mounted) return;
     final target = item;
     final previous = _reactions;
+    final reactionKey = _reactionKey ?? _key;
     final key = _key;
     final owner = item.userId;
     final actor = context.read<AuthProvider?>()?.dbUser?.id ?? '';
@@ -185,11 +198,11 @@ class _ActivityTileState extends State<ActivityTile>
       });
       ActivityStateBatch.invalidate(
           viewer: actor, owner: owner, type: target.type.value, id: target.id);
-      if (current()) {
+      if (mounted && context.read<AuthProvider?>()?.dbUser?.id == actor) {
         _reactionChanges.value = (
           actor: actor,
           owner: owner,
-          key: key,
+          key: reactionKey,
           summary:
               ActivityReactionSummary.fromJson(Map<String, dynamic>.from(data))
         );
@@ -302,6 +315,7 @@ class _ActivityTileState extends State<ActivityTile>
                   item.type == ActivityListType.showWatched)
           ? (item.isRewatch ? 'Watched again and rated' : 'Watched and rated')
           : switch (item.type) {
+              ActivityListType.showProgress => item.progressLabel,
               ActivityListType.movieRating ||
               ActivityListType.showRating =>
                 'Rated',

@@ -1,3 +1,4 @@
+import 'package:flixie_app/models/show_episode_progress.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/models/profile_avatar.dart';
 
@@ -807,6 +808,7 @@ class TvShowFriendSummary {
 }
 
 class TvShowFriend {
+  final ShowEpisodeProgress? episodeProgress;
   final List<String> profileBadges;
   final String userId;
   final String username;
@@ -819,6 +821,7 @@ class TvShowFriend {
   final bool recommends;
 
   const TvShowFriend({
+    this.episodeProgress,
     this.profileBadges = const [],
     required this.userId,
     required this.username,
@@ -832,6 +835,7 @@ class TvShowFriend {
   });
 
   factory TvShowFriend.fromJson(Map<String, dynamic> json) => TvShowFriend(
+        episodeProgress: ShowEpisodeProgress.parse(json['episodeProgress']),
         profileBadges: ((json['profileBadges'] ??
                     json['user']?['profileBadges']) as List<dynamic>? ??
                 const [])
