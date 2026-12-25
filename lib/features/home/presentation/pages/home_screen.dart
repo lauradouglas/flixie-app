@@ -52,6 +52,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderOffstage;
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'package:flixie_app/features/movies/data/movie_service.dart';
+import 'package:flixie_app/core/storage/movie_cache_service.dart';
 
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
@@ -1103,7 +1105,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         return HomeDiscoverySection(
             key: ValueKey('discovery:${_home.userId}'),
             hasPersonalPicks: _forYouMovies.isNotEmpty,
-            onTune: () => context.push('/tune-your-picks'),
+            onTune: _forYouMovies.isEmpty
+                ? () => context.push('/tune-your-picks')
+                : null,
             forYouRequest:
                 TasteInterestChanges.instance.viewerId == _home.userId
                     ? TasteInterestChanges.instance.forYouRequest
@@ -1128,6 +1132,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     : HomeForYouCarousel(
                         key: ValueKey('for-you:${_home.userId}'),
                         movies: _forYouMovies,
+                        onTune: () => context.push('/tune-your-picks'),
                         loading: _isLoadingRecommendations,
                         cardKeys: _forYouPreviewKeys,
                         savedIds: _watchlistMovieIds,
@@ -1162,6 +1167,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         listenable: _home.watchlist,
         builder: (context, _) => CompactTrendingCarousel(
             key: ValueKey('compact-trending:${_home.userId}'),
+            cinematic: true,
+            cachedDetails: MovieCacheService().getMovie,
+            loadDetails: context.read<MovieService?>()?.getMovieById,
             movies: _heroMovies,
             loading: _isLoading,
             savedIds: _watchlistMovieIds,

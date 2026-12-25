@@ -7,6 +7,9 @@ import 'package:flixie_app/models/movie_short.dart';
 import '../models/home_image_urls.dart';
 import 'content_sized_carousel.dart';
 import 'home_recommendation_context.dart';
+import 'inspiration_controls.dart';
+
+part 'home_for_you_shelf.dart';
 
 /// The bounded Home preview. Only painted, selected cards receive exposure keys.
 class HomeForYouCarousel extends StatefulWidget {
@@ -19,6 +22,7 @@ class HomeForYouCarousel extends StatefulWidget {
     required this.onNotInterested,
     this.onMore,
     this.onPageChanged,
+    this.onTune,
     this.loading = false,
     this.savedIds = const {},
     this.pendingIds = const {},
@@ -31,6 +35,7 @@ class HomeForYouCarousel extends StatefulWidget {
   final ValueChanged<MovieShort> onSave, onNotInterested;
   final void Function(MovieShort movie, int index)? onMore;
   final ValueChanged<int>? onPageChanged;
+  final VoidCallback? onTune;
   final bool loading;
   final Set<int> savedIds, pendingIds, watchedIds;
   final List<GlobalKey> cardKeys;
@@ -65,7 +70,8 @@ class _HomeForYouCarouselState extends State<HomeForYouCarousel> {
 
   void _move(int page) {
     if (!_pages.hasClients) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (MediaQuery.disableAnimationsOf(context) ||
+        (page - _selected).abs() > 1) {
       _pages.jumpToPage(page);
     } else {
       _pages.animateToPage(page,
@@ -78,10 +84,15 @@ class _HomeForYouCarouselState extends State<HomeForYouCarousel> {
   Widget build(BuildContext context) {
     final movies = widget.movies.take(3).toList(growable: false);
     if (movies.isEmpty) {
-      return widget.loading ? const _ForYouSkeleton() : const SizedBox.shrink();
+      if (!widget.loading) return const SizedBox.shrink();
+      return widget.onTune != null
+          ? const _ShelfSkeleton()
+          : const _ForYouSkeleton();
     }
     return LayoutBuilder(builder: (context, box) {
-      final columns = box.maxWidth >= 700 &&
+      final shelf = widget.onTune != null;
+      final columns = movies.length > 1 &&
+              box.maxWidth >= 700 &&
               MediaQuery.textScalerOf(context).scale(14) <= 20
           ? 2
           : 1;
@@ -99,6 +110,18 @@ class _HomeForYouCarouselState extends State<HomeForYouCarousel> {
         final movie = movies[index];
         final visible = !measurement && index ~/ columns == _selected;
         return HomeForYouCard(
+            gallery: shelf
+                ? _Gallery(
+                    movies: columns == 1 ? movies : [movie],
+                    selected: columns == 1 ? index : 0,
+                    onSelect: _move,
+                    posterImage: widget.posterImage,
+                    measuring: measurement,
+                    onOpen: () => widget.onOpen(movie, index),
+                    onMore: widget.onMore == null
+                        ? null
+                        : () => widget.onMore!(movie, index))
+                : null,
             key: visible && index < widget.cardKeys.length
                 ? widget.cardKeys[index]
                 : null,
@@ -107,7 +130,7 @@ class _HomeForYouCarouselState extends State<HomeForYouCarousel> {
             pending: widget.pendingIds.contains(movie.homeKey),
             watched: movie.previouslyWatched ||
                 widget.watchedIds.contains(movie.homeKey),
-            posterImage: widget.posterImage?.call(movie),
+            posterImage: shelf ? null : widget.posterImage?.call(movie),
             onOpen: measurement ? null : () => widget.onOpen(movie, index),
             onSave: measurement ? null : () => widget.onSave(movie),
             onSeen: measurement ? null : () => widget.onSeen(movie, index),
@@ -118,31 +141,42 @@ class _HomeForYouCarouselState extends State<HomeForYouCarousel> {
                 : () => widget.onMore!(movie, index));
       }
 
-      Widget page(int index, {bool measurement = false}) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          child: Align(
-              alignment: Alignment.topCenter,
-              child: columns == 1
-                  ? card(index, measurement)
-                  : Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                          Expanded(child: card(index * columns, measurement)),
-                          const SizedBox(width: 12),
-                          Expanded(
-                              child: index * columns + 1 < movies.length
-                                  ? card(index * columns + 1, measurement)
-                                  : const SizedBox()),
-                        ])));
+      Widget page(int index, {bool measurement = false}) => shelf &&
+              columns == 1
+          ? card(index, measurement)
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Align(
+                  alignment: Alignment.topCenter,
+                  child: columns == 1
+                      ? card(index, measurement)
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                              SizedBox(
+                                  width: (box.maxWidth - 24) / 2,
+                                  child: card(index * columns, measurement)),
+                              if (index * columns + 1 < movies.length) ...[
+                                const SizedBox(width: 12),
+                                SizedBox(
+                                    width: (box.maxWidth - 24) / 2,
+                                    child:
+                                        card(index * columns + 1, measurement))
+                              ],
+                            ])));
       return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ContentSizedCarousel(
                 viewportFraction: 1,
-                // Only the visible page owns vertical space. A taller hidden
-                // pick must not leave a blank band above the next section.
-                measurements: [page(_selected, measurement: true)],
+                measurements: shelf
+                    ? [
+                        for (var i = 0; i < pageCount; i++)
+                          page(i, measurement: true)
+                      ]
+                    : [page(_selected, measurement: true)],
                 child: PageView.builder(
                     key: const ValueKey('home-for-you-pages'),
                     controller: _pages,
@@ -153,12 +187,20 @@ class _HomeForYouCarouselState extends State<HomeForYouCarousel> {
                     },
                     // Neighbouring cards keep natural height while the viewport
                     // follows the selected page during a swipe.
-                    itemBuilder: (_, index) => OverflowBox(
-                        alignment: Alignment.topCenter,
-                        minHeight: 0,
-                        maxHeight: double.infinity,
-                        child: page(index)))),
-            if (pageCount > 1)
+                    itemBuilder: (_, index) => shelf
+                        ? page(index)
+                        : OverflowBox(
+                            alignment: Alignment.topCenter,
+                            minHeight: 0,
+                            maxHeight: double.infinity,
+                            child: page(index)))),
+            if (shelf)
+              _ShelfFooter(
+                  onTune: widget.onTune!,
+                  selected: _selected,
+                  count: pageCount,
+                  onSelect: _move)
+            else if (pageCount > 1)
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                 IconButton(
                     tooltip: 'Previous recommendation',
@@ -210,7 +252,9 @@ class HomeForYouCard extends StatelessWidget {
     this.onSeen,
     this.onNotInterested,
     this.onMore,
+    this.gallery,
   });
+  final Widget? gallery;
   final MovieShort movie;
   final bool saved, pending, watched;
   final ImageProvider<Object>? posterImage;
@@ -229,6 +273,7 @@ class HomeForYouCard extends StatelessWidget {
             ? 'Picked from your film taste'
             : reasons.first;
     final explanation = <String>{primary, ...reasons}.toList(growable: false);
+    if (gallery != null) return _ShelfCard(card: this, reasons: explanation);
     final year = DateTime.tryParse(movie.releaseDate ?? '')?.year;
     final text = Theme.of(context).textTheme;
     final details =

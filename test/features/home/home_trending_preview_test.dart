@@ -17,6 +17,9 @@ void main() {
       id: 13,
       name: 'The Odyssey',
       poster: '/poster.jpg',
+      backdropPath: '/the-odyssey.jpg',
+      runtime: 173,
+      genres: ['Action'],
       previouslyWatched: true,
       recommendationReasons: ['private']);
   final owner = profile('home-startup-fixture');
@@ -34,6 +37,9 @@ void main() {
     expect(prefs.getString(key), isNot(contains(owner.id)));
     final restored = (await HomeTrendingStore.read(scope, now: now))!.single;
     expect(restored.poster, cached.poster);
+    expect(restored.backdropPath, cached.backdropPath);
+    expect(restored.runtime, cached.runtime);
+    expect(restored.genres, cached.genres);
     expect(restored.previouslyWatched, isFalse);
     expect(
         await HomeTrendingStore.read(HomeTrendingStore.scope(profile('other')),
@@ -85,7 +91,13 @@ void main() {
     f.handleRequest = (r) {
       if (r.url.path != endpoint) return null;
       if (r.url.queryParameters['preview'] == 'true') {
-        return f.response({'items': f.films, 'detailsPending': true});
+        return f.response({
+          'items': [
+            {...f.films.first, 'backdropPath': '/alien.jpg'},
+            ...f.films.skip(1)
+          ],
+          'detailsPending': true
+        });
       }
       return full.future;
     };
@@ -93,6 +105,7 @@ void main() {
     try {
       await open(t, f);
       expect(full.isCompleted, isFalse);
+      expect(carousel(t).movies.first.backdropPath, '/alien.jpg');
       final cards = find.byType(CompactTrendingCarousel);
       expect(find.descendant(of: cards, matching: find.text('Alien')),
           findsWidgets);
@@ -105,10 +118,13 @@ void main() {
           ['preview=true', '']);
       full.complete(f.response([
         {'id': 20, 'name': 'Different title'},
-        {...f.films[1], 'voteAverage': 6.1},
+        {...f.films[1], 'voteAverage': 6.1, 'backdropPath': '/second.jpg'},
         {
           ...f.films.first,
           'name': 'Changed title',
+          'backdropPath': '/old.jpg',
+          'runtime': 117,
+          'genres': ['Horror'],
           'voteAverage': 8.5,
           'trailer': {'key': 'fixture'}
         }
@@ -119,6 +135,10 @@ void main() {
       final movies = carousel(t).movies;
       expect(movies.map((m) => m.id), f.films.map((m) => m['id']));
       expect(movies.first.name, 'Alien');
+      expect(movies.first.backdropPath, '/alien.jpg');
+      expect(movies.first.runtime, 117);
+      expect(movies.first.genres, ['Horror']);
+      expect(movies[1].backdropPath, '/second.jpg');
       expect(movies.first.voteAverage, 8.5);
       expect(movies[1].voteAverage, 6.1);
       expect(find.byTooltip('Trailer for Alien'), findsWidgets);
