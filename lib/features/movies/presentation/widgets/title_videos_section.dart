@@ -80,15 +80,11 @@ class TitleVideosSection extends StatelessWidget {
                     ),
                     const ColoredBox(color: Colors.black26),
                     const Center(
-                      child: Icon(Icons.play_arrow_rounded,
-                          color: Colors.white,
-                          size: 42,
-                          shadows: [
-                            Shadow(
-                                color: Colors.black54,
-                                blurRadius: 8,
-                                offset: Offset(0, 1)),
-                          ]),
+                      child: Icon(
+                        Icons.play_arrow_rounded,
+                        color: Colors.white,
+                        size: 42,
+                      ),
                     ),
                     PositionedDirectional(
                       bottom: 8,

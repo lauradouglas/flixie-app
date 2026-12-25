@@ -210,6 +210,41 @@ void main() {
     expect(played, ['40A0xGEPfcU', 'VI6zsIz8J0Q']);
     await t.pumpWidget(const SizedBox());
   });
+  testWidgets(
+      'swiping extras keeps one shadow-free play icon on each thumbnail',
+      (t) async {
+    t.view.physicalSize = const Size(402, 874);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final items = videos();
+    final played = <String>[];
+    await t.pumpWidget(app(items, onPlay: (_, v) async => played.add(v.id)));
+    await t.pumpAndSettle();
+
+    final first = find.byKey(ValueKey('title-video-image-${items.first.id}'));
+    final start = t.getCenter(first);
+    final swipe = await t.startGesture(start);
+    await swipe.moveBy(const Offset(-24, 0)); // Start the horizontal drag.
+    await swipe.moveBy(const Offset(-100, 0));
+    await t.pump();
+    expect(t.getCenter(first).dx, lessThan(start.dx));
+    for (final video in items) {
+      final icon = find.descendant(
+        of: find.byKey(ValueKey('title-video-${video.id}')),
+        matching: find.byIcon(Icons.play_arrow_rounded),
+      );
+      final image = find.byKey(ValueKey('title-video-image-${video.id}'));
+      expect(t.getCenter(icon), t.getCenter(image));
+      expect(t.widget<Icon>(icon).shadows, anyOf(isNull, isEmpty));
+    }
+    await swipe.up();
+    await t.pumpAndSettle();
+    expect(played, isEmpty);
+    await t.tap(find.byKey(ValueKey('title-video-${items.last.id}')));
+    expect(played, [items.last.id]);
+    await t.pumpWidget(const SizedBox());
+  });
   for (final view in [
     ('phone', const Size(430, 932), 1.0, false),
     ('small-large-text', const Size(320, 568), 2.0, false),
