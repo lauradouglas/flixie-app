@@ -260,6 +260,13 @@ class SettingsScreen extends StatelessWidget {
           _SettingsGroup(
             children: [
               SettingsTile(
+                icon: Icons.new_releases_outlined,
+                label: 'What’s new',
+                description:
+                    'Read guides, watch trailers and see recent changes',
+                onTap: () => context.push('/whats-new'),
+              ),
+              SettingsTile(
                 icon: Icons.explore_outlined,
                 label: 'Explore Flixie',
                 onTap: () => context.push('/explore-flixie'),
@@ -272,6 +279,7 @@ class SettingsScreen extends StatelessWidget {
               SettingsTile(
                 icon: Icons.help_outline,
                 label: 'Help Center',
+                description: 'How-to guides and frequently asked questions',
                 onTap: () => context.push('/help-support'),
               ),
               SettingsTile(

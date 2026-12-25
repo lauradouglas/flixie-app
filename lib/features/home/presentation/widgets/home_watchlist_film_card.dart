@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import '../../models/home_watchlist_pick.dart';
+import 'inspiration_controls.dart';
+
+part 'home_watchlist_highlights.dart';
 
 /// A bounded Home rail whose tallest natural card sets every card's height.
 /// Keep copy and actions in normal flow; spare height belongs below the action.
@@ -14,16 +17,18 @@ class HomeWatchlistFilmRail extends StatelessWidget {
     required this.onOpen,
     required this.onShowtimes,
     this.loading = false,
+    this.highlights = false,
     this.posterImage,
   });
 
   final List<HomeWatchlistPick> picks;
   final ValueChanged<HomeWatchlistPick> onOpen, onShowtimes;
-  final bool loading;
+  final bool loading, highlights;
   final ImageProvider<Object>? Function(HomeWatchlistPick)? posterImage;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        if (highlights) return _WatchlistHighlights(rail: this);
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
         final pairWidth = (box.maxWidth - 12) / 2;
         final width = math.min(

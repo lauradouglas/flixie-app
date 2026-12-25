@@ -39,10 +39,15 @@ Future<void> showHomeRecommendationContext(BuildContext context,
       });
 }
 
-/// Compact friend context beneath the reasons beside the poster.
+/// Account-scoped friend context for split and poster shelf layouts.
 class HomeRecommendationFriends extends StatelessWidget {
   const HomeRecommendationFriends(
-      {super.key, required this.movie, required this.reasons});
+      {super.key,
+      required this.movie,
+      required this.reasons,
+      this.inline = false,
+      this.measuring = false});
+  final bool inline, measuring;
   final MovieShort movie;
   final List<String> reasons;
 
@@ -66,6 +71,39 @@ class HomeRecommendationFriends extends StatelessWidget {
           }
         : 'From $count';
     final visible = people.take(3).toList(growable: false);
+    final avatars = measuring
+        ? SizedBox(width: 36 + (visible.length - 1) * 28.0, height: 36)
+        : SizedBox(
+            width: 36 + (visible.length - 1) * 28.0,
+            height: 36,
+            child: Stack(children: [
+              for (var i = 0; i < visible.length; i++)
+                PositionedDirectional(
+                    start: i * 28.0,
+                    top: 0,
+                    child: SizedBox.square(
+                        key: ValueKey(
+                            'home-pick-friend-${movie.homeKey}-${visible[i].userId}'),
+                        dimension: 36,
+                        child: Center(
+                            child: ProfileAvatarView(
+                                avatar: visible[i].avatar,
+                                fallbackText: visible[i]
+                                        .username
+                                        .trim()
+                                        .characters
+                                        .firstOrNull ??
+                                    '?',
+                                fallbackColor: FlixieColors.primary,
+                                size: 32,
+                                contentSize: 26,
+                                profileBadges: visible[i].profileBadges)))),
+            ]));
+    final label = Text(summary,
+        style: Theme.of(context)
+            .textTheme
+            .bodySmall
+            ?.copyWith(color: context.colors.light));
     return Semantics(
         button: true,
         label: '$summary. View recommendation details',
@@ -79,45 +117,21 @@ class HomeRecommendationFriends extends StatelessWidget {
                 constraints: const BoxConstraints(minHeight: 44),
                 child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SizedBox(
-                              width: 36 + (visible.length - 1) * 28.0,
-                              height: 36,
-                              child: Stack(children: [
-                                for (var i = 0; i < visible.length; i++)
-                                  PositionedDirectional(
-                                      start: i * 28.0,
-                                      top: 0,
-                                      child: SizedBox.square(
-                                          key: ValueKey(
-                                              'home-pick-friend-${movie.homeKey}-${visible[i].userId}'),
-                                          dimension: 36,
-                                          child: Center(
-                                              child: ProfileAvatarView(
-                                                  avatar: visible[i].avatar,
-                                                  fallbackText: visible[i]
-                                                          .username
-                                                          .trim()
-                                                          .characters
-                                                          .firstOrNull ??
-                                                      '?',
-                                                  fallbackColor:
-                                                      FlixieColors.primary,
-                                                  size: 32,
-                                                  contentSize: 26,
-                                                  profileBadges: visible[i]
-                                                      .profileBadges)))),
-                              ])),
-                          const SizedBox(height: 4),
-                          Text(summary,
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: context.colors.light)),
-                        ])))));
+                    child: inline
+                        ? Row(children: [
+                            avatars,
+                            const SizedBox(width: 8),
+                            Expanded(child: label),
+                            const Icon(Icons.chevron_right, size: 18)
+                          ])
+                        : Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                                avatars,
+                                const SizedBox(height: 4),
+                                label
+                              ])))));
   }
 }
 

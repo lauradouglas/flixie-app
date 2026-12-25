@@ -254,7 +254,12 @@ class HomeSavedFilmRailState extends State<HomeSavedFilmRail> {
     final controller = _controller!;
     final pending = (widget.loading && !user.hasLibrarySnapshot) ||
         (controller.loading && controller.picks.isEmpty);
-    if (!pending && !controller.hasSavedFilms) return const SizedBox.shrink();
+    if (!pending && !controller.hasSavedFilms) {
+      return widget.embedded
+          ? const Text(
+              'Save films to your watchlist to see where to watch them here.')
+          : const SizedBox.shrink();
+    }
     final picks = controller.picks;
     return Padding(
         padding: widget.embedded
@@ -271,13 +276,15 @@ class HomeSavedFilmRailState extends State<HomeSavedFilmRail> {
                   onPressed: () => context.go('/watchlist'),
                   child: const Text('See all'))
             ]),
-          Text(
-              'Find something to watch on your services or at the cinema, with new releases first.',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: context.colors.light)),
-          const SizedBox(height: 16),
+          if (!widget.embedded) ...[
+            Text(
+                'Find something to watch on your services or at the cinema, with new releases first.',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: context.colors.light)),
+            const SizedBox(height: 16)
+          ],
           if (!pending && picks.isEmpty)
             Container(
                 padding: const EdgeInsets.all(18),
@@ -289,6 +296,7 @@ class HomeSavedFilmRailState extends State<HomeSavedFilmRail> {
                     style: Theme.of(context).textTheme.bodyMedium))
           else
             HomeWatchlistFilmRail(
+                highlights: widget.embedded,
                 picks: picks,
                 loading: pending,
                 onOpen: (pick) => context.push(movieDetailPath(pick.movie.id,

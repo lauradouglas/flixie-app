@@ -36,6 +36,50 @@ deadline are unchanged.
 
 # Flixie architecture
 
+### What’s new
+
+`features/whats_new` owns the bundled update catalogue, device receipt and
+Settings archive. Before routing, bootstrap reads the
+existing welcome flag to distinguish an upgrade from a new installation on
+the first release with guides. Subsequent launches compare the bundled
+revision with the device receipt. The Home idle gate gives an eligible
+guide priority over a review request. The root sheet opens once and waits
+for a signed-in, set-up viewer, startup, consent and an idle Home. Manual
+replay in Settings → Support → What’s new works independently of eligibility.
+
+The upgrade sheet and Settings share `UpdateHighlights`. Each highlight
+uses bundled artwork and can open a lesson without changing the selected
+page. Swiping and the previous/next buttons change pages. Only the current
+lesson renders steps and starts playback on request. Keep the release's
+walkthrough as the first card. If a carousel has release notes, they form
+a final text-only page called Other improvements. A notes-only entry
+needs no cards and lists its changes directly in the archive.
+
+For each announcement, prepend a higher revision to `appUpdates` in
+`lib/features/whats_new/models/app_update.dart`. Keep earlier entries for
+replay. Omit `walkthrough` for a list-only release. Only the latest entry
+can prompt automatically. Store build numbers, relaunches and copy edits
+do not reannounce an existing guide.
+
+### How-to guides
+
+`features/guides` owns `Walkthrough`, its four-step instructions, and the
+interactive examples. `HowToGuides` is shared by the optional signup choices,
+Help Center and Explore Flixie. The Guides shortcut scrolls within signup.
+Opening or closing a guide preserves the current task and scroll position.
+Only `showUpdate` acknowledges an announcement. A visit to `showGuide`
+through the guide list leaves the update receipt alone.
+
+`GuideIntro` presents written steps in the sheet and the What’s new archive.
+`GuidePlayerState` owns the opt-in 15-second trailer, pause, seek, takeover,
+practice and replay. Each lesson reconstructs its example for a requested
+frame. All examples use bundled artwork and disposable in-memory state.
+Episode practice uses the Movies feature’s pure `EpisodeCatchUp` selection.
+The guides never access a viewer’s library or change setup completion.
+Run focused checks with `flutter test test/features/guides test/features/whats_new test/core/reviews/app_review_idle_gate_test.dart`.
+
+### List details
+
 List-detail visibility is owned by `MovieListDetailController`,
 `MovieListDetailService` and `movie_list_visibility_sheet.dart`. The owner-only
 sheet uses an authenticated visibility-only API rather than the legacy full

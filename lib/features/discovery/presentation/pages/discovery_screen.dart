@@ -5,6 +5,7 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/core/widgets/flixie_wordmark.dart';
+import 'package:flixie_app/features/guides/presentation/widgets/how_to_guides.dart';
 import 'package:flixie_app/features/settings/presentation/widgets/watch_providers_sheet.dart';
 import '../../models/discovery_topic.dart';
 import '../widgets/discovery_choice.dart';
@@ -21,6 +22,7 @@ class DiscoveryScreen extends StatefulWidget {
 
 class _DiscoveryScreenState extends State<DiscoveryScreen> {
   DiscoveryGroup? _expanded;
+  bool _showGuides = false;
   DiscoveryReturnGroup _returnGroup = DiscoveryReturnGroup.films;
 
   IconData _icon(DiscoveryGroup group) => switch (group) {
@@ -118,6 +120,17 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
                   'Pick anything you’re curious about. There’s no tour to finish.')),
         ]),
         const SizedBox(height: 20),
+        Semantics(
+          expanded: _showGuides,
+          child: DiscoveryChoice(
+            title: 'How-to guides',
+            description: 'Read the steps, watch a trailer or try it yourself.',
+            icon: Icons.help_outline_rounded,
+            onTap: () => setState(() => _showGuides = !_showGuides),
+          ),
+        ),
+        if (_showGuides) const HowToGuides(showHeading: false),
+        const Divider(height: 1),
         for (final group in DiscoveryGroup.values) ...[
           Semantics(
               expanded: _expanded == group,

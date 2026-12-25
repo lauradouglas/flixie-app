@@ -362,6 +362,9 @@ class HomeController {
         if (detail == null) return movie;
         return MovieShort.fromJson({
           ...movie.toJson(),
+          'backdropPath': movie.backdropPath ?? detail.backdropPath,
+          'runtime': detail.runtime ?? movie.runtime,
+          'genres': detail.genres.isEmpty ? movie.genres : detail.genres,
           'trailer': (detail.trailer ?? movie.trailer)?.toJson(),
           'voteAverage': detail.voteAverage ?? movie.voteAverage,
           'tagline': detail.tagline ?? movie.tagline,

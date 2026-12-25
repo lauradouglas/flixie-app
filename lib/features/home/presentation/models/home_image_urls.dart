@@ -10,6 +10,17 @@ String? homeImageUrl(String? path, String size) {
 }
 
 String? homeHeroImageUrl(String? poster) => homeImageUrl(poster, 'w780');
+
+/// Use the same cache key on the visible slide and its neighbour.
+String? homeBackdropImageUrl(MovieShort movie, {String? fallback}) {
+  for (final path in [movie.backdropPath, fallback]) {
+    if (path == null || path.isEmpty || path == movie.poster) continue;
+    final url = homeImageUrl(path, 'w780');
+    if (url != null && url != homeHeroImageUrl(movie.poster)) return url;
+  }
+  return null;
+}
+
 String? homeRecommendationImageUrl(String? poster) =>
     homeImageUrl(poster, 'w500');
 String? homeContinueWatchingImageUrl(ContinueWatchingShow show) =>

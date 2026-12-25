@@ -10,6 +10,9 @@ class MovieShort {
   final String name;
   final String? originalLanguage;
   final String? poster;
+  final String? backdropPath;
+  final int? runtime;
+  final List<String> genres;
   final String? releaseDate;
   final String? overview;
   final String? tagline;
@@ -29,6 +32,9 @@ class MovieShort {
     required this.name,
     this.originalLanguage,
     this.poster,
+    this.backdropPath,
+    this.runtime,
+    this.genres = const [],
     this.releaseDate,
     this.overview,
     this.tagline,
@@ -51,6 +57,10 @@ class MovieShort {
       return str.isEmpty ? null : str;
     }
 
+    final backdrop =
+        json['backdropPath'] ?? json['backdrop_path'] ?? json['backdropUrl'];
+    final minutes = json['runtime'];
+    final genres = json['genres'];
     return MovieShort(
       id: json['id'] is int ? json['id'] : int.parse(json['id'].toString()),
       name: (json['name'] ?? json['title']) as String,
@@ -58,6 +68,17 @@ class MovieShort {
           stringValue(json['originalLanguage'] ?? json['original_language']),
       poster: stringValue(
           json['poster'] ?? json['posterPath'] ?? json['poster_path']),
+      backdropPath: backdrop is String && backdrop.trim().isNotEmpty
+          ? backdrop.trim()
+          : null,
+      runtime: minutes is int && minutes > 0 ? minutes : null,
+      genres: genres is List
+          ? genres
+              .whereType<String>()
+              .map((name) => name.trim())
+              .where((name) => name.isNotEmpty)
+              .toList(growable: false)
+          : const [],
       releaseDate: stringValue(json['releaseDate'] ?? json['release_date']),
       overview: json['overview'] as String?,
       tagline: stringValue(json['tagline']),
@@ -89,6 +110,9 @@ class MovieShort {
       'name': name,
       'originalLanguage': originalLanguage,
       'poster': poster,
+      if (backdropPath != null) 'backdropPath': backdropPath,
+      if (runtime != null) 'runtime': runtime,
+      if (genres.isNotEmpty) 'genres': genres,
       'releaseDate': releaseDate,
       'overview': overview,
       'tagline': tagline,

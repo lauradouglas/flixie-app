@@ -9,10 +9,14 @@ class FlixieSheetLayout extends StatelessWidget {
     required this.body,
     required this.footer,
     this.bodyKey,
+    this.fillHeight = false,
   });
 
   final Widget header, body, footer;
   final Key? bodyKey;
+
+  /// Keep the header and footer stationary as the content changes.
+  final bool fillHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +45,7 @@ class FlixieSheetLayout extends StatelessWidget {
               children: [
                 header,
                 Flexible(
+                    fit: fillHeight ? FlexFit.tight : FlexFit.loose,
                     child: SingleChildScrollView(key: bodyKey, child: content)),
                 actions,
               ]);

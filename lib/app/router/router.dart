@@ -81,6 +81,8 @@ import 'package:flixie_app/features/movies/presentation/pages/my_reviews_screen.
 import 'package:flixie_app/features/profile/presentation/pages/notification_screen.dart';
 import 'package:flixie_app/features/settings/presentation/pages/help_support_screen.dart';
 import 'package:flixie_app/features/settings/presentation/pages/settings_screen.dart';
+import 'package:flixie_app/features/whats_new/presentation/pages/whats_new_screen.dart';
+import 'package:flixie_app/features/whats_new/presentation/widgets/whats_new_prompt.dart';
 import 'package:flixie_app/features/settings/presentation/pages/about_credits_screen.dart';
 import 'package:flixie_app/features/settings/presentation/pages/invite_friend_screen.dart';
 import 'package:flixie_app/features/movies/presentation/pages/stats_screen.dart';
@@ -206,6 +208,7 @@ String _screenNameFor(GoRouterState state) {
     '/watch-requests' => 'Watch Plans',
     '/watch-requests/:requestId' => 'Watch Plan',
     '/settings' => 'Settings',
+    '/whats-new' => 'What’s new',
     '/help-support' => 'Help and Support',
     '/about-credits' => 'About Flixie',
     '/invite-friend' => 'Invite Friend',
@@ -1168,6 +1171,11 @@ GoRouter buildRouter(
             _calmPage(state, const SettingsScreen()),
       ),
       GoRoute(
+        path: '/whats-new',
+        pageBuilder: (context, state) =>
+            _pushPage(state, const WhatsNewScreen()),
+      ),
+      GoRoute(
         path: '/invite-friend',
         pageBuilder: (context, state) =>
             _calmPage(state, const InviteFriendScreen()),
@@ -1287,8 +1295,7 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
       }
     }
 
-    return AppReviewIdleGate(
-        child: LayoutBuilder(builder: (context, constraints) {
+    final layout = LayoutBuilder(builder: (context, constraints) {
       final tablet = constraints.maxWidth >= flixieTabletNavigationBreakpoint;
       final content =
           NavigationRetapRegion(key: _retapKey, child: navigationShell);
@@ -1350,7 +1357,9 @@ class _MainNavigationShellState extends State<MainNavigationShell> {
                 ]),
         ),
       );
-    }));
+    });
+    return AppReviewIdleGate(
+        onIdleBeforeReview: maybeShowWhatsNew, child: layout);
   }
 }
 
