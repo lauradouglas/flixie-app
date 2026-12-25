@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/features/movies/models/episode_catch_up.dart';
 import 'package:flutter/material.dart';
 
@@ -89,7 +90,7 @@ class EpisodeShortcutExample extends StatelessWidget {
           ] else ...[
             Wrap(spacing: 8, children: [
               for (int season = 1; season <= 2; season++)
-                ChoiceChip(
+                FlixiePill.choice(
                     showCheckmark: false,
                     label: Text('Season $season'),
                     selected: season == sample.season,
