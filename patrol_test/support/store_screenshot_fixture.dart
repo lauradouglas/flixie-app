@@ -540,6 +540,9 @@ class StoreScreenshotFixture {
 
   Object? response(http.Request request) {
     final path = request.url.path;
+    if (request.method == 'GET' && path == '/picks/links/movies') {
+      return {'items': []};
+    }
     if (path == '/picks') return {'items': [], 'hasMore': false};
     if (path == '/friends/store-viewer/activity-lists') return [];
     final extras = RegExp(r'^/(movies|shows)/(\d+)/extras$').firstMatch(path);

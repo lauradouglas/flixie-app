@@ -37,6 +37,11 @@ class GalleryFixture {
     addTearDown(auth.dispose);
     movies.providers.complete([]);
     useApiFixture(MockClient((request) async {
+      // The optional Picks section has its own endpoint, separate from photos.
+      if (request.method == 'GET' && request.url.path == '/picks/links/movies') {
+        return http.Response('{"items":[]}', 200,
+            headers: {'content-type': 'application/json'});
+      }
       final view = request.url.queryParameters['view'];
       reads.add('${request.url.path}?$view');
       if (view == 'gallery') {
