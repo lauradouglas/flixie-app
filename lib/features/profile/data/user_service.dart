@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'package:flixie_app/features/movies/data/movie_friend_rows.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
@@ -23,6 +24,7 @@ import 'package:flixie_app/core/utils/app_logger.dart';
 import 'package:flixie_app/core/utils/activity_feed_ranking.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/auth/signup_platform.dart';
+import 'library_pages.dart';
 
 typedef DiaryRead = ({
   List<MovieWatchEntry> entries,
@@ -157,14 +159,15 @@ class UserService {
 
   static Future<List<Map<String, dynamic>>> getUserWatchedShows(
       String userId) async {
-    final data = await ApiClient.get('/users/$userId/shows/watched');
+    final data =
+        await getCollection('/users/$userId/shows/watched', pageSize: 500);
     return (data as List)
         .map((item) => Map<String, dynamic>.from(item as Map))
         .toList();
   }
 
   static Future<User> getUserById(String id) async {
-    final data = await ApiClient.get('/users/$id');
+    final data = await readLibrary('/users/$id', id: id);
     return User.fromJson(data as Map<String, dynamic>);
   }
 
@@ -191,17 +194,17 @@ class UserService {
       {bool profileOnly = false, String? libraryInfo}) async {
     apiLogger.d('GET /users/external-id/$externalId');
     try {
-      final data =
-          await ApiClient.get('/users/external-id/$externalId', queryParams: {
-        if (profileOnly) 'profileOnly': 'true',
-        if (libraryInfo != null) 'libraryInfo': libraryInfo,
-      });
+      final data = await readLibrary('/users/external-id/$externalId',
+          externalId: externalId,
+          query: {
+            if (profileOnly) 'profileOnly': 'true',
+            if (libraryInfo != null) 'libraryInfo': libraryInfo,
+          });
       if (data == null) {
         throw const ApiException(
             statusCode: 404, message: 'Profile not found.');
       }
-      apiLogger.i(
-          'User data received: ${(data as Map<String, dynamic>)['username']}');
+      apiLogger.i('User data received: ${data['username']}');
       return User.fromJson(data);
     } catch (e) {
       apiLogger.e('Error fetching user by externalId: $e');
@@ -356,7 +359,8 @@ class UserService {
 
   static Future<List<WatchedMovie>> getUserWatchedMovies(String userId) async {
     apiLogger.d('GET /users/$userId/movies/watched');
-    final data = await ApiClient.get('/users/$userId/movies/watched');
+    final data =
+        await getCollection('/users/$userId/movies/watched', pageSize: 500);
     return (data as List<dynamic>)
         .whereType<Map<String, dynamic>>()
         .map(WatchedMovie.fromJson)
@@ -455,7 +459,7 @@ class UserService {
   }
 
   static Future<List<Review>> getUserReviews(String userId) async {
-    final data = await ApiClient.get('/users/$userId/reviews');
+    final data = await getCollection('/users/$userId/reviews', pageSize: 100);
     return (data as List<dynamic>)
         .map((item) => Review.fromJson(item as Map<String, dynamic>))
         .toList();
@@ -463,7 +467,8 @@ class UserService {
 
   static Future<List<Review>> getUserMovieReviews(String userId) async {
     apiLogger.d('GET /users/$userId/movies/reviews');
-    final data = await ApiClient.get('/users/$userId/movies/reviews');
+    final data =
+        await getCollection('/users/$userId/movies/reviews', pageSize: 500);
     return (data as List<dynamic>)
         .map((e) => Review.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -578,7 +583,8 @@ class UserService {
   static Future<List<MovieRating>> getUserMovieRatings(String userId) async {
     apiLogger.d('GET /users/$userId/movies/ratings');
     try {
-      final data = await ApiClient.get('/users/$userId/movies/ratings');
+      final data =
+          await getCollection('/users/$userId/movies/ratings', pageSize: 500);
       final ratings = (data as List<dynamic>)
           .map((e) => MovieRating.fromJson(e as Map<String, dynamic>))
           .toList();
@@ -594,7 +600,8 @@ class UserService {
 
   static Future<List<WatchlistMovie>> getUserWatchlist(String userId) async {
     try {
-      final data = await ApiClient.get('/users/$userId/watchlists');
+      final data = await getCollection('/users/$userId/watchlists',
+          fields: watchlistFields);
       final rawWatchlist = data is Map<String, dynamic>
           ? data['movieWatchlistWithWatchedStatus'] ??
               data['movieWatchlist'] ??
@@ -617,7 +624,8 @@ class UserService {
       {String? groupId}) async {
     final data = await _withMovieListsBasePath(
       userId,
-      (basePath) => ApiClient.get(basePath,
+      (basePath) => getCollection(basePath,
+          pageSize: 100,
           queryParams: groupId == null ? null : {'groupId': groupId}),
     );
     final lists = (data as List<dynamic>)
@@ -713,7 +721,10 @@ class UserService {
   ) async {
     final data = await _withMovieListsBasePath(
       userId,
-      (basePath) => ApiClient.get('$basePath/$listId/items'),
+      (basePath) => getCollection('$basePath/$listId/items',
+          pageSize: 500,
+          fields: const ['items', 'movies', 'shows'],
+          queryParams: const {'compact': 'true'}),
     );
     final moviesList = data is Map<String, dynamic>
         ? data['items'] as List<dynamic>? ??
@@ -858,7 +869,7 @@ class UserService {
   static Future<List<ShowList>> getShowLists(String userId) async {
     final data = await _withMovieListsBasePath(
       userId,
-      (basePath) => ApiClient.get(basePath),
+      (basePath) => getCollection(basePath, pageSize: 100),
     );
     return (data as List<dynamic>)
         .whereType<Map<String, dynamic>>()
@@ -910,7 +921,10 @@ class UserService {
   ) async {
     final data = await _withMovieListsBasePath(
       userId,
-      (basePath) => ApiClient.get('$basePath/$listId/items'),
+      (basePath) => getCollection('$basePath/$listId/items',
+          pageSize: 500,
+          fields: const ['items', 'movies', 'shows'],
+          queryParams: const {'compact': 'true'}),
     );
     final source = data is Map<String, dynamic>
         ? data['shows'] as List<dynamic>? ??
@@ -1006,7 +1020,8 @@ class UserService {
 
   static Future<List<MovieWatchEntry>> getUserMovieWatches(
       String userId) async {
-    final data = await ApiClient.get('/users/$userId/movie/watches');
+    final data =
+        await getCollection('/users/$userId/movie/watches', pageSize: 200);
     final watches = (data as List<dynamic>)
         .whereType<Map<String, dynamic>>()
         .map(MovieWatchEntry.fromJson)
@@ -1070,8 +1085,8 @@ class UserService {
     String userId,
     int movieId,
   ) async {
-    final data = await ApiClient.get('/users/$userId/movie/$movieId/watches',
-        requestScope: 'history:$_historyRevision');
+    final data = await getCollection('/users/$userId/movie/$movieId/watches',
+        pageSize: 200, requestScope: 'history:$_historyRevision');
     final watches = (data as List<dynamic>)
         .whereType<Map<String, dynamic>>()
         .map(MovieWatchEntry.fromJson)

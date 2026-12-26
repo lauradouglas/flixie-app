@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/core/api/api_client.dart';
@@ -38,7 +39,8 @@ class StarredPeople extends ChangeNotifier {
           await prefs.remove(key);
         }
         if (_userId != userId || revision != _revision) return;
-        final data = await ApiClient.get('/community/stars') as Map;
+        final data = await getCollection('/community/stars',
+            fields: const ['ids'], pageSize: 500) as Map;
         if (_userId != userId || revision != _revision) return;
         final next = (data['ids'] as List).cast<String>().toSet();
         final changed = !setEquals(ids, next);

@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:flixie_app/models/activity_reaction.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
@@ -25,6 +26,12 @@ class GroupService {
     // Plans are loaded separately with the complete candidate/schedule data.
     final data = await ApiClient.get('/groups/$groupId',
         queryParams: {'view': 'roster'});
+    if (data is Map && (data['members'] as List?)?.length == 500) {
+      final members =
+          await getCollection('/groups/$groupId/members', pageSize: 500);
+      return Group.fromJson(
+          {...Map<String, dynamic>.from(data), 'members': members});
+    }
     return Group.fromJson(data as Map<String, dynamic>);
   }
 
@@ -53,11 +60,57 @@ class GroupService {
 
   static Future<List<Group>> getUserGroups(String userId,
       {GroupView? view}) async {
-    final data = await ApiClient.get('/groups/user/$userId',
-        queryParams: view == null ? null : {'view': view.name});
-    return (data as List<dynamic>)
-        .map((e) => Group.fromJson(e as Map<String, dynamic>))
-        .toList();
+    // An older server ignores page=true and returns the entire array.
+    final data = await getCollection('/groups/user/$userId',
+        fields: const ['items'],
+        pageSize: view == null ? null : 100,
+        queryParams: view == null ? {'page': 'true'} : {'view': view.name});
+    final rows = ((data is Map ? data['items'] : data) as List)
+        .cast<Map<String, dynamic>>();
+    if (view == GroupView.plans) {
+      // Group pages and the plans embedded in them advance independently.
+      for (var start = 0; start < rows.length; start += 100) {
+        final groups = rows.skip(start).take(100).toList();
+        await _remainingPlans(userId, start, groups);
+      }
+    }
+    return rows.map(Group.fromJson).toList();
+  }
+
+  static Future<void> _remainingPlans(
+      String owner, int offset, List<Map<String, dynamic>> groups) async {
+    final session = ApiClient.sessionGeneration;
+    final plans = {
+      for (final group in groups) group['id']: group['plans'] as List?
+    };
+    var received =
+        plans.values.fold<int>(0, (sum, rows) => sum + (rows?.length ?? 0));
+    final seen = {
+      for (final rows in plans.values)
+        for (final row in rows ?? []) row['id']
+    };
+    for (var planOffset = 100; received == 100; planOffset += 100) {
+      final more = await ApiClient.get('/groups/user/$owner', queryParams: {
+        'view': 'plans',
+        'offset': '$offset',
+        'planOffset': '$planOffset',
+      });
+      if (session != ApiClient.sessionGeneration ||
+          more is! List ||
+          more.length != groups.length) {
+        throw StateError('Group selection changed');
+      }
+      received = 0;
+      for (final group in more) {
+        final target = plans[group['id']];
+        if (target == null) throw StateError('Group selection changed');
+        for (final row in group['plans'] as List) {
+          if (!seen.add(row['id'])) continue;
+          target.add(row);
+          received++;
+        }
+      }
+    }
   }
 
   static Future<TrendingGroupsResponse> getTrendingGroups({
@@ -111,7 +164,7 @@ class GroupService {
   }
 
   static Future<List<GroupMember>> getGroupMembers(String groupId) async {
-    final data = await ApiClient.get('/groups/$groupId/members');
+    final data = await getCollection('/groups/$groupId/members', pageSize: 500);
     logger.d('[getGroupMembers] raw response: $data');
     return (data as List<dynamic>)
         .map((e) => GroupMember.fromJson(e as Map<String, dynamic>))
@@ -417,8 +470,8 @@ class GroupService {
 
   static Future<List<GroupWatchRequest>> getGroupWatchRequests(String groupId,
       {String? requestScope}) async {
-    final data = await ApiClient.get('/groups/$groupId/requests',
-        requestScope: requestScope);
+    final data = await getCollection('/groups/$groupId/requests',
+        pageSize: 50, requestScope: requestScope);
     return (data as List<dynamic>)
         .map((e) => GroupWatchRequest.fromJson(e as Map<String, dynamic>))
         .toList();

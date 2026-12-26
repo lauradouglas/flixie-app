@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'dart:async';
 import 'package:flixie_app/core/api/retry_read.dart';
 import 'package:flixie_app/features/movies/data/media_review_service.dart';
@@ -231,7 +232,8 @@ class ShowService {
 
   static Future<TvShowCredits> getShowCredits(int showId,
       {bool preview = false}) async {
-    final data = await ApiClient.get('/shows/$showId/credits',
+    final data = await getCollection('/shows/$showId/credits',
+        fields: creditFields,
         queryParams: {'view': preview ? 'detail' : 'full'});
     if (data is List<dynamic>) {
       return TvShowCredits(

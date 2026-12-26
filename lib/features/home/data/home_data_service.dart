@@ -1,4 +1,4 @@
-import 'package:flixie_app/core/api/api_client.dart';
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/continue_watching_show.dart';
 import 'package:flixie_app/models/friend_media_interaction.dart';
@@ -30,8 +30,10 @@ class HomeDataService {
   Future<Set<int>> watchlist(String userId, {HomePreview? onPreview}) async {
     // Earlier servers do not supply savedPreview on the compact profile.
     // Their ordinary membership response also has watched flags and artwork.
-    final data = await ApiClient.get(
+    final data = await getCollection(
         '/users/${Uri.encodeComponent(userId)}/watchlists',
+        fields: watchlistFields,
+        pageSize: onPreview == null ? 5000 : null,
         queryParams: onPreview == null ? {'membershipOnly': 'true'} : null,
         requestScope: 'home-membership:${++_membershipRead}');
     if (data is! Map) {
