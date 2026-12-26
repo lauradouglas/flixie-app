@@ -1,5 +1,7 @@
 import 'package:flixie_app/core/utils/tmdb_image.dart';
 
+import 'pick_poll.dart';
+
 class FlixiePick {
   const FlixiePick({
     required this.slug,
@@ -13,12 +15,14 @@ class FlixiePick {
     required this.films,
     required this.closingTitle,
     required this.closing,
+    this.poll,
     this.mediaCount,
     this.cueLabel,
     this.hasShows = false,
   });
 
   final String slug, title, deck, byline, closingTitle, closing;
+  final PickPoll? poll;
   final bool hasShows;
   bool get containsShows => hasShows || films.any((film) => film.isShow);
   final String? cueLabel;
@@ -53,6 +57,7 @@ class FlixiePick {
     }
     return FlixiePick(
       slug: slug,
+      poll: PickPoll.parse(json['poll'], films.map((film) => film.id).toSet()),
       title: json['title'] as String,
       deck: json['deck'] as String,
       byline: json['byline'] as String,

@@ -11,6 +11,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import '../../models/flixie_pick.dart';
 import '../widgets/flixie_pick_card.dart';
+import '../widgets/pick_matches.dart';
+import '../widgets/pick_reader_poll.dart';
 import '../widgets/flixie_picks_builder.dart';
 import '../widgets/flixie_pick_film_actions.dart';
 
@@ -76,6 +78,7 @@ class _PickArticle extends StatefulWidget {
 }
 
 class _PickArticleState extends State<_PickArticle> {
+  final _pollKey = GlobalKey();
   final _sections = <String, GlobalKey>{};
 
   PickReaderDetails _details = const PickReaderDetails();
@@ -161,7 +164,11 @@ class _PickArticleState extends State<_PickArticle> {
                           })),
                 ])));
     if (!mounted || selected == null) return;
-    final target = _sections[selected]?.currentContext;
+    await _scrollTo(_sections[selected]);
+  }
+
+  Future<void> _scrollTo(GlobalKey? key) async {
+    final target = key?.currentContext;
     if (target != null && target.mounted) {
       await Scrollable.ensureVisible(target,
           alignment: .02,
@@ -199,13 +206,18 @@ class _PickArticleState extends State<_PickArticle> {
                         FlixiePickMetadata(pick: pick),
                       ]),
                       const SizedBox(height: 24),
-                      LayoutBuilder(
-                          builder: (context, box) => FlixiePickPosters(
-                              films: pick.films,
-                              onFilmSelected: (film) => context.push(
-                                  film.detailPath,
-                                  extra: {'title': film.title}),
-                              columns: box.maxWidth >= 640 ? 8 : 4)),
+                      if (PickMatches.supports(pick))
+                        PickMatches(
+                            pick: pick,
+                            onMatch: (id) => _scrollTo(_sections[id]))
+                      else
+                        LayoutBuilder(
+                            builder: (context, box) => FlixiePickPosters(
+                                films: pick.films,
+                                onFilmSelected: (film) => context.push(
+                                    film.detailPath,
+                                    extra: {'title': film.title}),
+                                columns: box.maxWidth >= 640 ? 8 : 4)),
                       const SizedBox(height: 24),
                       _ReadingColumn(children: [
                         for (final paragraph in pick.intro)
@@ -238,6 +250,13 @@ class _PickArticleState extends State<_PickArticle> {
                                   icon: const Icon(Icons.format_list_bulleted,
                                       size: 20),
                                   label: const Text('Jump to a title'))),
+                        if (pick.poll != null)
+                          Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                  onPressed: () => _scrollTo(_pollKey),
+                                  icon: const Icon(Icons.poll_outlined),
+                                  label: const Text('Jump to reader poll'))),
                         if (_detailsFailed)
                           TextButton(
                               onPressed: _readDetails,
@@ -256,6 +275,15 @@ class _PickArticleState extends State<_PickArticle> {
                               cueLabel: pick.noticeLabel),
                         ],
                         const SizedBox(height: 36),
+                        if (pick.poll != null) ...[
+                          KeyedSubtree(
+                              key: _pollKey,
+                              child: PickReaderPoll(
+                                  pick: pick,
+                                  ownerId: _readerKey?.$1,
+                                  onMatch: (id) => _scrollTo(_sections[id]))),
+                          const SizedBox(height: 28),
+                        ],
                         Text(pick.closingTitle,
                             style: theme.textTheme.headlineSmall),
                         const SizedBox(height: 16),

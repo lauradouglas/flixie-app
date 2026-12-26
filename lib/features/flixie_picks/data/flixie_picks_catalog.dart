@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/storage/lru_cache.dart';
 import '../models/flixie_pick.dart';
+import '../models/pick_poll.dart';
 import '../models/pick_reader_details.dart';
 
 /// Public server-owned posts. An explicit asset bundle supplies isolated fixtures.
@@ -20,7 +21,51 @@ class FlixiePicksCatalog {
           8);
   bool hasMore(int page) => _pages.peek(page)?.more ?? false;
 
-  void invalidatePages() => _pages.clear();
+  // Shared by every movie, including titles that have no featured post.
+  // The public index never contains reader state or full article text.
+  Future<Map<int, List<FlixiePick>>>? _movieLinks;
+  DateTime? _linksExpire;
+
+  void invalidatePages() {
+    _pages.clear();
+    invalidateMovieLinks();
+  }
+
+  void invalidateMovieLinks() {
+    _movieLinks = null;
+    _linksExpire = null;
+  }
+
+  Future<List<FlixiePick>> forMovie(int movieId) async {
+    if (movieId <= 0 || _bundle != null) return const [];
+    final now = _now();
+    if (_movieLinks == null || !now.isBefore(_linksExpire!)) {
+      _linksExpire = now.add(freshness);
+      _movieLinks = _readMovieLinks();
+    }
+    final index = await _movieLinks!;
+    return List.unmodifiable(index[movieId] ?? const <FlixiePick>[]);
+  }
+
+  Future<Map<int, List<FlixiePick>>> _readMovieLinks() async {
+    try {
+      final response =
+          await ApiClient.get('/picks/links/movies', authenticated: false)
+              as Map;
+      final index = <int, List<FlixiePick>>{};
+      for (final item in response['items'] as List) {
+        final post =
+            FlixiePick.fromJson(Map<String, dynamic>.from(item['post'] as Map));
+        for (final id in (item['movieIds'] as List).whereType<int>().toSet()) {
+          (index[id] ??= []).add(post);
+        }
+      }
+      return index;
+    } catch (_) {
+      // Optional discovery must never block the movie, including on old APIs.
+      return const {};
+    }
+  }
 
   Future<List<FlixiePick>> loadPreview() async {
     if (_bundle != null) return (await load()).take(1).toList(growable: false);
@@ -44,6 +89,18 @@ class FlixiePicksCatalog {
       expires: _now().add(freshness)
     );
     return posts;
+  }
+
+  Future<PickVote?> readerVote(FlixiePick pick, {String? filmId}) async {
+    final session = ApiClient.sessionGeneration;
+    final path = '/users/me/picks/${Uri.encodeComponent(pick.slug)}/poll';
+    final raw = filmId == null
+        ? await ApiClient.get(path)
+        : await ApiClient.put(path, body: {'filmId': filmId});
+    if (session != ApiClient.sessionGeneration) {
+      throw StateError('Reader changed');
+    }
+    return pick.poll!.receipt(raw, submitted: filmId);
   }
 
   Future<PickReaderDetails> loadReaderDetails(String slug) async {
