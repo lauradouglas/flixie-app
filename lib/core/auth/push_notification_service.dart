@@ -652,10 +652,13 @@ class PushNotificationService {
     }
   }
 
-  static Future<bool> needsPermissionChoice() async {
+  static Future<bool> needsPermissionChoice(
+      {bool includeDenied = false}) async {
     try {
-      return (await _messaging.getNotificationSettings()).authorizationStatus ==
-          AuthorizationStatus.notDetermined;
+      final status =
+          (await _messaging.getNotificationSettings()).authorizationStatus;
+      return status == AuthorizationStatus.notDetermined ||
+          (includeDenied && status == AuthorizationStatus.denied);
     } catch (_) {
       return false;
     }

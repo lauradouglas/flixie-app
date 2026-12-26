@@ -11,6 +11,49 @@ import 'core/analytics/acquisition_attribution_test.dart' show Backend, Consent;
 
 void main() {
   for (final coldStart in [false, true]) {
+    testWidgets(
+        'episode bell opens its show on a ${coldStart ? 'cold' : 'warm'} tap',
+        (tester) async {
+      final key = GlobalKey<NavigatorState>();
+      final router = GoRouter(navigatorKey: key, routes: [
+        GoRoute(
+            path: '/', builder: (_, __) => const Scaffold(body: Text('Home'))),
+        GoRoute(
+            path: '/shows/:id',
+            builder: (_, state) => Scaffold(
+                body: Text(
+                    'Show ${state.pathParameters['id']} from ${state.uri.queryParameters['source']}'))),
+      ]);
+      addTearDown(() {
+        PushNotificationService.detachRouter(router);
+        router.dispose();
+      });
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+      PushNotificationService.attachRouter(router);
+      void tap() => PushNotificationService.handleNotificationTap({
+            'recipientId': 'fixture-casey',
+            'type': 'AVAILABILITY_ALERT',
+            'event': 'NEW_EPISODE_RELEASE',
+            'episodeReminder': 'true',
+            'mediaType': 'tv',
+            'mediaId': '224377',
+            'route': '/shows/224377?source=notification',
+          }, coldStart: coldStart);
+      if (coldStart) tap();
+      await expectLater(
+          PushNotificationService.initialize(
+              userId: 'fixture-episode-$coldStart',
+              databaseUserId: 'fixture-casey',
+              navigatorKey: key),
+          FirebaseEnvironment.useEmulators
+              ? completes
+              : throwsA(isA<FirebaseException>()));
+      if (!coldStart) tap();
+      await tester.pumpAndSettle();
+      expect(find.text('Show 224377 from notification'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     for (final grouped in [false, true]) {
       testWidgets(
           '${coldStart ? 'cold' : 'warm'} ${grouped ? 'grouped' : 'single'} alert tracks once and retains navigation',
