@@ -1,8 +1,8 @@
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flixie_app/core/api/api_client.dart';
 
 /// Account-scoped on-device preference and confirmed movie-rating eligibility.
 class MovieRatingPrivacy extends ChangeNotifier {
@@ -22,7 +22,8 @@ class MovieRatingPrivacy extends ChangeNotifier {
   static String storageKey(String id) => 'rate_movies_first_v1:$id';
 
   static Future<Set<int>> _fetchRatings(String id) async {
-    final data = await ApiClient.get('/users/$id/movies/ratings');
+    final data =
+        await getCollection('/users/$id/movies/ratings', pageSize: 500);
     return (data as List)
         .whereType<Map>()
         .where((r) {

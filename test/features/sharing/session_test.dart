@@ -40,6 +40,32 @@ void main() {
     expect(reads, 3);
   });
 
+  test('sharing reaches group 501 and caches the complete list once', () async {
+    final auth = ShareAuth();
+    final session = MediaShareSession(auth);
+    addTearDown(auth.dispose);
+    addTearDown(session.dispose);
+    final offsets = <int>[];
+    final groups = groupsPayload(501);
+    useApiFixture(MockClient((request) async {
+      final query = request.url.queryParameters;
+      expect(query['page'], 'true');
+      final offset = int.parse(query['offset'] ?? '0');
+      offsets.add(offset);
+      expect(auth.cachedGroups, isNull);
+      return http.Response(
+          jsonEncode({
+            'items': groups.skip(offset).take(100).toList(),
+            'nextOffset': offset < 500 ? offset + 100 : null,
+          }),
+          200);
+    }));
+    expect((await session.loadGroups()).last.id, 'group-500');
+    expect(await session.loadGroups(), hasLength(501));
+    expect(offsets, [0, 100, 200, 300, 400, 500]);
+    expect(auth.publications, 1);
+  });
+
   for (final count in [0, 100]) {
     test(
         'three opens with $count recipients: original versus current HTTP reads',

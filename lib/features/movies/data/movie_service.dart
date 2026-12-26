@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:flixie_app/core/api/retry_read.dart';
 import 'package:flixie_app/features/movies/data/media_review_service.dart';
@@ -87,7 +88,10 @@ class MovieService {
   Future<MovieImages> getMovieGallery(int id) => _images(id, 'gallery');
 
   Future<MovieImages> _images(int id, String view) async {
-    final data = await _get('/movies/$id/images', queryParams: {'view': view});
+    final data = await getCollection('/movies/$id/images',
+        fields: const ['backdrops', 'posters', 'logos'],
+        queryParams: {'view': view},
+        requestScope: 'movie-metadata:${_cache.revision}');
     final images = MovieImages.fromJson(data as Map<String, dynamic>);
     if (view == 'gallery' && (images.hasMore || images.galleryCount == 0)) {
       throw const FormatException('Incomplete film gallery');
@@ -187,7 +191,9 @@ class MovieService {
     }
 
     apiLogger.d('Fetching credits for movie $movieId.');
-    final data = await _get('/movies/$movieId/credits',
+    final data = await getCollection('/movies/$movieId/credits',
+        fields: creditFields,
+        requestScope: 'movie-metadata:$revision',
         queryParams: preview ? const {'view': 'detail'} : null);
     final credits = MovieCredits.fromJson(data as Map<String, dynamic>);
     if (!preview && credits.hasMoreCast == true) {

@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'package:flixie_app/features/recommendations/models/endorsement_changes.dart';
 import 'package:flixie_app/models/friend.dart';
 import 'package:flixie_app/models/friendship.dart';
@@ -9,7 +10,13 @@ import 'package:flixie_app/features/social/data/request_service.dart';
 
 class FriendService {
   static Future<FriendsData> getFriends(String userId) async {
-    final data = await ApiClient.get('/friends/$userId');
+    final data = await getCollection('/friends/$userId',
+        fields: const ['friendships', 'pendingFriends', 'requestedFriends'],
+        pageSize: 500,
+        count: (page) => (page['friendships'] as List?)?.length == 500
+            ? 500
+            : ((page['pendingFriends'] as List?)?.length ?? 0) +
+                ((page['requestedFriends'] as List?)?.length ?? 0));
     return FriendsData.fromJson(data as Map<String, dynamic>);
   }
 

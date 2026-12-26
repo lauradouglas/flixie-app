@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/movies/data/search_service.dart';
@@ -44,7 +45,14 @@ class WatchlistDataService {
       if (cursor == null &&
           !data.containsKey('nextCursor') &&
           !data.containsKey('ownerId')) {
-        return WatchlistSnapshot.fromJson(data, owner);
+        final all = await getCollection(
+            '/users/${Uri.encodeComponent(owner)}/watchlists',
+            queryParams: const {'includeDetails': 'true', 'view': 'saved'},
+            fields: watchlistFields,
+            requestScope: scope,
+            current: current,
+            firstPage: data);
+        return WatchlistSnapshot.fromJson(all as Map, owner);
       }
       if (data['ownerId'] != owner || !data.containsKey('nextCursor')) {
         throw const FormatException('Invalid saved title page');

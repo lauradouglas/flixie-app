@@ -208,10 +208,10 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     _libraryError = null;
     final future = () async {
       try {
-        final full = await StartupTrace.run(
-            'profile.library',
-            () => _profileLoader(user.externalId ?? _firebaseUser!.uid)
-                .timeout(AuthSessionRecovery.profileTimeout));
+        // Each library page has its own API timeout. A large offline refresh
+        // can legitimately take longer than the startup profile deadline.
+        final full = await StartupTrace.run('profile.library',
+            () => _profileLoader(user.externalId ?? _firebaseUser!.uid));
         if (_disposed ||
             generation != _sessionGeneration ||
             _dbUser?.id != user.id) {
