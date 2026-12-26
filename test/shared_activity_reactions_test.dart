@@ -1,3 +1,4 @@
+import 'package:flixie_app/models/activity_list_item.dart';
 import 'package:flixie_app/core/widgets/pip_reaction.dart';
 import 'package:flixie_app/features/social/data/activity_state_batch.dart';
 import 'package:flixie_app/core/api/api_client.dart';
@@ -15,76 +16,98 @@ import 'community_activity_feed_test.dart' as fixtures;
 void main() {
   setUp(ActivityStateBatch.clear);
   tearDown(ActivityStateBatch.clear);
-  testWidgets(
-      'a reaction changed in Community updates the mounted Friends card',
-      (tester) async {
-    final auth = FixtureAuth();
-    addTearDown(auth.dispose);
-    tester.view.physicalSize = const Size(900, 1600);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    var mine = '❤️';
-    final client = MockClient((request) async {
-      if (request.method == 'PUT') {
-        mine = (jsonDecode(request.body)['reaction'] as String?) ?? '';
-      }
-      final summary = {
-        'counts': {'❤️': mine.isEmpty ? 0 : 1},
-        'mine': mine.isEmpty ? null : mine
-      };
-      if (request.url.path == '/community/activity-state') {
+  for (final linked in [false, true]) {
+    testWidgets(
+        'a reaction changed in Community updates the mounted Friends card (linked watch $linked)',
+        (tester) async {
+      final auth = FixtureAuth();
+      addTearDown(auth.dispose);
+      tester.view.physicalSize = const Size(900, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      var mine = '❤️';
+      final client = MockClient((request) async {
+        if (request.method == 'PUT') {
+          mine = (jsonDecode(request.body)['reaction'] as String?) ?? '';
+        }
+        final summary = {
+          'counts': {'❤️': mine.isEmpty ? 0 : 1},
+          'mine': mine.isEmpty ? null : mine
+        };
+        if (request.url.path == '/community/activity-state') {
+          return http.Response(
+              jsonEncode({
+                'items': [
+                  for (final target
+                      in jsonDecode(request.body)['targets'] as List)
+                    {
+                      ...target,
+                      'reactions': summary,
+                      'saved': false,
+                      if (linked)
+                        'reactionTarget': {
+                          'ownerId': 'friend',
+                          'activityType': 'movie-review',
+                          'activityId': 'shared-review'
+                        }
+                    }
+                ]
+              }),
+              200,
+              headers: {'content-type': 'application/json; charset=utf-8'});
+        }
         return http.Response(
-            jsonEncode({
-              'items': [
-                for (final target
-                    in jsonDecode(request.body)['targets'] as List)
-                  {...target, 'reactions': summary, 'saved': false}
-              ]
-            }),
+            jsonEncode(request.method == 'GET' &&
+                    request.url.path.contains('/friends/')
+                ? {'movie-review:shared-review': summary}
+                : summary),
             200,
             headers: {'content-type': 'application/json; charset=utf-8'});
-      }
-      return http.Response(
-          jsonEncode(
-              request.method == 'GET' && request.url.path.contains('/friends/')
-                  ? {'movie-review:shared-review': summary}
-                  : summary),
-          200,
-          headers: {'content-type': 'application/json; charset=utf-8'});
-    });
-    ApiClient.useClientForTesting(client);
-    addTearDown(() {
-      ApiClient.useClientForTesting(null);
-      client.close();
-    });
+      });
+      ApiClient.useClientForTesting(client);
+      addTearDown(() {
+        ApiClient.useClientForTesting(null);
+        client.close();
+      });
 
-    final item = fixtures.fixture('shared-review');
-    await tester.pumpWidget(fixtureApp(
-        auth,
-        Scaffold(
-            body: Column(children: [
-          ActivityTile(item: item),
-          ActivityTile(item: item, community: true),
-        ]))));
-    await tester.pumpAndSettle();
-    expect(
-        find.byWidgetPredicate(
-            (w) => w is PipReactionCount && w.value == '❤️' && w.count == 1),
-        findsNWidgets(2));
-    await tester.tap(find.byTooltip('Add reaction').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Love'));
-    await tester.pumpAndSettle();
-    final cards =
-        tester.widgetList<ActivityFeedCard>(find.byType(ActivityFeedCard));
-    expect(cards.every((card) => card.reactions.mine == null), isTrue);
-    expect(
-        find.byWidgetPredicate(
-            (w) => w is PipReactionCount && w.value == '❤️' && w.count == 1),
-        findsNothing);
-    await tester.pumpWidget(const SizedBox());
-  });
+      final item = fixtures.fixture('shared-review');
+      await tester.pumpWidget(fixtureApp(
+          auth,
+          Scaffold(
+              body: Column(children: [
+            ActivityTile(
+                item: linked
+                    ? ActivityListItem.fromJson({
+                        'id': 'watch',
+                        'type': 'watched_movie',
+                        'userId': 'friend',
+                        'username': 'Ellis',
+                        'movieId': 348,
+                        'movie': {'title': 'Alien'},
+                      })
+                    : item),
+            ActivityTile(item: item, community: true),
+          ]))));
+      await tester.pumpAndSettle();
+      expect(
+          find.byWidgetPredicate(
+              (w) => w is PipReactionCount && w.value == '❤️' && w.count == 1),
+          findsNWidgets(2));
+      await tester.tap(find.byTooltip('Add reaction').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Love'));
+      await tester.pumpAndSettle();
+      final cards =
+          tester.widgetList<ActivityFeedCard>(find.byType(ActivityFeedCard));
+      expect(cards.every((card) => card.reactions.mine == null), isTrue);
+      expect(
+          find.byWidgetPredicate(
+              (w) => w is PipReactionCount && w.value == '❤️' && w.count == 1),
+          findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
   testWidgets('Friends comments action opens the private activity route',
       (tester) async {
     final item = fixtures.fixture('comment-route');

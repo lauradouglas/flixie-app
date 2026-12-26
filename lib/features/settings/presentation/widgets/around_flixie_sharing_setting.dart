@@ -92,13 +92,13 @@ class _SharingState extends State<AroundFlixieSharingSetting> {
           ),
           const SizedBox(height: 12),
           const Text(
-              'Everyone on Flixie can see your existing and future reviews, their ratings, and public personal lists.'),
+              'Everyone on Flixie can see your ratings and reviews in Around Flixie and your public lists on your community profile.'),
           const SizedBox(height: 12),
           const Text('Watch history, watchlists and watch plans stay out.'),
           if (!widget.compact) ...[
             const SizedBox(height: 12),
             const Text(
-                'Turn this off to stop sharing your ratings, reviews and lists through Around Flixie and community review feeds. Friends sharing stays the same.'),
+                'Turning this off stops community sharing. Friends can still see your ratings, reviews and episode progress.'),
             const SizedBox(height: 12),
             const Text(
                 'Discussions and public replies you publish are separate. Turning this off does not delete them; use Delete on each discussion or reply.'),

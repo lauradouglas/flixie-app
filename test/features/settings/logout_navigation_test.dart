@@ -149,6 +149,7 @@ Future<void> exerciseSettingsLogout(WidgetTester tester,
               of: find.byType(SettingsScreen),
               matching: find.byType(Scrollable))
           .first);
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Log Out'));
   await tester.pumpAndSettle();
   if (deferredNativeLogout) session.signOutGate = Completer<void>();

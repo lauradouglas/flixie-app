@@ -1,3 +1,4 @@
+import 'package:flixie_app/models/show_episode_progress.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flutter/foundation.dart';
 
@@ -9,6 +10,7 @@ enum ActivityListType {
   showWatchlist('watchlist-show'),
   movieWatched('watched-movie'),
   showWatched('watched-show'),
+  showProgress('show-progress'),
   favoriteMovie('favorite-movie'),
   favoriteShow('favorite-show'),
   favoritePerson('favorite-person'),
@@ -24,6 +26,12 @@ enum ActivityListType {
 
   const ActivityListType(this.value);
   final String value;
+
+  bool get isRatingOrReview =>
+      this == movieRating ||
+      this == showRating ||
+      this == movieReview ||
+      this == showReview;
 
   static ActivityListType fromString(String? raw) {
     // Normalize underscore variants used by the group activity API
@@ -47,6 +55,9 @@ class ActivityListItem {
   final String lastName;
   final int? movieId;
   final int? showId;
+  final ShowEpisodeProgress? episodeProgress;
+  String get progressLabel =>
+      episodeProgress?.label ?? 'Updated viewing progress';
   final int? personId;
   final bool removed;
   final String createdAt;
@@ -92,6 +103,7 @@ class ActivityListItem {
     required this.lastName,
     this.movieId,
     this.showId,
+    this.episodeProgress,
     this.personId,
     required this.removed,
     required this.createdAt,
@@ -130,6 +142,7 @@ class ActivityListItem {
         lastName: lastName,
         movieId: movieId,
         showId: showId,
+        episodeProgress: episodeProgress,
         personId: personId,
         removed: removed,
         createdAt: createdAt,
@@ -232,6 +245,9 @@ class ActivityListItem {
           user?['lastName'] as String? ?? json['lastName'] as String? ?? '',
       movieId: _parseInt(json['movieId']),
       showId: _parseInt(json['showId']),
+      episodeProgress: type == ActivityListType.showProgress
+          ? ShowEpisodeProgress.parse(json)
+          : null,
       personId: _parseInt(json['personId']),
       removed: json['removed'] as bool? ?? false,
       createdAt: json['createdAt'] as String? ?? '',

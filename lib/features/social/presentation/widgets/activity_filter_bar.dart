@@ -20,6 +20,7 @@ enum ActivityFeedFilter {
         ActivityFeedFilter.watched =>
           item.type == ActivityListType.movieWatched ||
               item.type == ActivityListType.showWatched ||
+              item.type == ActivityListType.showProgress ||
               item.watchLogged,
         ActivityFeedFilter.rated => item.type == ActivityListType.movieRating ||
             item.type == ActivityListType.showRating ||

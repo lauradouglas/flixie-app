@@ -1,7 +1,9 @@
+import 'package:flixie_app/models/show_episode_progress.dart';
 import 'package:flixie_app/models/profile_avatar.dart';
 
 class MovieFriendActivity {
   final String userId;
+  final ShowEpisodeProgress? episodeProgress;
   final String username;
   final String? firstName;
   final Map<String, dynamic>? iconColor;
@@ -21,6 +23,7 @@ class MovieFriendActivity {
 
   const MovieFriendActivity({
     required this.userId,
+    this.episodeProgress,
     required this.username,
     this.firstName,
     this.iconColor,

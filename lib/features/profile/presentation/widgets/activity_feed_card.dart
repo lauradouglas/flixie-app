@@ -69,6 +69,7 @@ class _ActivityFeedCardState extends State<ActivityFeedCard> {
               ? 'Watched and rated'
               : 'Watched')
       : switch (widget.item.type) {
+          ActivityListType.showProgress => widget.item.progressLabel,
           ActivityListType.movieWatched || ActivityListType.showWatched => widget
                   .item.isRewatch
               ? 'Watched again${(widget.item.watchCount ?? 0) > 1 ? ' · ${widget.item.watchCount} times' : ''}'

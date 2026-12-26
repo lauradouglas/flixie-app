@@ -121,7 +121,7 @@ class HomeCommunitySectionState extends State<HomeCommunitySection> {
               ] else if (_items.isEmpty) ...[
                 const SizedBox(height: 12),
                 const Text(
-                    'No public posts yet. Discover reviews and lists shared around Flixie.'),
+                    'Shared ratings and reviews will appear here.'),
                 TextButton(
                     onPressed: () => _open('/friends-activity?tab=community'),
                     child: const Text('Explore Around Flixie'))

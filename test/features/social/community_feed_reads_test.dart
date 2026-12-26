@@ -50,6 +50,35 @@ void main() {
   const minute = Duration(minutes: 1);
 
   test(
+      'Around Flixie excludes list posts and episode milestones even on an older server',
+      () async {
+    useApiFixture(MockClient((request) async => http.Response(
+        jsonEncode({
+          'items': [
+            for (final type in [
+              'movie-list-added',
+              'show_progress',
+              'show_rating',
+              'movie-review'
+            ])
+              {
+                'id': type,
+                'type': type,
+                'userId': 'friend',
+                'username': 'Maya',
+                'rating': 9
+              }
+          ],
+        }),
+        200)));
+    final page = await service.load();
+    expect(page.items.map((item) => item.type),
+        [ActivityListType.showRating, ActivityListType.movieReview]);
+    final saved = await service.load(saved: true);
+    expect(saved.items.first.type, ActivityListType.movieListAdded);
+  });
+
+  test(
       'Discover and Following polls only read the top identity, including on previous servers',
       () async {
     final responses = [

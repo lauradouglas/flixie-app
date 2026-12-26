@@ -11,7 +11,18 @@ class ShowFriendsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final data = summary;
-    if (data == null || data.friendCount == 0) return const SizedBox.shrink();
+    if (data == null) return const SizedBox.shrink();
+    if (data.friends.isEmpty) {
+      return const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Friends',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          SizedBox(height: 8),
+          Text('When friends start this show, you’ll see their progress here.'),
+        ],
+      );
+    }
     return MovieFriendsSection(
       movieId: showId,
       isShow: true,
@@ -28,6 +39,7 @@ class ShowFriendsSection extends StatelessWidget {
                 avatar: friend.avatar,
                 profileBadges: friend.profileBadges,
                 watched: friend.watched,
+                episodeProgress: friend.episodeProgress,
                 onWatchlist: friend.onWatchlist,
                 favorited: friend.favorited,
                 reviewed: friend.reviewed,

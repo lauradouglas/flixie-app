@@ -333,7 +333,7 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
             Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: _buildSynopsis(context, show)),
-          if (friendSummary != null && friendSummary.friendCount > 0)
+          if (friendSummary != null)
             _buildFriendSummary(show),
           _buildSeasonOverview(show),
           if (_data.extras.isNotEmpty)

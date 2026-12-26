@@ -50,7 +50,11 @@ class CommunityService {
     final data = await ApiClient.get(
         saved ? '/community/saved' : '/community/activity',
         queryParams: query) as Map;
-    return CommunityPage.fromJson(data);
+    final page = CommunityPage.fromJson(data);
+    if (saved || owner != null) return page;
+    return CommunityPage(
+        page.items.where((item) => item.type.isRatingOrReview).toList(),
+        page.nextCursor);
   }
 
   /// The foreground poll only compares identities. Older servers ignore view

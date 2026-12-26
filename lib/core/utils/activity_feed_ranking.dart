@@ -15,6 +15,7 @@ int computeActivityFallbackScore(ActivityListItem item) {
       baseScore = 90;
       break;
     case ActivityListType.movieWatched:
+    case ActivityListType.showProgress:
     case ActivityListType.showWatched:
       baseScore = item.isRewatch ? 80 : 60;
       break;
