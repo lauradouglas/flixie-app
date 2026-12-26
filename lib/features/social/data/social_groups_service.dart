@@ -1,4 +1,4 @@
-import 'package:flixie_app/core/api/api_client.dart';
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'package:flixie_app/models/group.dart';
 import 'package:flixie_app/models/group_member.dart';
 import 'package:flixie_app/models/notification.dart';
@@ -65,8 +65,13 @@ class SocialGroupsSnapshot {
 /// One viewer-scoped read for group cards and pending invitations.
 class SocialGroupsService {
   const SocialGroupsService();
-  Future<Object?> readGroups(String viewer) =>
-      ApiClient.get('/groups/user/$viewer', queryParams: {'view': 'social'});
+  Future<Object?> readGroups(String viewer) => getCollection(
+      '/groups/user/$viewer',
+      queryParams: {'view': 'social'},
+      pageSize: 100,
+      fields: const ['groups', 'invites'],
+      count: (page) =>
+          (page['groups'] as List).length + (page['invites'] as List).length);
   Future<List<FlixieNotification>> notifications(String viewer) =>
       NotificationService.getNotifications(viewer);
   Future<List<GroupMember>> members(String group) =>

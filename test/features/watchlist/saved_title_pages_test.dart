@@ -105,6 +105,28 @@ void main() {
     expect(auth.current.movieWatchlist, isNull);
   });
 
+  test('search finds film 501 when the server returns offset pages', () async {
+    final offsets = <String?>[];
+    ApiClient.useClientForTesting(MockClient((request) async {
+      final query = request.url.queryParameters;
+      expect(query['includeDetails'], 'true');
+      final offset = query['offset'];
+      offsets.add(offset);
+      final data = page(
+          movies: offset == null ? List.generate(500, (i) => i + 1) : [501])
+        ..remove('ownerId')
+        ..remove('nextCursor');
+      if (offset == null) data['nextOffset'] = 500;
+      return reply(data);
+    }));
+    await controller.refreshWatchlist();
+    expect(offsets, [null, '500']);
+    expect(controller.allWatchlist, hasLength(501));
+    controller.setSearchQuery('Movie 501');
+    expect(controller.visibleItems.single, controller.allWatchlist.last);
+    expect(controller.allWatchlist.last.movieId, 501);
+  });
+
   test(
       'a bad later page preserves the ready snapshot and retry starts from scratch',
       () async {

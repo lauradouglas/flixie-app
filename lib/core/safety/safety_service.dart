@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flutter/foundation.dart';
 
@@ -94,7 +95,8 @@ class SafetyService {
     final generation = _generation;
     final revision = _loadRevision;
     try {
-      final response = await ApiClient.get('/safety/blocks') as List<dynamic>;
+      final response =
+          await getCollection('/safety/blocks', pageSize: 500) as List<dynamic>;
       final users = response
           .map((item) => BlockedUser.fromJson(item as Map<String, dynamic>))
           .toList();

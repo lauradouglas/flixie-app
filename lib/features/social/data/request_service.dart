@@ -1,3 +1,4 @@
+import 'package:flixie_app/core/api/collection_pages.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'package:flixie_app/models/group_watch_request.dart';
 import 'package:flixie_app/models/watch_request.dart';
@@ -300,8 +301,9 @@ class RequestService {
       // Fetch both sides of every request in one call. In particular, a plan
       // the current person just sent is still PENDING, but must be visible in
       // their Planning section straight away.
-      data = await ApiClient.get(
+      data = await getCollection(
           '/requests/$userId/all${activeOnly ? '?activeOnly=true' : ''}${includeHomeState ? '${activeOnly ? '&' : '?'}homeOnly=true' : ''}',
+          pageSize: 100,
           requestScope: requestScope);
     } on ApiException catch (e) {
       if (e.statusCode == 404) return [];
