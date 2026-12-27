@@ -495,7 +495,6 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                   id: item.userId,
                   username: item.username,
                   firstName: item.firstName,
-                  lastName: item.lastName,
                   avatar: item.avatar,
                   profileBadges: item.profileBadges)),
       saveAction: CommunityBookmarkButton(

@@ -20,7 +20,6 @@ class _Service extends CommunityService {
       userId: 'fictional-robin',
       username: 'Robin',
       firstName: 'Robin',
-      lastName: 'Demo',
       removed: false,
       createdAt: '2026-11-11T18:00:00Z',
       updatedAt: '2026-11-11T18:00:00Z',

@@ -52,7 +52,6 @@ class ActivityListItem {
   final String userId;
   final String username;
   final String firstName;
-  final String lastName;
   final int? movieId;
   final int? showId;
   final ShowEpisodeProgress? episodeProgress;
@@ -100,7 +99,6 @@ class ActivityListItem {
     required this.userId,
     required this.username,
     required this.firstName,
-    required this.lastName,
     this.movieId,
     this.showId,
     this.episodeProgress,
@@ -139,7 +137,6 @@ class ActivityListItem {
         userId: userId,
         username: username,
         firstName: firstName,
-        lastName: lastName,
         movieId: movieId,
         showId: showId,
         episodeProgress: episodeProgress,
@@ -241,8 +238,6 @@ class ActivityListItem {
           user?['username'] as String? ?? json['username'] as String? ?? '',
       firstName:
           user?['firstName'] as String? ?? json['firstName'] as String? ?? '',
-      lastName:
-          user?['lastName'] as String? ?? json['lastName'] as String? ?? '',
       movieId: _parseInt(json['movieId']),
       showId: _parseInt(json['showId']),
       episodeProgress: type == ActivityListType.showProgress

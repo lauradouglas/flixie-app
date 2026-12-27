@@ -13,9 +13,8 @@ List<T> selectFriends<T>(
   for (final item in source) {
     final user = userOf(item);
     if (user == null) continue;
-    final name =
-        '${user.displayName} ${user.username} ${user.firstName ?? ''} ${user.lastName ?? ''}'
-            .toLowerCase();
+    final name = '${user.displayName} ${user.username} ${user.firstName ?? ''}'
+        .toLowerCase();
     if (q.isNotEmpty && !name.contains(q)) continue;
     (starred.contains(user.id) ? favourites : others).add(item);
   }

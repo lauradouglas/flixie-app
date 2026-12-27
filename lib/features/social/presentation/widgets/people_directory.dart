@@ -189,14 +189,11 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
     }
   }
 
-  String _name(FriendshipUser u) => [u.firstName, u.lastName]
-          .whereType<String>()
-          .where((s) => s.trim().isNotEmpty)
-          .join(' ')
-          .trim()
-          .isEmpty
-      ? u.username
-      : [u.firstName, u.lastName].whereType<String>().join(' ').trim();
+  String _name(FriendshipUser u) {
+    final displayName = u.firstName?.trim() ?? '';
+    return displayName.isEmpty ? u.username : displayName;
+  }
+
   Widget _row(FriendshipUser u, {bool isFriend = false}) {
     return Row(children: [
       Expanded(

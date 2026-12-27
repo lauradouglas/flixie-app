@@ -66,7 +66,6 @@ ActivityListItem _example(ActivityListType type) {
     userId: 'fictional-jamie',
     username: 'Jamie',
     firstName: 'Jamie',
-    lastName: 'Demo',
     removed: false,
     createdAt: '2026-11-12',
     updatedAt: '2026-11-12',

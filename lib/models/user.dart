@@ -8,8 +8,8 @@ import 'package:flixie_app/models/profile_avatar.dart';
 class User {
   final String id;
   final String? externalId;
+  /// The chosen display name. The API uses the original firstName key.
   final String? firstName;
-  final String? lastName;
   final String username;
   final String email;
   final String? bio;
@@ -52,7 +52,6 @@ class User {
     required this.id,
     this.externalId,
     this.firstName,
-    this.lastName,
     required this.username,
     required this.email,
     this.bio,
@@ -99,7 +98,6 @@ class User {
       id: _stringOrFallback(json['id']),
       externalId: _nullableString(json['externalId']),
       firstName: _nullableString(json['firstName']),
-      lastName: _nullableString(json['lastName']),
       username: _stringOrFallback(json['username'], fallback: 'user'),
       email: _stringOrFallback(json['email']),
       bio: _nullableString(json['bio']),
@@ -304,7 +302,6 @@ class User {
     String? id,
     String? externalId,
     String? firstName,
-    String? lastName,
     String? username,
     String? email,
     String? bio,
@@ -339,7 +336,6 @@ class User {
       id: id ?? this.id,
       externalId: externalId ?? this.externalId,
       firstName: firstName ?? this.firstName,
-      lastName: lastName ?? this.lastName,
       username: username ?? this.username,
       email: email ?? this.email,
       bio: bio ?? this.bio,
@@ -377,7 +373,6 @@ class User {
       'id': id,
       'externalId': externalId,
       'firstName': firstName,
-      'lastName': lastName,
       'username': username,
       'email': email,
       'bio': bio,

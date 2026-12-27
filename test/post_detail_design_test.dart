@@ -23,7 +23,6 @@ class DetailFixture extends DiscussionFixture {
         userId: 'author',
         username: 'LauraD',
         firstName: '',
-        lastName: '',
         removed: false,
         createdAt: '2026-09-25T12:00:00Z',
         updatedAt: '',

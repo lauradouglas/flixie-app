@@ -20,7 +20,6 @@ ActivityListItem item(String owner, {bool removed = false}) => ActivityListItem(
     userId: owner,
     username: owner,
     firstName: owner,
-    lastName: '',
     removed: removed,
     createdAt: '2026-11-12T12:00:00Z',
     updatedAt: '2026-11-12T12:00:00Z',

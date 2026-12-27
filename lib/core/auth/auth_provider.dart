@@ -1199,8 +1199,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     required bool termsAccepted,
     required String email,
     required String password,
-    required String firstName,
-    required String lastName,
+    required String displayName,
     required String username,
     int? languageId,
     int? countryId,
@@ -1219,8 +1218,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final normalizedEmail = email.trim();
       final createUserBody = <String, dynamic>{
-        'firstName': firstName.trim(),
-        'lastName': lastName.trim(),
+        'firstName': displayName.trim(),
         'username': username.trim(),
         'email': normalizedEmail,
         'bio': '',
@@ -1236,8 +1234,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
           _authService.currentUser != null;
 
       if (!canRetryProfile) {
-        final displayName = '${firstName.trim()} ${lastName.trim()}'.trim();
-        await _authService.signUp(normalizedEmail, password, displayName);
+        await _authService.signUp(normalizedEmail, password, displayName.trim());
         _pendingSignupEmail = normalizedEmail;
         _pendingSignupProfile = createUserBody;
       } else {
@@ -1310,8 +1307,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     bool communitySharing = true,
     required String email,
     required String password,
-    required String firstName,
-    required String lastName,
+    required String displayName,
     required String username,
     int? languageId,
     int? countryId,
@@ -1335,8 +1331,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
         return false;
       }
       _pendingSignupProfile = {
-        'firstName': firstName.trim(),
-        'lastName': lastName.trim(),
+        'firstName': displayName.trim(),
         'username': username.trim(),
         'email': normalizedEmail,
         'bio': '',
@@ -1353,7 +1348,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
         await _authService.signUp(
           normalizedEmail,
           password,
-          '${firstName.trim()} ${lastName.trim()}'.trim(),
+          displayName.trim(),
         );
       }
       _firebaseUser = _authService.currentUser;

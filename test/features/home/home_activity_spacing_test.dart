@@ -33,7 +33,6 @@ final _items = [
         userId: 'fictional-robin',
         username: 'Robin',
         firstName: 'Robin',
-        lastName: 'Demo',
         removed: false,
         createdAt: DateTime.now()
             .subtract(const Duration(hours: 4))

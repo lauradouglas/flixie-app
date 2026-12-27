@@ -1,3 +1,4 @@
+import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:flixie_app/models/profile_avatar.dart';
 import 'package:flixie_app/models/review.dart';
 import 'package:flixie_app/models/user.dart';
@@ -86,19 +87,13 @@ class ShareCardData {
     String? reviewTitle,
     String? reviewExcerpt,
   }) {
-    final fullName = [user.firstName, user.lastName]
-        .whereType<String>()
-        .map((value) => value.trim())
-        .where((value) => value.isNotEmpty)
-        .join(' ');
-    final displayName = fullName.isNotEmpty ? fullName : user.username;
-    final initials = _clean(user.initials) ??
-        displayName
-            .split(RegExp(r'\s+'))
-            .where((part) => part.isNotEmpty)
-            .take(2)
-            .map((part) => part[0].toUpperCase())
-            .join();
+    final displayName = _clean(user.firstName) ?? user.username;
+    final initials = displayName
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part.characters.first.toUpperCase())
+        .join();
 
     return ShareCardData._(
       variant: variant,

@@ -10,7 +10,7 @@ void main() {
   testWidgets('one friends section expands and opens the full feed', (tester) async {
     final items = List.generate(4, (i) => ActivityListItem(
       id: '$i', userId: 'friend-$i', username: 'Friend $i',
-      firstName: 'Friend', lastName: '', removed: false,
+      firstName: 'Friend', removed: false,
       createdAt: '2026-09-24', updatedAt: '2026-09-24',
       type: ActivityListType.movieRating, movieId: i + 1,
       mediaTitle: 'Film $i', mediaRating: 9, profileBadges: const [],

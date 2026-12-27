@@ -28,14 +28,14 @@ class _SignupAuth extends InviteAuth {
     bool communitySharing = true,
     required String email,
     required String password,
-    required String firstName,
-    required String lastName,
+    required String displayName,
     required String username,
     int? languageId,
     int? countryId,
     String? referralCode,
   }) async {
     expect(termsAccepted, isTrue);
+    expect(displayName, 'Film Fan');
     created++;
     return true;
   }

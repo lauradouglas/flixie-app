@@ -27,7 +27,6 @@ void main() {
               userId: 'friend',
               username: 'Laura',
               firstName: '',
-              lastName: '',
               movieId: 42,
               removed: false,
               createdAt: '',
