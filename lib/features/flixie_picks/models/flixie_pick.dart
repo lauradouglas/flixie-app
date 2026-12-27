@@ -93,7 +93,9 @@ class PickChallenge {
         text is! String ||
         text.trim().isEmpty ||
         end == null ||
-        !end.isAfter(DateTime.now())) return null;
+        !end.isAfter(DateTime.now())) {
+      return null;
+    }
     final key = value['rewardPipKey'];
     return PickChallenge(id, text, key is String ? key : null);
   }

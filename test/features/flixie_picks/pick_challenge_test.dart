@@ -114,7 +114,7 @@ void main() {
             routerConfig: router,
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context)
-                    .copyWith(textScaler: TextScaler.linear(1.5)),
+                    .copyWith(textScaler: const TextScaler.linear(1.5)),
                 child: child!))));
     await tester.pumpAndSettle();
     expect(find.text(invitation['joinDescription']!), findsOneWidget);
