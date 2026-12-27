@@ -1,3 +1,29 @@
+## Movie and TV detail pages
+
+After **Where to watch** comes into view, both pages show a single Flixie
+Picks card and link any other matches below it. Tapping any link opens
+the native reader. Titles with no matches have no extra section.
+
+Every title selected in a published article qualifies, including titles
+outside its four cover posters. In Admin, **Set as subject** also links a
+film or show that the article is about. This is useful for a guide to what
+to watch after a series, where the series itself is absent from the list.
+For the current title, subject matches lead, followed by other mentions.
+Each group uses newest publication first. Republishing an edit keeps the
+original publication date.
+
+The app reads anonymous summaries from `/picks/links/shows` and
+`/picks/links/movies` separately. Film and series IDs can overlap.
+Each index is shared for 30 seconds. Pull to refresh clears the relevant
+index. An unavailable endpoint leaves the rest of the detail page usable.
+
+For local review, the API's `scripts/admin/seed-show-picks-local.ts`
+adds two test articles to a local development catalogue. Open Loki
+(show 84958). The guide **What to watch after Loki** should lead the newer
+**Five stories that play with time**, which lists Loki fifth. Open either,
+return and pull to refresh. See `test/features/flixie_picks/movie_picks_test.dart`
+for the phone and tablet journeys.
+
 ## Article choices before signup — 13 December 2026
 
 Every native article has **Choose titles from this post**, opening

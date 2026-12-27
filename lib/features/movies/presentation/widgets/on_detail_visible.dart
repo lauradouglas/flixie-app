@@ -67,3 +67,21 @@ class _OnDetailVisibleState extends State<OnDetailVisible> {
   @override
   Widget build(BuildContext context) => widget.child;
 }
+
+/// Mount an optional detail section once, on its first appearance.
+class DetailWhenVisible extends StatefulWidget {
+  const DetailWhenVisible({super.key, required this.child});
+  final Widget child;
+  @override
+  State<DetailWhenVisible> createState() => _DetailWhenVisibleState();
+}
+
+class _DetailWhenVisibleState extends State<DetailWhenVisible> {
+  bool _shown = false;
+  @override
+  Widget build(BuildContext context) => _shown
+      ? widget.child
+      : OnDetailVisible(
+          onVisible: () => setState(() => _shown = true),
+          child: const SizedBox.shrink());
+}

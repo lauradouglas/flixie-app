@@ -13,11 +13,12 @@ import 'package:flixie_app/features/flixie_picks/data/flixie_picks_catalog.dart'
 import 'package:flixie_app/features/flixie_picks/models/flixie_pick.dart';
 import 'package:flixie_app/features/flixie_picks/presentation/pages/flixie_pick_page.dart';
 import 'package:flixie_app/features/flixie_picks/presentation/widgets/flixie_pick_card.dart';
-import 'package:flixie_app/features/flixie_picks/presentation/widgets/movie_picks_section.dart';
+import 'package:flixie_app/features/flixie_picks/presentation/widgets/title_picks_section.dart';
 import 'package:flixie_app/features/flixie_picks/presentation/widgets/pick_reader_poll.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/movies/data/regional_title_info_service.dart';
 import 'package:flixie_app/features/movies/presentation/pages/movie_detail_screen.dart';
+import 'package:flixie_app/features/movies/presentation/pages/show_detail_screen.dart';
 import 'package:flixie_app/models/movie.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import '../../movie_detail_loading_test.dart' as fixture;
@@ -111,6 +112,169 @@ void main() {
         requests.every((request) => request.headers['Authorization'] == null),
         isTrue);
   });
+
+  test('show links are anonymous, isolated from films and ranked per title',
+      () async {
+    final catalog = FlixiePicksCatalog();
+    final requests = <http.Request>[];
+    ApiClient.setToken('never-send');
+    final shows = [
+      for (final (slug, subject, date) in [
+        ('guide-to-another-show', 42, '2026-01-01'),
+        ('old-loki-guide', 84958, '2026-01-02'),
+        ('new-loki-guide', 84958, '2026-01-03'),
+        ('new-roundup', null, '2026-01-04'),
+      ])
+        {
+          'showIds': [84958, 84958, 42],
+          'post': {
+            ..._post(slug: slug),
+            'subjectShowId': subject,
+            'publishedAt': date
+          },
+        }
+    ];
+    ApiClient.useClientForTesting(MockClient((request) async {
+      requests.add(request);
+      if (request.url.path == '/picks/links/movies') {
+        return _json({
+          'items': [_link(84958, _post())]
+        });
+      }
+      if (requests.length > 2) return _json({}, 404);
+      return _json({'items': shows});
+    }));
+    final matches = await Future.wait([
+      catalog.forShow(84958),
+      catalog.forShow(42),
+      catalog.forShow(100),
+      catalog.forMovie(84958)
+    ]);
+    expect(matches[0].map((post) => post.slug), [
+      'new-loki-guide',
+      'old-loki-guide',
+      'new-roundup',
+      'guide-to-another-show'
+    ]);
+    expect(matches[1].first.slug, 'guide-to-another-show');
+    expect(matches[2], isEmpty);
+    expect(matches[3].single.slug, _slug);
+    catalog.invalidateShowLinks();
+    expect(await catalog.forShow(84958), isEmpty);
+    expect((await catalog.forMovie(84958)).single.slug, _slug);
+    expect(requests.map((request) => request.url.path),
+        ['/picks/links/shows', '/picks/links/movies', '/picks/links/shows']);
+    expect(requests.every((r) => r.headers['Authorization'] == null), isTrue);
+  });
+
+  for (final size in [const Size(390, 844), const Size(1194, 834)]) {
+    testWidgets('Loki opens its native Pick under viewing options at $size',
+        (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = size;
+      addTearDown(t.view.resetDevicePixelRatio);
+      addTearDown(t.view.resetPhysicalSize);
+      final requests = <String>[];
+      final guide = _post(slug: 'loki-guide', title: 'After Loki');
+      final roundup = _post(slug: _order, title: 'Before Avengers: Doomsday');
+      (roundup['films'] as List).add({
+        'id': 'loki',
+        'mediaKind': 'show',
+        'mediaId': 84958,
+        'title': 'Loki',
+        'cue': 'Watch the timelines',
+        'source': '',
+        'paragraphs': ['Follow the timelines.'],
+      });
+      var withdrawn = false;
+      ApiClient.useClientForTesting(MockClient((request) async {
+        final path = request.url.path;
+        if (path.startsWith('/picks/')) requests.add(path);
+        if (path == '/picks/links/shows') {
+          return _json({
+            'items': [
+              {
+                'showIds': [84958],
+                'post': roundup
+              },
+              if (!withdrawn)
+                {
+                  'showIds': [84958],
+                  'post': {...guide, 'subjectShowId': 84958}
+                },
+            ]
+          });
+        }
+        if (path == '/picks/loki-guide') return _json(guide);
+        if (path == '/picks/$_order') return _json(roundup);
+        if (path == '/shows/id/84958') {
+          return _json({
+            'id': 84958,
+            'name': 'Loki',
+            'overview': 'A trickster in time.',
+            'seasons': []
+          });
+        }
+        if (path.endsWith('/credits')) return _json({'cast': [], 'crew': []});
+        if (path.contains('rating')) return http.Response('null', 200);
+        if (path.contains('friend')) return _json({});
+        return _json([]);
+      }));
+      final auth = fixture.GuestAuth();
+      addTearDown(auth.dispose);
+      final router = GoRouter(routes: [
+        GoRoute(
+            path: '/',
+            builder: (_, __) => const ShowDetailScreen(showId: '84958')),
+        GoRoute(
+            path: '/picks/:slug',
+            builder: (_, state) =>
+                FlixiePickPage(slug: state.pathParameters['slug']!)),
+      ]);
+      addTearDown(router.dispose);
+      await t.pumpWidget(MultiProvider(
+          providers: [
+            ChangeNotifierProvider<AuthProvider>.value(value: auth),
+            Provider<RegionalTitleInfoService>(
+                create: (_) => fixture.FixtureRegionalInfo()),
+            Provider<FlixiePicksCatalog>(create: (_) => FlixiePicksCatalog()),
+          ],
+          child: MaterialApp.router(
+              theme: AppTheme.darkTheme, routerConfig: router)));
+      await t.pumpAndSettle();
+      final card = find.byKey(const ValueKey('show-pick-loki-guide'));
+      if (card.evaluate().isEmpty) {
+        await t.ensureVisible(find.text('Where to watch'));
+        await t.pumpAndSettle();
+      }
+      expect(card, findsOneWidget);
+      expect(t.getTopLeft(card).dy,
+          greaterThan(t.getBottomLeft(find.text('Where to watch')).dy));
+      expect(find.descendant(of: card, matching: find.byType(FlixiePickPoster)),
+          findsNWidgets(4));
+      final secondary = find.text('Before Avengers: Doomsday');
+      for (final target in [card, secondary]) {
+        await t.ensureVisible(target);
+        await t.pumpAndSettle();
+        await t.tap(target);
+        await t.pumpAndSettle();
+        expect(find.byType(FlixiePickPage), findsOneWidget);
+        await t.pageBack();
+        await t.pumpAndSettle();
+      }
+      expect(requests,
+          ['/picks/links/shows', '/picks/loki-guide', '/picks/$_order']);
+      withdrawn = true;
+      await t
+          .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+          .onRefresh();
+      await t.pumpAndSettle();
+      expect(card, findsNothing);
+      expect(find.byKey(const ValueKey('show-pick-$_order')), findsOneWidget);
+      expect(requests.last, '/picks/links/shows');
+      expect(t.takeException(), isNull);
+    });
+  }
 
   for (final size in [const Size(390, 844), const Size(1194, 834)]) {
     testWidgets(
@@ -231,7 +395,7 @@ void main() {
           path: '/',
           builder: (_, __) => const Scaffold(
               body: SingleChildScrollView(
-                  child: MoviePicksSection(movieId: 1003596)))),
+                  child: TitlePicksSection.movie(id: 1003596)))),
       GoRoute(
           path: '/picks/$_cast',
           builder: (_, __) => const FlixiePickPage(slug: _cast)),
