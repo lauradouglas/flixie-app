@@ -19,7 +19,11 @@ class PipCollection {
       (pip == 'og' && ogUnlocked) ||
       (pip == 'cinemaClub' && cinemaUnlocked) ||
       unlockedPips.any((owned) => owned.key == pip);
-  static bool supportedSeasonal(String pip) => pip == 'christmasLights';
+  static const _seasonal = {
+    'christmasLights': (file: 'christmas_lights', label: 'Christmas Pip'),
+    'redCarpet2026': (file: 'red_carpet_2026', label: 'Red Carpet Pip'),
+  };
+  static bool supportedSeasonal(String pip) => _seasonal.containsKey(pip);
   final String activePip;
   final bool cinemaUnlocked;
   final bool ogUnlocked;
@@ -54,18 +58,21 @@ class PipCollection {
         'celebrationPending': celebrationPending,
         'unlockedPips': unlockedPips.map((pip) => pip.toJson()).toList()
       };
-  static String asset(String pip) => pip == 'christmasLights'
-      ? 'assets/icon/pip_cosmetics/christmas_lights.png'
-      : pip == 'og'
-          ? 'assets/icon/pip_cosmetics/og.png'
-          : pip == 'cinemaClub'
-              ? 'assets/icon/pip_cosmetics/cinema_club.png'
-              : 'assets/icon/pip_cosmetics/classic.png';
-  static String label(String pip) => pip == 'christmasLights'
-      ? 'Christmas Pip'
-      : pip == 'og'
-          ? 'OG Pip'
-          : pip == 'cinemaClub'
-              ? 'Cinema Club Pip'
-              : 'Classic Pip';
+  static String asset(String pip) {
+    final file = _seasonal[pip]?.file ??
+        switch (pip) {
+          'og' => 'og',
+          'cinemaClub' => 'cinema_club',
+          _ => 'classic',
+        };
+    return 'assets/icon/pip_cosmetics/$file.png';
+  }
+
+  static String label(String pip) =>
+      _seasonal[pip]?.label ??
+      switch (pip) {
+        'og' => 'OG Pip',
+        'cinemaClub' => 'Cinema Club Pip',
+        _ => 'Classic Pip',
+      };
 }

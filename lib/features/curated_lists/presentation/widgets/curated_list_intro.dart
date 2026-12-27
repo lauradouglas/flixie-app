@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import '../../models/curated_list.dart';
 
@@ -105,11 +106,28 @@ class _CuratedListIntroState extends State<CuratedListIntro> {
           Expanded(child: details)
         ]);
       }),
+      if (list.pickSlug != null) ...[
+        const SizedBox(height: 8),
+        TextButton.icon(
+          onPressed: () => context.push('/picks/${list.pickSlug}'),
+          icon: const Icon(Icons.menu_book_outlined),
+          label: const Text('Read the full Flixie Pick'),
+        ),
+      ],
       if (list.description.isNotEmpty) ...[
         const SizedBox(height: 14),
-        Text(list.description,
-            style: theme.textTheme.bodyMedium?.copyWith(
-                fontSize: 14, height: 1.4, color: context.colors.light)),
+        if (list.pickSlug != null && list.description.length > 400)
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Why we picked these films'),
+            children: [
+              Text(list.description, style: theme.textTheme.bodyMedium)
+            ],
+          )
+        else
+          Text(list.description,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                  fontSize: 14, height: 1.4, color: context.colors.light)),
       ],
     ]);
   }

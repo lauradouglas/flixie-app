@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/pip/models/pip_collection.dart';
 import 'package:intl/intl.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -34,8 +35,8 @@ class CuratedReward {
       {required this.type, required this.key, required this.name});
   final String type, key, name;
   bool get isPip => type == 'PIP';
-  String? get asset => isPip && key == 'christmasLights'
-      ? 'assets/icon/pip_cosmetics/christmas_lights.png'
+  String? get asset => isPip && PipCollection.supportedSeasonal(key)
+      ? PipCollection.asset(key)
       : !isPip && key == 'christmasLightsSnow'
           ? 'assets/icon/christmas_lights_border.svg'
           : null;
@@ -60,6 +61,7 @@ class CuratedList {
       this.description = '',
       this.joinHeading = 'Make your next watch count',
       this.joinDescription,
+      this.pickSlug,
       this.theme = CuratedListTheme.standard,
       this.coverUrl,
       this.films = const [],
@@ -71,7 +73,7 @@ class CuratedList {
       this.watchRule = 'DURING_CHALLENGE'});
   final String id, title, description, watchRule;
   final String joinHeading;
-  final String? joinDescription;
+  final String? joinDescription, pickSlug;
   String get guestJoinDescription => joinDescription?.trim().isNotEmpty == true
       ? joinDescription!.trim()
       : rewards.isNotEmpty
@@ -143,6 +145,12 @@ class CuratedList {
             ? (json['joinHeading'] as String).trim()
             : 'Make your next watch count',
         joinDescription: json['joinDescription'] as String?,
+        pickSlug: switch (json['pickSlug']) {
+          final String slug
+              when RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$').hasMatch(slug) =>
+            slug,
+          _ => null,
+        },
         theme: json['theme'] == 'CHRISTMAS'
             ? CuratedListTheme.christmas
             : CuratedListTheme.standard,
