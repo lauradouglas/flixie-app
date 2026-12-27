@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flixie_app/features/pip/models/pip_collection.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import '../../data/flixie_picks_catalog.dart';
@@ -225,7 +226,20 @@ class _PickArticleState extends State<_PickArticle> {
                               padding: const EdgeInsets.only(bottom: 16),
                               child: Text(paragraph,
                                   style: _readingStyle(context))),
-                        if (pick.films.isNotEmpty) ...[
+                        if (pick.challenge case final challenge?) ...[
+                          _ChallengeInvitation(challenge: challenge),
+                          const SizedBox(height: 12),
+                        ],
+                        if (pick.films.isNotEmpty && pick.challenge != null)
+                          TextButton.icon(
+                            key: const ValueKey('picks-choose-titles'),
+                            onPressed: () =>
+                                context.push('${pick.path}/choose'),
+                            icon: const Icon(Icons.playlist_add),
+                            label: const Text('Choose titles from this post'),
+                          ),
+                        if (pick.films.isNotEmpty &&
+                            pick.challenge == null) ...[
                           Text('Keep the films that catch your eye',
                               style: theme.textTheme.titleLarge),
                           const SizedBox(height: 8),
@@ -283,6 +297,15 @@ class _PickArticleState extends State<_PickArticle> {
                                   ownerId: _readerKey?.$1,
                                   onMatch: (id) => _scrollTo(_sections[id]))),
                           const SizedBox(height: 28),
+                        ],
+                        if (pick.challenge case final challenge?) ...[
+                          OutlinedButton.icon(
+                            icon: const Icon(Icons.emoji_events_outlined),
+                            label: const Text('View watch challenge'),
+                            onPressed: () =>
+                                context.push('/flixie-lists/${challenge.id}'),
+                          ),
+                          const SizedBox(height: 24),
                         ],
                         Text(pick.closingTitle,
                             style: theme.textTheme.headlineSmall),
@@ -342,6 +365,44 @@ class _PickArticleState extends State<_PickArticle> {
 }
 
 /// Keep the reading measure comfortable without narrowing the poster ribbon.
+class _ChallengeInvitation extends StatelessWidget {
+  const _ChallengeInvitation({required this.challenge});
+  final PickChallenge challenge;
+
+  @override
+  Widget build(BuildContext context) {
+    final key = challenge.pipKey;
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            if (key != null && PipCollection.supportedSeasonal(key)) ...[
+              Image.asset(PipCollection.asset(key),
+                  width: 64, height: 64, excludeFromSemantics: true),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+                child: Text('Watch challenge',
+                    style: Theme.of(context).textTheme.titleLarge)),
+          ]),
+          const SizedBox(height: 8),
+          Text(challenge.description,
+              style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 12),
+          FilledButton(
+            onPressed: () => context.push('/flixie-lists/${challenge.id}'),
+            child: const Text('View challenge'),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 class _ReadingColumn extends StatelessWidget {
   const _ReadingColumn({required this.children});
   final List<Widget> children;

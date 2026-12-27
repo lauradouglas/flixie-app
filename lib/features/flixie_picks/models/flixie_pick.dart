@@ -16,6 +16,7 @@ class FlixiePick {
     required this.closingTitle,
     required this.closing,
     this.poll,
+    this.challenge,
     this.mediaCount,
     this.cueLabel,
     this.hasShows = false,
@@ -23,6 +24,7 @@ class FlixiePick {
 
   final String slug, title, deck, byline, closingTitle, closing;
   final PickPoll? poll;
+  final PickChallenge? challenge;
   final bool hasShows;
   bool get containsShows => hasShows || films.any((film) => film.isShow);
   final String? cueLabel;
@@ -57,6 +59,7 @@ class FlixiePick {
     }
     return FlixiePick(
       slug: slug,
+      challenge: PickChallenge.parse(json['challenge']),
       poll: PickPoll.parse(json['poll'], films.map((film) => film.id).toSet()),
       title: json['title'] as String,
       deck: json['deck'] as String,
@@ -72,6 +75,27 @@ class FlixiePick {
       cueLabel: json['cueLabel'] as String?,
       hasShows: json['hasShows'] == true,
     );
+  }
+}
+
+class PickChallenge {
+  const PickChallenge(this.id, this.description, this.pipKey);
+  final String id, description;
+  final String? pipKey;
+
+  static PickChallenge? parse(Object? value) {
+    if (value is! Map) return null;
+    final id = value['id'], text = value['joinDescription'];
+    final end = DateTime.tryParse('${value['challengeEndsAt']}');
+    if (id is! String ||
+        !RegExp(r'^[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}$')
+            .hasMatch(id) ||
+        text is! String ||
+        text.trim().isEmpty ||
+        end == null ||
+        !end.isAfter(DateTime.now())) return null;
+    final key = value['rewardPipKey'];
+    return PickChallenge(id, text, key is String ? key : null);
   }
 }
 
