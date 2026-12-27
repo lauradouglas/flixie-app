@@ -58,14 +58,8 @@ class FailingComposerAnalytics extends AnalyticsController {
             backend: RuntimeAnalyticsBackend(),
             consentStore: RuntimeAnalyticsConsentStore());
   @override
-  Future<void> watchPlanCreated(
-      {String? watchPlanId,
-      int? contentId,
-      String contentType = 'movie',
-      required String planType,
-      int? participantCount,
-      String source = 'unknown'}) async {
-    throw StateError('Tracking unavailable');
+  Future<void> logEvent(String name, [Map<String, Object>? parameters]) async {
+    if (name == 'watch_plan_created') throw StateError('Tracking unavailable');
   }
 }
 
@@ -143,7 +137,12 @@ Future<void> chooseFriend(PatrolTester $, String name) async {
   await composerTap($, 'Just me');
   await composerTap($, 'Friends');
   await composerTap($, name);
-  await composerTap($, 'Done');
+  await composerTap($, 'Continue with $name');
+}
+
+Future<void> chooseSolo(PatrolTester $) async {
+  await composerTap($, 'Just me');
+  await composerTap($, 'Continue');
 }
 
 void watchComposerJourneys(
@@ -160,7 +159,7 @@ void watchComposerJourneys(
       await composerTap($, 'Date to decide');
       await composerTap($, 'A date');
       await composerTap($, 'Done');
-      final send = group ? 'Send 3 invitations' : 'Send 1 invitation';
+      final send = group ? 'Send 3 invitations' : 'Invite Robin';
       await composerTap($, send);
       expect(successes, 0);
       expect(find.textContaining('Fixture save unavailable'), findsOneWidget);
@@ -182,6 +181,7 @@ void watchComposerJourneys(
       ($) async {
     final api = NativePlanFixture();
     await openComposer($, api, empty: true);
+    await composerTap($, 'Just me');
     await composerTap($, 'Choose a film');
     await $.tester.enterText(find.byType(TextField).last, 'Odyssey');
     FocusManager.instance.primaryFocus?.unfocus();
@@ -196,6 +196,7 @@ void watchComposerJourneys(
       ($) async {
     final api = NativePlanFixture();
     await openComposer($, api);
+    await chooseSolo($);
     await composerTap($, 'Add film option');
     await $.tester.enterText(find.byType(TextField).last, 'Odyssey');
     FocusManager.instance.primaryFocus?.unfocus();
@@ -209,6 +210,7 @@ void watchComposerJourneys(
       ($) async {
     final api = NativePlanFixture(), auth = ComposerAuth();
     await openComposer($, api, auth: auth);
+    await chooseSolo($);
     await composerTap($, 'Date to decide');
     expect(find.byType(BottomSheet), findsNWidgets(2));
     auth.switchAccount();
@@ -224,6 +226,7 @@ void watchComposerJourneys(
         failingAnalytics: true,
         success: () => successes++,
         error: () => errors++);
+    await chooseSolo($);
     await composerTap($, 'Save my plan');
     expect(successes, 1);
     expect(errors, 0);
@@ -247,7 +250,7 @@ void watchComposerJourneys(
     await $.pumpAndSettle();
     expect(find.text('Robin'), findsNothing);
     await composerTap($, 'Ellis');
-    await composerTap($, 'Done');
+    await composerTap($, 'Continue with Ellis');
     await composerTap($, 'Ellis');
     await composerTap($, 'A group');
     await composerTap($, 'Film Club');
@@ -263,6 +266,7 @@ void watchComposerJourneys(
     var callbacks = 0;
     await openComposer($, api,
         auth: auth, success: () => callbacks++, error: () => callbacks++);
+    await chooseSolo($);
     await $.tester.tap(find.text('Save my plan'));
     await $.pump();
     auth.switchAccount();
