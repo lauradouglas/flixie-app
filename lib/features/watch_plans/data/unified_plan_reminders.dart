@@ -4,6 +4,8 @@ import '../models/unified_watch_plan.dart';
 bool unifiedPlanNeedsReminders(UnifiedWatchPlan p, String viewer) =>
     !p.closed &&
     !p.complete &&
+    !p.allDeclined &&
+    p.selectedMovieId != null &&
     p.sharedWatch == null &&
     p.missedReporter(viewer) == null &&
     p.confirmed &&

@@ -34,7 +34,16 @@ class PlanPerson {
       this.logged = false,
       this.missed = false,
       this.rated = false,
+      this.recapRating,
+      this.watchedAt,
+      this.shareRating = false,
+      this.previewOnly = false,
+      this.canShareRating = false,
+      this.hasReview = false,
       this.watchEntryId});
+  final int? recapRating;
+  final DateTime? watchedAt;
+  final bool shareRating, canShareRating, hasReview, previewOnly;
   final WatchRequestUser user;
   final String response;
   final bool logged, missed, rated;
@@ -48,6 +57,12 @@ class PlanPerson {
       logged: json['logged'] == true,
       missed: json['missed'] == true,
       rated: json['rated'] == true,
+      recapRating: json['recapRating'] as int?,
+      watchedAt: DateTime.tryParse(json['watchedAt'] as String? ?? ''),
+      previewOnly: json['previewOnly'] == true,
+      shareRating: json['shareRating'] == true,
+      canShareRating: json['canShareRating'] == true,
+      hasReview: json['hasReview'] == true,
       watchEntryId: json['watchEntryId'] as String?);
 }
 
@@ -79,6 +94,10 @@ class PlanActualWatch {
 class UnifiedWatchPlan {
   UnifiedWatchPlan.fromJson(Map<String, dynamic> json)
       : id = json['id'] as String,
+        note = json['note'] as String?,
+        openInvite = json['openInvite'] == true,
+        inviteExpiresAt =
+            DateTime.tryParse(json['inviteExpiresAt'] as String? ?? ''),
         revision = json['revision'] as int,
         ownerId = json['ownerId'] as String,
         groupName = json['groupName'] as String?,
@@ -103,6 +122,7 @@ class UnifiedWatchPlan {
           return MovieShort(
               id: m['id'] as int,
               name: m['title'] as String,
+              runtime: m['runtime'] as int?,
               poster: m['posterPath'] as String?);
         }).toList(growable: false),
         people = (json['people'] as List)
@@ -122,6 +142,14 @@ class UnifiedWatchPlan {
             : PlanProposal.fromJson(
                 Map<String, dynamic>.from(json['proposal'] as Map));
   final String id, ownerId, status;
+  final String? note;
+  final bool openInvite;
+  final DateTime? inviteExpiresAt;
+  bool get linkActive => inviteExpiresAt?.isAfter(DateTime.now()) == true;
+  List<PlanPerson> voters(int filmId) => going
+      .where((person) => votes[person.id]?.contains(filmId) == true)
+      .toList();
+  int get voted => going.where((person) => votes.containsKey(person.id)).length;
   final String? groupName, groupId, originalId;
   final int revision;
   final int? selectedMovieId;
@@ -145,14 +173,16 @@ class UnifiedWatchPlan {
           : schedule;
   MovieShort? get film =>
       films.where((f) => f.id == selectedMovieId).firstOrNull;
-  String get title => film?.name ?? '${films.length} film options';
+  String get title =>
+      film?.name ??
+      (films.isEmpty ? 'Film to decide' : '${films.length} film options');
   PlanPerson? person(String id) => people.where((p) => p.id == id).firstOrNull;
   List<PlanPerson> get going => people.where((p) => p.going).toList();
   int get pending => people.where((p) => p.response == 'pending').length;
   int get declined => people.where((p) => p.response == 'declined').length;
-  bool get solo => people.length == 1;
+  bool get solo => people.length == 1 && !openInvite;
   bool get allDeclined =>
-      !solo &&
+      people.length > 1 &&
       people
           .where((p) => p.id != ownerId)
           .every((p) => p.response == 'declined');
@@ -200,6 +230,6 @@ class UnifiedWatchPlan {
       hostValid(proposal?.where ?? where) &&
       (solo ||
           arranged ||
-          proposal == null ||
-          going.every((p) => proposal!.approvals.contains(p.id)));
+          going.every(
+              (p) => (proposal?.approvals ?? confirmedFor).contains(p.id)));
 }

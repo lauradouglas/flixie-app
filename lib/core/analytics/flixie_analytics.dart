@@ -215,7 +215,12 @@ class AnalyticsController extends ChangeNotifier {
     'group_created': {'group_type', 'source'},
     'group_joined': {'group_type', 'source'},
     'group_message_sent': {'group_type', 'source'},
+    'watch_plan_voted': {'plan_type', 'source', 'size_bucket'},
+    'watch_plan_invite_preview': {'plan_type', 'source', 'size_bucket'},
+    'watch_plan_repeated': {'plan_type', 'source', 'size_bucket'},
+    'watch_plan_logged': {'plan_type', 'source', 'size_bucket'},
     'watch_plan_created': {
+      'size_bucket',
       'watch_plan_id',
       'content_type',
       'content_id',
@@ -224,6 +229,7 @@ class AnalyticsController extends ChangeNotifier {
       'source'
     },
     'watch_plan_accepted': {
+      'size_bucket',
       'watch_plan_id',
       'content_type',
       'content_id',
@@ -232,6 +238,7 @@ class AnalyticsController extends ChangeNotifier {
       'source'
     },
     'watch_plan_scheduled': {
+      'size_bucket',
       'watch_plan_id',
       'content_type',
       'content_id',
@@ -240,6 +247,7 @@ class AnalyticsController extends ChangeNotifier {
       'source'
     },
     'watch_plan_completed': {
+      'size_bucket',
       'watch_plan_id',
       'content_type',
       'content_id',

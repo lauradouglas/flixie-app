@@ -97,3 +97,29 @@ the header and body in the same normal layout pass, so responsive recap sections
 can use LayoutBuilder and the cards retain their natural height. The film/people
 block aligns at the bottom of the enlarged header. Longer text/content scrolls
 normally; phone and missing-artwork cases keep the original header size.
+
+## Ticket and shared recap — local update, 27 December 2026
+
+A confirmed ticket uses the agreed date and venue. A proposed change stays
+separate. Calendar and reminder eligibility require a chosen film, a confirmed
+viewer and an active plan. A sole remaining organiser gets explicit actions to
+invite someone else, make a solo copy or cancel.
+
+Each person can log their own watch, use an unknown date and edit their diary.
+A first shared viewing may suggest a date. The recap uses the viewer's own
+saved date and never substitutes the plan date or the submission time.
+Private diary notes stay off the card. Server-projected scores require
+plan-specific opt-in and account sharing, and the native rating privacy
+control can hide them locally. The mean includes only visible scores.
+The repeat flow filters the prior active participants to current friends and
+starts a new draft without copying votes, consent, title or arrangements.
+
+**Already seen** opens the personal rating first. Today uses the viewer’s
+local day and can be changed or cleared. The existing Log my watch action
+retains its attendance and diary controls. Neither path overwrites an agreed
+schedule. An early shared viewing leaves the next person able to rate or
+report a miss. Separate viewing plans keep their individual schedules.
+Posters and titles in the ticket and voting sheet open the movie. An eligible
+trailer uses the existing player and is fetched only for the open plan.
+
+See [the local review](watch-plans-redesign.md) for coverage and rollout.

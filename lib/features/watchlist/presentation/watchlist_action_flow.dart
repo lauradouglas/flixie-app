@@ -695,6 +695,7 @@ class WatchlistActionFlow {
       builder: (_) => MovieWatchRequestSheet(
         movieId: item.movieId,
         movieTitle: item.movie?.title,
+        moviePoster: item.movie?.posterPath,
         requesterId: userId,
         friends: friends,
         onSuccess: () {
@@ -702,7 +703,7 @@ class WatchlistActionFlow {
             ScaffoldMessenger.of(context).showFlixieToast(
               FlixieToast(
                   type: FlixieToastType.success,
-                  content: const Text('Watch Plan sent!')),
+                  content: const Text('Watch Plan saved')),
             );
           }
         },
