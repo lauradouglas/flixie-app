@@ -493,6 +493,15 @@ reads and discards responses from a previous viewer or index. The corresponding
 `TvSeason` joins public episode metadata to that viewer's progress by episode
 ID. No private progress is shared between screens or persisted in this cache.
 
+The authenticated season index also supplies the viewer's optional
+`userState.episodeReminderEnabled`. A missing field hides the bell for older
+servers and guests. `ShowDetailController` owns private reminder state and
+serializes saves through `ShowDetailService`. `ShowViewingTimeline` renders
+the bell and offers phone permission after opt-in. The backend owns the
+subscription, air-date check and inbox record. The app reuses the existing
+show notification route. Delivery is documented in the backend repository
+under `docs/episode-reminders.md`.
+
 The catch-up picker always offers the indexed regular seasons. It loads the
 chosen season and up to three earlier seasons at a time for a requested range.
 A failed read leaves other seasons available for browsing. Only a validated

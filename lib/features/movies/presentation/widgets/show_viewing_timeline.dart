@@ -1,3 +1,5 @@
+import 'package:flixie_app/core/auth/push_notification_service.dart';
+import 'package:flixie_app/core/widgets/notification_opt_in.dart';
 import 'package:flixie_app/features/discovery/presentation/widgets/context_guide.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -12,12 +14,19 @@ class ShowViewingTimeline extends StatelessWidget {
       required this.onMarkWatched,
       required this.onOpenEpisode,
       required this.onViewEpisodes,
+      this.reminderEnabled,
+      this.savingReminder = false,
+      this.reminderFailed = false,
+      this.onToggleReminder,
       this.now});
   final TvShow show;
   final bool hideSpoilers, busy;
   final VoidCallback? onMarkWatched;
   final ValueChanged<TvEpisode> onOpenEpisode;
   final VoidCallback onViewEpisodes;
+  final bool? reminderEnabled;
+  final bool savingReminder, reminderFailed;
+  final VoidCallback? onToggleReminder;
   final DateTime? now;
 
   @override
@@ -157,13 +166,53 @@ class ShowViewingTimeline extends StatelessWidget {
               TextButton(
                   onPressed: onViewEpisodes,
                   child: Text(returning ? 'Check my place' : 'View episodes')),
+              if (reminderEnabled case final bool enabled)
+                Semantics(
+                  toggled: enabled,
+                  child: TextButton.icon(
+                    key: const ValueKey('show-episode-reminder'),
+                    style:
+                        TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                    onPressed: savingReminder ? null : onToggleReminder,
+                    icon: savingReminder
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                semanticsLabel: 'Saving reminder'))
+                        : Icon(
+                            enabled
+                                ? Icons.notifications_active_rounded
+                                : Icons.notifications_none_rounded,
+                            size: 20),
+                    label: Text(enabled ? 'Reminders on' : 'Remind me'),
+                  ),
+                ),
             ]),
+        if (reminderFailed)
+          Semantics(
+              liveRegion: true,
+              child: Text(
+                  'Couldn’t confirm your reminder. Tap the bell to try again.',
+                  style: TextStyle(color: context.colors.danger))),
         if (seasonEpisodes.isNotEmpty)
           Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
                   '$watched of ${seasonEpisodes.length} watched${season == null ? '' : ' this season'}',
                   style: TextStyle(color: context.colors.light, fontSize: 12))),
+        if (reminderEnabled == true) ...[
+          const SizedBox(height: 8),
+          Text(
+              'We check daily for new episodes. Tap the bell to stop reminders.',
+              style: TextStyle(color: context.colors.light)),
+          NotificationOptIn(
+              key: ValueKey('episode-push-${show.id}'),
+              check: () => PushNotificationService.needsPermissionChoice(
+                  includeDenied: true),
+              message:
+                  'Reminders go to your Flixie inbox. Turn on phone notifications to get them when Flixie is closed.'),
+        ],
       ]),
     );
   }

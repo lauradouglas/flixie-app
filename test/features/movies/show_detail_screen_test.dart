@@ -24,6 +24,7 @@ class TvDetailFixture {
   Map<String, dynamic>? showDetails;
   http.Response Function(http.Request)? onCatchUp;
   FutureOr<http.Response> Function(int number)? onSeason;
+  FutureOr<http.Response> Function(http.Request request)? onEpisodeReminder;
   final watched = <int, bool>{1: false, 2: false, 3: false};
   final writes = <http.Request>[];
   Iterable<http.Request> get progressWrites =>
@@ -32,6 +33,9 @@ class TvDetailFixture {
   late final http.Client client = MockClient((request) async {
     if (request.method != 'GET') {
       writes.add(request);
+      if (request.url.path.endsWith('/episode-reminder')) {
+        return onEpisodeReminder!(request);
+      }
       if (request.url.path.endsWith('/episode-catch-up')) {
         return onCatchUp!(request);
       }
