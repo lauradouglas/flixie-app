@@ -6,6 +6,8 @@ import 'package:flixie_app/l10n/localization.dart';
 import '../widgets/genre_chip.dart';
 import 'package:flixie_app/core/utils/genre_catalogue.dart';
 import '../../../settings/presentation/widgets/watch_providers_sheet.dart';
+import 'package:flixie_app/features/flixie_picks/data/flixie_picks_catalog.dart';
+import 'package:flixie_app/features/flixie_picks/presentation/widgets/title_picks_section.dart';
 import '../widgets/on_detail_visible.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/review_count_label.dart';
 import '../widgets/show_viewing_timeline.dart';
@@ -243,6 +245,8 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
     return RefreshIndicator(
       color: _primary,
       onRefresh: () {
+        (context.read<FlixiePicksCatalog?>() ?? FlixiePicksCatalog.instance)
+            .invalidateShowLinks();
         _data.service.invalidateViewerProviders();
         return _load();
       },
@@ -279,6 +283,10 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
                         const SizedBox(height: 18),
                       ],
                       _buildProviderSection(show),
+                      DetailWhenVisible(
+                        key: ValueKey((show.id, _data.generation)),
+                        child: TitlePicksSection.show(id: show.id),
+                      ),
                       const SizedBox(height: 18),
                       if (!TvShowEpisodeProgress(show).hasStarted) ...[
                         _buildEpisodeProgressBanner(show),

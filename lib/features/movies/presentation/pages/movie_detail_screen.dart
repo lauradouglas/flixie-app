@@ -1,6 +1,6 @@
 import 'package:flixie_app/features/watchlist/presentation/widgets/watch_soon_button.dart';
 import 'package:flixie_app/features/flixie_picks/data/flixie_picks_catalog.dart';
-import 'package:flixie_app/features/flixie_picks/presentation/widgets/movie_picks_section.dart';
+import 'package:flixie_app/features/flixie_picks/presentation/widgets/title_picks_section.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
 import '../rewatch_reflection_flow.dart';
 import '../widgets/regional_title_info.dart';
@@ -438,8 +438,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         },
       ));
 
-  Widget _moviePicks(int id) =>
-      _VisibleMoviePicks(key: ValueKey((id, _data.generation)), movieId: id);
+  Widget _moviePicks(int id) => DetailWhenVisible(
+      key: ValueKey((id, _data.generation)),
+      child: TitlePicksSection.movie(id: id));
 
   Widget _buildPageSections(Movie movie, {required bool tablet}) => Padding(
         padding: const EdgeInsets.symmetric(
@@ -1079,21 +1080,4 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       ],
     );
   }
-}
-
-class _VisibleMoviePicks extends StatefulWidget {
-  const _VisibleMoviePicks({super.key, required this.movieId});
-  final int movieId;
-  @override
-  State<_VisibleMoviePicks> createState() => _VisibleMoviePicksState();
-}
-
-class _VisibleMoviePicksState extends State<_VisibleMoviePicks> {
-  bool _shown = false;
-  @override
-  Widget build(BuildContext context) => _shown
-      ? MoviePicksSection(movieId: widget.movieId)
-      : OnDetailVisible(
-          onVisible: () => setState(() => _shown = true),
-          child: const SizedBox.shrink());
 }

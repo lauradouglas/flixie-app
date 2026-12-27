@@ -6,33 +6,39 @@ import '../../data/flixie_picks_catalog.dart';
 import '../../models/flixie_pick.dart';
 import 'flixie_pick_card.dart';
 
-/// Movie detail mounts this when the viewing options enter the viewport.
-class MoviePicksSection extends StatefulWidget {
-  const MoviePicksSection({super.key, required this.movieId});
-  final int movieId;
+/// Title detail mounts this when the viewing options enter the viewport.
+class TitlePicksSection extends StatefulWidget {
+  const TitlePicksSection.movie({super.key, required this.id}) : isShow = false;
+  const TitlePicksSection.show({super.key, required this.id}) : isShow = true;
+  final int id;
+  final bool isShow;
 
   @override
-  State<MoviePicksSection> createState() => _MoviePicksSectionState();
+  State<TitlePicksSection> createState() => _TitlePicksSectionState();
 }
 
-class _MoviePicksSectionState extends State<MoviePicksSection>
+class _TitlePicksSectionState extends State<TitlePicksSection>
     with WidgetsBindingObserver {
   late Future<List<FlixiePick>> _links;
   FlixiePicksCatalog get _catalog =>
       context.read<FlixiePicksCatalog?>() ?? FlixiePicksCatalog.instance;
 
+  Future<List<FlixiePick>> _loadLinks() => widget.isShow
+      ? _catalog.forShow(widget.id)
+      : _catalog.forMovie(widget.id);
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _links = _catalog.forMovie(widget.movieId);
+    _links = _loadLinks();
   }
 
   @override
-  void didUpdateWidget(MoviePicksSection oldWidget) {
+  void didUpdateWidget(TitlePicksSection oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.movieId != widget.movieId) {
-      _links = _catalog.forMovie(widget.movieId);
+    if (oldWidget.id != widget.id || oldWidget.isShow != widget.isShow) {
+      _links = _loadLinks();
     }
   }
 
@@ -45,7 +51,7 @@ class _MoviePicksSectionState extends State<MoviePicksSection>
   void _refresh() {
     if (!mounted) return;
     setState(() {
-      _links = _catalog.forMovie(widget.movieId);
+      _links = _loadLinks();
     });
   }
 
@@ -82,7 +88,8 @@ class _MoviePicksSectionState extends State<MoviePicksSection>
                         side: BorderSide(color: context.colors.tabBarBorder)),
                     clipBehavior: Clip.antiAlias,
                     child: InkWell(
-                      key: ValueKey('movie-pick-${lead.slug}'),
+                      key: ValueKey(
+                          '${widget.isShow ? 'show' : 'movie'}-pick-${lead.slug}'),
                       onTap: () => _open(lead),
                       child: Padding(
                           padding: const EdgeInsets.all(14),

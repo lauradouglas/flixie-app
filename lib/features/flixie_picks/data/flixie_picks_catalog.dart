@@ -6,6 +6,14 @@ import '../models/flixie_pick.dart';
 import '../models/pick_poll.dart';
 import '../models/pick_reader_details.dart';
 
+enum _TitleKind {
+  movie('movies', 'movieIds', 'subjectMovieId'),
+  show('shows', 'showIds', 'subjectShowId');
+
+  const _TitleKind(this.endpoint, this.ids, this.subject);
+  final String endpoint, ids, subject;
+}
+
 /// Public server-owned posts. An explicit asset bundle supplies isolated fixtures.
 class FlixiePicksCatalog {
   FlixiePicksCatalog({AssetBundle? bundle, DateTime Function()? now})
@@ -21,48 +29,72 @@ class FlixiePicksCatalog {
           8);
   bool hasMore(int page) => _pages.peek(page)?.more ?? false;
 
-  // Shared by every movie, including titles that have no featured post.
-  // The public index never contains reader state or full article text.
-  Future<Map<int, List<FlixiePick>>>? _movieLinks;
-  DateTime? _linksExpire;
+  // Each media type has an independent ID space and one shared in-flight read.
+  final _links = <_TitleKind,
+      ({
+    Future<Map<int, List<FlixiePick>>> index,
+    DateTime expires,
+  })>{};
 
   void invalidatePages() {
     _pages.clear();
-    invalidateMovieLinks();
+    _links.clear();
   }
 
-  void invalidateMovieLinks() {
-    _movieLinks = null;
-    _linksExpire = null;
-  }
+  void invalidateMovieLinks() => _links.remove(_TitleKind.movie);
+  void invalidateShowLinks() => _links.remove(_TitleKind.show);
 
-  Future<List<FlixiePick>> forMovie(int movieId) async {
-    if (movieId <= 0 || _bundle != null) return const [];
+  Future<List<FlixiePick>> forMovie(int movieId) =>
+      _forTitle(_TitleKind.movie, movieId);
+  Future<List<FlixiePick>> forShow(int showId) =>
+      _forTitle(_TitleKind.show, showId);
+
+  Future<List<FlixiePick>> _forTitle(_TitleKind kind, int id) async {
+    if (id <= 0 || _bundle != null) return const [];
     final now = _now();
-    if (_movieLinks == null || !now.isBefore(_linksExpire!)) {
-      _linksExpire = now.add(freshness);
-      _movieLinks = _readMovieLinks();
+    var cached = _links[kind];
+    if (cached == null || !now.isBefore(cached.expires)) {
+      cached = (index: _readLinks(kind), expires: now.add(freshness));
+      _links[kind] = cached;
     }
-    final index = await _movieLinks!;
-    return List.unmodifiable(index[movieId] ?? const <FlixiePick>[]);
+    final index = await cached.index;
+    return List.unmodifiable(index[id] ?? const <FlixiePick>[]);
   }
 
-  Future<Map<int, List<FlixiePick>>> _readMovieLinks() async {
+  Future<Map<int, List<FlixiePick>>> _readLinks(_TitleKind kind) async {
     try {
-      final response =
-          await ApiClient.get('/picks/links/movies', authenticated: false)
-              as Map;
-      final index = <int, List<FlixiePick>>{};
-      for (final item in response['items'] as List) {
-        final post =
-            FlixiePick.fromJson(Map<String, dynamic>.from(item['post'] as Map));
-        for (final id in (item['movieIds'] as List).whereType<int>().toSet()) {
-          (index[id] ??= []).add(post);
+      final response = await ApiClient.get('/picks/links/${kind.endpoint}',
+          authenticated: false) as Map;
+      // A guide about one title may also recommend several others. Rank it
+      // first only on its own page, then use publication order within groups.
+      final entries =
+          <int, List<({FlixiePick post, bool direct, int date, int order})>>{};
+      for (final (order, item) in (response['items'] as List).indexed) {
+        final raw = Map<String, dynamic>.from(item['post'] as Map);
+        final post = FlixiePick.fromJson(raw);
+        final date = DateTime.tryParse(raw['publishedAt'] as String? ?? '')
+                ?.millisecondsSinceEpoch ??
+            0;
+        for (final id in (item[kind.ids] as List).whereType<int>().toSet()) {
+          (entries[id] ??= []).add((
+            post: post,
+            direct: raw[kind.subject] == id,
+            date: date,
+            order: order
+          ));
         }
       }
-      return index;
+      return entries.map((id, rows) {
+        rows.sort((a, b) {
+          if (a.direct != b.direct) return a.direct ? -1 : 1;
+          if (a.date != b.date) return b.date.compareTo(a.date);
+          return a.order.compareTo(b.order);
+        });
+        return MapEntry(
+            id, rows.map((row) => row.post).toList(growable: false));
+      });
     } catch (_) {
-      // Optional discovery must never block the movie, including on old APIs.
+      // Optional discovery must never block title details on older APIs.
       return const {};
     }
   }

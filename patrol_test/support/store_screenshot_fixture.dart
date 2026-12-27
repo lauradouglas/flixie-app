@@ -540,7 +540,8 @@ class StoreScreenshotFixture {
 
   Object? response(http.Request request) {
     final path = request.url.path;
-    if (request.method == 'GET' && path == '/picks/links/movies') {
+    if (request.method == 'GET' &&
+        (path == '/picks/links/movies' || path == '/picks/links/shows')) {
       return {'items': []};
     }
     if (path == '/picks') return {'items': [], 'hasMore': false};
