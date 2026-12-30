@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/show_detail_images.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/show_episode_card.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/show_episodes_section.dart';
@@ -127,6 +128,28 @@ void main() {
     expect(find.text('0 of 3 watched'), findsOneWidget);
     expect(find.text('Secret story 1'), findsOneWidget);
     expect(position.pixels, closeTo(offset, 0.01));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'leaving before the episode saves still refreshes Continue Watching',
+      (tester) async {
+    final fixture = await open(tester);
+    final checkbox = find.descendant(
+        of: find.byType(ShowEpisodeCard).first,
+        matching: find.byType(Checkbox));
+    await scrollTvControlIntoView(tester, checkbox);
+    fixture.progressGate = Completer<http.Response>();
+    final before = fixture.auth.revisionFor(ActivityArea.showProgress);
+    await tester.tap(checkbox);
+    await tester.pump();
+    expect(fixture.progressWrites, hasLength(1));
+    await tester.pumpWidget(const SizedBox());
+    expect(fixture.auth.revisionFor(ActivityArea.showProgress), before);
+    fixture.progressGate!.complete(http.Response('{}', 200));
+    await tester.pumpAndSettle();
+    expect(fixture.watched[1], isTrue);
+    expect(fixture.auth.revisionFor(ActivityArea.showProgress), before + 1);
     expect(tester.takeException(), isNull);
   });
 

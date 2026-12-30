@@ -9,8 +9,7 @@ import 'package:flixie_app/models/user.dart';
 void main() {
   const user = User(
     id: 'user-1',
-    firstName: 'Laura',
-    lastName: 'Douglas',
+    firstName: 'Laura Douglas',
     username: 'dougasaur',
     email: 'laura@example.com',
     iconColorId: 1,
@@ -19,6 +18,28 @@ void main() {
     initials: 'LD',
     iconColor: {'hexCode': '#00D1C7'},
   );
+
+  test(
+      'sharing ignores a legacy surname and initials while keeping the chosen name',
+      () {
+    final profile = User.fromJson({
+      ...user.toJson(),
+      'firstName': ' Cinema Cat ',
+      'lastName': 'Legacy',
+      'initials': 'CL',
+    });
+    final data = ShareCardData.rating(
+      mediaType: ShareCardMediaType.movie,
+      mediaId: 348,
+      title: 'Alien',
+      posterPath: null,
+      user: profile,
+      rating: 9,
+    );
+    expect(profile.toJson(), isNot(contains('lastName')));
+    expect(data.displayName, 'Cinema Cat');
+    expect(data.initials, 'CC');
+  });
 
   test('neutral recommendation stays distinct from no recommendation', () {
     final neutral = ShareCardData.rating(

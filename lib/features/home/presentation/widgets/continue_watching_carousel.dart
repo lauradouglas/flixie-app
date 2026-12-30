@@ -77,7 +77,7 @@ class ContinueWatchingCarousel extends StatelessWidget {
     final title =
         Semantics(header: true, child: Text(heading!, style: titleStyle));
     if (shows.length <= previewLimit) return title;
-    final label = 'All (${shows.length})';
+    const label = 'See all';
     final actionStyle = Theme.of(context).textTheme.labelLarge;
     final action = Semantics(
         button: true,
@@ -91,7 +91,7 @@ class ContinueWatchingCarousel extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 textStyle: actionStyle),
             onPressed: () => _all(context),
-            child: Text(label)));
+            child: const Text(label)));
     return LayoutBuilder(builder: (context, box) {
       double width(String value, TextStyle? style) {
         final painter = TextPainter(

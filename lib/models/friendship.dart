@@ -6,7 +6,6 @@ class FriendshipUser {
   final String id;
   final String username;
   final String? firstName;
-  final String? lastName;
   final String? initials;
   final Map<String, dynamic>? iconColor;
   final ProfileAvatar? avatar;
@@ -16,7 +15,6 @@ class FriendshipUser {
     required this.id,
     required this.username,
     this.firstName,
-    this.lastName,
     this.initials,
     this.iconColor,
     this.avatar,
@@ -28,7 +26,6 @@ class FriendshipUser {
       id: json['id']?.toString() ?? '',
       username: json['username'] as String? ?? '',
       firstName: json['firstName'] as String?,
-      lastName: json['lastName'] as String?,
       initials: json['initials'] as String?,
       iconColor: json['iconColor'] as Map<String, dynamic>?,
       avatar: json['avatar'] == null

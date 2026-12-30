@@ -1,6 +1,5 @@
 import 'package:flixie_app/features/referrals/presentation/social_invite_empty_state.dart';
 import 'package:flixie_app/core/widgets/flixie_refresh.dart';
-import '../../data/starred_people.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -29,7 +28,6 @@ class _FriendsActivityFeedState extends State<FriendsActivityFeed> {
   @override
   void initState() {
     super.initState();
-    StarredPeople.instance.addListener(_starsChanged);
     final cached = context.read<AuthProvider>().cachedFriendsActivity;
     if (cached != null) {
       final cutoff = DateTime.now().subtract(const Duration(days: 14));
@@ -59,16 +57,6 @@ class _FriendsActivityFeedState extends State<FriendsActivityFeed> {
         if (mounted) _load(showSpinner: true);
       });
     }
-  }
-
-  void _starsChanged() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  void dispose() {
-    StarredPeople.instance.removeListener(_starsChanged);
-    super.dispose();
   }
 
   Future<void> _load({bool showSpinner = false}) async {
@@ -104,7 +92,6 @@ class _FriendsActivityFeedState extends State<FriendsActivityFeed> {
 
   @override
   Widget build(BuildContext context) {
-    final ranked = StarredPeople.instance.rank(_items);
     return FlixieRefresh(
       onRefresh: () => _load(),
       child: _loading
@@ -130,12 +117,12 @@ class _FriendsActivityFeedState extends State<FriendsActivityFeed> {
                   : ListView.separated(
                       padding: EdgeInsets.fromLTRB(
                           16, 8, 16, 28 + MediaQuery.paddingOf(context).bottom),
-                      itemCount: ranked.length,
+                      itemCount: _items.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 10),
                       itemBuilder: (_, index) {
                         return ActivityTile(
                           feedStyle: true,
-                          item: ranked[index],
+                          item: _items[index],
                           detailSource: DetailSource.friendActivity,
                         );
                       },

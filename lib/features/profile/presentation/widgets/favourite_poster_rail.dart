@@ -8,7 +8,10 @@ import 'package:flixie_app/core/utils/favourite_limits.dart';
 
 List<FavouriteDisplayItem> favouriteMovieItems(List<FavoriteMovie> movies) {
   final ranked = movies.where((e) => e.removed != true).toList()
-    ..sort((a, b) => (a.rank ?? 999).compareTo(b.rank ?? 999));
+    ..sort((a, b) {
+      final order = (a.rank ?? 999).compareTo(b.rank ?? 999);
+      return order != 0 ? order : a.id.compareTo(b.id);
+    });
   return ranked.map((favorite) {
     final movie = favorite.movie ?? const <String, dynamic>{};
     return FavouriteDisplayItem(
@@ -135,6 +138,70 @@ class FavouritePosterRail extends StatelessWidget {
   final bool circular;
 
   void showAll(BuildContext context) {
+    if (!circular) {
+      showModalBottomSheet<void>(
+          context: context,
+          useRootNavigator: true,
+          useSafeArea: true,
+          isScrollControlled: true,
+          backgroundColor: context.colors.background,
+          constraints: const BoxConstraints(maxWidth: 760),
+          builder: (sheet) => SafeArea(
+              top: false,
+              child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(sheet).height * .88),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 10, 10, 0),
+                        child: Row(children: [
+                          Expanded(child: FlixieSectionHeader(title: title)),
+                          IconButton(
+                              tooltip: 'Close',
+                              onPressed: () => Navigator.pop(sheet),
+                              icon: const Icon(Icons.close))
+                        ])),
+                    Flexible(
+                        child: ListView(
+                            shrinkWrap: true,
+                            padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+                            children: [
+                          Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                    limit == null
+                                        ? '${items.length} titles'
+                                        : '${items.length} of $limit spots filled',
+                                    style:
+                                        TextStyle(color: context.colors.light)),
+                                if (onRank != null)
+                                  TextButton.icon(
+                                      onPressed: () {
+                                        Navigator.pop(sheet);
+                                        onRank!();
+                                      },
+                                      icon: const Icon(
+                                          Icons.format_list_numbered),
+                                      label: const Text('Edit ranking'))
+                              ]),
+                          const SizedBox(height: 12),
+                          _posters(sheet, full: true),
+                          if (onRank != null &&
+                              limit != null &&
+                              items.length < limit!)
+                            TextButton.icon(
+                                onPressed: () {
+                                  Navigator.pop(sheet);
+                                  context.push('/search');
+                                },
+                                icon: const Icon(Icons.add),
+                                label: const Text('Add a favourite'))
+                        ]))
+                  ]))));
+      return;
+    }
     showModalBottomSheet<void>(
         context: context,
         useRootNavigator: true,
@@ -303,8 +370,97 @@ class FavouritePosterRail extends StatelessWidget {
             ])));
   }
 
+  Widget _posters(BuildContext context, {required bool full}) =>
+      LayoutBuilder(builder: (c, box) {
+        final scale = MediaQuery.textScalerOf(c).scale(14) / 14;
+        final columns =
+            full ? (box.maxWidth / (84 * scale)).floor().clamp(2, 5) : 4;
+        final w = (box.maxWidth - 10 * (columns - 1)) / columns - .01;
+        return Wrap(spacing: 10, runSpacing: 18, children: [
+          for (final (j, item) in items.take(full ? items.length : 4).indexed)
+            SizedBox(
+                width: w,
+                child: Semantics(
+                    label: full ? null : item.title,
+                    button: true,
+                    child: InkWell(
+                        onTap: item.route == null
+                            ? null
+                            : () {
+                                final router = GoRouter.of(c);
+                                if (full) Navigator.pop(context);
+                                router.push(item.route!);
+                              },
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: AspectRatio(
+                                      aspectRatio: 2 / 3,
+                                      child: ColoredBox(
+                                          color: c.colors.surface,
+                                          child: item.imagePath?.isNotEmpty ==
+                                                  true
+                                              ? Image.network(
+                                                  item.imagePath!
+                                                          .startsWith('http')
+                                                      ? item.imagePath!
+                                                      : 'https://image.tmdb.org/t/p/w342${item.imagePath}',
+                                                  fit: BoxFit.contain,
+                                                  excludeFromSemantics: true,
+                                                  errorBuilder: (_, __, ___) =>
+                                                      const Icon(
+                                                          Icons.movie_outlined))
+                                              : const Icon(
+                                                  Icons.movie_outlined)))),
+                              if (full ||
+                                  item.imagePath?.isNotEmpty != true) ...[
+                                const SizedBox(height: 7),
+                                Wrap(spacing: 4, children: [
+                                  Text('${j + 1}',
+                                      style: TextStyle(
+                                          color: c.colors.primaryText,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800)),
+                                  Text(item.title,
+                                      style: TextStyle(
+                                          color: c.colors.white,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13))
+                                ])
+                              ]
+                            ]))))
+        ]);
+      });
   @override
   Widget build(BuildContext context) {
+    if (!circular) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: FlixieSectionHeader(title: title)),
+          if (onRank != null)
+            IconButton(
+              tooltip: title == context.l10n.favouriteShows
+                  ? context.l10n.editFavourite('shows')
+                  : context.l10n.editFavourite('films'),
+              onPressed: onRank,
+              icon: Icon(Icons.edit_outlined,
+                  color: context.colors.primaryText, size: 22),
+            ),
+          Flexible(
+              fit: FlexFit.loose,
+              child: Align(
+                  alignment: Alignment.centerRight,
+                  widthFactor: 1,
+                  child: TextButton(
+                      onPressed: onSeeAll ?? () => showAll(context),
+                      child: Text('See all ${items.length}'))))
+        ]),
+        const SizedBox(height: 8),
+        _posters(context, full: false)
+      ]);
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

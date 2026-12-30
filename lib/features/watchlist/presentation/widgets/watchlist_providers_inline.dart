@@ -19,6 +19,9 @@ class WatchlistProvidersInline extends StatelessWidget {
       required this.isLoading,
       this.failed = false,
       this.compact = false,
+      this.summary = false,
+      this.rail = false,
+      this.cinema = false,
       this.region = 'GB',
       this.onEditPreferences,
       this.onRetry});
@@ -26,7 +29,7 @@ class WatchlistProvidersInline extends StatelessWidget {
   final Set<int> userWatchProviderIds;
   final Set<String> userWatchProviderMatchKeys;
   final bool isLoading, failed;
-  final bool compact;
+  final bool compact, summary, rail, cinema;
   final String region;
   final VoidCallback? onRetry, onEditPreferences;
 
@@ -49,6 +52,16 @@ class WatchlistProvidersInline extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (summary && (isLoading || failed)) {
+      return Align(
+          alignment: Alignment.centerLeft,
+          child: failed
+              ? TextButton(onPressed: onRetry, child: const Text('Retry'))
+              : const SizedBox(
+                  height: 44,
+                  width: 52,
+                  child: Center(child: LinearProgressIndicator(minHeight: 2))));
+    }
     if (isLoading) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Loading watch options…',
@@ -159,6 +172,11 @@ class WatchlistProvidersInline extends StatelessWidget {
     }
 
     void openOptions() => showWatchlistDetailSheet(context, 'Where to watch', [
+          if (cinema)
+            const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                    'Recently released in cinemas. Check local showtimes.')),
           Row(children: [
             Icon(Icons.location_on_outlined,
                 size: 18, color: context.colors.light),
@@ -223,6 +241,93 @@ class WatchlistProvidersInline extends StatelessWidget {
               'Availability via TMDB / JustWatch. Confirm prices and plans with the service.',
               style: TextStyle(color: context.colors.light, fontSize: 12)),
         ]);
+    if (summary) {
+      final included = offers.where(_included).firstOrNull;
+      final provider =
+          included ?? offers.where((p) => p.isIncludedOffer).firstOrNull;
+      final theatre = cinema && included == null;
+      final label = theatre
+          ? 'In cinemas'
+          : provider != null
+              ? provider.isFree
+                  ? 'Free on ${provider.providerName}'
+                  : provider.providerName
+              : offers.any((p) => p.isRental)
+                  ? 'Rent'
+                  : offers.any((p) => p.isPurchase)
+                      ? 'Buy'
+                      : 'Watch options';
+      final color = theatre ? context.colors.tertiary : context.colors.light;
+      final style = TextStyle(
+          fontSize: rail ? 12 : 13,
+          height: 1.3,
+          color: color,
+          fontWeight: FontWeight.w600);
+      final description = theatre
+          ? 'Check local cinema times'
+          : provider == null
+              ? label
+              : '${provider.providerName} · ${_label(provider)}';
+      return Semantics(
+          button: true,
+          label: 'Where to watch. $description',
+          excludeSemantics: true,
+          child: Tooltip(
+              message: description,
+              child: InkWell(
+                  onTap: openOptions,
+                  child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 44),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        if (!theatre &&
+                            provider != null &&
+                            provider.logoPath.isNotEmpty)
+                          ClipRRect(
+                              borderRadius: BorderRadius.circular(5),
+                              child: CachedNetworkImage(
+                                  width: 20,
+                                  height: 20,
+                                  imageUrl: provider.logoUrl,
+                                  fit: BoxFit.contain,
+                                  errorWidget: (_, __, ___) =>
+                                      const Icon(Icons.live_tv, size: 17)))
+                        else
+                          Icon(
+                              theatre
+                                  ? Icons.confirmation_number_outlined
+                                  : Icons.live_tv_outlined,
+                              size: 17,
+                              color: color),
+                        const SizedBox(width: 6),
+                        Flexible(
+                            child: !rail
+                                ? Text(label, style: style)
+                                : LayoutBuilder(builder: (context, box) {
+                                    final measure = TextPainter(
+                                        text: TextSpan(
+                                            text: label,
+                                            style: DefaultTextStyle.of(context)
+                                                .style
+                                                .merge(style)),
+                                        textDirection:
+                                            Directionality.of(context),
+                                        textScaler:
+                                            MediaQuery.textScalerOf(context),
+                                        maxLines: 2)
+                                      ..layout(maxWidth: box.maxWidth);
+                                    final fits = !measure.didExceedMaxLines &&
+                                        measure.height <= 46;
+                                    measure.dispose();
+                                    return fits
+                                        ? Text(label, style: style)
+                                        : const Icon(Icons.more_horiz,
+                                            size: 16);
+                                  })),
+                        if (!rail)
+                          Icon(Icons.chevron_right,
+                              size: 16, color: context.colors.medium),
+                      ])))));
+    }
     if (compact) {
       final included = sorted.where(_included).firstOrNull;
       final rental = sorted.any((p) => p.isRental);

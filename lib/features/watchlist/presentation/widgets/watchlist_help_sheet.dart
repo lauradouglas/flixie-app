@@ -98,7 +98,7 @@ class WatchlistHelpSheet extends StatelessWidget {
           icon: Icons.tune_rounded,
           title: 'Make it fit tonight',
           description:
-              'Narrow by Time and Genre, then tap Pick one to choose from your results. Sort & Filter also has year, rating and ordering options.',
+              'Use Sort and filter to set a time limit, genre or service. Pick one chooses a released title from your results.',
           actionLabel: hasSavedTitles ? 'Try the filters' : null,
           onPressed:
               hasSavedTitles ? () => choose(WatchlistHelpAction.filters) : null,
@@ -108,7 +108,7 @@ class WatchlistHelpSheet extends StatelessWidget {
           icon: Icons.check_circle_outline_rounded,
           title: 'Watched one? Keep the memory.',
           description:
-              'Use Watch soon to keep a film near the top. After watching, use the film’s Watched action to log it to your diary. Ratings and reviews are optional. For shows, open the show to manage episode progress.',
+              'Use the three dots beside a film to add it to Watch soon. After watching, use the film’s Watched action to log it to your diary. Ratings and reviews are optional. For shows, open the show to manage episode progress.',
         ),
         const SizedBox(height: 16),
         Theme(
@@ -127,7 +127,7 @@ class WatchlistHelpSheet extends StatelessWidget {
               _FilterExplanation(
                 title: 'Friends watched',
                 description:
-                    'Open More watchlist filters to find titles your friends have watched.',
+                    'Open Sort and filter beside the search field and choose Friends watched.',
               ),
               _FilterExplanation(
                 title: 'From your saved films',

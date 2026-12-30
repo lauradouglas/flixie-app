@@ -48,19 +48,22 @@ Future<void> runHomeEpisodeQuickActionsJourney(WidgetTester t,
                       : HomeContinueWatchingCue(
                           show: cue, service: service, onOpen: () {}))))));
   await t.pumpAndSettle();
-  expect(find.text('Up next · S1 E3'), findsOneWidget);
+  expect(find.text('Watched S1 E3'), findsOneWidget);
   expect(find.textContaining('Hidden episode title'), findsNothing);
   await t.ensureVisible(find.text('Watched S1 E3'));
   await t.tap(find.text('Watched S1 E3'));
   await t.pumpAndSettle();
   expect(service.writes, [3]);
-  expect(find.text('Up next · S1 E4'), findsOneWidget);
+  expect(find.text('Watched S1 E4'), findsOneWidget);
   await t.tap(find.text('Undo'));
   await t.pumpAndSettle();
   expect(service.undone!.revisions.keys, [3]);
-  expect(find.text('Up next · S1 E3'), findsOneWidget);
+  expect(find.text('Watched S1 E3'), findsOneWidget);
   // Let the completed Undo confirmation clear before the next action.
   await t.pump(const Duration(seconds: 5));
+  await t.pumpAndSettle();
+  await t.ensureVisible(find.byTooltip('Continue Watching options').first);
+  await t.tap(find.byTooltip('Continue Watching options').first);
   await t.pumpAndSettle();
   await t.ensureVisible(find.text('I’ve watched more'));
   await t.tap(find.text('I’ve watched more'));
@@ -86,6 +89,6 @@ Future<void> runHomeEpisodeQuickActionsJourney(WidgetTester t,
   await t.pumpAndSettle();
   expect(service.writes, [3, 3, 4, 5, 6, 7]);
   expect(service.dates, everyElement(isNull));
-  expect(find.text('Up next · S2 E2'), findsOneWidget);
+  expect(find.text('Watched S2 E2'), findsOneWidget);
   expect(t.takeException(), isNull);
 }

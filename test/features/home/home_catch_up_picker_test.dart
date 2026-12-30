@@ -40,9 +40,16 @@ void main() {
                             show: cue, service: service, onOpen: () {}))))));
         await t.pumpAndSettle();
         final cardFinder = find.byKey(const ValueKey('continue-card-15621'));
-        final card = t.widget<Padding>(cardFinder);
-        expect(card.padding, const EdgeInsets.symmetric(vertical: 8));
+        expect(
+            find.descendant(
+                of: cardFinder,
+                matching: find.byTooltip('Continue Watching options')),
+            findsOneWidget);
         expect(t.getSize(cardFinder).width, lessThanOrEqualTo(size.width));
+        await t
+            .ensureVisible(find.byTooltip('Continue Watching options').first);
+        await t.tap(find.byTooltip('Continue Watching options').first);
+        await t.pumpAndSettle();
         await t.ensureVisible(find.text('I’ve watched more'));
         await t.tap(find.text('I’ve watched more'));
         await t.pumpAndSettle();

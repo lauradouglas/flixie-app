@@ -1,4 +1,4 @@
-import 'package:flixie_app/features/social/presentation/widgets/friend_search_scope.dart';
+import 'package:flixie_app/features/social/presentation/utils/friend_selection.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
@@ -24,8 +24,7 @@ class CreateGroupSheet extends StatefulWidget {
   State<CreateGroupSheet> createState() => _CreateGroupSheetState();
 }
 
-class _CreateGroupSheetState extends State<CreateGroupSheet>
-    with StarredFriendsState<CreateGroupSheet> {
+class _CreateGroupSheetState extends State<CreateGroupSheet> {
   final FriendActionsController _friendActions =
       FriendActionsController.instance;
   final _formKey = GlobalKey<FormState>();
@@ -302,8 +301,8 @@ class _CreateGroupSheetState extends State<CreateGroupSheet>
       ]));
 
   Widget _invitations() {
-    final filtered = orderedFriends(
-        _friends, (f) => f, _searchController.text.toLowerCase());
+    final filtered = selectFriends(_friends,
+        userOf: (f) => f, query: _searchController.text.toLowerCase());
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('Step 2 of 2 · ${_nameController.text.trim()}',
           style: TextStyle(fontSize: 12, color: context.colors.light)),

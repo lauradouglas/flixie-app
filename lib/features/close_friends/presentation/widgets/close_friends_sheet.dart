@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flixie_app/features/friendship_films/presentation/pages/friendship_films_page.dart';
 import 'package:flixie_app/features/saved_for_us/presentation/controllers/saved_for_us_controller.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -53,7 +54,7 @@ Future<void> toggleCloseFriend(
             child: FlixiePromptSheetContent(
                 title: Text('Remove ${person.label}?'),
                 content: Text(
-                    'You’ll still be friends. ${person.label} won’t be able to send you new recommendations. Their pending suggestions will disappear. Your saved titles will stay.'),
+                    'You’ll still be friends. ${person.label} won’t be able to send you new recommendations. Their pending suggestions will disappear. Your shared film history will close and recap approvals will be cleared. Your saved titles will stay.'),
                 actions: [
                   FilledButton(
                       style: FilledButton.styleFrom(
@@ -235,7 +236,10 @@ class _ManagerState extends State<_Manager> {
                     const SizedBox(height: 8),
                     const Text(
                         'Only friends you add here can recommend films and shows to your Watchlist.'),
-                    const SizedBox(height: 16),
+                    TextButton.icon(
+                        onPressed: () => openFriendshipFilms(context),
+                        icon: const Icon(Icons.local_movies_outlined),
+                        label: const Text('Your friendship in films')),
                     FutureBuilder<List<FriendshipUser>>(
                         future: _people,
                         builder: (context, snapshot) {

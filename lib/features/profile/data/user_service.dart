@@ -145,7 +145,6 @@ class UserService {
       'signupPlatform': currentSignupPlatform.name,
       'communitySharing': body['communitySharing'] ?? true,
       'firstName': body['firstName'],
-      'lastName': body['lastName'],
       'username': body['username'],
       'email': body['email'],
       'bio': body['bio'] ?? '',

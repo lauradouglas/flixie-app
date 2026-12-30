@@ -37,20 +37,23 @@ class PickForUsScreen extends StatelessWidget {
       this.service,
       this.embedded = false,
       this.initialCompany = 'solo',
+      this.initialFriendId,
       this.initialGroupId});
   final String userId;
   final PickForUsService? service;
   final bool embedded;
   final String initialCompany;
-  final String? initialGroupId;
+  final String? initialGroupId, initialFriendId;
   @override
   Widget build(BuildContext context) => _PickForUsFlow(
-      key: ValueKey((userId, service, initialCompany, initialGroupId)),
+      key: ValueKey(
+          (userId, service, initialCompany, initialGroupId, initialFriendId)),
       userId: userId,
       service: service,
       embedded: embedded,
       initialCompany: initialCompany,
-      initialGroupId: initialGroupId);
+      initialGroupId: initialGroupId,
+      initialFriendId: initialFriendId);
 }
 
 class _PickForUsFlow extends StatefulWidget {
@@ -60,12 +63,13 @@ class _PickForUsFlow extends StatefulWidget {
       this.service,
       required this.embedded,
       required this.initialCompany,
+      this.initialFriendId,
       this.initialGroupId});
   final String userId;
   final PickForUsService? service;
   final bool embedded;
   final String initialCompany;
-  final String? initialGroupId;
+  final String? initialGroupId, initialFriendId;
   @override
   State<_PickForUsFlow> createState() => _PickForUsScreenState();
 }
@@ -179,6 +183,7 @@ class _PickForUsScreenState extends State<_PickForUsFlow> {
       _ => 'solo',
     };
     _groupId = _company == 'group' ? widget.initialGroupId : null;
+    _friendId = _company == 'friend' ? widget.initialFriendId : null;
     _peopleController.addListener(_peopleChanged);
     EndorsementChanges.instance.addListener(_friendshipChanged);
     if (!_solo) {

@@ -13,6 +13,7 @@ class ProfileFavouritesLibrary extends StatelessWidget {
   const ProfileFavouritesLibrary({
     super.key,
     required this.movies,
+    this.afterFilms,
     required this.shows,
     required this.people,
     this.featuredPeople = const {},
@@ -23,6 +24,7 @@ class ProfileFavouritesLibrary extends StatelessWidget {
   final Map<String, int> featuredPeople;
   final Future<void> Function(String, int?)? onChoosePerson;
   final bool savingPeople;
+  final Widget? afterFilms;
   final List<dynamic> movies;
   final List<dynamic> people;
   final List<dynamic> shows;
@@ -58,6 +60,7 @@ class ProfileFavouritesLibrary extends StatelessWidget {
           _empty(context, context.l10n.favouriteFilms,
               context.l10n.addFavouriteFilms),
         const SizedBox(height: 18),
+        if (afterFilms != null) ...[afterFilms!, const SizedBox(height: 18)],
         if (showItems.isNotEmpty)
           FavouritePosterRail(
             title: context.l10n.favouriteShows,

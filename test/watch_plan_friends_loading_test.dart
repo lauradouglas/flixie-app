@@ -14,24 +14,37 @@ import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_
 import 'support/api_fixture.dart';
 
 class FixtureAuth extends TestAuth {
-  @override User get dbUser => const User(id: 'fixture-viewer', username: 'Fixture', email: '', iconColorId: 0, darkMode: true, completedSetup: true);
+  @override
+  User get dbUser => const User(
+      id: 'fixture-viewer',
+      username: 'Fixture',
+      email: '',
+      iconColorId: 0,
+      darkMode: true,
+      completedSetup: true);
 }
 
 Future<void> mountSheet(WidgetTester tester, {String? initialFriendId}) async {
-  await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>(create: (_) => FixtureAuth(), child: MaterialApp(
-    theme: AppTheme.darkTheme,
-    home: Scaffold(
-        body: MovieWatchRequestSheet(
-      movieId: null,
-      movieTitle: null,
-      requesterId: 'fixture-viewer',
-      friends: const [],
-      initialFriendId: initialFriendId,
-      onSuccess: () {},
-      onError: () {},
-    )),
-  )));
+  await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>(
+      create: (_) => FixtureAuth(),
+      child: MaterialApp(
+        theme: AppTheme.darkTheme,
+        home: Scaffold(
+            body: MovieWatchRequestSheet(
+          movieId: null,
+          movieTitle: null,
+          requesterId: 'fixture-viewer',
+          friends: const [],
+          initialFriendId: initialFriendId,
+          onSuccess: () {},
+          onError: () {},
+        )),
+      )));
   await tester.pump();
+  if (initialFriendId == null) {
+    await tester.tap(find.text('Let’s plan a night'));
+    await tester.pump();
+  }
 }
 
 http.Response friendsResponse() => http.Response(
@@ -70,15 +83,19 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
     response.complete(friendsResponse());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Just me')); await tester.pumpAndSettle();
-    await tester.tap(find.text('Friends')); await tester.pumpAndSettle();
+    await tester.tap(find.text('Just me'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Friends'));
+    await tester.pumpAndSettle();
     expect(find.text('robin'), findsOneWidget);
-    final avatar =
-        tester.widgetList<ProfileAvatarView>(find.byType(ProfileAvatarView)).singleWhere((a) => a.profileBadges.contains('FOUNDER'));
+    final avatar = tester
+        .widgetList<ProfileAvatarView>(find.byType(ProfileAvatarView))
+        .singleWhere((a) => a.profileBadges.contains('FOUNDER'));
     expect(avatar.profileBadges, ['FOUNDER']);
     await tester.tap(find.text('robin'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Done')); await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
     expect(find.text('robin'), findsOneWidget);
     expect(find.widgetWithText(TextField, 'Search friends'), findsNothing);
     expect(tester.takeException(), isNull);
@@ -109,8 +126,10 @@ void main() {
     await tester.ensureVisible(find.text('Retry people'));
     await tester.tap(find.text('Retry people'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Just me')); await tester.pumpAndSettle();
-    await tester.tap(find.text('Friends')); await tester.pumpAndSettle();
+    await tester.tap(find.text('Just me'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Friends'));
+    await tester.pumpAndSettle();
     expect(find.text('robin'), findsOneWidget);
     expect(find.text('Retry people'), findsNothing);
     expect(attempts, 2);

@@ -16,8 +16,11 @@ class _Spotlight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
+    final more = carousel.onMore;
+    final hasTrailer = carousel.onWatch != null &&
+        movie.trailer?.key?.trim().isNotEmpty == true;
     final text = Theme.of(context).textTheme;
-    final poster = homeHeroImageUrl(movie.poster);
+    final poster = homeRecommendationImageUrl(movie.poster);
     final still = homeBackdropImageUrl(movie, fallback: details?.backdropPath);
     final synopsis = movie.overview?.trim().isNotEmpty == true
         ? movie.overview!.trim()
@@ -65,6 +68,7 @@ class _Spotlight extends StatelessWidget {
           children: [
             GestureDetector(
                 onTap: open,
+                onLongPress: more == null ? null : () => more(movie),
                 behavior: HitTestBehavior.opaque,
                 child: Stack(children: [
                   SizedBox(
@@ -128,6 +132,25 @@ class _Spotlight extends StatelessWidget {
                                               top: cover * .75 + 2),
                                           child: heading))
                                 ])),
+                  if (!measuring && (more != null || hasTrailer))
+                    PositionedDirectional(
+                      end: 8,
+                      top: 4,
+                      child: IconButton.filled(
+                        key: ValueKey('home-pick-options-${movie.homeKey}'),
+                        tooltip: more != null
+                            ? 'Options for ${movie.name}'
+                            : 'Trailer for ${movie.name}',
+                        style: IconButton.styleFrom(
+                            backgroundColor:
+                                FlixieColors.navy.withValues(alpha: .9),
+                            foregroundColor: Colors.white),
+                        onPressed: () => (more ?? carousel.onTrailer)(movie),
+                        icon: Icon(more != null
+                            ? Icons.more_horiz
+                            : Icons.play_arrow_rounded),
+                      ),
+                    ),
                   if (!measuring)
                     PositionedDirectional(
                         start: 12,
@@ -180,6 +203,25 @@ class _SpotlightActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final saved = carousel.savedIds.contains(movie.homeKey);
     final pending = carousel.pendingIds.contains(movie.homeKey);
+    final watch = carousel.onWatch;
+    if (watch != null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
+        child: InspirationActions(minRowWidth: 284, children: [
+          HomeSaveButton(
+            key: ValueKey('home-pick-save-${movie.homeKey}'),
+            saved: saved,
+            onSave: pending ? null : () => carousel.onSave(movie),
+          ),
+          FilledButton.icon(
+            onPressed: () => watch(movie),
+            style: InspirationActions.style(context),
+            icon: const Icon(Icons.live_tv_outlined, size: 17),
+            label: const Text('Where to watch', textAlign: TextAlign.center),
+          ),
+        ]),
+      );
+    }
     final trailer = movie.trailer?.key?.trim().isNotEmpty == true;
     void open() => carousel.onDetails(movie);
     return Padding(
@@ -258,6 +300,12 @@ class _Metadata extends StatelessWidget {
     final genre =
         movie.genres.firstOrNull ?? details?.genres?.firstOrNull?.name.trim();
     final score = movie.voteAverage ?? details?.tmdbVoteAverage;
+    if (!hidden &&
+        (score == null || score <= 0) &&
+        runtime == 0 &&
+        genre == null) {
+      return HomeTitleMetadata(movie);
+    }
     final pieces = [
       if (year != null) year,
       if (movie.isShow) 'TV',

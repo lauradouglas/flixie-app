@@ -20,7 +20,6 @@ void main() {
         userId: 'fictional-jamie',
         username: 'Jamie',
         firstName: 'Jamie',
-        lastName: 'Example',
         removed: false,
         createdAt: '2026-10-27',
         updatedAt: '2026-10-27',

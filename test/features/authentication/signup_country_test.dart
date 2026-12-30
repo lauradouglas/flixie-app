@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart' as fb;
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/api/api_client.dart';
@@ -32,10 +33,19 @@ const _countries = [
   Country(id: 3, name: 'France', abbreviation: 'FR', nativeName: 'France'),
 ];
 
+class _SocialUser extends Fake implements fb.User {
+  @override
+  String get email => 'casey@example.invalid';
+  @override
+  String get displayName => 'Private Provider Name';
+}
+
 class _Signup extends GuestAuth {
   _Signup(this.needsSocialProfile);
   @override
   final bool needsSocialProfile;
+  @override
+  fb.User? get firebaseUser => needsSocialProfile ? _SocialUser() : null;
   final submitted = <int?>[];
 
   @override
@@ -44,8 +54,7 @@ class _Signup extends GuestAuth {
     bool communitySharing = true,
     required String email,
     required String password,
-    required String firstName,
-    required String lastName,
+    required String displayName,
     required String username,
     int? languageId,
     int? countryId,
@@ -54,6 +63,7 @@ class _Signup extends GuestAuth {
     submitted.add(countryId);
     account = User(
         id: 'fixture',
+        firstName: displayName,
         username: username,
         email: 'casey@example.invalid',
         iconColorId: 1,
@@ -196,6 +206,8 @@ void main() {
       (tester) async {
     _phone(tester);
     final auth = await _form(tester, social: true);
+    expect(find.text('Private Provider Name'), findsNothing);
+    expect(find.text('casey@example.invalid'), findsOneWidget);
     await _tap(tester, find.text('Canada'));
     await tester.enterText(
         find.widgetWithText(TextField, 'Search countries...'), 'Fran');
@@ -204,6 +216,7 @@ void main() {
     expect(find.text('France'), findsOneWidget);
     await _submit(tester, auth);
     expect(auth.submitted, [3]);
+    expect(auth.dbUser?.firstName, 'Casey');
     expect(auth.dbUser?.watchProviderRegion, 'FR');
   });
 

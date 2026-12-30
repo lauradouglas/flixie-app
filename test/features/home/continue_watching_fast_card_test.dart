@@ -41,10 +41,12 @@ void main() {
                           onLog: (_) {}))))));
       await t.pumpAndSettle();
       expect(find.text('The Newsroom'), findsOneWidget);
-      expect(find.text('Season 1 · 2 of 6 logged'), findsOneWidget);
-      expect(find.text('Up next · S1 E3'), findsOneWidget);
+      expect(find.text('Season 1 · 2 of 6 watched'), findsOneWidget);
       expect(find.text('Watched S1 E3'), findsOneWidget);
       expect(service.reads, 0);
+      await t.ensureVisible(find.byTooltip('Continue Watching options').first);
+      await t.tap(find.byTooltip('Continue Watching options').first);
+      await t.pumpAndSettle();
       await t.ensureVisible(find.text('I’ve watched more'));
       await t.tap(find.text('I’ve watched more'));
       await t.pumpAndSettle();

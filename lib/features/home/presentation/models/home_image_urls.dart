@@ -34,7 +34,7 @@ List<String> homeImageWarmupUrls({
     {
       ...trending
           .take(2)
-          .map((movie) => homeHeroImageUrl(movie.poster))
+          .map((movie) => homeRecommendationImageUrl(movie.poster))
           .whereType<String>(),
       ...recommendations
           .take(2)

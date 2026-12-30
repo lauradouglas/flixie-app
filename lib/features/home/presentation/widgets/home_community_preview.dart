@@ -15,9 +15,11 @@ class HomeCommunityPreview extends StatelessWidget {
       required this.onOpen,
       required this.onProfile,
       this.onComments,
+      this.compact = false,
       this.reactionControls,
       this.commentCount,
       this.bottomSpacing = 14});
+  final bool compact;
   final Widget? reactionControls;
   final int? commentCount;
   final ActivityListItem item;
@@ -40,7 +42,8 @@ class HomeCommunityPreview extends StatelessWidget {
     final posted = content.postedAgo(DateTime.now());
     final comments = commentCount ?? content.commentCount;
     final commentAction = comments != null && comments > 0 && onComments != null
-        ? _CommentsButton(count: comments, onPressed: onComments!)
+        ? _CommentsButton(
+            count: comments, onPressed: onComments!, compact: compact)
         : null;
     final openAction = _OpenButton(label: content.openLabel, onPressed: onOpen);
     final actor = Semantics(
@@ -84,19 +87,30 @@ class HomeCommunityPreview extends StatelessWidget {
                     ]),
                   ])),
             ])));
-    final summary =
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    final titleAndScore = [
       Text(content.title,
           style: theme.titleMedium?.copyWith(
               fontSize: 16, height: 1.35, fontWeight: FontWeight.w700)),
-      if (content.rating case final value?) ...[
-        const SizedBox(height: 6),
+      if (content.rating case final value?)
         if (hidden)
           Text('Rate to see score',
               style: theme.bodySmall?.copyWith(color: context.colors.light))
         else
-          _StoryScore(value: value),
-      ],
+          _StoryScore(value: value, compact: compact),
+    ];
+    final summary =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (compact)
+        Wrap(
+            spacing: 10,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: titleAndScore)
+      else
+        Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: titleAndScore),
       if (content.kind == HomeActivityKind.watch || item.watchLogged) ...[
         const SizedBox(height: 6),
         _StateLine(
@@ -232,7 +246,7 @@ class HomeCommunityPreview extends StatelessWidget {
                                             ]);
                                 }),
                               if (content.kind == HomeActivityKind.review) ...[
-                                const SizedBox(height: 16),
+                                SizedBox(height: compact ? 4 : 16),
                                 Column(
                                     key: ValueKey(
                                         'home-story-review-${item.id}'),
@@ -273,7 +287,9 @@ class HomeCommunityPreview extends StatelessWidget {
                                             ])
                                       else ...[
                                         if (content.reviewTitle
-                                            case final title?)
+                                            case final title?
+                                            when !compact ||
+                                                title != 'Untitled review')
                                           Text(title,
                                               style: theme.bodyMedium?.copyWith(
                                                   fontSize: 15,
@@ -354,33 +370,37 @@ class _StoryActions extends StatelessWidget {
 }
 
 class _StoryScore extends StatelessWidget {
-  const _StoryScore({required this.value});
+  const _StoryScore({required this.value, this.compact = false});
+  final bool compact;
   final double value;
   @override
   Widget build(BuildContext context) {
     final label = value.toStringAsFixed(value % 1 == 0 ? 0 : 1);
-    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-      Icon(Icons.star_rounded, size: 18, color: context.colors.warning),
-      const SizedBox(width: 5),
-      Flexible(
-          child: Text.rich(
-              TextSpan(
-                  text: label,
-                  style: TextStyle(
-                      fontSize: 22,
-                      height: 1.2,
-                      fontWeight: FontWeight.w800,
-                      color: context.colors.warning),
-                  children: [
-                    TextSpan(
-                        text: '/10',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w400,
-                            color: context.colors.light)),
-                  ]),
-              semanticsLabel: '$label out of 10')),
-    ]);
+    return Row(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(Icons.star_rounded, size: 18, color: context.colors.warning),
+          const SizedBox(width: 5),
+          Flexible(
+              child: Text.rich(
+                  TextSpan(
+                      text: label,
+                      style: TextStyle(
+                          fontSize: compact ? 16 : 22,
+                          height: 1.2,
+                          fontWeight: FontWeight.w800,
+                          color: context.colors.warning),
+                      children: [
+                        TextSpan(
+                            text: '/10',
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w400,
+                                color: context.colors.light)),
+                      ]),
+                  semanticsLabel: '$label out of 10')),
+        ]);
   }
 }
 
@@ -419,18 +439,26 @@ class _OpenButton extends StatelessWidget {
 }
 
 class _CommentsButton extends StatelessWidget {
-  const _CommentsButton({required this.count, required this.onPressed});
+  const _CommentsButton(
+      {required this.count, required this.onPressed, required this.compact});
+  final bool compact;
   final int count;
   final VoidCallback onPressed;
   @override
-  Widget build(BuildContext context) => TextButton.icon(
-      onPressed: onPressed,
-      style: TextButton.styleFrom(
-          padding: EdgeInsets.zero,
-          minimumSize: const Size(44, 44),
-          foregroundColor: context.colors.light),
-      icon: const Icon(Icons.mode_comment_outlined, size: 17),
-      label: Text('$count ${count == 1 ? 'comment' : 'comments'}'));
+  Widget build(BuildContext context) {
+    final label = '$count ${count == 1 ? 'comment' : 'comments'}';
+    final button = TextButton.icon(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(44, 44),
+            foregroundColor: context.colors.light),
+        icon: const Icon(Icons.mode_comment_outlined, size: 17),
+        label: Text(compact ? '$count' : label, semanticsLabel: label));
+    return compact
+        ? Tooltip(message: label, excludeFromSemantics: true, child: button)
+        : button;
+  }
 }
 
 class _Artwork extends StatelessWidget {

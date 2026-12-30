@@ -63,10 +63,11 @@ Account creation and sign-in remain explicit choices.
 communities, challenges, games and personalisation. It also links to the complete
 Explore hub and reasons to return. The sheet finishes closing before navigation.
 
-`/explore-flixie` is public and also available from signed-in Profile and Settings.
+`/explore-flixie` is public and also available from Settings under Support.
 Six expandable sections contain 29 independently accessible topics; one section
 opens at a time. `?topic=tv` opens a topic directly; unknown topic values fall back
-to the overview. Existing `/why-flixie` and `/getting-started` guides are retained.
+to the overview. The story tour stays at `/why-flixie`. Older `/getting-started`
+links redirect to the current guides in Help Center.
 Private destinations still use the production router’s authentication, terms and
 setup checks. No additional private route is made public.
 
@@ -113,7 +114,7 @@ existing account-bound selector and requires an explicit save there.
 
 ```sh
 flutter test test/features/discovery test/features/guest/why_flixie_test.dart \
-  test/features/guest/guest_router_test.dart test/getting_started_guide_test.dart \
+  test/features/guest/guest_router_test.dart test/features/guides/how_to_guides_test.dart \
   test/search_screen_requests_test.dart test/search_screen_updates_test.dart \
   test/navigation_structure_test.dart test/settings_country_test.dart \
   test/features/return_reminders test/analytics_controller_test.dart \

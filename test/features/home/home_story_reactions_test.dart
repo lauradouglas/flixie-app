@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/home/presentation/widgets/home_friends_section.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
@@ -27,7 +28,7 @@ void main() {
   });
   for (final community in [false, true]) {
     testWidgets(
-        'Home ${community ? 'public' : 'friend'} stories add/remove reactions and sync full posts',
+        'Home ${community ? 'public' : 'friend'} stories add, change and remove reactions and sync full posts',
         (t) async {
       final auth = GuidanceAuth();
       addTearDown(auth.dispose);
@@ -35,7 +36,10 @@ void main() {
       String? mine;
       final writes = <http.Request>[];
       Map<String, Object?> summary() => {
-            'counts': {'❤️': 2, if (mine != null) mine!: 1},
+            'counts': {
+              '❤️': mine == '❤️' ? 3 : 2,
+              if (mine != null && mine != '❤️') mine!: 1
+            },
             'mine': mine
           };
       ApiClient.useClientForTesting(MockClient((request) async {
@@ -57,11 +61,12 @@ void main() {
               home: Scaffold(
                   body: SingleChildScrollView(
                       child: Column(children: [
-            HomeActivityStory(
-                item: item,
-                community: community,
-                onOpen: () {},
-                onProfile: () {}),
+            if (community)
+              HomeActivityStory(
+                  item: item, community: true, onOpen: () {}, onProfile: () {})
+            else
+              HomeFriendsSection(
+                  userId: auth.dbUser!.id, load: (_) async => [item]),
             ActivityTile(item: item, community: community),
           ]))))));
       await t.pumpAndSettle();
@@ -89,12 +94,35 @@ void main() {
               ? '/community/reactions/${item.userId}/${item.type.value}/${item.id}'
               : '/friends/activity-reactions/${item.userId}');
       expect(jsonDecode(writes.single.body)['activityId'], item.id);
+      await t.tap(find.byTooltip('React'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Love').last);
+      await t.pumpAndSettle();
+      expect(jsonDecode(writes.last.body)['reaction'], '❤️');
+      expect(
+          t
+              .widget<ActivityReactionControls>(
+                  find.byType(ActivityReactionControls))
+              .reactions
+              .mine,
+          '❤️');
+      expect(
+          t
+              .widget<ActivityFeedCard>(find.byType(ActivityFeedCard))
+              .reactions
+              .mine,
+          '❤️');
       final count = find.descendant(
-          of: find.byType(ActivityReactionControls), matching: find.text('1'));
+          of: find.byType(ActivityReactionControls), matching: find.text('3'));
       await t.ensureVisible(count);
       await t.tap(count);
       await t.pumpAndSettle();
       expect(jsonDecode(writes.last.body)['reaction'], isNull);
+      expect(
+          find.descendant(
+              of: find.byType(ActivityReactionControls),
+              matching: find.text('2')),
+          findsOneWidget);
       expect(
           t
               .widget<ActivityFeedCard>(find.byType(ActivityFeedCard))
@@ -194,7 +222,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byTooltip('React'));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Love'));
+    await t.tap(find.byTooltip('Love').last);
     await t.pumpAndSettle();
     auth.select(guideUser('another-fictional-viewer'));
     await t.pumpAndSettle();

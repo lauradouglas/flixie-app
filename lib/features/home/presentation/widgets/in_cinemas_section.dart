@@ -1,5 +1,5 @@
-import 'package:flixie_app/l10n/localization.dart';
 import 'home_tablet_layout.dart';
+import 'package:flixie_app/l10n/localization.dart';
 import 'cinema_list.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'trending_carousel_skeleton.dart';
@@ -162,47 +162,43 @@ class InCinemasSectionState extends State<InCinemasSection>
     super.build(context);
     return Padding(
         padding: EdgeInsets.only(bottom: widget.bottomSpacing),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (HomeTabletLayout.active(context))
-            Row(children: [
-              const Expanded(
-                  child: Text('In cinemas',
-                      style: TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w800))),
-              if (widget.onChangeCountry != null) ...[
-                TextButton.icon(
-                    onPressed: _changingCountry ? null : _changeCountry,
-                    icon: _changingCountry
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.location_on_outlined, size: 16),
-                    style: TextButton.styleFrom(
-                        foregroundColor: context.colors.light,
-                        minimumSize: const Size(0, 44),
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        textStyle: const TextStyle(fontSize: 12)),
-                    label: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Text(context.l10n.regionTheatres(
-                          widget.region == 'GB' ? 'UK' : widget.region)),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.expand_more, size: 16),
-                    ])),
-                const SizedBox(width: 8),
-              ],
-              TextButton(
-                  onPressed: _movies.isEmpty ? null : _showAll,
-                  child: const Text('See all'))
-            ])
-          else
-            Text('In cinemas', style: Theme.of(context).textTheme.titleLarge),
-          if (!HomeTabletLayout.active(context)) ...[
-            const SizedBox(height: 8),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('In cinemas',
+                    style: Theme.of(context).textTheme.titleLarge),
+                Wrap(
+                    spacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (widget.onChangeCountry != null)
+                        TextButton.icon(
+                            onPressed: _changingCountry ? null : _changeCountry,
+                            icon: const Icon(Icons.location_on_outlined,
+                                size: 16),
+                            style: TextButton.styleFrom(
+                                foregroundColor: context.colors.light,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 6)),
+                            label: Text(context.l10n.regionTheatres(
+                                widget.region == 'GB' ? 'UK' : widget.region))),
+                      TextButton.icon(
+                          onPressed: _movies.isEmpty ? null : _showAll,
+                          iconAlignment: IconAlignment.end,
+                          icon: const Icon(Icons.chevron_right, size: 16),
+                          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                          label: const Text('See all'))
+                    ]),
+              ]),
+          if (widget.onChangeCountry == null)
             Text(
                 '${widget.region == 'GB' ? 'UK' : widget.region} cinema releases',
                 style: Theme.of(context).textTheme.bodySmall),
-          ],
-          SizedBox(height: HomeTabletLayout.active(context) ? 8 : 14),
+          const SizedBox(height: 6),
           if (_loading && _movies.isEmpty) widget.loadingPlaceholder,
           if (_failed)
             Wrap(

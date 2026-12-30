@@ -43,7 +43,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         tester.widget<TextField>(find.byType(TextField)).decoration?.hintText,
-        'Search shows...');
+        'Search shows');
     await tester.enterText(find.byType(TextField), 'Alien');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
@@ -64,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         tester.widget<TextField>(find.byType(TextField)).decoration?.hintText,
-        'Search shows...');
+        'Search shows');
     expect(fixture.router.canPop(), isTrue);
     fixture.router.pop();
     await tester.pumpAndSettle();

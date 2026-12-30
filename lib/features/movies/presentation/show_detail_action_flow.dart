@@ -728,6 +728,10 @@ class ShowDetailActionFlow {
       await SeasonRatingReminderStore.shared.observe(userId, before, confirmed,
           allowNew: watched && !undo,
           isCurrent: () => auth.dbUser?.id == userId);
+      // Home can already be visible when the episode receipt arrives.
+      if (auth.dbUser?.id == userId) {
+        auth.markChanged(ActivityArea.showProgress);
+      }
       if (!context.mounted || !mounted) return;
       if (watched && !undo && !episode.watched) {
         unawaited(context.read<AnalyticsController?>()?.episodeWatched(
@@ -737,7 +741,6 @@ class ShowDetailActionFlow {
             Future<void>.value());
       }
       HapticFeedback.selectionClick();
-      context.read<AuthProvider>().markChanged(ActivityArea.showProgress);
       _tasteReady();
       if (inlineUndo &&
           !undo &&
@@ -854,6 +857,7 @@ class ShowDetailActionFlow {
             friendSummary: current.friendSummary,
             watchProviders: current.watchProviders,
             watchedEpisodeCount: current.watchedEpisodeCount,
+            episodeReminderEnabled: current.episodeReminderEnabled,
             supportsEpisodeCatchUp: current.supportsEpisodeCatchUp,
             episodeMetadataUnavailable: current.episodeMetadataUnavailable,
             episodeRuntime: current.episodeRuntime,

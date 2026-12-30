@@ -539,6 +539,11 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
     final next = TvShowEpisodeProgress(show).nextReleased;
     return ShowViewingTimeline(
       show: show,
+      reminderEnabled: _data.episodeReminderEnabled,
+      savingReminder: _data.savingEpisodeReminder,
+      reminderFailed: _data.episodeReminderFailed,
+      onToggleReminder:
+          _data.detailsLoading ? null : _data.toggleEpisodeReminder,
       hideSpoilers: _hideEpisodeSpoilers,
       busy: _data.updatingRange ||
           next != null && _data.updatingEpisodeIds.contains(next.id),

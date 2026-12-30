@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/home/presentation/widgets/find_tonights_film_section.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,6 +110,9 @@ void main() {
           expect(find.textContaining('Watched S1'), findsNothing);
           expect(find.text('I’ve watched more'), findsNothing);
         } else {
+          await t.ensureVisible(
+              inTop(first == 'TV' ? 'Watched S1 E3' : 'Open diary'));
+          await t.pump();
           expect(
               find
                   .text(first == 'TV' ? 'Watched S1 E3' : 'Open diary')
@@ -124,20 +128,21 @@ void main() {
         await t.pump(const Duration(milliseconds: 300));
         expect(inTop('The Newsroom'), findsOneWidget);
         final freshCode = first == 'saved TV' ? 'S1 E4' : 'S1 E3';
-        expect(inTop('Up next · $freshCode'), findsOneWidget);
         expect(inTop('Watched $freshCode'), findsOneWidget);
         expect(find.text('Up next · S1 E3 (saved)'), findsNothing);
         if (first == 'saved TV') {
           expect(find.text('Watched S1 E3'), findsNothing);
         }
         expect(inTop('Arrival'), findsNothing);
-        expect(find.byKey(const ValueKey('home-diary-recent')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-diary-recent')), findsNothing);
+        expect(find.byType(HomeDiaryAction), findsOneWidget);
         f.watchSoonGate!.complete();
         await t.pump();
         await t.pump(const Duration(milliseconds: 300));
-        expect(inTop('You wanted to watch'), findsOneWidget);
+        expect(inTop('Watch soon'), findsOneWidget);
         expect(find.text('The Newsroom'), findsOneWidget);
-        expect(find.byKey(const ValueKey('home-diary-recent')), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-diary-recent')), findsNothing);
+        expect(find.byType(HomeDiaryAction), findsOneWidget);
         for (final path in [
           '/movie/watches',
           '/shows/continue-watching',

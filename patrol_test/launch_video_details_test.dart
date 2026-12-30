@@ -12,7 +12,7 @@ import '../test/support/api_fixture.dart';
 import 'support/store_screenshot_fixture.dart';
 
 const storeScreenshotScenes = [
-  ('01-home', '/', 'A little inspiration'),
+  ('01-home', '/', 'Pick for me'),
   ('02-profile', '/profile', 'alexriver'),
   ('03-watchlist', '/watchlist', 'Interstellar'),
   ('04-watch-plan', '/watch-requests/store-movie-night', 'Alien'),

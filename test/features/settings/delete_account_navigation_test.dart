@@ -174,7 +174,10 @@ Future<void> exerciseAccountDeletion(WidgetTester tester,
                 matching: find.byType(Scrollable))
             .first);
   }
-  await tester.ensureVisible(find.text('Delete account'));
+  // The last Settings row can already be built just beyond the viewport.
+  await Scrollable.ensureVisible(tester.element(find.text('Delete account')),
+      alignment: .5);
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Delete account'));
   await tester.pumpAndSettle();
   expect(find.text('Delete your account?'), findsOneWidget);

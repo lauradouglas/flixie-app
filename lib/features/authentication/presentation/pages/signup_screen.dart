@@ -98,10 +98,6 @@ class _SignupScreenState extends State<SignupScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _recordSignupView();
     });
-    final auth = context.read<AuthProvider>();
-    if (auth.needsSocialProfile) {
-      _displayNameController.text = auth.firebaseUser?.displayName ?? '';
-    }
     final referralCode = widget.referralCode?.trim();
     if (referralCode != null && referralCode.isNotEmpty) {
       _referralCodeController.text = referralCode.toUpperCase();
@@ -336,8 +332,7 @@ class _SignupScreenState extends State<SignupScreen> {
       countryId: country?.id,
       email: _emailController.text.trim(),
       password: _passwordController.text,
-      firstName: _displayNameController.text.trim(),
-      lastName: '',
+      displayName: _displayNameController.text.trim(),
       username: _usernameController.text.trim(),
       referralCode: _resolvedReferralCode,
     );
@@ -384,15 +379,8 @@ class _SignupScreenState extends State<SignupScreen> {
 
   void _socialSignedIn() {
     final auth = context.read<AuthProvider>();
-    if (auth.isAuthenticated) {
-      context.go('/');
-    } else {
-      setState(() {
-        if (_displayNameController.text.isEmpty) {
-          _displayNameController.text = auth.firebaseUser?.displayName ?? '';
-        }
-      });
-    }
+    // New members choose their own public name, even after social sign-in.
+    if (auth.isAuthenticated) context.go('/');
   }
 
   Future<void> _completeSignup() async {
@@ -520,7 +508,7 @@ class _SignupScreenState extends State<SignupScreen> {
               const SizedBox(height: 14),
               const Text(
                 'What should we call you? Your display name is public. '
-                'Use a first name, nickname or full name.',
+                'A nickname is fine.',
               ),
               const SizedBox(height: 14),
               AppTextField(

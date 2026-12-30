@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_community_section.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_community_preview.dart';
-import 'package:flixie_app/features/pip_games/presentation/widgets/pip_games_home_entry.dart';
 import 'package:flixie_app/features/social/data/community_service.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
 import 'support/home_activity_fixture.dart';
@@ -26,7 +25,7 @@ class _StoryService extends CommunityService {
 void main() {
   for (final width in [320.0, 430.0]) {
     for (final scale in [1.0, 2.0]) {
-      testWidgets('last story and games keep one compact gap at $width/$scale',
+      testWidgets('last story leaves no empty arcade space at $width/$scale',
           (t) async {
         t.view.physicalSize = Size(width, 932);
         t.view.devicePixelRatio = 1;
@@ -43,19 +42,15 @@ void main() {
                     child: Column(children: [
               HomeCommunitySection(
                   userId: 'fictional-viewer', service: _StoryService()),
-              const PipGamesHomeEntry(),
+              const Text('Next section'),
             ])))));
         await t.pumpAndSettle();
         final last = find.byType(HomeCommunityPreview).last;
         final card =
             find.descendant(of: last, matching: find.byType(Material)).first;
-        final background = find
-            .descendant(
-                of: find.byType(PipGamesHomeEntry),
-                matching: find.byType(DecoratedBox))
-            .first;
-        final gap = t.getRect(background).top - t.getRect(card).bottom;
-        expect(gap, inInclusiveRange(16.0, 32.0));
+        final gap =
+            t.getRect(find.text('Next section')).top - t.getRect(card).bottom;
+        expect(gap, inInclusiveRange(0.0, 16.0));
         expect(t.takeException(), isNull);
       });
     }

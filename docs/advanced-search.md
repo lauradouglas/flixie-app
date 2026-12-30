@@ -1,7 +1,7 @@
 # Advanced Search
 
 Open **Search → Advanced**, choose two different people, then **Find shared
-titles**. The ordinary Search empty state also offers **Try advanced search**.
+titles**. The **Who worked together?** invitation on Search also offers **Choose people**.
 Actors, directors and other crew count; results show both people's roles.
 **All / Films / Shows** filters the existing results without further reads.
 Changing a person after searching automatically refreshes the pair. Opening a
@@ -31,7 +31,13 @@ isolated catalogue responses immediately:
 flutter run -d <development-device> -t tool/preview_advanced_search.dart
 ```
 
-The fixture is `test/features/movies/support/advanced_search_fixture.dart`.
+The debug target starts on Search with local example history. Try Nolan,
+Alien or Severance, remove and restore a recent search, save a guest title,
+or choose Studios and open Local Studio. Preferences are mocked and reset
+on startup. The studio catalogue is a local example. The live studio sheet
+uses `GET /search/company/:id/movies` independently of the two-person flow.
+
+The two-person fixture is `test/features/movies/support/advanced_search_fixture.dart`.
 Robert Pattinson / Christopher Nolan return The Odyssey, Tenet and the explicitly
 fictional **Local TV collaboration**, exercising cast/crew overlap. Casey Runtime
 changes the shared match to Alien. IDs are fictional. It includes film/TV ID

@@ -125,7 +125,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
         tester.widget<TextField>(find.byType(TextField)).decoration?.hintText,
-        'Search shows...');
+        'Search shows');
     await $(find.byType(TextField)).enterText('Alien');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();

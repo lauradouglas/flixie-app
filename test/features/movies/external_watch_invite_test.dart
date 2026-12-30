@@ -22,7 +22,6 @@ import 'package:flixie_app/features/movies/presentation/widgets/rewatch_log_shee
 import 'package:flixie_app/features/movies/presentation/widgets/watch_companion_picker.dart';
 import 'package:flixie_app/features/movies/presentation/pages/external_watch_invite_screen.dart';
 import 'package:flixie_app/features/movies/models/watch_log_details.dart';
-import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flixie_app/features/profile/data/user_service.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
 import '../../support/api_fixture.dart';
@@ -43,7 +42,6 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     GuestDiaryStore.instance = GuestDiaryStore();
-    StarredPeople.instance.loaded = true;
   });
   for (final size in [
     const Size(375, 667),

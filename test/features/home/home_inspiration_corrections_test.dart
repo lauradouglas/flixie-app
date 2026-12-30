@@ -12,15 +12,6 @@ import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
 import 'support/home_watchlist_fixture.dart';
 
-class _Offers extends HomeWatchlistFixtureService {
-  int reads = 0;
-  @override
-  Future<HomeWatchlistEvidence> evidence(int id, String region) {
-    reads++;
-    return super.evidence(id, region);
-  }
-}
-
 class _Launcher extends UrlLauncherPlatform {
   @override
   Null get linkDelegate => null;
@@ -34,9 +25,10 @@ class _Launcher extends UrlLauncherPlatform {
 }
 
 void main() {
-  testWidgets('watchlist loads before its tab is tapped and stays loaded',
+  testWidgets(
+      'switching discovery sources preserves mounts and avoids watchlist reads',
       (t) async {
-    final auth = HomeWatchlistFixtureAuth(), service = _Offers();
+    final auth = HomeWatchlistFixtureAuth();
     addTearDown(auth.dispose);
     var forYouMounts = 0;
     await t.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
@@ -48,25 +40,17 @@ void main() {
                         hasPersonalPicks: false,
                         onBrowse: (_) {},
                         forYou: (_) => _Mounted(onMount: () => forYouMounts++),
-                        trending: (_) => const Text('Trending preview'),
-                        watchlist: (_) => HomeSavedFilmRail(
-                            service: service,
-                            embedded: true,
-                            active: true)))))));
+                        trending: (_) => const Text('Trending preview')))))));
     await t.pumpAndSettle();
     expect(forYouMounts, 1);
-    expect(service.reads, 3,
-        reason: 'Availability loads without selecting Watchlist');
-    expect(find.text('Cinema release'), findsNothing);
-    await t.tap(find.byKey(const ValueKey('home-discovery-watchlist')));
-    await t.pumpAndSettle();
-    expect(find.text('Cinema release'), findsOneWidget);
+    expect(find.byType(HomeSavedFilmRail, skipOffstage: false), findsNothing);
+    expect(find.text('Trending preview'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('home-discovery-forYou')));
     await t.pumpAndSettle();
     expect(find.text('Prepared For you'), findsOneWidget);
-    await t.tap(find.byKey(const ValueKey('home-discovery-watchlist')));
+    await t.tap(find.byKey(const ValueKey('home-discovery-trending')));
     await t.pumpAndSettle();
-    expect(service.reads, 3);
+    expect(find.text('Trending preview'), findsOneWidget);
     expect(forYouMounts, 1);
     expect(t.takeException(), isNull);
   });

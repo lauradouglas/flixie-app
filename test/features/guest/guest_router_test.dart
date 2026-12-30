@@ -74,7 +74,7 @@ void main() {
     ('tablet', const Size(1024, 768), 1.0)
   ]) {
     testWidgets(
-        '$name guest Home has public activity and exactly Home Search You tabs',
+        '$name guest Home loads only the catalogue with exactly Home Search You tabs',
         (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
@@ -86,32 +86,11 @@ void main() {
       ApiClient.useClientForTesting(MockClient((request) async {
         requests.add(request.url.path);
         return http.Response(
-            jsonEncode(request.url.path == '/guest/home'
-                ? {
-                    'activity': [
-                      {
-                        'id': 'fixture-review',
-                        'movie': {
-                          'id': 348,
-                          'title': 'Alien',
-                          'mediaType': 'MOVIE'
-                        },
-                        'user': {
-                          'username': 'FilmFriend',
-                          'avatar': null,
-                          'profileBadges': ['FOUNDER']
-                        }
-                      }
-                    ],
-                    'communities': [
-                      {'id': 27, 'name': 'Horror'}
-                    ]
-                  }
-                : request.url.path == '/guest/community/activity'
-                    ? {'items': [], 'nextCursor': null}
-                    : [
-                        {'id': 348, 'title': 'Alien', 'mediaType': 'MOVIE'}
-                      ]),
+            jsonEncode(request.url.path == '/guest/community/activity'
+                ? {'items': [], 'nextCursor': null}
+                : [
+                    {'id': 348, 'title': 'Alien', 'mediaType': 'MOVIE'}
+                  ]),
             200);
       }));
       final auth = GuestAuth(), analytics = ActionAnalytics();
@@ -154,6 +133,7 @@ void main() {
       expect(find.text('Social'), findsNothing);
       expect(
           requests.where((path) =>
+              path.startsWith('/guest/') ||
               path.startsWith('/users') ||
               path.startsWith('/friends') ||
               path.startsWith('/community/')),
@@ -188,19 +168,21 @@ void main() {
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
+      if (name == 'phone') {
+        router.go('/getting-started?from=settings');
+        await tester.pumpAndSettle();
+        expect(router.routeInformationProvider.value.uri.path, '/help-support');
+        expect(find.text('How-to guides'), findsOneWidget);
+        router.go('/');
+        await tester.pumpAndSettle();
+        expect(find.byType(GuestHomeScreen), findsOneWidget);
+      }
       // All three games are genuinely reachable without a signup redirect.
-      await tester.scrollUntilVisible(
-          find.text('Take a break with Pip’s games'), 400,
-          scrollable: find
-              .descendant(
-                  of: find.byType(GuestHomeScreen),
-                  matching: find.byType(Scrollable))
-              .first);
-      await Scrollable.ensureVisible(
-          tester.element(find.text('Take a break with Pip’s games')),
-          alignment: .5);
+      expect(find.text('Take a break with Pip’s games'), findsNothing);
+      final pip = find.byKey(const ValueKey('guest-home-pip'));
+      await tester.ensureVisible(pip);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Take a break with Pip’s games'));
+      await tester.longPress(pip);
       await tester.pumpAndSettle();
       expect(find.byType(PipGamesScreen), findsOneWidget);
       for (final path in [

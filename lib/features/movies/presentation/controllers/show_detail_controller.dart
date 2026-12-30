@@ -94,6 +94,36 @@ class ShowDetailController extends ChangeNotifier {
   int? userRating;
   String? userRecommendation;
   bool isRatingLoading = false;
+  bool? episodeReminderEnabled;
+  bool savingEpisodeReminder = false;
+  bool episodeReminderFailed = false;
+
+  Future<void> toggleEpisodeReminder() async {
+    final viewer = _viewer, id = showId, owner = _generation;
+    final enabled = episodeReminderEnabled;
+    if (viewer == null ||
+        id == null ||
+        !owns(owner, viewer) ||
+        enabled == null ||
+        savingEpisodeReminder ||
+        detailsLoading) {
+      return;
+    }
+    change(() {
+      savingEpisodeReminder = true;
+      episodeReminderFailed = false;
+    });
+    try {
+      await service.setEpisodeReminder(viewer, id, !enabled);
+      if (owns(owner, viewer)) episodeReminderEnabled = !enabled;
+    } catch (_) {
+      // Sign-out also invalidates an in-flight API request with a StateError.
+      if (owns(owner, viewer)) episodeReminderFailed = true;
+    } finally {
+      if (owns(owner, viewer)) change(() => savingEpisodeReminder = false);
+    }
+  }
+
   bool listsContainingShowLoading = false;
   ShowDetailAction? updatingAction;
   int? selectedSeasonNumber;
@@ -203,6 +233,15 @@ class ShowDetailController extends ChangeNotifier {
         Timer(const Duration(seconds: 10), () => change(clearTickUndo));
   }
 
+  // Retain the wider activity refresh for catch-up as well as Home's TV rail.
+  void _markRangeChanged() =>
+      auth.markChanged(ActivityArea.showProgress, const {
+        ActivityArea.diary,
+        ActivityArea.profile,
+        ActivityArea.recommendations,
+        ActivityArea.challenges,
+      });
+
   Future<EpisodeCatchUpReceipt?> saveRange(EpisodeRange range,
       {EpisodeCatchUpReceipt? undo}) async {
     final viewer = auth.dbUser?.id, original = show;
@@ -223,7 +262,7 @@ class ShowDetailController extends ChangeNotifier {
       final receipt =
           await service.catchUp(viewer, original.id, range, undo: undo);
       // Home still needs fresh progress if the viewer left the show mid-save.
-      if (auth.dbUser?.id == viewer) auth.markActivityChanged();
+      if (auth.dbUser?.id == viewer) _markRangeChanged();
       if (!owns(generation, viewer)) return null;
       change(() {
         show = show!.withEpisodeProgress({
@@ -241,7 +280,7 @@ class ShowDetailController extends ChangeNotifier {
     } catch (_) {
       if (owns(generation, viewer)) {
         // A lost reply or stale preview must not leave optimistic marks behind.
-        auth.markActivityChanged();
+        _markRangeChanged();
         await retrySection('episodes');
       }
       rethrow;
@@ -275,6 +314,9 @@ class ShowDetailController extends ChangeNotifier {
     _generation++;
     _listsGeneration++;
     show = null;
+    episodeReminderEnabled = null;
+    savingEpisodeReminder = false;
+    episodeReminderFailed = false;
     extras = const [];
     isLoading = true;
     error = null;
@@ -316,7 +358,11 @@ class ShowDetailController extends ChangeNotifier {
 
   Future<void> load(String rawId) async {
     if (_disposed) return;
-    if (updatingRange && _rawId == rawId && _viewer == auth.dbUser?.id) return;
+    if ((updatingRange || savingEpisodeReminder) &&
+        _rawId == rawId &&
+        _viewer == auth.dbUser?.id) {
+      return;
+    }
     clearTickUndo();
     if (_rawId != rawId || _viewer != auth.dbUser?.id) _reset();
     _rawId = rawId;
@@ -457,6 +503,9 @@ class ShowDetailController extends ChangeNotifier {
       _seasonLoads.clear();
       failedSeasons.clear();
       show = value;
+      episodeReminderEnabled =
+          user == null ? null : value.episodeReminderEnabled;
+      episodeReminderFailed = false;
       error = null;
       isLoading = false;
       selectedSeasonNumber = resolveSelectedSeasonNumber(value);

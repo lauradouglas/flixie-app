@@ -878,12 +878,6 @@ abstract class AppLocalizations {
   /// Regional English app copy.
   ///
   /// In en, this message translates to:
-  /// **'Tap Favourite on a film or show to shape your taste'**
-  String get guideFavouriteAction;
-
-  /// Regional English app copy.
-  ///
-  /// In en, this message translates to:
   /// **'Marvel, DC and beyond. Favourite heroes. Big theories.'**
   String get communityHeroes;
 

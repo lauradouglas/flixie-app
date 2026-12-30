@@ -55,7 +55,6 @@ void main() {
                       userId: 'author',
                       username: 'LauraD',
                       firstName: '',
-                      lastName: '',
                       removed: false,
                       createdAt: '',
                       updatedAt: '',

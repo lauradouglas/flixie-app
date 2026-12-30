@@ -1,3 +1,4 @@
+import 'support/watchlist_controls.dart';
 import 'package:flixie_app/features/watchlist/presentation/widgets/watchlist_movie_row.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -82,7 +83,7 @@ void main() {
           child: MaterialApp(
               theme: AppTheme.darkTheme, home: const WatchlistScreen())));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Coming soon').first);
+      await filterWatchlistBy(tester, 'Coming soon');
       await tester.pumpAndSettle();
       List<String> titles() => tester
           .widgetList<WatchlistMovieRow>(find.byType(WatchlistMovieRow))
@@ -94,7 +95,7 @@ void main() {
       await tester.tap(find.text('Films'));
       await tester.pumpAndSettle();
       expect(titles(), ['Soonest movie', 'Middle movie', 'Latest movie']);
-      await tester.tap(find.text('All releases'));
+      await filterWatchlistBy(tester, 'All releases');
       await tester.pumpAndSettle();
       expect(titles(), ['Latest movie', 'Soonest movie', 'Middle movie']);
       await tester.pumpWidget(const SizedBox());
@@ -123,12 +124,7 @@ void main() {
           child: MaterialApp(
               theme: AppTheme.darkTheme, home: const WatchlistScreen())));
       await tester.pumpAndSettle();
-      Future<void> choose(String label) async {
-        final target = find.text(label).first;
-        await tester.ensureVisible(target);
-        await tester.tap(target);
-        await tester.pumpAndSettle();
-      }
+      Future<void> choose(String label) => filterWatchlistBy(tester, label);
 
       await choose('Out now');
       expect(find.text('Released film'), findsOneWidget);

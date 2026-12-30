@@ -9,6 +9,7 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 import '../controllers/profile_diary_controller.dart';
 import '../diary/diary_calendar_sheet.dart';
 import '../diary/diary_selection.dart';
+import '../diary/month_diary.dart';
 import '../diary/diary_watch_entry.dart';
 import '../diary/diary_entry_flow.dart';
 import '../diary/diary_film_search_sheet.dart';
@@ -21,17 +22,40 @@ class ProfileDiaryScreen extends StatefulWidget {
       {super.key,
       this.controller,
       this.today,
+      this.monthly = false,
       this.embedded = false,
       this.entryService = const DiaryEntryService()});
   final ProfileDiaryController? controller;
   final DateTime? today;
-  final bool embedded;
+  final bool embedded, monthly;
   final DiaryEntryService entryService;
   @override
-  State<ProfileDiaryScreen> createState() => _ProfileDiaryScreenState();
+  State<ProfileDiaryScreen> createState() => ProfileDiaryScreenState();
 }
 
-class _ProfileDiaryScreenState extends State<ProfileDiaryScreen> {
+class ProfileDiaryScreenState extends State<ProfileDiaryScreen> {
+  final _month = GlobalKey<MonthDiaryState>();
+  bool week = false;
+  bool get monthly => (widget.monthly || widget.embedded) && !week;
+  void searchDiary() {
+    if (!week) {
+      _month.currentState?.toggleSearch();
+      return;
+    }
+    setState(() => week = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _month.currentState?.toggleSearch();
+    });
+  }
+
+  void logFilm() {
+    if (monthly) {
+      _month.currentState?.log();
+    } else {
+      memory();
+    }
+  }
+
   late final ProfileDiaryController data;
   late final DateTime anchor = diaryMonday(widget.today ?? DateTime.now());
   final pages = PageController(initialPage: 10000);
@@ -44,7 +68,9 @@ class _ProfileDiaryScreenState extends State<ProfileDiaryScreen> {
   void initState() {
     super.initState();
     data = widget.controller ??
-        ProfileDiaryController(auth: context.read<AuthProvider>());
+        ProfileDiaryController(
+            auth: context.read<AuthProvider>(),
+            includeEpisodes: widget.monthly || widget.embedded);
     data.addListener(changed);
     if (!data.loaded) unawaited(data.load());
   }
@@ -72,7 +98,7 @@ class _ProfileDiaryScreenState extends State<ProfileDiaryScreen> {
     }
   }
 
-  Future<void> memory({MovieWatchEntry? entry}) async {
+  Future<void> memory({MovieWatchEntry? entry, DateTime? onDay}) async {
     if (editing) return;
     final viewer = data.auth.dbUser?.id;
     if (viewer == null) return;
@@ -95,13 +121,20 @@ class _ProfileDiaryScreenState extends State<ProfileDiaryScreen> {
           service: widget.entryService,
           entry: entry,
           movie: movie,
-          day: selectedDay ??
+          day: onDay ??
+              selectedDay ??
               (at(index) == anchor
                   ? (widget.today ?? DateTime.now())
                   : at(index)));
       if (!mounted || saved == null) return;
       final date = diaryWatchDay(saved);
-      if (date != null) jump(diaryMonday(date));
+      if (date != null) {
+        if (monthly) {
+          _month.currentState?.go(date);
+        } else {
+          jump(diaryMonday(date));
+        }
+      }
       await data.load(refresh: true);
     } finally {
       if (mounted) setState(() => editing = false);
@@ -171,17 +204,32 @@ class _ProfileDiaryScreenState extends State<ProfileDiaryScreen> {
       ? _body(context)
       : Scaffold(
           backgroundColor: context.colors.background,
-          appBar: AppBar(title: const Text('Your film diary'), actions: [
-            ContextGuideButton(guide: ContextGuide.diary, onStart: memory),
-            IconButton(
-                tooltip: 'Device diary drafts',
-                icon: const Icon(Icons.edit_note),
-                onPressed: () => context.push('/guest-diary')),
-            IconButton(
-                tooltip: 'Refresh diary',
-                onPressed: data.loading ? null : () => data.load(refresh: true),
-                icon: const Icon(Icons.refresh))
-          ]),
+          appBar: AppBar(
+              title: Text(monthly ? 'My diary' : 'Your film diary'),
+              actions: [
+                if (monthly) ...[
+                  IconButton(
+                      tooltip: 'Search diary',
+                      onPressed: searchDiary,
+                      icon: const Icon(Icons.search)),
+                  IconButton(
+                      tooltip: 'Log a film',
+                      onPressed: logFilm,
+                      icon: const Icon(Icons.add))
+                ] else ...[
+                  ContextGuideButton(
+                      guide: ContextGuide.diary, onStart: memory),
+                  IconButton(
+                      tooltip: 'Device diary drafts',
+                      icon: const Icon(Icons.edit_note),
+                      onPressed: () => context.push('/guest-diary')),
+                  IconButton(
+                      tooltip: 'Refresh diary',
+                      onPressed:
+                          data.loading ? null : () => data.load(refresh: true),
+                      icon: const Icon(Icons.refresh))
+                ]
+              ]),
           body: SafeArea(top: false, child: _body(context)));
 
   Widget _body(BuildContext context) => Column(children: [
@@ -209,45 +257,72 @@ class _ProfileDiaryScreenState extends State<ProfileDiaryScreen> {
                   TextButton(
                       onPressed: () => data.load(), child: const Text('Retry'))
                 ])),
-          if (widget.embedded)
-            GestureDetector(
-                onHorizontalDragEnd: (details) {
-                  final velocity = details.primaryVelocity ?? 0;
-                  if (velocity.abs() > 100) move(velocity < 0 ? 1 : -1);
-                },
-                child: weekPage(at(index)))
-          else
-            Expanded(
-                child: PageView.builder(
-                    controller: pages,
-                    itemCount: 20001,
-                    onPageChanged: (i) => setState(() {
-                          index = i;
-                          selectedDay = null;
-                        }),
-                    itemBuilder: (_, i) => weekPage(at(i)))),
-          Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-              child: Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 12,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    TextButton(
-                        onPressed: () => jump(anchor),
-                        child: const Text('This week')),
-                    if (data.selection.undated.isNotEmpty)
+          if (monthly) ...[
+            if (data.episodesFailed)
+              TextButton(
+                  onPressed: () => data.load(refresh: true),
+                  child: const Text('Couldn’t load episodes. Retry')),
+            if (widget.embedded)
+              _monthView()
+            else
+              Expanded(child: ListView(children: [_monthView()]))
+          ] else ...[
+            if (widget.embedded || widget.monthly)
+              TextButton(
+                  onPressed: () => setState(() => week = false),
+                  child: const Text('Back to month')),
+            if (widget.embedded)
+              GestureDetector(
+                  onHorizontalDragEnd: (details) {
+                    final velocity = details.primaryVelocity ?? 0;
+                    if (velocity.abs() > 100) move(velocity < 0 ? 1 : -1);
+                  },
+                  child: weekPage(at(index)))
+            else
+              Expanded(
+                  child: PageView.builder(
+                      controller: pages,
+                      itemCount: 20001,
+                      onPageChanged: (i) => setState(() {
+                            index = i;
+                            selectedDay = null;
+                          }),
+                      itemBuilder: (_, i) => weekPage(at(i)))),
+            Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                child: Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 12,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
                       TextButton(
-                          onPressed: undated,
-                          child: Text(
-                              'Without a date (${data.selection.undated.length})')),
-                    Text('Swipe weeks · Tap the date to jump',
-                        style: TextStyle(
-                            color: context.colors.medium, fontSize: 12))
-                  ])),
+                          onPressed: () => jump(anchor),
+                          child: const Text('This week')),
+                      if (data.selection.undated.isNotEmpty)
+                        TextButton(
+                            onPressed: undated,
+                            child: Text(
+                                'Without a date (${data.selection.undated.length})')),
+                      Text('Swipe weeks · Tap the date to jump',
+                          style: TextStyle(
+                              color: context.colors.medium, fontSize: 12))
+                    ])),
+          ]
         ],
       ]);
+  Widget _monthView() => MonthDiary(
+      key: _month,
+      selection: data.selection,
+      episodes: data.episodes,
+      today: widget.today ?? DateTime.now(),
+      onEdit: (film) => memory(entry: film),
+      onLog: (day) => memory(onDay: day),
+      onWeek: () => setState(() {
+            week = true;
+            selectedDay = null;
+            index = 10000;
+          }));
   Widget weekPage(DateTime week) {
     final entries = selectedDay != null && diaryMonday(selectedDay!) == week
             ? data.selection.days[selectedDay!] ?? <MovieWatchEntry>[]
@@ -281,7 +356,10 @@ class _ProfileDiaryScreenState extends State<ProfileDiaryScreen> {
                                             fontSize: 29,
                                             fontWeight: FontWeight.w700))),
                                 if (widget.embedded)
-                                  ContextGuideButton(guide: ContextGuide.diary, color: diaryInk, onStart: memory),
+                                  ContextGuideButton(
+                                      guide: ContextGuide.diary,
+                                      color: diaryInk,
+                                      onStart: memory),
                                 const PipDiaryCompanion()
                               ]),
                               const SizedBox(height: 6),

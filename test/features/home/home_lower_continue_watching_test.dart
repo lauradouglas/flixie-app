@@ -61,8 +61,8 @@ void main() {
     await t.pumpAndSettle();
     expect(service.loads.toSet(), {100, 101, 102});
     expect(find.byType(HomeContinueWatchingCue), findsNWidgets(3));
-    await t.ensureVisible(find.text('All (6)'));
-    await t.tap(find.text('All (6)'));
+    await t.ensureVisible(find.byKey(const ValueKey('continue-watching-all')));
+    await t.tap(find.byKey(const ValueKey('continue-watching-all')));
     await t.pumpAndSettle();
     await t.scrollUntilVisible(find.text('Show 105'), 250,
         scrollable: find.descendant(
@@ -70,7 +70,9 @@ void main() {
     await t.pumpAndSettle();
     expect(service.loads, contains(105));
     final sheet = find.byType(BottomSheet);
-    expect(find.descendant(of: sheet, matching: find.text('I’ve watched more')),
+    expect(
+        find.descendant(
+            of: sheet, matching: find.byTooltip('Continue Watching options')),
         findsWidgets);
     auth.select(guideUser('another-fictional-account'));
     await t.pumpAndSettle();

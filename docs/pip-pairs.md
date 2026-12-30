@@ -1,8 +1,9 @@
 # Pip Pairs
 
-Pip Pairs is a local memory game reached from Home's **Play with Pip** games
-area (`/play`), then **Pip Pairs** (`/play/pip-pairs`). The games area also offers
-Popcorn Catch, and lives in `lib/features/pip_games/`. It extends
+Press and hold Pip on Home to open the arcade (`/play`), then choose **Pip
+Pairs** (`/play/pip-pairs`). A normal tap on the signed-in header mascot opens
+My Pip. The arcade also offers Popcorn Catch and Space Premiere and lives in
+`lib/features/pip_games/`. It extends
 Flixie's established cinema arcade direction; it does not establish a new design
 system or change the product identity.
 

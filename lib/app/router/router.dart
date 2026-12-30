@@ -103,7 +103,6 @@ import 'package:flixie_app/features/social/presentation/pages/group_members_scre
 import 'package:flixie_app/features/authentication/presentation/pages/login_screen.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/signup_screen.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/forgot_password_screen.dart';
-import 'package:flixie_app/features/authentication/presentation/pages/getting_started_guide_screen.dart';
 import 'package:flixie_app/features/return_reminders/presentation/film_check_in_screen.dart';
 
 /// Global navigator key shared between [buildRouter] and
@@ -216,7 +215,6 @@ String _screenNameFor(GoRouterState state) {
     '/about-credits' => 'About Flixie',
     '/invite-friend' => 'Invite Friend',
     '/onboarding' => 'Onboarding',
-    '/getting-started' => 'Getting Started',
     '/auth/login' => 'Login',
     '/auth/signup' => 'Sign Up',
     '/auth/forgot-password' => 'Forgot Password',
@@ -631,15 +629,8 @@ GoRouter buildRouter(
         path: '/splash',
         pageBuilder: (context, state) => _calmPage(state, const SplashScreen()),
       ),
-      GoRoute(
-        path: '/getting-started',
-        pageBuilder: (context, state) => _pushPage(
-          state,
-          GettingStartedGuideScreen(
-            openedFromSettings: state.uri.queryParameters['from'] == 'settings',
-          ),
-        ),
-      ),
+      // Bookmarked links to the retired tour still reach the current guides.
+      GoRoute(path: '/getting-started', redirect: (_, __) => '/help-support'),
 
       // Each primary destination owns a retained navigator and scroll state.
       StatefulShellRoute.indexedStack(
@@ -794,6 +785,7 @@ GoRouter buildRouter(
                             'group' => 'group',
                             _ => 'solo',
                           },
+                          initialFriendId:state.uri.queryParameters['friendId'],
                           initialGroupId:
                               state.uri.queryParameters['groupId'])))),
       GoRoute(
@@ -1101,7 +1093,7 @@ GoRouter buildRouter(
               state,
               state.uri.queryParameters['checkIn'] == 'log'
                   ? const FilmCheckInScreen(savedOnly: false)
-                  : const ProfileDiaryScreen())),
+                  : const ProfileDiaryScreen(monthly: true))),
       GoRoute(
         path: '/watch-history',
         pageBuilder: (context, state) =>

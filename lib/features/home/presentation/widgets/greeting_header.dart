@@ -1,3 +1,7 @@
+import 'package:flixie_app/app/router/flixie_tablet_navigation.dart'
+    show flixieTabletNavigationBreakpoint;
+import 'package:flixie_app/features/pip/presentation/widgets/pip_companion.dart';
+import '../models/home_watch_plan_state.dart';
 import 'home_tablet_layout.dart';
 import 'package:flutter/material.dart';
 
@@ -190,5 +194,101 @@ class _ActionButton extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// A plan is only announced as today's outing after scheduling is complete.
+class HomeGreeting extends StatelessWidget {
+  const HomeGreeting(
+      {super.key,
+      this.name,
+      required this.viewerId,
+      required this.today,
+      required this.attention,
+      required this.onPlans,
+      required this.newViewer});
+  final String? name;
+  final String viewerId;
+  final HomeWatchPlanState? today;
+  final int attention;
+  final VoidCallback onPlans;
+  final bool newViewer;
+
+  String _planLabel(BuildContext context, HomeWatchPlanState state) {
+    final plan = state.plan;
+    final time = plan.scheduledFor!.toLocal();
+    final day =
+        !plan.scheduledDateOnly && time.hour >= 18 ? 'Tonight' : 'Today';
+    final at = plan.scheduledDateOnly
+        ? ''
+        : ', ${TimeOfDay.fromDateTime(time).format(context)}';
+    final company =
+        plan.groupName?.trim() ?? plan.otherUser(viewerId)?.username.trim();
+    return '$day$at · ${state.title}${company == null || company.isEmpty ? '' : ' with $company'}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final link = today != null || attention > 0;
+    final title = newViewer && !link ? 'Welcome' : greeting();
+    final detail = today != null
+        ? _planLabel(context, today!)
+        : attention > 0
+            ? '$attention ${attention == 1 ? 'plan needs' : 'plans need'} your attention'
+            : newViewer
+                ? 'What would you like to watch first?'
+                : 'What are you in the mood for?';
+    final subtitle = Text(detail,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+            height: 1.4,
+            color: context.colors.light,
+            fontWeight: FontWeight.w600));
+    final inset = HomeTabletLayout.active(context) ? 0.0 : 20.0;
+    return Padding(
+        padding: EdgeInsets.fromLTRB(inset, 10, inset, 16),
+        child: Row(children: [
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Semantics(
+                    header: true,
+                    child: Text(
+                        name?.isNotEmpty == true ? '$title, $name' : title,
+                        style: TextStyle(
+                            color: context.colors.textPrimary,
+                            fontSize: 25,
+                            height: 1.18,
+                            letterSpacing: -.75,
+                            fontWeight: FontWeight.w800))),
+                if (link)
+                  Semantics(
+                      button: true,
+                      child: InkWell(
+                          onTap: onPlans,
+                          child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 44),
+                              child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.calendar_month_outlined,
+                                        size: 16,
+                                        color: context.colors.primaryText),
+                                    const SizedBox(width: 6),
+                                    Flexible(child: subtitle),
+                                    Icon(Icons.chevron_right,
+                                        size: 17,
+                                        color: context.colors.primaryText)
+                                  ]))))
+                else ...[const SizedBox(height: 6), subtitle]
+              ])),
+          // Wide tablets already have an interactive Pip in the navigation rail.
+          if (MediaQuery.sizeOf(context).width <
+              flixieTabletNavigationBreakpoint) ...[
+            const SizedBox(width: 8),
+            PipHeaderCompanion(
+                size: MediaQuery.sizeOf(context).width < 360 ? 48 : 62),
+          ],
+        ]));
   }
 }

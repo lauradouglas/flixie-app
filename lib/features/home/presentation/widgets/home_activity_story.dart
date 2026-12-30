@@ -35,6 +35,7 @@ class HomeActivityStory extends StatelessWidget {
             onProfile: onProfile,
             onComments: onComments,
             bottomSpacing: bottomSpacing,
+            compact: !community,
             reactionControls: controls,
             commentCount: comments));
   }

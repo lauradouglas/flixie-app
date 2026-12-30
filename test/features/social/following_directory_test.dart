@@ -41,9 +41,6 @@ void main() {
   Future<void> show(
       WidgetTester tester, Future<http.Response> Function(Uri) read) async {
     useApiFixture(MockClient((request) async {
-      if (request.url.path == '/community/stars') {
-        return http.Response('{"ids":["Ripley"]}', 200);
-      }
       expect(request.url.path, '/community/following/people');
       return read(request.url);
     }));
@@ -57,7 +54,7 @@ void main() {
   }
 
   testWidgets(
-      'Friends skips Following, which keeps stars and badges and retries only the requested page',
+      'Friends skips Following, which keeps alphabetical order and badges and retries only the requested page',
       (tester) async {
     final reads = <Uri>[];
     await show(tester, (uri) async {
@@ -71,7 +68,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(reads.single.queryParameters, {'view': 'directory'});
     expect(tester.getTopLeft(find.text('Ripley')).dy,
-        lessThan(tester.getTopLeft(find.text('Ash')).dy));
+        greaterThan(tester.getTopLeft(find.text('Ash')).dy));
     expect(find.text('@Ash · Friends'), findsOneWidget);
     expect(
         tester
@@ -134,15 +131,14 @@ void main() {
     expect(find.text('Ash'), findsOneWidget);
   });
 
-  test(
-      'starring an unseen friend resets a partial directory before it can skip that person',
+  test('changing accounts discards the previous directory and its cursor',
       () async {
     const ash = FriendshipUser(id: 'ash', username: 'Ash');
     await cache
         .load((_, __) async => const FollowingPage([ash], nextCursor: 'next'));
-    cache.starredOutsidePage('ash');
     expect(cache.following, [ash]);
-    cache.starredOutsidePage('ripley');
+    expect(cache.hasMore, isTrue);
+    cache.selectAccount('another viewer');
     expect(cache.following, isNull);
     expect(cache.hasMore, isFalse);
   });

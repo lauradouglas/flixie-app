@@ -1,3 +1,4 @@
+import '../../support/watchlist_controls.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -61,7 +62,7 @@ void main() {
     await pumpWatchlist(tester, auth);
     expect(find.byType(WatchlistHelpSheet), findsNothing);
     for (var attempt = 0; attempt < 2; attempt++) {
-      await tester.tap(find.byTooltip('Watchlist guide'));
+      await watchlistOption(tester, 'Watchlist guide');
       await tester.pumpAndSettle();
       expect(find.text('Your next watch is already here.'), findsOneWidget);
       expect(find.text('Find what’s on your services'), findsOneWidget);
@@ -77,7 +78,7 @@ void main() {
       (tester) async {
     final auth = ScreenAuth();
     await pumpWatchlist(tester, auth);
-    await tester.tap(find.byTooltip('Watchlist guide'));
+    await watchlistOption(tester, 'Watchlist guide');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Show my services').first);
     await tester.tap(find.text('Show my services').first);
@@ -102,7 +103,7 @@ void main() {
       (tester) async {
     final auth = ScreenAuth()..services = {};
     await pumpWatchlist(tester, auth);
-    await tester.tap(find.byTooltip('Watchlist guide'));
+    await watchlistOption(tester, 'Watchlist guide');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Add my services').first);
     await tester.tap(find.text('Add my services').first);
@@ -114,14 +115,14 @@ void main() {
     Navigator.of(tester.element(find.byType(WatchProvidersSheet))).pop();
     await tester.pumpAndSettle();
     expect(auth.services, isEmpty);
-    expect(find.byTooltip('Watchlist guide'), findsOneWidget);
+    expect(find.byTooltip('Watchlist options'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('guide filter action opens the existing filter sheet',
       (tester) async {
     await pumpWatchlist(tester, ScreenAuth());
-    await tester.tap(find.byTooltip('Watchlist guide'));
+    await watchlistOption(tester, 'Watchlist guide');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Try the filters'));
     await tester.tap(find.text('Try the filters'));
@@ -129,12 +130,13 @@ void main() {
     expect(find.byType(WatchlistHelpSheet), findsNothing);
     expect(find.byType(WatchlistFilterSheet), findsOneWidget);
     expect(find.text('Show 3 titles'), findsOneWidget);
-    await tester.tap(find.text('Up to 90 min'));
+    await chooseWatchlistFilter(tester, 'Up to 90 min');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show 0 titles'));
     await tester.pumpAndSettle();
     expect(find.byType(WatchlistFilterSheet), findsNothing);
-    final panel = tester.widget<TonightFiltersPanel>(find.byType(TonightFiltersPanel));
+    final panel =
+        tester.widget<TonightFiltersPanel>(find.byType(TonightFiltersPanel));
     expect(panel.minutes, 90);
     expect(panel.count, 0);
     expect(tester.takeException(), isNull);
@@ -144,7 +146,7 @@ void main() {
       (tester) async {
     final auth = _SwitchingAuth();
     await pumpWatchlist(tester, auth);
-    await tester.tap(find.byTooltip('Watchlist guide'));
+    await watchlistOption(tester, 'Watchlist guide');
     await tester.pumpAndSettle();
     auth.owner = 'other-fictional-viewer';
     auth.notifyListeners();

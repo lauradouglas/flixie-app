@@ -266,6 +266,7 @@ void main() {
         final controller =
             FriendProfileController(auth: fixture.auth, subjectId: 'friend')
               ..user = friendUser('friend')
+              ..friendshipStatus = FriendshipStatus.friends
               ..selectedTab = tab
               ..reviewsLoading = false
               ..reviews = [
@@ -411,6 +412,10 @@ void main() {
             .publicOnly,
         true);
     expect(find.text('Add Friend'), findsNothing);
+    expect(find.text('Activity'), findsNothing);
+    expect(find.text('Reviews'), findsNothing);
+    expect(find.byKey(const ValueKey('profile-cover')), findsNothing);
+    expect(find.text('See all 10'), findsNothing);
     expect(find.text('View earned milestones'), findsNothing);
   });
   testWidgets('same route changing subject rejects delayed old profile',

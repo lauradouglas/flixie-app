@@ -1,3 +1,5 @@
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flixie_app/features/home/presentation/widgets/recommendations_loading_card.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,7 +79,7 @@ void main() {
     await t.pump();
     await t.tap(tab);
     await t.pump();
-    expect(find.byType(CompactTrendingSkeleton), findsNothing);
+    expect(find.byType(RecommendationsLoadingCard), findsNothing);
   }
 
   CompactTrendingCarousel carousel(WidgetTester t) =>
@@ -106,10 +108,18 @@ void main() {
       await open(t, f);
       expect(full.isCompleted, isFalse);
       expect(carousel(t).movies.first.backdropPath, '/alien.jpg');
+      expect(carousel(t).cinematic, isTrue);
+      expect(find.text('No. 1 today'), findsOneWidget);
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is CachedNetworkImage &&
+              w.imageUrl.endsWith('/w780/alien.jpg') &&
+              w.fit == BoxFit.cover),
+          findsOneWidget);
       final cards = find.byType(CompactTrendingCarousel);
       expect(find.descendant(of: cards, matching: find.text('Alien')),
           findsWidgets);
-      expect(find.byTooltip('Details for Alien'), findsWidgets);
+      expect(find.byTooltip('Options for Alien'), findsWidgets);
       expect(find.byTooltip('Trailer for Alien'), findsNothing);
       expect(
           f.requests
@@ -141,7 +151,21 @@ void main() {
       expect(movies[1].backdropPath, '/second.jpg');
       expect(movies.first.voteAverage, 8.5);
       expect(movies[1].voteAverage, 6.1);
-      expect(find.byTooltip('Trailer for Alien'), findsWidgets);
+      expect(movies.first.trailer?.key, 'fixture');
+      final second = find.bySemanticsLabel('Show Past Lives, 2 of 4');
+      await t.ensureVisible(second);
+      await t.tap(second);
+      await t.pump(const Duration(milliseconds: 350));
+      await t.pump();
+      expect(find.text('No. 2 today'), findsOneWidget);
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is CachedNetworkImage &&
+              w.imageUrl.endsWith('/w780/second.jpg') &&
+              w.fit == BoxFit.cover),
+          findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('home-pick-save-666277')), findsOneWidget);
       expect(t.takeException(), isNull);
     } finally {
       if (!full.isCompleted) full.complete(f.response([]));

@@ -67,14 +67,19 @@ void main() {
           expect(find.text(_film.title), findsOneWidget);
           expect(find.text('Included with Amazon Prime Video'), findsOneWidget);
           final poster = find.byKey(const ValueKey('watch-soon-poster-634649'));
-          expect(tester.getSize(poster), const Size(96, 144));
+          expect(tester.getSize(poster), const Size(88, 132));
           await tester.tap(poster);
           expect(opens, 1);
+          final more = find.byTooltip('Watch soon options for ${_film.title}');
+          await tester.ensureVisible(more);
+          await tester.tap(more);
+          await tester.pumpAndSettle();
           await tester.ensureVisible(find.text('Watch options'));
           await tester.tap(find.text('Watch options'));
+          await tester.pumpAndSettle();
           expect(opens, 2);
-          await tester.ensureVisible(find.text('Log watch'));
-          await tester.tap(find.text('Log watch'));
+          await tester.ensureVisible(find.text('Log film'));
+          await tester.tap(find.text('Log film'));
           expect(logs, 1);
           final menu = find.byTooltip('Watch soon options for ${_film.title}');
           await tester.ensureVisible(menu);
@@ -110,7 +115,7 @@ void main() {
                 onLog: () => logs++))));
     await tester.pump();
     await tester.tap(find.byTooltip('Watch soon options for ${_film.title}'));
-    await tester.tap(find.text('Log watch'));
+    await tester.tap(find.text('Log film'));
     expect(removes, 0);
     expect(logs, 1);
     expect(find.text('Remove from Watch soon'), findsNothing);
@@ -200,7 +205,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(service.writes, switchAccount ? 0 : 1);
       expect(controller.contains(348), isTrue);
-      expect(find.text('You wanted to watch'), findsOneWidget);
+      expect(find.text('Watch soon'), findsOneWidget);
       if (!switchAccount) {
         expect(find.textContaining('Couldn’t save Watch soon'), findsOneWidget);
       }

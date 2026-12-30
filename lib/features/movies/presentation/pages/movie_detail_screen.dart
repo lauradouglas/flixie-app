@@ -615,15 +615,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         requesterId: userId,
         friends: friends,
         fromMovieMatch: widget.fromMovieMatch,
-        onSuccess: () {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showFlixieToast(
-              FlixieToast(
-                  type: FlixieToastType.success,
-                  content: const Text('Watch plan sent!')),
-            );
-          }
-        },
+        onSuccess: () {},
         onError: () {
           if (mounted) {
             ScaffoldMessenger.of(context).showFlixieToast(
@@ -755,9 +747,17 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               _actionFlow.showAddToListSheet,
               active: listed,
               loading: _data.listsContainingMovieLoading),
-          secondaryAction(
-              'Plan', Icons.group_add_outlined, _showWatchRequestSheet),
         ]),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+            onPressed: enabled
+                ? () {
+                    track('plan');
+                    _showWatchRequestSheet();
+                  }
+                : null,
+            icon: const Icon(Icons.group_add_outlined),
+            label: const Text('Watch with someone')),
       ],
     );
   }

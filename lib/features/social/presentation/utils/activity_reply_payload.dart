@@ -40,7 +40,7 @@ class ActivityReplyPayload {
       userId: item.userId,
       username: item.username.trim().isNotEmpty
           ? item.username.trim()
-          : '${item.firstName} ${item.lastName}'.trim(),
+          : item.firstName.trim(),
       activityLabel: activityLabel,
       title: item.mediaTitle?.trim() ?? '',
       link: link,

@@ -156,10 +156,10 @@ void main() {
         await t.pumpWidget(guidanceApp(
             auth: auth, router: router, soon: soon, textScale: scale));
         await t.pumpAndSettle();
-        expect(find.text('You wanted to watch'), findsOneWidget);
+        expect(find.text('Watch soon'), findsOneWidget);
         expect(find.text('Your film diary'), findsNothing);
-        await t.ensureVisible(find.text('Log watch'));
-        await t.tap(find.text('Log watch'));
+        await t.ensureVisible(find.text('Log film'));
+        await t.tap(find.text('Log film'));
         expect(logs, 1);
         soon.watchLogged(348);
         await t.pumpAndSettle();

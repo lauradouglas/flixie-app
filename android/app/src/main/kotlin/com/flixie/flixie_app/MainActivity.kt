@@ -1,14 +1,45 @@
 package com.flixie.app
 
 import android.content.ComponentName
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.core.content.FileProvider
+import java.io.File
 import android.content.pm.PackageManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
+class RecapImageProvider : FileProvider()
+
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "flixie/recap_image")
+            .setMethodCallHandler { call, result ->
+                val bytes = call.arguments as? ByteArray
+                if (call.method != "copy") {
+                    result.notImplemented()
+                } else if (bytes == null) {
+                    result.error("IMAGE_REQUIRED", "Expected PNG data", null)
+                } else {
+                    Thread {
+                        try {
+                            val directory = File(cacheDir, "recap-images").apply { mkdirs() }
+                            val image = File.createTempFile("recap-", ".png", directory)
+                            image.writeBytes(bytes)
+                            val uri = FileProvider.getUriForFile(this, "$packageName.recapimages", image)
+                            val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newUri(contentResolver, "Flixie recap", uri))
+                            directory.listFiles()?.filter { it != image && it.lastModified() < image.lastModified() }
+                                ?.forEach { it.delete() }
+                            runOnUiThread { result.success(null) }
+                        } catch (error: Exception) {
+                            runOnUiThread { result.error("COPY_FAILED", "Could not copy image", null) }
+                        }
+                    }.start()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "flixie/app_icon")
             .setMethodCallHandler { call, result ->
                 val normal = ComponentName(this, "$packageName.DefaultIcon")

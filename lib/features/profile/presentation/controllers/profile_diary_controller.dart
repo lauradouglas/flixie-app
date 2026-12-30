@@ -3,12 +3,14 @@ import 'package:flutter/foundation.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import '../../data/profile_data_service.dart';
 import '../diary/diary_selection.dart';
+import '../../models/diary_episode.dart';
 
 /// On-demand own diary; stale account/request results never publish.
 class ProfileDiaryController extends ChangeNotifier {
   ProfileDiaryController(
       {required this.auth,
       this.service = const ProfileDataService(),
+      this.includeEpisodes = false,
       this.previewOnly = false}) {
     _viewer = auth.dbUser?.id;
     _version = auth.activityVersion;
@@ -20,6 +22,9 @@ class ProfileDiaryController extends ChangeNotifier {
   int _generation = 0, _version = 0;
   bool _disposed = false;
   Future<void>? _task;
+  final bool includeEpisodes;
+  List<DiaryEpisode> episodes = const [];
+  bool episodesFailed = false;
   bool previewOnly;
   bool loading = false, failed = false;
   bool _hasData = false, _hasFullDiary = false, _loadingPreview = false;
@@ -35,6 +40,8 @@ class ProfileDiaryController extends ChangeNotifier {
       _generation++;
       _task = null;
       selection = DiarySelection([]);
+      episodes = const [];
+      episodesFailed = false;
       _hasData = _hasFullDiary = false;
       failed = false;
       loading = false;
@@ -77,7 +84,19 @@ class ProfileDiaryController extends ChangeNotifier {
             page.entries.where((e) => e.userId == viewer),
             knownRewatches: page.rewatches);
         _hasData = true;
-        _hasFullDiary = page.complete;
+        _hasFullDiary = page.complete && (!includeEpisodes || !preview);
+        if (!preview && includeEpisodes) {
+          notifyListeners();
+          try {
+            final items = await service.diaryEpisodes(viewer);
+            if (owns()) {
+              episodes = items;
+              episodesFailed = false;
+            }
+          } catch (_) {
+            if (owns()) episodesFailed = true;
+          }
+        }
       }
     } catch (_) {
       if (owns()) failed = true;

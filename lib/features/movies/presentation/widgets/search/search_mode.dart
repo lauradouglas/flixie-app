@@ -27,12 +27,12 @@ extension SearchModeView on SearchMode {
       };
 
   String get hintText => switch (this) {
-        SearchMode.all => 'Search films, shows or people...',
-        SearchMode.movies => 'Search films...',
-        SearchMode.shows => 'Search shows...',
-        SearchMode.people => 'Search people...',
-        SearchMode.companies => 'Search production companies...',
-        SearchMode.collections => 'Search collections...',
+        SearchMode.all => 'Search films, shows or people',
+        SearchMode.movies => 'Search films',
+        SearchMode.shows => 'Search shows',
+        SearchMode.people => 'Search people',
+        SearchMode.companies => 'Search studios',
+        SearchMode.collections => 'Search collections',
       };
 
   IconData get icon => switch (this) {

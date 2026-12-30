@@ -10,7 +10,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/rewatch_log_sheet.dart';
-import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flixie_app/features/social/presentation/pages/watch_requests_screen.dart';
 import 'package:flixie_app/models/friendship.dart';
 import '../test/support/api_fixture.dart';
@@ -54,9 +53,6 @@ void main() {
     });
     final auth = StoreScreenshotAuth();
     addTearDown(auth.dispose);
-    StarredPeople.instance.selectAccount('store-viewer');
-    StarredPeople.instance.loaded = true;
-    addTearDown(() => StarredPeople.instance.selectAccount(null));
     final friends = [
       for (final name in ['Robin', 'Ellis', 'Sophie'])
         Friendship(

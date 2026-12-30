@@ -123,7 +123,6 @@ class Review {
           'id': user!.id,
           'externalId': user!.externalId,
           'firstName': user!.firstName,
-          'lastName': user!.lastName,
           'username': user!.username,
           'email': user!.email,
           'bio': user!.bio,

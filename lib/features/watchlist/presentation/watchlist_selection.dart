@@ -340,3 +340,12 @@ class WatchlistSelection {
     return items;
   }
 }
+
+/// Only a confirmed release qualifies. Do not treat a missing or malformed
+/// date as evidence that a title can be watched tonight.
+bool canPickTonight(Object item, {DateTime? now}) {
+  final date = item is WatchlistMovie
+      ? item.movie?.releaseDate
+      : (item as WatchlistShowEntry).firstAirDate;
+  return releaseStatus(date, now: now) == ReleaseStatus.outNow;
+}

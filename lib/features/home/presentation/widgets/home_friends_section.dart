@@ -1,3 +1,4 @@
+import 'home_tablet_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
@@ -13,7 +14,7 @@ import 'package:flixie_app/models/activity_list_item.dart';
 import '../../domain/home_community_selection.dart';
 import 'home_activity_story.dart';
 import '../models/home_activity_presentation.dart';
-import 'section_header.dart';
+import 'package:flixie_app/core/widgets/flixie_section_header.dart';
 
 typedef HomeFriendLoader = Future<List<ActivityListItem>> Function(
     String userId);
@@ -106,7 +107,7 @@ class HomeFriendsSectionState extends State<HomeFriendsSection> {
               !item.removed &&
               item.userId != owner &&
               !SafetyService.isBlocked(item.userId)))
-          .take(3)
+          .take(2)
           .toList(growable: false));
     } catch (_) {
       if (mounted && generation == _generation) setState(() => _failed = true);
@@ -158,37 +159,46 @@ class HomeFriendsSectionState extends State<HomeFriendsSection> {
   @override
   Widget build(BuildContext context) {
     if (_items.isEmpty && !_failed) return const SizedBox.shrink();
+    final wide = HomeTabletLayout.active(context);
+    final stories = [
+      for (final item in _items)
+        HomeActivityStory(
+            item: item,
+            bottomSpacing: 0,
+            onOpen: () => _open(item),
+            onComments: () => _openConversation(item),
+            onProfile: () => context.push('/friends/${item.userId}')),
+    ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      FlixieSectionHeader(
+          title: 'Friends’ activity',
+          padding: EdgeInsets.fromLTRB(wide ? 0 : 20, 0, wide ? 0 : 12, 8),
+          trailingLabel: 'See all',
+          onTrailingTap: () => context.push('/friends-activity')),
       Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Divider(
-              height: 24,
-              thickness: .5,
-              color: context.colors.tabBarBorder.withValues(alpha: .55))),
-      HomeSectionHeader(
-          title: 'With your friends',
-          onSeeAll: () => context.push('/friends-activity')),
-      Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          padding: EdgeInsets.fromLTRB(wide ? 0 : 20, 0, wide ? 0 : 20, 16),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (_failed) ...[
               const Text('Couldn’t load your friends’ activity.'),
               TextButton(onPressed: refresh, child: const Text('Try again'))
             ],
-            for (final item in _items) ...[
-              if (!identical(item, _items.first))
-                Divider(
-                    height: 16,
-                    thickness: .5,
-                    color: context.colors.tabBarBorder.withValues(alpha: .55)),
-              HomeActivityStory(
-                  item: item,
-                  bottomSpacing: 0,
-                  onOpen: () => _open(item),
-                  onComments: () => _openConversation(item),
-                  onProfile: () => context.push('/friends/${item.userId}')),
-            ],
+            if (wide && stories.length == 2)
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: stories.first),
+                const SizedBox(width: 26),
+                Expanded(child: stories.last),
+              ])
+            else
+              for (final story in stories) ...[
+                if (story != stories.first)
+                  Divider(
+                      height: 16,
+                      thickness: .5,
+                      color:
+                          context.colors.tabBarBorder.withValues(alpha: .55)),
+                story,
+              ],
           ])),
     ]);
   }

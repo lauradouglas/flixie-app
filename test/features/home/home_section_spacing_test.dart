@@ -1,7 +1,9 @@
+import 'dart:math' as math;
+import 'package:flixie_app/features/home/presentation/widgets/home_personal_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:flixie_app/features/home/presentation/widgets/home_for_you_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_spotlight_carousel.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_diary_card.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_discovery_section.dart';
 import 'package:flixie_app/features/home/presentation/widgets/find_tonights_film_section.dart';
@@ -30,7 +32,7 @@ void main() {
         addTearDown(t.view.resetDevicePixelRatio);
         final f = await installHomeSectionSpacing(t, scale: scale);
         try {
-          final all = find.text('All (10)');
+          final all = find.byKey(const ValueKey('continue-watching-all'));
           expect(all, findsOneWidget);
           expect(find.text('See all 10 shows'), findsNothing);
           final heading = find.text('Continue Watching');
@@ -56,30 +58,32 @@ void main() {
                   .height,
               greaterThanOrEqualTo(44));
           final card = find.byKey(const ValueKey('continue-card-15621'));
-          final diary = find.descendant(
-              of: find.byType(HomeDiaryCard),
-              matching: find.text('Your film diary'));
-          expect(diary, findsOneWidget);
-          expect(t.getRect(diary).top - t.getRect(card).bottom,
-              inInclusiveRange(12, 32));
-          final next = find.byTooltip('Next recommendation');
-          await t.ensureVisible(next);
+          expect(find.byType(HomeDiaryCard), findsNothing);
+          expect(t.getRect(card).top, greaterThanOrEqualTo(title.bottom));
+          final diary = find.byType(HomeDiaryAction);
+          expect(t.getSize(diary).height, greaterThanOrEqualTo(44));
+          final carousel = find.byType(HomeSpotlightCarousel);
+          final pager =
+              find.descendant(of: carousel, matching: find.byType(PageView));
+          await t.ensureVisible(pager);
           await t.pumpAndSettle();
-          await t.tap(next);
+          await t.drag(pager, Offset(-t.getSize(pager).width * .85, 0));
           await t.pumpAndSettle();
-          final id = size.width >= 700 && scale == 1 ? 120467 : 666277;
-          final selected = find.ancestor(
-              of: find.byKey(ValueKey('home-pick-save-$id')),
-              matching: find.byType(HomeForYouCard));
           final discovery = t.getRect(find.byType(HomeDiscoverySection));
-          expect(t.getRect(selected).bottom, lessThanOrEqualTo(discovery.bottom));
-          final journal = t.getRect(find.byType(HomeJournalShortcuts));
-          expect(journal.top - discovery.bottom, inInclusiveRange(0, 32));
-          expect(journal.height, greaterThanOrEqualTo(44));
-          final gap = t.getRect(heading).top - journal.bottom;
-          expect(gap, inInclusiveRange(0, 32),
+          expect(
+              t.getRect(carousel).bottom, lessThanOrEqualTo(discovery.bottom));
+          final picker = t.getRect(find.byType(HomePickActions));
+          final personal = t.getRect(find.byType(HomePersonalSection));
+          if (personal.top >= discovery.bottom) {
+            expect(personal.top - discovery.bottom, inInclusiveRange(0, 40));
+            expect(picker.top - personal.bottom, inInclusiveRange(0, 40));
+          }
+          expect(
+              t.getRect(heading).top -
+                  math.max(discovery.bottom, picker.bottom),
+              inInclusiveRange(0, 40),
               reason:
-                  'The visible diary shortcut separates discovery from Continue Watching; adjacent blocks must not leave unexplained space.');
+                  'Continue watching should follow the preceding sections without a gap.');
           await t.ensureVisible(all);
           await t.pumpAndSettle();
           await t.tap(all);

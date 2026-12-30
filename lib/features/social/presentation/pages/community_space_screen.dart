@@ -659,7 +659,6 @@ class _SpaceCollectionState extends State<SpaceCollection>
         userId: '',
         username: '',
         firstName: '',
-        lastName: '',
         removed: false,
         createdAt: '',
         updatedAt: '',

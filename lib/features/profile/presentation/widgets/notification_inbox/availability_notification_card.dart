@@ -22,6 +22,12 @@ class AvailabilityNotificationCard extends StatelessWidget {
     final event = n.event ?? n.data?['event'];
     final seasonRelease = event == 'NEW_SEASON_RELEASE';
     final episodeRelease = event == 'NEW_EPISODE_RELEASE';
+    final reminder = episodeRelease && n.data?['episodeReminder'] == 'true';
+    final source = reminder
+        ? 'Episode reminders'
+        : seasonRelease
+            ? 'Watched shows'
+            : 'Your watchlist';
     final movieDigest = event == 'WATCHLIST_MOVIE_DIGEST' &&
         (int.tryParse('${n.data?['count']}') ?? 0) > 1;
     final title = movieDigest
@@ -90,14 +96,13 @@ class AvailabilityNotificationCard extends StatelessWidget {
                                     fontSize: 14,
                                     height: 1.4)),
                             const SizedBox(height: 5),
-                            Text(
-                                '$type · ${seasonRelease ? 'Watched shows' : 'Your watchlist'} · $date',
+                            Text('$type · $source · $date',
                                 style: TextStyle(
                                     color: context.colors.light,
                                     fontSize: 12,
                                     height: 1.4)),
                             const SizedBox(height: 5),
-                            if (!seasonRelease)
+                            if (!seasonRelease && !reminder)
                               Text('Availability via JustWatch',
                                   style: TextStyle(
                                       color: context.colors.light,

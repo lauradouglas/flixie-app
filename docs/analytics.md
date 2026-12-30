@@ -1,5 +1,23 @@
 # Flixie analytics
 
+## Unified Watch Plans — local implementation, 27 December 2026
+
+Flutter and web use the existing consent gate for `watch_plan_created`,
+`watch_plan_accepted`, `watch_plan_voted`, `watch_plan_scheduled`,
+`watch_plan_logged`, `watch_plan_completed` and `watch_plan_repeated`.
+Creation and repeat are recorded only on a saved draft. Agreement alone does
+not count as organiser confirmation. A first personal log can finish the plan.
+A completion here measures the client seeing the last log complete the plan.
+It does not cover all possible completion paths, such as a final missed response.
+
+`watch_plan_invite_preview` means opening the share preview on native or
+loading a valid invitation in a browser. It cannot establish delivery.
+Native dimensions are source, plan type and a size bucket (one, two, small for
+3–5, large for 6–21). Web uses the existing page and campaign categories.
+The unified calls omit title, plan and person identifiers, URLs, invitation
+tokens, ratings, venue and free text. No new user tracking or database joins.
+These are opted-in counts of actions, not a linked cross-person funnel.
+
 ## Catalogue views by platform — 21 December 2026
 
 The catalogue dashboard

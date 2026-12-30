@@ -39,6 +39,13 @@ class GuestWatchlistStore extends ChangeNotifier {
     return picks;
   }
 
+  /// Direct Search links can open before guest Home has loaded the snapshot.
+  Future<void> refreshSnapshot() => _serial(() async {
+        final before = homeKeys;
+        await read();
+        if (!setEquals(before, homeKeys)) notifyListeners();
+      });
+
   Future<void> _write(List<SetupTitle> picks) async {
     final prefs = await SharedPreferences.getInstance();
     try {

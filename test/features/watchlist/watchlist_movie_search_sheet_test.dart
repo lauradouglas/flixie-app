@@ -8,16 +8,46 @@ class SearchData extends WatchlistDataService {
   final queries = <String>[];
 
   @override
-  Future<List<MovieShort>> searchMovies(String query) async {
+  Future<List<MovieShort>> searchTitles(String query) async {
     queries.add(query);
     return const [
       MovieShort(id: 1, name: 'Alien'),
-      MovieShort(id: 2, name: 'Aliens')
+      MovieShort(id: 2, name: 'Aliens'),
+      MovieShort(id: 1, name: 'Alien: Earth', mediaType: 'show')
     ];
   }
 }
 
 void main() {
+  testWidgets('a film and show can share an ID without sharing saved status',
+      (tester) async {
+    MovieShort? selected;
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: Builder(
+                builder: (context) => TextButton(
+                    onPressed: () async {
+                      selected = await showModalBottomSheet<MovieShort>(
+                          context: context,
+                          useRootNavigator: true,
+                          useSafeArea: true,
+                          isScrollControlled: true,
+                          builder: (_) => WatchlistMovieSearchSheet(
+                              existingMovieIds: const {1},
+                              service: SearchData()));
+                    },
+                    child: const Text('Add title'))))));
+    await tester.tap(find.text('Add title'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Alien');
+    await tester.pump(const Duration(milliseconds: 360));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Alien: Earth'));
+    await tester.tap(find.text('Alien: Earth'));
+    await tester.pumpAndSettle();
+    expect(selected?.id, 1);
+    expect(selected?.isShow, true);
+  });
   testWidgets('search debounces, blocks saved titles and returns a new movie',
       (tester) async {
     final data = SearchData();

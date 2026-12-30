@@ -47,6 +47,8 @@ class WatchlistShowEntry {
         'createdAt': createdAt,
         'show': {
           ...show.toJson(),
+          if (show.displayScore == null && show.tmdbVoteCount == null)
+            'voteAverage': voteAverage,
           if (show.genres.isEmpty) 'genres': genres,
           if (show.episodeRuntime == null) 'episodeRuntime': runtime,
         },
@@ -56,6 +58,7 @@ class WatchlistShowEntry {
     final show = json['show'] is Map
         ? Map<String, dynamic>.from(json['show'] as Map)
         : const <String, dynamic>{};
+    final details = TvShow.fromJson(show);
     return WatchlistShowEntry(
       showId: watchlistInt(json['showId']) ?? watchlistInt(show['id']) ?? 0,
       title: (show['title'] ?? show['name'] ?? 'TV show').toString(),
@@ -70,8 +73,8 @@ class WatchlistShowEntry {
       numberOfEpisodes: watchlistInt(show['numberOfEpisodes']),
       numberOfSeasons:
           watchlistInt(show['numberOfSeasons'] ?? show['number_of_seasons']),
-      voteAverage: double.tryParse('${show['voteAverage'] ?? ''}'),
-      runtime: TvShow.fromJson(show).episodeRuntime,
+      voteAverage: details.displayScore,
+      runtime: details.episodeRuntime,
       genres: (show['genres'] as List? ?? const [])
           .map((g) => g is Map ? '${g['name'] ?? ''}' : '$g')
           .where((g) => g.isNotEmpty)

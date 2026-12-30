@@ -76,6 +76,7 @@ class RewatchLogSheet extends StatefulWidget {
       this.watchPlans,
       this.onPlanSelected,
       this.isPlanReview = false,
+      this.quickPlanWatch = false,
       this.movieTitle,
       this.movieYear,
       this.loadFriends,
@@ -87,7 +88,7 @@ class RewatchLogSheet extends StatefulWidget {
       this.planAttendance,
       this.initialDateUnknown = false});
   final ValueChanged<bool>? onBusyChanged;
-  final bool embedded, requireRating;
+  final bool embedded, requireRating, quickPlanWatch;
   final VoidCallback? onClose;
   final double? initialRating;
   final bool? initialRecommended;
@@ -119,7 +120,7 @@ class _RewatchLogSheetState extends State<RewatchLogSheet> {
   int? _rating;
   bool? _recommended;
   bool _saving = false, _writeReview = false;
-  bool _cinema = false;
+  bool _cinema = false, _showDetails = false;
   late TextEditingController _notes;
   List<FriendshipUser> _selectedCompanions = [];
   FriendshipUser? get _companion => _selectedCompanions.firstOrNull;
@@ -571,9 +572,14 @@ class _RewatchLogSheetState extends State<RewatchLogSheet> {
         final tablet = size.shortestSide >= 600;
         final availableHeight =
             (constraints.maxHeight - inset).clamp(0.0, constraints.maxHeight);
-        final height = tablet && !widget.embedded
-            ? (size.height * .88).clamp(0.0, availableHeight)
-            : availableHeight;
+        final height = widget.quickPlanWatch && !_showDetails
+            ? MediaQuery.textScalerOf(context)
+                .scale(476)
+                .clamp(0.0, availableHeight)
+                .toDouble()
+            : tablet && !widget.embedded
+                ? (size.height * .88).clamp(0.0, availableHeight)
+                : availableHeight;
         final compactKeyboard = inset > 0 && height < 280;
         final scrollAll = !compactKeyboard &&
             height < 650 &&
@@ -602,11 +608,13 @@ class _RewatchLogSheetState extends State<RewatchLogSheet> {
                                               CrossAxisAlignment.start,
                                           children: [
                                         Text(
-                                            widget.initial != null
-                                                ? 'Edit your watch'
-                                                : widget.isRewatch
-                                                    ? 'Log another watch'
-                                                    : 'Log your watch',
+                                            widget.quickPlanWatch
+                                                ? 'Already seen'
+                                                : widget.initial != null
+                                                    ? 'Edit your watch'
+                                                    : widget.isRewatch
+                                                        ? 'Log another watch'
+                                                        : 'Log your watch',
                                             style: Theme.of(context)
                                                 .textTheme
                                                 .titleLarge
@@ -645,6 +653,46 @@ class _RewatchLogSheetState extends State<RewatchLogSheet> {
                                       ScrollViewKeyboardDismissBehavior.onDrag,
                                   padding: const EdgeInsets.all(20),
                                   child: LayoutBuilder(builder: (context, box) {
+                                    if (widget.quickPlanWatch) {
+                                      final today = DateUtils.isSameDay(
+                                          _date, DateTime.now());
+                                      final day = !_known
+                                          ? 'Date unknown'
+                                          : today
+                                              ? 'Today'
+                                              : MaterialLocalizations.of(
+                                                      context)
+                                                  .formatMediumDate(_date);
+                                      return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            Text(
+                                                '$day · Only your watch will be logged.',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodyMedium),
+                                            const SizedBox(height: 16),
+                                            _ratingField(),
+                                            const SizedBox(height: 12),
+                                            TextButton.icon(
+                                                onPressed: _saving
+                                                    ? null
+                                                    : () => setState(() =>
+                                                        _showDetails =
+                                                            !_showDetails),
+                                                icon: Icon(_showDetails
+                                                    ? Icons.expand_less
+                                                    : Icons.expand_more),
+                                                label: Text(_showDetails
+                                                    ? 'Hide details'
+                                                    : 'Change date or add details')),
+                                            if (_showDetails) ...[
+                                              _dateField(),
+                                              _writing()
+                                            ],
+                                          ]);
+                                    }
                                     final details = Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,

@@ -1,3 +1,4 @@
+import 'watchlist_controls.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -95,6 +96,7 @@ Future<void> watchlistOpportunityJourney(WidgetTester tester) async {
     // This journey tests shortcut selection, not scrolling inertia.
     tester.state<ScrollableState>(scrollable).position.jumpTo(0);
     await tester.pumpAndSettle();
+    await openWatchlistFilters(tester);
     // Live native frames can settle before the background check publishes its final count.
     for (var attempt = 0;
         attempt < 100 && find.text(text).evaluate().isEmpty;
@@ -103,10 +105,8 @@ Future<void> watchlistOpportunityJourney(WidgetTester tester) async {
     }
     expect(find.text(text), findsOneWidget,
         reason: 'Wait for the completed shortcut count before tapping.');
-    await tester.ensureVisible(find.text(text));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text(text));
-    await tester.pumpAndSettle();
+    await chooseWatchlistFilter(tester, text);
+    await applyWatchlistFilters(tester);
   }
 
   Future<void> results(List<int> ids) async {

@@ -3,7 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/person.dart';
 import '../../../models/shared_title.dart';
-import 'search_content.dart';
+import 'package:flixie_app/models/movie_short.dart';
+import 'search_media_tile.dart';
 
 class SearchPersonPortrait extends StatelessWidget {
   const SearchPersonPortrait({super.key, this.person, this.compact = false});
@@ -20,11 +21,10 @@ class SearchPersonPortrait extends StatelessWidget {
             color: context.colors.primaryText, size: compact ? 20 : 24),
       ),
     );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(compact ? 6 : 8),
+    return ClipOval(
       child: SizedBox(
-        width: compact ? 30 : 46,
-        height: compact ? 40 : 60,
+        width: compact ? 40 : 46,
+        height: compact ? 40 : 46,
         child: path == null || path.isEmpty
             ? placeholder
             : CachedNetworkImage(
@@ -61,11 +61,8 @@ class AdvancedSearchPersonField extends StatelessWidget {
       label: person == null ? label : 'Change ${person!.name}',
       button: true,
       child: Material(
-        color: context.colors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: Theme.of(context).dividerColor),
-        ),
+        color: context.colors.surfaceElevated,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
@@ -121,69 +118,21 @@ class SharedTitleTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final path = title.posterPath;
-    final year = searchReleaseYear(title.releaseDate);
-    final placeholder = ColoredBox(
-      color: context.colors.surfaceElevated,
-      child: Center(
-          child: Icon(title.isShow ? Icons.live_tv : Icons.movie_outlined,
-              color: context.colors.medium)),
-    );
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return SearchMediaTile.movie(
+        movie: MovieShort(
+            id: title.id,
+            name: title.title,
+            poster: title.posterPath,
+            releaseDate: title.releaseDate,
+            mediaType: title.isShow ? 'tv' : 'movie',
+            voteAverage: title.rating),
+        query: '',
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Row(children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 78,
-                height: 117,
-                child: path == null
-                    ? placeholder
-                    : CachedNetworkImage(
-                        imageUrl: path.startsWith('https://') ||
-                                path.startsWith('http://')
-                            ? path
-                            : 'https://image.tmdb.org/t/p/w185$path',
-                        fit: BoxFit.contain,
-                        memCacheWidth: 240,
-                        placeholder: (_, __) => placeholder,
-                        errorWidget: (_, __, ___) => placeholder,
-                      ),
-              ),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title.title,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 5),
-                  Text(
-                      '${title.isShow ? 'Show' : 'Film'}${year == null ? '' : ' · $year'}',
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodySmall
-                          ?.copyWith(color: context.colors.medium)),
-                  const SizedBox(height: 10),
-                  _credit(context, first.name, title.firstRoles),
-                  _credit(context, second.name, title.secondRoles),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            Icon(Icons.chevron_right, color: context.colors.medium, size: 20),
-          ]),
-        ),
-      ),
-    );
+        credits:
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _credit(context, first.name, title.firstRoles),
+          _credit(context, second.name, title.secondRoles),
+        ]));
   }
 
   Widget _credit(BuildContext context, String name, List<String> roles) =>

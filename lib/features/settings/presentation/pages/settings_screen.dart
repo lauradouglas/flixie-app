@@ -272,11 +272,6 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => context.push('/explore-flixie'),
               ),
               SettingsTile(
-                icon: Icons.explore_outlined,
-                label: 'Flixie guide',
-                onTap: () => context.push('/getting-started?from=settings'),
-              ),
-              SettingsTile(
                 icon: Icons.help_outline,
                 label: 'Help Center',
                 description: 'How-to guides and frequently asked questions',

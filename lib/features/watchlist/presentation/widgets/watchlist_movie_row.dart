@@ -1,23 +1,28 @@
-import 'package:flixie_app/features/close_friends/presentation/widgets/recommended_by.dart';
+import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
+import 'package:flixie_app/core/widgets/account_prompt_guard.dart';
+import 'package:flixie_app/core/auth/auth_provider.dart';
+import '../controllers/watch_soon_controller.dart';
+import 'watchlist_artwork.dart';
 import 'watch_soon_button.dart';
+import 'package:provider/provider.dart';
+import 'package:flixie_app/models/movie_short.dart';
+import 'package:flixie_app/features/saved_for_us/presentation/widgets/save_for_us_sheet.dart';
+import 'package:flixie_app/features/saved_for_us/presentation/controllers/saved_for_us_controller.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/recommended_by.dart';
 import 'package:flixie_app/l10n/localization.dart';
-import 'package:flixie_app/core/storage/library_image_warmup.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flixie_app/app/theme/app_theme.dart';
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/features/watchlist/domain/release_status.dart';
 import 'package:flixie_app/models/friend_recommendation.dart';
 import 'package:flixie_app/models/watch_provider.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
 
 import 'watchlist_friends_viewing.dart';
-import 'watchlist_poster_placeholder.dart';
 import 'watchlist_providers_inline.dart';
 
 class WatchlistMovieRow extends StatelessWidget {
-  final bool posterGallery;
+  final bool compact, cinema;
   final bool isShow, isLoadingFriends, friendsFailed, providersFailed;
   final String region;
   final String? metadataOverride;
@@ -40,7 +45,8 @@ class WatchlistMovieRow extends StatelessWidget {
   const WatchlistMovieRow({
     super.key,
     this.isShow = false,
-    this.posterGallery = false,
+    this.compact = false,
+    this.cinema = false,
     this.isLoadingFriends = false,
     this.friendsFailed = false,
     this.providersFailed = false,
@@ -65,15 +71,6 @@ class WatchlistMovieRow extends StatelessWidget {
     required this.onRemove,
   });
 
-  static String _runtimeLabel(int? minutes) {
-    if (minutes == null || minutes == 0) return '';
-    final h = minutes ~/ 60;
-    final m = minutes % 60;
-    if (h == 0) return '${m}m';
-    if (m == 0) return '${h}h';
-    return '${h}h ${m}m';
-  }
-
   static String _formatDate(String? iso) {
     if (iso == null) return '';
     final dt = DateTime.tryParse(iso);
@@ -95,182 +92,221 @@ class WatchlistMovieRow extends StatelessWidget {
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
 
+  Future<void> _actions(
+      BuildContext context, WatchlistMovieDetails movie) async {
+    final owner = context.read<AuthProvider?>()?.dbUser?.id;
+    final shared = context.read<SavedForUsController?>()?.owner != null;
+    final soon = context.read<WatchSoonController?>();
+    final options = <(String, IconData, String)>[
+      ('details', Icons.info_outline, 'Title details'),
+      (
+        'watched',
+        Icons.check_circle_outline,
+        isShow ? 'Manage episodes & watched status' : 'Mark as Watched'
+      ),
+      if (!isShow || onAddToFavourites != null)
+        ('favourite', Icons.favorite_border, context.l10n.addToFavourites2),
+      if (!isShow || onAddToList != null)
+        ('list', Icons.playlist_add, 'Add to list'),
+      if (shared) ('save_for_us', Icons.bookmarks_outlined, 'Save this for us'),
+      if (!isShow || onRequestToWatch != null)
+        ('request_watch', Icons.people_outline, 'Invite friends'),
+      ('remove', Icons.bookmark_remove_outlined, 'Remove'),
+    ];
+    final added = _formatDate(watchlistItem.createdAt);
+    final value = await showFlixiePromptSheet<String>(
+        context: context,
+        maxWidth: 520,
+        maxHeightFraction: .88,
+        builder: (sheet) {
+          final content =
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Text(movie.title, style: Theme.of(context).textTheme.titleLarge),
+            if (added.isNotEmpty)
+              Text('Added $added',
+                  style: Theme.of(context).textTheme.bodySmall),
+            if (!isShow && soon != null)
+              Align(
+                  alignment: Alignment.centerLeft,
+                  child: WatchSoonButton(movie: movie, closeOnSave: true)),
+            for (final (index, option) in options.indexed) ...[
+              if (index != 0) const Divider(height: 1),
+              ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  minTileHeight: 48,
+                  textColor:
+                      option.$1 == 'remove' ? context.colors.danger : null,
+                  leading: Icon(option.$2,
+                      size: 21,
+                      color: option.$1 == 'remove'
+                          ? context.colors.danger
+                          : context.colors.primaryText),
+                  title: Text(option.$3),
+                  onTap: () => Navigator.pop(sheet, option.$1)),
+            ]
+          ]);
+          return owner == null
+              ? content
+              : AccountPromptGuard(owner: owner, child: content);
+        });
+    if (!context.mounted ||
+        owner != context.read<AuthProvider?>()?.dbUser?.id) {
+      return;
+    }
+    switch (value) {
+      case 'details':
+        onTap();
+      case 'watched':
+        onMarkAsWatched();
+      case 'favourite':
+        onAddToFavourites?.call();
+      case 'list':
+        onAddToList?.call();
+      case 'request_watch':
+        onRequestToWatch?.call();
+      case 'save_for_us':
+        showSaveForUs(
+            context,
+            MovieShort(
+                id: movie.id,
+                name: movie.title,
+                poster: movie.posterPath,
+                releaseDate: movie.releaseDate,
+                mediaType: isShow ? 'show' : 'movie'));
+      case 'remove':
+        onRemove();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final movie = watchlistItem.movie;
     if (movie == null) return const SizedBox.shrink();
+    final pinned = context.select<WatchSoonController?, bool>(
+        (state) => !isShow && state?.contains(movie.id) == true);
+    final upcoming =
+        releaseStatus(movie.releaseDate) == ReleaseStatus.comingSoon;
     final metadata = metadataOverride ??
         [
           if (movie.releaseDate?.isNotEmpty == true)
             movie.releaseDate!.split('-').first,
-          if (_runtimeLabel(movie.runtime).isNotEmpty)
-            _runtimeLabel(movie.runtime),
-          ...movie.genres.take(2),
-          if (isWatched) 'Watched',
+          if (movie.genres.isNotEmpty) movie.genres.first,
+          if ((movie.runtime ?? 0) > 0) watchTime(movie.runtime!),
+          if (isWatched) 'Watched'
         ].join(' · ');
     final poster = Semantics(
-      label: '${movie.title} poster',
-      image: true,
-      button: true,
-      onTap: onTap,
-      child: ExcludeSemantics(
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(
-              width: posterGallery ? double.infinity : 68,
-              height: posterGallery ? null : 102,
-              child: movie.posterPath == null
-                  ? const WatchlistPosterPlaceholder()
-                  : CachedNetworkImage(
-                      memCacheWidth: posterGallery
-                          ? null
-                          : watchlistPosterDecodeWidth(
-                              MediaQuery.devicePixelRatioOf(context)),
-                      imageUrl:
-                          'https://image.tmdb.org/t/p/w342${movie.posterPath}',
-                      fit: BoxFit.cover,
-                      placeholder: (_, __) =>
-                          const WatchlistPosterPlaceholder(),
-                      errorWidget: (_, __, ___) =>
-                          const WatchlistPosterPlaceholder(),
-                    ),
-            ),
-          ),
-        ),
-      ),
-    );
-    final details = InkWell(
+        label: '${movie.title} poster',
+        image: true,
+        button: true,
         onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(movie.title,
-                style: TextStyle(
-                    color: context.colors.textPrimary,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Text(metadata,
-                style: TextStyle(color: context.colors.light, fontSize: 13)),
-            const SizedBox(height: 7),
-            Wrap(spacing: 6, runSpacing: 6, children: [
-              FlixiePill.label(label: Text(isShow ? 'Show' : 'Film')),
-              if (releaseStatus(movie.releaseDate) == ReleaseStatus.comingSoon)
-                const FlixiePill.label(
-                  avatar: Icon(Icons.event_outlined),
-                  label: Text('Coming soon'),
-                ),
-            ]),
-            if (releaseStatus(movie.releaseDate) ==
-                ReleaseStatus.comingSoon) ...[
-              const SizedBox(height: 4),
-              Text('Releases ${_formatDate(movie.releaseDate)}',
-                  style: TextStyle(color: context.colors.light, fontSize: 13)),
-            ],
-          ]),
-        ));
-    final menu = PopupMenuButton<String>(
-      tooltip: 'More actions',
-      color: context.colors.surfaceElevated,
-      onSelected: (value) {
-        switch (value) {
-          case 'details':
-            onTap();
-          case 'watched':
-            onMarkAsWatched();
-          case 'favourite':
-            onAddToFavourites?.call();
-          case 'list':
-            onAddToList?.call();
-          case 'request_watch':
-            onRequestToWatch?.call();
-          case 'remove':
-            onRemove();
-        }
-      },
-      itemBuilder: (_) => [
-        if (_formatDate(watchlistItem.createdAt).isNotEmpty)
-          PopupMenuItem<String>(
-              enabled: false,
-              child: Text('Added ${_formatDate(watchlistItem.createdAt)}')),
-        const PopupMenuItem(value: 'details', child: Text('Title details')),
-        PopupMenuItem(
-            value: 'watched',
-            child: Text(isShow
-                ? 'Manage episodes & watched status'
-                : 'Mark as Watched')),
-        if (!isShow || onAddToFavourites != null)
-          PopupMenuItem(
-              value: 'favourite', child: Text(context.l10n.addToFavourites2)),
-        if (!isShow || onAddToList != null)
-          const PopupMenuItem(value: 'list', child: Text('Add to list')),
-        if (!isShow || onRequestToWatch != null)
-          const PopupMenuItem(
-              value: 'request_watch', child: Text('Invite friends')),
-        const PopupMenuItem(value: 'remove', child: Text('Remove')),
-      ],
-      child: Semantics(
-          label: 'Actions for ${movie.title}',
-          button: true,
-          child: SizedBox(
-              width: 44,
-              height: 44,
-              child:
-                  Icon(Icons.more_horiz_rounded, color: context.colors.light))),
-    );
+        child: ExcludeSemantics(
+            child: InkWell(
+                onTap: onTap,
+                child: WatchlistArtwork(path: movie.posterPath, width: 68))));
+    final menu = Semantics(
+        label: 'Actions for ${movie.title}',
+        button: true,
+        child: IconButton(
+            tooltip: 'More actions',
+            onPressed: () => _actions(context, movie),
+            icon: Icon(Icons.more_horiz_rounded, color: context.colors.light)));
+    final providers = WatchlistProvidersInline(
+        providers: availableProviders,
+        userWatchProviderIds: userWatchProviderIds,
+        userWatchProviderMatchKeys: userWatchProviderMatchKeys,
+        isLoading: isLoadingProviders,
+        failed: providersFailed,
+        summary: compact,
+        cinema: cinema,
+        region: region,
+        onRetry: onRetryProviders,
+        onEditPreferences: onEditPreferences);
+    final details = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+              onTap: onTap,
+              child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          if (pinned) ...[
+                            Icon(Icons.push_pin_outlined,
+                                size: 16,
+                                color: context.colors.primaryText,
+                                semanticLabel: 'Watching soon'),
+                            const SizedBox(width: 4)
+                          ],
+                          Expanded(
+                              child: Text(movie.title,
+                                  style: TextStyle(
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -.4,
+                                      color: context.colors.textPrimary))),
+                        ]),
+                        const SizedBox(height: 4),
+                        WatchlistMetadata(
+                            id: movie.id,
+                            show: isShow,
+                            label: metadata,
+                            rating: movie.voteAverage),
+                        if (upcoming) ...[
+                          Text('Coming soon',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  color: context.colors.primaryText,
+                                  fontSize: 13)),
+                          Text('Releases ${_formatDate(movie.releaseDate)}',
+                              style: TextStyle(
+                                  color: context.colors.light, fontSize: 13))
+                        ],
+                      ]))),
+          if (compact && !upcoming) providers,
+        ]);
     return Material(
-      color: Colors.transparent,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (posterGallery) ...[
-            Stack(children: [
-              AspectRatio(aspectRatio: 2 / 3, child: poster),
-              Positioned(
-                  top: 8,
-                  right: 8,
-                  child: Material(
-                    color: context.colors.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    child: menu,
-                  )),
-            ]),
-            const SizedBox(height: 12),
-            details,
-          ] else
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              poster,
-              const SizedBox(width: 12),
-              Expanded(child: details),
-              menu,
-            ]),
-          RecommendedBy(titleId: movie.id, isShow: isShow),
-          if (!isShow) WatchSoonButton(movie: movie),
-          const SizedBox(height: 8),
-          WatchlistFriendsViewing(
-              movieId: movie.id,
-              friends: recommendations,
-              title: movie.title,
-              isShow: isShow,
-              loading: isLoadingFriends,
-              failed: friendsFailed,
-              onRetry: onRetryFriends),
-          WatchlistProvidersInline(
-              providers: availableProviders,
-              userWatchProviderIds: userWatchProviderIds,
-              userWatchProviderMatchKeys: userWatchProviderMatchKeys,
-              isLoading: isLoadingProviders,
-              failed: providersFailed,
-              region: region,
-              onRetry: onRetryProviders,
-              onEditPreferences: onEditPreferences),
-          const SizedBox(height: 12),
-        ]),
-      ),
-    );
+        color: Colors.transparent,
+        child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 13),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              LayoutBuilder(builder: (context, box) {
+                final stack =
+                    box.maxWidth < MediaQuery.textScalerOf(context).scale(200);
+                if (stack) {
+                  return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [poster, menu]),
+                        const SizedBox(height: 8),
+                        details
+                      ]);
+                }
+                return Row(children: [
+                  poster,
+                  const SizedBox(width: 14),
+                  Expanded(child: details),
+                  menu
+                ]);
+              }),
+              RecommendedBy(titleId: movie.id, isShow: isShow),
+              if (!compact ||
+                  friendsFailed ||
+                  recommendations.any((f) => f.watched))
+                WatchlistFriendsViewing(
+                    movieId: movie.id,
+                    friends: recommendations,
+                    title: movie.title,
+                    isShow: isShow,
+                    loading: isLoadingFriends,
+                    failed: friendsFailed,
+                    onRetry: onRetryFriends),
+              if (!compact) providers,
+            ])));
   }
 }

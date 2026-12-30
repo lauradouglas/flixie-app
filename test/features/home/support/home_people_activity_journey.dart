@@ -96,8 +96,8 @@ Future<void> runHomePeopleActivityJourney(WidgetTester t) async {
     await t.tap(find.byTooltip('Love'));
     await t.pumpAndSettle();
     expect(mutations, ['❤️', null]);
-    await t.ensureVisible(find.text('2 comments'));
-    await t.tap(find.text('2 comments'));
+    await t.ensureVisible(find.byTooltip('2 comments'));
+    await t.tap(find.byTooltip('2 comments'));
     await t.pumpAndSettle();
     expect(find.text('Conversation fixture-movie-review'), findsOneWidget);
     router.pop();

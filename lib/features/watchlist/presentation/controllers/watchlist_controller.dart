@@ -423,7 +423,11 @@ class WatchlistController extends ChangeNotifier {
   bool Function(List<WatchProvider>) _serviceMatcher(WatchlistFilters filters) {
     if (!filters.servicesOnly) return (_) => true;
     final ids = filters.providerIds ?? _userWatchProviderIds;
-    final names = [..._savedProviders, ..._searchProviders]
+    final names = [
+      ..._savedProviders,
+      ..._searchProviders,
+      ...filters.serviceCatalog
+    ]
         .where((provider) => ids.contains(provider.id))
         .map((provider) => provider.matchKey)
         .toSet();
@@ -1061,6 +1065,9 @@ class WatchlistController extends ChangeNotifier {
   void clearFilters() {
     _searchQuery = '';
     _change(() {
+      _filters.sort = 'recent';
+      _filters.opportunity = null;
+      _filters.serviceCatalog = const [];
       _filters.friendsOnly = false;
       _filters.recommendations = null;
       _filters.availableMovieIds = null;
@@ -1120,7 +1127,15 @@ class WatchlistController extends ChangeNotifier {
 
   int previewFilterCount(WatchlistFilters draft) {
     final preview = WatchlistFilters.copy(_filters)..applySortAndFilter(draft);
-    return _select(preview).visibleCount;
+    if (preview.opportunity != null || _filters.opportunity != null) {
+      preview.opportunityMovieIds = draft.opportunityMovieIds;
+    }
+    final projection = _select(preview);
+    if (preview.servicesOnly || preview.friendsOnly) {
+      scheduleEnrichment(projection.enrichmentCandidates,
+          providers: preview.servicesOnly, friends: preview.friendsOnly);
+    }
+    return projection.visibleCount;
   }
 
   WatchlistSelection _select(WatchlistFilters filters) => WatchlistSelection(

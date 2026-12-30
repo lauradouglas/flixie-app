@@ -1,3 +1,6 @@
+import 'package:flixie_app/features/library_import/data/library_export_links.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
 import 'package:flutter/material.dart';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -10,6 +13,20 @@ import 'package:flixie_app/features/library_import/data/library_import_models.da
 import 'package:flixie_app/features/library_import/presentation/library_import_screen.dart';
 
 import 'features/library_import/data/import_test_support.dart';
+
+class _RecordingLauncher extends UrlLauncherPlatform {
+  @override
+  Null get linkDelegate => null;
+
+  final opened = <String>[];
+
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    opened.add(url);
+    expect(options.mode, PreferredLaunchMode.externalApplication);
+    return true;
+  }
+}
 
 void main() {
   for (final missingPlugin in [true, false]) {
@@ -125,6 +142,11 @@ void main() {
   }
   testWidgets('Entry screen explains export and never asks for passwords',
       (tester) async {
+    final original = UrlLauncherPlatform.instance;
+    final launcher = _RecordingLauncher();
+    UrlLauncherPlatform.instance = launcher;
+    addTearDown(() => UrlLauncherPlatform.instance = original);
+
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(MaterialApp(
         theme: AppTheme.darkTheme,
@@ -139,5 +161,15 @@ void main() {
     expect(find.text('Open IMDb watchlist'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
     expect(tester.takeException(), isNull);
+    for (final entry in {
+      'Open IMDb ratings': imdbRatingsExportUrl,
+      'Open IMDb watchlist': imdbWatchlistExportUrl,
+      'Open Letterboxd export': letterboxdExportUrl,
+    }.entries) {
+      await tester.ensureVisible(find.text(entry.key));
+      await tester.tap(find.text(entry.key));
+      await tester.pumpAndSettle();
+      expect(launcher.opened.last, entry.value);
+    }
   });
 }

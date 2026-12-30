@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../models/pip_collection.dart';
 import '../controllers/pip_collection_controller.dart';
@@ -94,24 +95,32 @@ class PipDiaryCompanion extends StatelessWidget {
 
 /// Compact access beside the Home wordmark, with a full touch target.
 class PipHeaderCompanion extends StatelessWidget {
-  const PipHeaderCompanion({super.key});
+  const PipHeaderCompanion({super.key, this.size = 28});
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     final data = context.watch<PipCollectionController?>();
     if (data == null || data.userId == null) return const SizedBox.shrink();
-    return IconButton(
-      tooltip: 'My Pip',
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      // Optical alignment with the wordmark’s visible letters, whose
-      // centre sits slightly above the text line box. Keep the 48px target.
-      padding: const EdgeInsets.fromLTRB(2, 8, 18, 12),
-      onPressed: () => showMyPipSheet(context),
-      icon: Image.asset(PipCollection.asset(data.collection.activePip),
-          width: 28,
-          height: 28,
-          fit: BoxFit.contain,
-          excludeFromSemantics: true),
-    );
+    return Semantics(
+        onLongPressHint: 'Open Pip’s games',
+        child: Tooltip(
+            message: 'My Pip',
+            triggerMode: TooltipTriggerMode.manual,
+            child: IconButton(
+              onLongPress: () => context.push('/play'),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              // Optical alignment with the wordmark’s visible letters, whose
+              // centre sits slightly above the text line box. Keep the 48px target.
+              padding: size > 28
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.fromLTRB(2, 8, 18, 12),
+              onPressed: () => showMyPipSheet(context),
+              icon: Image.asset(PipCollection.asset(data.collection.activePip),
+                  width: size,
+                  height: size,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true),
+            )));
   }
 }

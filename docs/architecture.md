@@ -97,15 +97,43 @@ live in `test/app/router/content_text_selection_test.dart`; the debug-only
 `tool/preview_text_selection.dart` uses the existing fictional Cast/Person
 transport and production router.
 
-Watchlist owns its retained Watchlist / Watched presentation choice and URL
-handoff. `WatchlistLibrarySwitch` selects saved titles or a lazily mounted
-embedded `WatchHistoryScreen`; Movies continues to own the watched reads,
-logging, reviews and rewatch actions. Retaining the two subviews preserves
+Watchlist owns the Watchlist, Saved for us and Watched tabs and the history URL
+handoff. `WatchlistLibrarySwitch` selects personal saves, an embedded
+`SavedForUsPage` or a lazily mounted `WatchHistoryScreen`. Movies owns the
+watched reads, logging, reviews and rewatch actions. Retaining the personal
+library and history subviews preserves
 queries/sorts/scroll without adding history reads to the initial saved view.
 History checks activity/account generations and refreshes changed activity on
 activation. Profile's `ProfileWatchHistoryShortcut` composes known library
 totals and selects `/watchlist?view=watched`; it owns no history API/cache.
 See `docs/watch-history-access.md` for fixtures and regression commands.
+
+`features/saved_for_us` owns pair invitations, shared history, matching
+consent and the collection UI. `SavedForUsController` scopes reads to the
+current account and discards late responses. Watchlist displays a tab with
+the pending count. The collection requests titles for one friend at a time.
+Personal Watchlist writes stay with the existing movie and show flows.
+An accepted invitation only changes the pair's collection. `openPairPlan`
+opens an existing two-person plan when available or passes the friend and
+typed title to `UnifiedPlanComposer`. TV plans use `showId` with an empty
+movie list. The Watch Plans feature owns scheduling and invitations.
+
+`features/episode_messages` owns the private composer, archive and thread.
+Show Detail supplies the watched episode. Notifications and push taps open
+the same thread route. Lists and envelopes carry only safe metadata.
+`EpisodeThreadController` keeps readable text in memory on that route and
+discards it when the app is backgrounded, the account changes or a watch is
+edited. Only the protected open endpoint returns text. Watch edits use the
+existing Movies `ShowService` and publish a show progress revision.
+
+`features/friendship_films` owns the pair overview, movie nights, taste,
+picks, shared progress, privacy and annual recap. Close Friends opens the
+picker and Saved for us can open a specific pair. The route controller drops
+old data on account, friend or lifecycle changes. Saved for us still owns
+watch decisions. The server calculates comparisons and validates approval
+for the selected details before export. `FilmTicket` renders both the preview
+and the image. Share and Save use the system services. The native
+`flixie/recap_image` channel handles image clipboard writes.
 
 Home requests the daily movie chart with `preview=true`. An older server's
 array and a complete preview both take one request. Only an explicit
@@ -171,11 +199,11 @@ season editor, using `OverallShowRatingService` and existing TitleRatingEditor
 controls. The containing sheet combines draft/busy guards and keeps the two
 explicit saves separate. See `season-rating-reminders.md`.
 
-Watchlist's on-demand ? guide is owned by
+Watchlist's help sheet in the options menu is owned by
 `features/watchlist/presentation/widgets/watchlist_help_sheet.dart`.
 It returns a `WatchlistHelpAction` from the shared root/safe-area prompt sheet;
 `WatchlistScreen` dismisses that route before handing off to existing provider
-setup, filters or add-film flows. The page guards repeated opens and rechecks
+setup, filters or add-title flows. The page guards repeated opens and rechecks
 account identity after awaits. The guide has no independent library, provider
 settings, seen-state store or analytics ownership.
 
@@ -218,7 +246,8 @@ typed evidence selection, safe excerpts and posting-time labels in
 post, conversation, list and profile routes. The component preserves actor badge
 frames, rating privacy and spoiler withholding; optional comments/descriptions
 come from the supplied item without additional enrichment calls. Parent sections
-own final-item spacing so card, section and games padding do not accumulate.
+own final-item spacing. Home has no dedicated games section. A long press on
+`PipHeaderCompanion` or the mascot in `GuestHomeWelcome` opens `/play`.
 
 Home's Continue Watching quick actions are owned by
 `home_continue_watching_data_service.dart`, `home_continue_watching_controller.dart`
@@ -391,8 +420,13 @@ Start with the screen, then follow the responsibility you need to change:
 | `data/watchlist_data_service.dart` | Watchlist API boundary, using existing movie/show/user services |
 | `models/watchlist_filters.dart` | Filter choices and independent copies for edits |
 | `models/watchlist_show_entry.dart` | Saved-show parsing and metadata enrichment |
-| `presentation/widgets/watchlist_movie_row.dart` | A movie/show card and its action callbacks |
-| `presentation/widgets/watchlist_movie_search_sheet.dart` | Add-movie search UI |
+| `presentation/widgets/watchlist_movie_row.dart` | Film and show rows and their action sheets |
+| `presentation/widgets/watchlist_artwork.dart` | Portrait posters and privacy-aware metadata |
+| `presentation/widgets/watch_soon_rail.dart` | Watch soon posters and access to the complete collection |
+| `presentation/widgets/tonight_filters_panel.dart` | Applied filters, media tabs and the Pick one button |
+| `presentation/widgets/filter_sheet.dart` | Draft selection, match count and service choices via `watchlist_services_sheet.dart` |
+| `presentation/widgets/watchlist_pick_sheet.dart` | Pick one and Pick again from the controller's filtered library |
+| `presentation/widgets/watchlist_movie_search_sheet.dart` | Film and show search for Add title |
 | `presentation/widgets/watchlist_friends_viewing.dart` | Friend previews and detail sheet content, preserving each user's badges |
 | `presentation/widgets/watchlist_providers_inline.dart` | Availability previews and provider detail content |
 
@@ -492,6 +526,15 @@ work. `ShowDetailController` loads the current season first, shares pending
 reads and discards responses from a previous viewer or index. The corresponding
 `TvSeason` joins public episode metadata to that viewer's progress by episode
 ID. No private progress is shared between screens or persisted in this cache.
+
+The authenticated season index also supplies the viewer's optional
+`userState.episodeReminderEnabled`. A missing field hides the bell for older
+servers and guests. `ShowDetailController` owns private reminder state and
+serializes saves through `ShowDetailService`. `ShowViewingTimeline` renders
+the bell and offers phone permission after opt-in. The backend owns the
+subscription, air-date check and inbox record. The app reuses the existing
+show notification route. Delivery is documented in the backend repository
+under `docs/episode-reminders.md`.
 
 The catch-up picker always offers the indexed regular seasons. It loads the
 chosen season and up to three earlier seasons at a time for a requested range.
@@ -676,13 +719,18 @@ private. Discover and Following poll for the first post’s type and ID using
 `view=head` with `limit=1` for older servers. The banner pauses further checks
 until the reader refreshes. Full cards remain in place while it is visible.
 
-Opening Following in People requests the first 25 visible profiles, with
-starred people first and names in alphabetical order. Startup and Friends skip
+Opening Following in People requests the first 25 visible profiles. Friends and
+Following sort the loaded names alphabetically. Startup and Friends skip
 the directory. `GET /community/following/people?view=directory` searches the
 full visible directory by name or username. Load more keeps the search and
 cursor together. The account cache shares pending reads, rejects stale pages
 and preserves confirmed follows and unfollows. Legacy servers still supply an
 ID-ordered directory for local filtering when Following is opened.
+
+The app no longer reads, imports or updates stars. Friend search preserves
+source order. Around Flixie and Following use Latest by default and offer
+Popular. The legacy For you sort applied a boost to starred authors. Home’s
+personal film and show recommendations are independent of this sort.
 
 People loads its own friends rather than prefetching activity and groups. The
 Friends feed loads activity when visited. Existing shared auth snapshots remain;
@@ -982,8 +1030,23 @@ key and serialises writes. It is deliberately not account-owned data. The
 `presentation/widgets/search/` folder contains query/mode controls, default content,
 results and movie/show/person/collection tiles. Each content view passes its scroll
 view directly to FlixieRefresh so native iOS refresh keeps a single scroll owner.
-The notifications button selects only its unread count; account notifications do
-not rebuild the Search body. Rating privacy stays with MovieRatingPrivacy.
+The notifications button selects only its unread count. Notification changes
+do not rebuild the Search body. Rating privacy stays with MovieRatingPrivacy.
+
+Search keeps optional mode, artwork and caption metadata beside the original
+five-string preference. It is pruned on eviction, removal and clearing. No
+history lookup needs a catalogue fetch. The two-person selector stays isolated
+from ordinary history. The All tab can enhance a strong person match with
+up to four credits. `search_credit_selection.dart` uses full credits and media
+type plus ID. A known-for overview may describe a verified title. It cannot
+add a title. Supplemental credit failure leaves the ranked search intact.
+
+Studio selection opens a bounded sheet and uses a separate search controller
+for paged `GET /search/company/:id/movies` results. Returning preserves the
+query and company matches. SearchWatchlistController coordinates member writes
+with the existing film and show services, checks library readiness and merges
+successful changes into the current account. Guests use GuestAccess and
+GuestWatchlistStore, including a snapshot refresh for direct Search links.
 
 See the [Search cleanup record](performance/2026-10-09-search-cleanup.md) for the
 final validation and populated runtime comparison.
@@ -1165,8 +1228,8 @@ preserving text scaling without splitting every label into narrow fragments.
 A native rebuild is needed for the Swift symbols and labels.
 
 `/pick-for-us` is an independent pushed flow. Home's `HomePickActions` follows
-the personal cue and precedes discovery, with Pick for me (solo) and Pick
-together (`company=friend`). The diary shortcut stays below discovery. Social
+the personal cue, with Pick for me (solo) and Pick together
+(`company=friend`). The diary shortcut stays in the header. Social
 offers the shared entry beside its plans area across all scopes; the bounded,
 scrollable header preserves small-phone/enlarged-text access. Each loaded group
 offers Pick together with `company=group&groupId=...`. The picker validates that
@@ -1289,7 +1352,7 @@ its model remains exported from the original entry point.
 
 ## Watch logging and watch-together plans
 
-`movies/presentation/widgets/rewatch_log_sheet.dart` owns the account-bound editor draft, responsive full-height phone/bounded tablet layout and persistent Save footer. `showMovieWatchLogSheet` is the common presentation entry point; caller action flows retain API writes and cache publication. `watch_companion_picker.dart` reuses `FriendSearchScope`/`StarredPeople` for private favourite-first search and preserves every selected user's badges. `models/watch_log_details.dart` carries the additional editor fields to its owning flow. Movie Detail, Watchlist, History and direct-plan completion share the editor.
+`movies/presentation/widgets/rewatch_log_sheet.dart` owns the account-bound editor draft, responsive full-height phone/bounded tablet layout and persistent Save footer. `showMovieWatchLogSheet` is the common presentation entry point; caller action flows retain API writes and cache publication. `watch_companion_picker.dart` reuses `FriendSearchScope` to search friends by name or username and preserves every selected user's badges. `models/watch_log_details.dart` carries the additional editor fields to its owning flow. Movie Detail, Watchlist, History and direct-plan completion share the editor.
 
 Direct single-title plans use the additive `lightweight` flag and exist without an acceptance/date step; multi-title and group planning keep their existing agreement flows. Retrospective companion logs and standalone/edited movie logs use `/watch-requests/log-watch`, with a stable draft ID and a transaction for the actor's watch, rating, spoiler-aware review and optional shared-plan link. Notification log routes point to the precise plan/person viewing, never an unrelated watch of the same film. Backend migration must precede client rollout.
 
@@ -1310,11 +1373,28 @@ requests are preserved; no automatic historical merge or permanent group creatio
 
 ## Signed-out Home discovery
 
-`features/guest/presentation/guest_home_screen.dart` owns existing guest feed loading, refresh, title/signup/search routes and section order. `guest_home_welcome.dart` owns the compact hoodie Pip introduction; `guest_signup_section.dart` owns the lower account-benefit explanation and existing account actions. `guest_trending_carousel.dart` owns guest catalogue presentation and complete-image poster slots, using existing MovieShort metadata only. Both trending and regional cinema releases use this presentation; InCinemasSection accepts an optional media builder while preserving its existing loading/region/retry behavior and signed-in renderer.
+`features/guest/presentation/guest_home_screen.dart` owns pull-to-refresh,
+independent section retries, detail navigation and the account handoff. It
+reads films through `TrendingService.getTrendingMovies` and regional cinema
+releases through `MovieService.getNowPlayingMovies`. The guest screen does
+not request social, community or curated previews. Signed-in Home shares the cinema rail and spotlight
+pager with guest Home. Each screen owns its data and save actions.
 
-Keep guest posters and Pip fitted with BoxFit.contain. A reserved poster slot does not change the source aspect ratio or crop the image; do not stretch a portrait poster into a wide hero. Narrow/large-text featured titles stack, and meaningful titles wrap. Guest Home retains the existing public community projection and badge pipeline; no personalised recommendations or invented mood collections are implied.
+`guest_home_welcome.dart` owns the account header, Pip, search, the device
+watchlist shortcut and the film-night invitation. Long-pressing Pip opens
+the arcade. `compact_trending_carousel.dart` uses Home’s content-sized pager
+to feature up to four films with separate landscape art and contain-fitted
+portrait posters. `home_cinema_rail.dart` shows up to four
+regional releases. `home_title.dart` provides contain-fitted portrait
+artwork, metadata and the save control. Titles wrap, and large text can move
+featured copy beneath the poster.
 
-Cinema list presentation is owned by Home at `features/home/presentation/widgets/cinema_list.dart` and shared by signed-in and guest Home. It consumes the existing InCinemasSection region feed and caller-owned action callbacks, saved IDs and pending IDs. It shows optional source-labelled TMDB scores, contains complete posters and provides a three-item preview with expansion. The guest alias preserves existing imports; no friends data is loaded for this list.
+`guest_home_sheets.dart` presents all results from either feed. The shared
+`home_watch_options.dart` loads regional offers on demand through MovieService
+or ShowService and delegates details and saves to the calling screen.
+Only verified watch URLs use `WatchProviderLink`. Home supplies its own
+save feedback to `GuestAccess.require`. The existing device store owns
+persistence, movie and show identity, and account handoff.
 
 Cold app opening is owned by `StartupProjectionGate` in the app router builder.
 The native layer and first Flutter frame show the same upright 88-point F on
@@ -1424,29 +1504,17 @@ as a user connectivity problem.
 
 ## Tablet Home composition
 
-`features/home/presentation/widgets/home_tablet_layout.dart` owns signed-in
-Home's continuous discovery/companion columns. It uses available width (900+
-logical pixels), a 600+ shortest-side viewport and text scaling up to 1.4 to
-activate the tablet composition; narrow windows and larger text keep the existing
-single-column order. Its feature-local inherited scope selects compact trending,
-recommendation and cinema treatments without changing shared phone or guest UI.
-All sections share Home's existing vertical scroll and refresh lifecycle.
-`home_community_preview.dart` is a spoiler-safe projection of existing public
-activity, preserving per-user avatar badges and rating privacy. It navigates to
-existing posts/profiles rather than duplicating reaction, moderation or discussion
-state. Responsive and action regressions live under `test/features/home/`.
-
-Tablet Home refinement: Home owns its 16px outer gutters directly rather than
-stacking the shared adaptive-page gutters. Wide Home uses a 65/35 split, a unified
-trending feature/poster surface and up to three complete vertical watch-plan rows;
-See all shows the total and opens the existing plans screen. Companion sections and poster/card sizes
-adapt within the feature-local tablet scope; phone and other page gutters retain
-their existing layout.
-
+`features/home/presentation/widgets/home_tablet_layout.dart` keeps a single
+scroll and refresh surface. At 680 logical pixels of available width and a
+scaled 14px font up to 19px, the personal section and picker actions use the
+left column. Discovery uses the right. Cinema, friend activity and plans sit
+beneath both. Narrow windows and larger type use the phone reading order.
+The tablet navigation rail supplies Pip when present. Other layouts show
+Pip beside the greeting.
 
 ## Collectible milestone badges
 
-Profile owns `models/milestone_badge.dart`, `data/milestone_badge_service.dart` and the badge picker/display widgets. `ProfileMilestoneBadges` binds requests to viewer/subject generations, refreshes own-profile awards after activity changes and persists at most three ordered selections through the badge endpoint. It is separate from role badges and avatar borders. Guest Home reuses `BadgesExplainer` with labelled synthetic examples. The backend derives film eligibility from the existing lifetime milestone rules, persists awards independently of later diary edits and enforces earned-only selection, owner writes and existing milestone visibility. See `scripts/seed-dev-milestone-badges.ts` in the backend for guarded local display fixtures.
+Profile owns `models/milestone_badge.dart`, `data/milestone_badge_service.dart` and the badge picker/display widgets. `ProfileMilestoneBadges` binds requests to viewer/subject generations, refreshes own-profile awards after activity changes and persists at most three ordered selections through the badge endpoint. It is separate from role badges and avatar borders. The backend derives film eligibility from the existing lifetime milestone rules, persists awards independently of later diary edits and enforces earned-only selection, owner writes and existing milestone visibility. See `scripts/seed-dev-milestone-badges.ts` in the backend for guarded local display fixtures.
 
 `MilestoneBadgeCache` owns a five-minute, session-only own-account copy and joins
 startup/page reads. Auth selects/clears its owner and invalidates it on activity
@@ -1456,10 +1524,10 @@ server and are never stored in this owner cache. Badge failures stay local to
 their controls; the larger milestone detail endpoint still loads on demand.
 
 
-Guest community discovery: `features/guest/presentation/widgets/guest_communities_section.dart` owns the genre preview, responsive tile rows and bounded browse-all choice sheet. Guest Home still owns the existing community request/retry and join/signup intent. The widget receives catalogue records and a selection callback, uses shared visibility/icon/palette rules and derives the count from the available catalogue. It introduces no new API, membership write, cache or account state.
+Guest community discovery: `features/guest/presentation/widgets/guest_communities_section.dart` owns the genre preview, responsive tile rows and bounded browse-all choice sheet. The preview is no longer mounted on guest Home. The widget receives catalogue records and a selection callback, uses shared visibility/icon/palette rules and derives the count from the available catalogue. It introduces no new API, membership write, cache or account state.
 
 
-Guest watch-together education is owned by `features/guest/presentation/widgets/guest_watch_together_teaser.dart`: a labelled fictional plan, bundled poster, individually badged avatar examples and a bounded explanatory prompt sheet. It performs no API reads, membership writes or live invitations. Guest Home only composes the widget.
+Guest watch-together education is owned by `features/guest/presentation/widgets/guest_watch_together_teaser.dart`: a labelled fictional plan, bundled poster, individually badged avatar examples and a bounded explanatory prompt sheet. It performs no API reads, membership writes or live invitations. Guest Home now uses a single film-night invitation in its place.
 
 
 Around Flixie page entry uses the existing `_pushPage` route policy (instant iOS entry with interactive back). Like its previous direct builder, it does not wait on private library hydration: the feed reads only `/guest/community/activity`. Full feed rows are created by ListView.builder; the embedded preview remains bounded to three. Pagination, retry, public visibility and each activity owner’s profile badges retain their existing pipeline.
@@ -1481,8 +1549,8 @@ catalogue, optional four-goal chooser, expandable Explore hub, return-use explan
 examples. Existing guest story widgets retain ownership of their fictional
 badged people, provider, watch and TV examples. Topic reads make no API requests
 or account writes; actual actions hand off to existing feature routes/selectors.
-`/explore-flixie` is public without widening private route access. Profile and
-Settings expose the same hub; the original guides remain available. Search owns
+`/explore-flixie` is public and remains accessible through Settings. Old
+`/getting-started` links redirect to the public Help Center. Search owns
 validated query-mode entry and consumes focus without losing mode or back-stack
 state. See `docs/feature-discovery.md` for flows, fixtures and focused checks.
 
@@ -1534,11 +1602,9 @@ Edits do not consume the first-log introduction. No automatic diary redirect is
 needed to receive the quiet confirmation.
 
 Home owns `home_personal_selection.dart` and `home_personal_section.dart`. The cue
-uses explicit Watch soon first, then the latest saved diary entry, then a genuine
-saved/unwatched film. Empty and foreign-account records do not produce fabricated
-content. Picker and saved-film access follow the personal cue on phones; tablet
-columns retain the existing discovery/plan layout. Plans and TV progress remain
-available. `DiaryEntryPreview` is owned by Profile and renders the actual watch
+prioritises explicit Watch soon, confirmed TV progress, a recent diary entry
+and a genuine saved film, in that order. An empty viewer can start a search.
+`DiaryEntryPreview` is owned by Profile and renders the actual watch
 date, including its year, or Date not set. Longer private notes expand explicitly;
 review/spoiler bodies are not included in this preview.
 
@@ -1553,75 +1619,49 @@ by client-side owner/removal filtering and latest-created selection.
 
 ## Home composition and bounded previews
 
-The 24 November Film Journal presentation stays inside existing feature owners:
-`home_screen.dart` composes sections/actions; `home_tablet_layout.dart` owns
-feature-local responsive reading layouts; discovery, Continue Watching and diary
-widgets retain their respective presentation. `HomeWatchPlansCarousel` retains
-its API/name but now renders up to three complete vertical plan rows. The shared
-activity preview is person-first with complete 72×108 art and no internal line
-above controls; parent lists own between-entry separators. No service, route,
-privacy, spoiler or reaction ownership moves into a design wrapper.
-The shared preview uses 4 logical pixels of vertical padding and an 8-pixel
-content-to-actions gap; Friends and Around Flixie use 16-pixel between-entry
-separator slots. Tablet pairs retain equal heights and aligned action rows.
+`home_screen.dart` owns the signed-in layout and navigation. The header keeps
+the launch wordmark, Diary and notifications. `HomeGreeting` links to a visible
+plan in the existing `today` state, or to plans needing attention. A date-only
+plan never gets an invented start time. The lower `HomeWatchPlansCarousel`
+retains the account-scoped preview, creation and full-list actions.
 
-Both the leading personal cue and lower continuation filter the latest diary
-entry through `homeRecentDiaryDay` before displaying a preview. The pure helper
-uses the actual local viewing date, allowing today and the preceding thirteen
-calendar days; removed, future and undated entries do not qualify. Re-logging an
-old viewing does not make it recent. `HomeController.latestDiary` still owns the
-existing read/account guards, and full diary access remains available through
-the quiet link. See the Home surface brief for composition and `DESIGN.md` for
-the incumbent shared visual system.
+`home_personal_section.dart` chooses the leading cue. `homeRecentDiaryDay`
+allows the current local viewing day and the previous thirteen calendar days.
+If Watch soon takes over, the existing TV widget moves below discovery so
+in-progress actions retain their state. The episode button requires confirmed
+progress. The options sheet offers catch-up, management and removal. Diary
+remains available in the header without a second preview.
 
+On phones, `home_discovery_section.dart` follows the greeting and precedes
+the personal cue. Trending opens first unless the viewer requested For you
+or the chart is unavailable and personal picks are ready. Both tabs stay
+mounted. Only the selected source receives input and runs animations.
+`compact_trending_carousel.dart` displays the daily chart in cinematic mode.
+`home_spotlight_carousel.dart` measures up to four For you pages with
+wrapping titles. Both share `home_carousel_dots.dart` so each film has a
+labelled 44-pixel navigation target. Only the selected,
+visible recommendation qualifies for impression tracking. The shared
+`home_watch_options.dart` looks up regional offers on demand. Signed-in saves
+keep the existing separate film and show keys and account guards. Guest saves
+use the device store. See all retains rich source browsing. For you also
+links to tuning, editorial picks and challenges without preloading those feeds.
 
-`home_discovery_section.dart` owns the selected For you/Trending/Your watchlist
-preview. `home_for_you_carousel.dart` owns the bounded Classic split + Clear actions
-For you cards. `home_recommendation_context.dart` owns their compact friend context
-and root/safe-area Why this pick sheet, including score-privacy filtering and
-viewer-change withholding. One supplied primary reason stays on the card; all
-unique supplied reasons and individual friend evidence remain in the sheet.
-Up to three avatars overlap in the poster-side details beneath Why this pick,
-with their own badge frames and a compact, privacy-filtered count below. The
-yellow reason and friend label use shared compact metadata typography while
-preserving system text scaling. Home's optional evidence limit is three; solo
-Pick retains two and social ranking caps are unchanged.
-Trending
-uses `compact_trending_carousel.dart`: split cards with complete 2:3 posters,
-wrapping title/date/score and explicit trailer, save and detail actions. Wide
-available space shows two cards per page; larger text retains one. The matching
-compact skeleton is local to that widget. Both inspiration pagers size to their
-selected page. Painted neighbours retain natural height so taller cards cannot
-overflow during a swipe to shorter content. A responsive column change resets
-to a valid page; offstage measurement remains excluded from input, semantics and
-For you impressions. All three inspiration sources stay
-mounted with Offstage; only the chosen source occupies space or receives input.
-Inactive animations are disabled. The watchlist controller follows the enclosing
-Home route's activity independently of the tab's TickerMode, allowing bounded
-preloading. Hidden For you cards do not count as impressions. Selection is keyed
-to the viewer and does not change when a later source resolves.
-Visible Trending pages reuse HomeController's bounded friend loader after the
-first reveal; each card observes its own section. `compact_trending_friends.dart`
-shows separate watchlist and favourite counts and a live, safe root-navigator
-people sheet. `home_friend_activity_selection.dart` merges duplicate actors while
-preserving both states and each actor's own profileBadges. An account generation
-change clears the open sheet. Cinema and full-source browsing retain their existing
-renderers. `home_release_date.dart` formats ISO and legacy dates without weekdays.
-ContentSizedCarousel's hidden measurement depends on its child's layout, so late
-friend rows invalidate the measured height instead of overflowing the pager.
-HomeScreen retains orchestration, attributed actions and rich full-source browsing
-in safe, root-navigator bottom sheets. `home_personal_section.dart` chooses explicit
-Watch soon, confirmed TV progress, the actual diary entry, then a saved film.
-`home_continue_watching_cue.dart` never guesses a next/released episode. Lower Home
-content avoids duplicating the leading show or diary. The same slots reflow into
-reading columns on tablets and a single column at larger text sizes.
+`home_recommendation_context.dart` filters friend evidence before showing
+a score and preserves the actor’s badges. The full reasons and evidence open
+in the existing context sheet. Trending observes the selected film’s friend
+activity and warms one neighbour after reveal. Watchlist access stays in main
+navigation. Home no longer preloads the separate watchlist availability tab.
 
-`home_friends_section.dart` requests three actual friend activities over 14 days
-through FriendService; its actor/generation guards clear old account/friendship
-results. The existing spoiler-safe HomeCommunityPreview keeps notes/review bodies
-in the full post and passes each actor's own profileBadges. Account, friendship and
-block changes invalidate an open preview sheet. Public community previews use the
-existing service/post routes. No illustrative mockup data is used at runtime.
+`home_cinema_rail.dart` shares four portrait releases across signed-in and
+guest Home. `CinemaRating` omits invalid, missing and hidden scores. The full
+regional list retains save, detail and trailer controls.
+
+`home_friends_section.dart` requests three activities from the past 14 days and
+displays up to two after visibility and deduplication checks. `HomeActivityStory`
+passes the existing ActivityTile reaction picker, counts and comments to
+`HomeCommunityPreview`. The public feed remains separate. Both views honour
+spoilers, rating privacy and each actor’s avatar border. Changes in friendship,
+account or blocking invalidate an open post. Lists own between-entry dividers.
 
 `pip_popcorn_builder.dart` paints only the six moving popcorn kernels; the official
 character is a transparent project asset. Its animation runs once per mount, pauses
@@ -1640,7 +1680,7 @@ keep their total-dimension contract. Offline examples are in
 `home_activity_previews.dart`.
 
 
-Home’s Watch soon card uses `watch_soon_home_card.dart` in the Watchlist feature. It owns the approved Classic split presentation, responsive artwork/actions and bounded priority-options sheet. WatchSoonSection keeps account-aware controller wiring, navigation and logging callbacks; a menu opened before an account change cannot remove another account’s priority. WatchlistProvidersInline exposes an opt-in compact summary while retaining its complete provider detail sheet and honest offer types; existing callers retain their full provider row. Home’s single newest-priority selection and ordinary Watchlist section are unchanged. See `docs/home-watch-soon-classic-split.md`.
+Home’s Watch soon card uses `watch_soon_home_card.dart` in the Watchlist feature. It owns the split poster layout, Log film action and bounded sheet for watch options and priority removal. WatchSoonSection keeps account-aware controller wiring, navigation and logging callbacks; a menu opened before an account change cannot remove another account’s priority. WatchlistProvidersInline exposes an opt-in compact summary while retaining its complete provider detail sheet and honest offer types; existing callers retain their full provider row. Home’s single newest-priority selection and ordinary Watchlist section are unchanged. See `docs/home-watch-soon-classic-split.md`.
 
 ## Public Flixie Picks
 

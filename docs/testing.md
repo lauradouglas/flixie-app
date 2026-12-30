@@ -2412,7 +2412,7 @@ Focused coverage includes `test/features/social/friend_selection_test.dart`,
 `test/social_activity_view_test.dart`, `test/compact_activity_post_test.dart`,
 `test/activity_tile_test.dart` and guest-router/movie-friends regressions.
 Checks cover public rating-only browsing and paging without account requests,
-comment counts, avatar badges, default Around Flixie scope, stable starred order,
+comment counts, avatar badges, latest activity, stable friend search order,
 name/username filters and retained recipients, spoiler-gated read markers,
 account changes, retry, narrow/landscape/tablet layouts and doubled text.
 

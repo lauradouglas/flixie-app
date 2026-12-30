@@ -1,9 +1,10 @@
+import 'package:flixie_app/features/home/presentation/widgets/home_discovery_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/rewatch_log_sheet.dart';
-import 'package:flixie_app/features/home/presentation/widgets/home_for_you_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_spotlight_carousel.dart';
 import 'startup_handoff_fixture.dart';
 
 /// Real Home options/composer and feedback endpoints, confined to fictional I/O.
@@ -27,27 +28,51 @@ Future<void> runHomeInspirationActionsJourney(WidgetTester t,
     await t.pump();
     expect(
         t
-            .widget<HomeForYouCarousel>(find.byType(HomeForYouCarousel))
+            .widget<HomeSpotlightCarousel>(find.byType(HomeSpotlightCarousel))
             .movies
             .first
             .id,
         348);
-    expect(find.text('In your watchlist'), findsOneWidget);
-    final seen = find.byKey(const ValueKey('home-pick-seen-348'));
-    await _revealAction(t, seen);
+    expect(find.text('Saved'), findsOneWidget);
+    final seeAll = find.descendant(
+        of: find.byType(HomeDiscoverySection), matching: find.text('See all'));
+    await t.ensureVisible(seeAll);
+    await t.tap(seeAll);
+    await t.pumpAndSettle();
+    for (final label in [
+      'Tune your picks',
+      'Flixie Picks',
+      'Curated lists & challenges'
+    ]) {
+      expect(
+          find.descendant(
+              of: find.byType(BottomSheet), matching: find.text(label)),
+          findsOneWidget);
+    }
+    Navigator.of(t.element(find.byType(BottomSheet))).pop();
+    await t.pumpAndSettle();
+
+    final options = find.byKey(const ValueKey('home-pick-options-348'));
+    await _revealAction(t, options);
+    await t.tap(options);
+    await t.pumpAndSettle();
+    final seen = find.text('Already seen');
     await t.tap(seen);
     await t.pumpAndSettle();
     expect(find.byType(RewatchLogSheet), findsOneWidget);
     f.router.pop();
     await t.pumpAndSettle();
-    final hide = find.byKey(const ValueKey('home-pick-hide-348'));
-    await _revealAction(t, hide);
+    await _revealAction(t, options);
+    await t.tap(options);
+    await t.pumpAndSettle();
+    final hide = find.text('Not interested');
+    await t.ensureVisible(hide);
     await t.tap(hide);
     await t.pumpAndSettle();
     expect(f.hiddenRecommendations, {348});
     expect(
         t
-            .widget<HomeForYouCarousel>(find.byType(HomeForYouCarousel))
+            .widget<HomeSpotlightCarousel>(find.byType(HomeSpotlightCarousel))
             .movies
             .map((m) => m.id),
         isNot(contains(348)));
@@ -56,7 +81,7 @@ Future<void> runHomeInspirationActionsJourney(WidgetTester t,
     expect(f.hiddenRecommendations, isEmpty);
     expect(
         t
-            .widget<HomeForYouCarousel>(find.byType(HomeForYouCarousel))
+            .widget<HomeSpotlightCarousel>(find.byType(HomeSpotlightCarousel))
             .movies
             .first
             .id,

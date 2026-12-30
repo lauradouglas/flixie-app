@@ -105,8 +105,6 @@ class _CompactTrendingPreviewState extends State<CompactTrendingPreview> {
                       onBrowse: (_) {},
                       forYou: (_) =>
                           const Text('Your personal picks appear here.'),
-                      watchlist: (_) => const Text(
-                          'Your available-now watchlist appears here.'),
                       trending: (context) => Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [

@@ -1,9 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:flixie_app/features/home/presentation/widgets/trending_carousel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/models/movie_short.dart';
-import 'package:flixie_app/features/guest/presentation/widgets/guest_trending_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_spotlight_carousel.dart';
 
 void main() {
   const movies = [
@@ -34,22 +33,20 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final details = <MovieShort>[];
-      final saves = <int>[], trailers = <int>[];
+      final saves = <int>[], offers = <int>[];
       await tester.pumpWidget(MaterialApp(
           home: Scaffold(
               body: MediaQuery(
         data: MediaQueryData(textScaler: TextScaler.linear(scale)),
         child: SingleChildScrollView(
-            child: GuestTrendingCarousel(
+            child: HomeSpotlightCarousel(
                 movies: movies,
                 onDetails: details.add,
                 onSave: (m) => saves.add(m.id),
-                onTrailer: (m) => trailers.add(m.id))),
+                onWatch: (m) => offers.add(m.id))),
       ))));
-      expect(find.byType(TrendingCarousel), findsOneWidget);
-      // Compact previews keep the synopsis available in the opened title.
-      expect(find.text(movies.first.overview!), findsNothing);
-      expect(find.text('8.2'), findsOneWidget);
+      expect(find.text(movies.first.overview!), findsOneWidget);
+      expect(find.text('1979  ·  Film'), findsOneWidget);
       final pager = tester.widget<PageView>(find.byType(PageView)).controller!;
       Future<void> reveal(Finder finder, int page) async {
         await tester.ensureVisible(finder);
@@ -57,27 +54,26 @@ void main() {
         await tester.pump();
       }
 
-      await reveal(find.byTooltip('Details').first, 0);
-      await tester.tap(find.byTooltip('Details').first);
+      await reveal(find.text(movies.first.name), 0);
+      await tester.tap(find.text(movies.first.name));
       expect(details.map((m) => m.id), [348]);
       expect(details.single.overview, movies.first.overview);
-      await reveal(find.text('Trailer'), 0);
-      await tester.tap(find.text('Trailer'));
-      expect(trailers, [348]);
-      await reveal(find.byTooltip('Watchlist').first, 0);
-      await tester.tap(find.byTooltip('Watchlist').first);
+      await reveal(find.text('Where to watch'), 0);
+      await tester.tap(find.text('Where to watch'));
+      expect(offers, [348]);
+      await reveal(find.text('Watchlist').first, 0);
+      await tester.tap(find.text('Watchlist').first);
       expect(saves, [348]);
       await tester.dragFrom(
-          tester.getCenter(find.byTooltip('Watchlist').first) -
-              const Offset(80, 0),
-          const Offset(-600, 0));
+          tester.getCenter(find.text('Watchlist').first) - const Offset(80, 0),
+          Offset(-size.width * .85, 0));
       // The page snap finishes independently of animated poster placeholders.
       await tester.pump(const Duration(milliseconds: 700));
       await tester.pump();
-      // Existing carousel aligns the final card flush with the trailing edge.
+      // The next poster and actions are a single swipe away.
       expect(pager.page, greaterThan(.5));
-      await reveal(find.byTooltip('Details').last, 1);
-      await tester.tap(find.byTooltip('Details').last);
+      await reveal(find.text(movies.last.name), 1);
+      await tester.tap(find.text(movies.last.name));
       expect(details.map((m) => m.id), [348, 1]);
       expect(find.text(movies[1].name), findsOneWidget);
       expect(find.text('TV show'), findsOneWidget);

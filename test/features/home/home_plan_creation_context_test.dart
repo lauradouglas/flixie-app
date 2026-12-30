@@ -29,8 +29,10 @@ void main() {
       final heading = find.byType(HomeWatchPlansHeading);
       expect(heading, findsOneWidget);
       expect(find.text('Make a Watch Plan'), findsNothing);
-      expect(t.getTopLeft(heading).dy,
-          lessThan(t.getTopLeft(find.byType(HomeFriendsSection)).dy));
+      expect(
+          t.getTopLeft(heading).dy,
+          greaterThanOrEqualTo(
+              t.getTopLeft(find.byType(HomeFriendsSection)).dy));
       final create = find.text('New plan');
       await t.ensureVisible(create);
       await t.pumpAndSettle();

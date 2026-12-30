@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/home/presentation/widgets/recommendations_loading_card.dart';
 import 'package:flixie_app/features/home/data/trending_service.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -15,7 +16,6 @@ import 'package:flixie_app/features/home/data/recommendation_service.dart';
 import 'package:flixie_app/features/home/presentation/pages/home_screen.dart';
 import 'package:flixie_app/features/home/presentation/widgets/greeting_header.dart';
 import 'package:flixie_app/features/home/presentation/widgets/trending_carousel.dart';
-import 'package:flixie_app/features/home/presentation/widgets/home_for_you_carousel.dart';
 import 'package:flixie_app/features/home/presentation/widgets/compact_trending_carousel.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/features/social/data/watch_request_cache.dart';
@@ -126,9 +126,11 @@ void main() {
     ], child: const MaterialApp(home: HomeScreen())));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
-    expect(
-        find.byType(HomeForYouCarousel, skipOffstage: false), findsOneWidget);
+    expect(find.byType(RecommendationsLoadingCard, skipOffstage: false),
+        findsOneWidget);
     expect(find.byType(CompactTrendingCarousel), findsOneWidget);
+    expect(find.text('Fancy a quick game?'), findsNothing);
+    expect(find.text('Take a break with Pip.'), findsNothing);
     expect(find.byType(TrendingCarousel), findsNothing);
     expect(find.text('Alien'), findsWidgets);
     expect(friendReads, [13, 14],
@@ -145,9 +147,9 @@ void main() {
     auth.updateDbUser(libraryProfile(session.identity.uid)
         .copyWith(firstName: 'Taylor', profileBadges: ['EARLY_ADOPTER']));
     await tester.pump();
-    final greeting = tester.widget<GreetingHeader>(find.byType(GreetingHeader));
+    final greeting = tester.widget<HomeGreeting>(find.byType(HomeGreeting));
     expect(greeting.name, 'Taylor');
-    expect(greeting.profileBadges, ['EARLY_ADOPTER']);
+    expect(auth.dbUser!.profileBadges, ['EARLY_ADOPTER']);
 
     recommendations.complete(response([
       {'id': 99, 'title': 'Obsession'}

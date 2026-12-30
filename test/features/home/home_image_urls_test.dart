@@ -2,7 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/home/presentation/models/home_image_urls.dart';
-import 'package:flixie_app/features/home/presentation/widgets/home_hero_card.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_title.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_continue_watching_cue.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
@@ -37,7 +37,6 @@ void main() {
       show
     ]);
     expect(urls, [
-      'https://image.tmdb.org/t/p/w780/alien.jpg',
       'https://image.tmdb.org/t/p/w500/alien.jpg',
       'https://image.tmdb.org/t/p/w185/earth-poster.jpg',
     ]);
@@ -62,22 +61,7 @@ void main() {
     final auth = GuidanceAuth();
     addTearDown(auth.dispose);
     final cards = <Widget>[
-      const SizedBox(
-          width: 360,
-          height: 500,
-          child: HomeHeroCard(
-              movie: alien,
-              posterHeight: 280,
-              inWatchlist: false,
-              isUpdating: false,
-              interactions: [],
-              friendActivityLoading: false,
-              friendActivityFailed: false,
-              onOpen: noop,
-              onDetails: noop,
-              onWatchlist: noop,
-              onTrailer: noop,
-              onFriendsRetry: noop)),
+      const SizedBox(width: 156, child: HomePoster(alien)),
       const SizedBox(
           width: 700,
           child: PersonalizedRecommendationCard(

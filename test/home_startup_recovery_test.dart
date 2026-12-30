@@ -4,7 +4,7 @@ import 'package:flixie_app/core/utils/skeleton.dart';
 import 'dart:async';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/home/presentation/widgets/compact_trending_carousel.dart';
-import 'package:flixie_app/features/home/presentation/widgets/home_for_you_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/recommendations_loading_card.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/widgets/startup_wordmark.dart';
 import 'package:flixie_app/models/user.dart';
@@ -119,8 +119,7 @@ void main() {
     expect(find.text('Trending'), findsOneWidget);
     expect(
         tester
-            .widget<CompactTrendingCarousel>(
-                find.byType(CompactTrendingCarousel))
+            .widget<CompactTrendingCarousel>(find.byType(CompactTrendingCarousel))
             .movies
             .single
             .name,
@@ -191,11 +190,7 @@ void main() {
       await tester.pump();
       await tester.tap(forYou);
       await tester.pump();
-      expect(
-          tester
-              .widget<HomeForYouCarousel>(find.byType(HomeForYouCarousel))
-              .loading,
-          isTrue);
+      expect(find.byType(RecommendationsLoadingCard), findsOneWidget);
       expect(find.byType(CompactTrendingCarousel), findsNothing);
       expect(trending.isCompleted, isFalse);
       await tester.tap(find.byKey(const ValueKey('home-discovery-trending')));
@@ -218,9 +213,9 @@ void main() {
               'Completed empty friend activity must not wait for recommendations');
       expect(find.text('Friends watching'), findsNothing);
       expect(find.text('On Your Watchlist'), findsNothing);
-      await tester.scrollUntilVisible(find.text('Around Flixie'), 250,
+      await tester.scrollUntilVisible(find.text('In cinemas'), 250,
           scrollable: find.byType(Scrollable).first);
-      expect(find.text('Around Flixie'), findsOneWidget);
+      expect(find.text('Around Flixie'), findsNothing);
       expect(find.text('Friends’ activity'), findsNothing);
       recommendations.complete(response({'error': 'offline'}, 500));
       await tester.pump();

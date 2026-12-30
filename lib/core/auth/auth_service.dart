@@ -18,9 +18,7 @@ class AuthService {
 
   AuthProvider _provider(SocialAuthProvider provider) =>
       provider == SocialAuthProvider.apple
-          ? (AppleAuthProvider()
-            ..addScope('email')
-            ..addScope('name'))
+          ? (AppleAuthProvider()..addScope('email'))
           : (GoogleAuthProvider()
             ..setCustomParameters({'prompt': 'select_account'}));
 

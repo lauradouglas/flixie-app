@@ -60,8 +60,10 @@ class UnifiedWatchPlanService extends WatchComposerService {
           await ApiClient.get('/watch-plans/${Uri.encodeComponent(id)}')
               as Map));
   Future<UnifiedWatchPlan> create(Map<String, dynamic> draft) async =>
-      UnifiedWatchPlan.fromJson(Map<String, dynamic>.from(
-          await ApiClient.post('/watch-plans', body: draft) as Map));
+      UnifiedWatchPlan.fromJson(Map<String, dynamic>.from(await ApiClient.post(
+          '/watch-plans',
+          body: draft,
+          logRequestBody: false) as Map));
   Future<UnifiedWatchPlan> change(
           UnifiedWatchPlan plan, Map<String, dynamic> change) async =>
       UnifiedWatchPlan.fromJson(Map<String, dynamic>.from(await ApiClient.patch(
@@ -71,6 +73,7 @@ class UnifiedWatchPlanService extends WatchComposerService {
           UnifiedWatchPlan plan, Map<String, dynamic> details) async =>
       UnifiedWatchPlan.fromJson(Map<String, dynamic>.from(await ApiClient.post(
           '/watch-plans/${Uri.encodeComponent(plan.id)}/log',
+          logRequestBody: false,
           body: {
             'revision': plan.revision,
             'movieId': plan.selectedMovieId,
@@ -85,6 +88,19 @@ class UnifiedWatchPlanService extends WatchComposerService {
     return watches
         .where((watch) => watch.id == entryId && watch.userId == viewer)
         .firstOrNull;
+  }
+
+  Future<({String token, UnifiedWatchPlan plan})> inviteLink(
+      UnifiedWatchPlan plan) async {
+    final raw = await ApiClient.post(
+        '/watch-plans/${Uri.encodeComponent(plan.id)}/link',
+        body: {'revision': plan.revision},
+        logRequestBody: false) as Map;
+    return (
+      token: raw['token'] as String,
+      plan: UnifiedWatchPlan.fromJson(
+          Map<String, dynamic>.from(raw['plan'] as Map))
+    );
   }
 
   Future<UnifiedWatchPlan> soloCopy(UnifiedWatchPlan plan, String id) async =>

@@ -32,7 +32,6 @@ class _FakeUser extends Fake implements User {
 const _databaseUser = model.User(
   id: 'database-user-id',
   firstName: 'Test',
-  lastName: 'User',
   username: 'test-user',
   email: 'test@example.com',
   iconColorId: 1,

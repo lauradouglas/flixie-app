@@ -41,6 +41,9 @@ class TvShow {
   final TvShowFriendSummary? friendSummary;
   final List<WatchProvider> watchProviders;
   final int? watchedEpisodeCount;
+
+  /// Private season-index snapshot. Absent for guests and older servers.
+  final bool? episodeReminderEnabled;
   final bool supportsEpisodeBatch;
   final bool supportsEpisodeCatchUp;
   final bool episodeMetadataUnavailable;
@@ -85,6 +88,7 @@ class TvShow {
     this.friendSummary,
     this.watchProviders = const [],
     this.watchedEpisodeCount,
+    this.episodeReminderEnabled,
     this.supportsEpisodeBatch = false,
     this.supportsEpisodeCatchUp = false,
     this.episodeMetadataUnavailable = false,
@@ -109,6 +113,7 @@ class TvShow {
         id: id,
         name: name,
         supportsEpisodeBatch: supportsEpisodeBatch,
+        episodeReminderEnabled: episodeReminderEnabled,
         supportsEpisodeCatchUp: supportsEpisodeCatchUp,
         episodeMetadataUnavailable: episodeMetadataUnavailable,
         firstAirDate: firstAirDate,
@@ -176,6 +181,10 @@ class TvShow {
 
     return TvShow(
       id: _intValue(json['id']) ?? 0,
+      episodeReminderEnabled: switch (json['userState']) {
+        {'episodeReminderEnabled': final bool enabled} => enabled,
+        _ => null,
+      },
       supportsEpisodeBatch: json['episodeProgressCapabilities'] is Map &&
           json['episodeProgressCapabilities']['exactBatch'] == true,
       supportsEpisodeCatchUp: json['episodeProgressCapabilities'] is Map &&

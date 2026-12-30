@@ -86,36 +86,27 @@ void main() {
               child: RepaintBoundary(key: boundary, child: child!))));
       await tester.pumpAndSettle();
       expect(find.byType(GuestHomeWelcome), findsOneWidget);
-      final sections = tester
-          .widget<Column>(find
-              .ancestor(
-                  of: find.byType(GuestHomeWelcome),
-                  matching: find.byType(Column))
-              .first)
-          .children
-          .map((widget) => widget.runtimeType.toString())
-          .toList();
-      final expectedOrder = [
-        'GuestHomeWelcome',
-        'GuestProviderExample',
-        'CuratedListsHomeSection',
-        'InCinemasSection',
-        'GuestDiaryTeaser',
-        'GuestWatchTogetherTeaser',
-        'GuestSignupSection',
-      ];
-      var previous = -1;
-      for (final section in expectedOrder) {
-        final index = sections.indexOf(section);
-        expect(index, greaterThan(previous),
-            reason: '$section follows the approved Home order');
-        previous = index;
+      expect(find.text('Find your next watch'), findsOneWidget);
+      final trending = tester.getTopLeft(find.text('Trending now'));
+      final cinema = tester.getTopLeft(find.text('In cinemas'));
+      final invite = tester.getTopLeft(find.text('Film night with friends?'));
+      expect(trending.dy, lessThan(cinema.dy));
+      expect(cinema.dy, lessThan(invite.dy));
+      expect(find.text('See all'), findsNWidgets(2));
+      expect(find.text('Explore what you can do'), findsNothing);
+      expect(find.text('A little more Flixie'), findsNothing);
+      expect(find.text('About badges & milestones'), findsNothing);
+      if (size.width == 844) {
+        expect(
+            trending.dx,
+            greaterThan(
+                tester.getTopRight(find.text('Search films and shows')).dx));
       }
       await tester.runAsync(() => precacheImage(
           const AssetImage('assets/icon/community_pips/pip-flixie-hoodie.png'),
           tester.element(find.byType(GuestHomeWelcome))));
       await tester.pump();
-      expect(find.text('Create free account').hitTestable(), findsNothing);
+      expect(find.text('Join Flixie free').hitTestable(), findsNothing);
       expect(tester.takeException(), isNull);
       // Capture the phone/tablet opening viewport when explicitly requested.
       if (Platform.environment['GUEST_HOME_CAPTURE'] == '1') {
@@ -129,31 +120,9 @@ void main() {
           image.dispose();
         });
       }
-      await tester.scrollUntilVisible(find.text('In cinemas'), 300,
-          scrollable: find.byType(Scrollable).first);
-      expect(find.text('Make yourself at home.').hitTestable(), findsNothing);
-      await tester.scrollUntilVisible(find.text('Create free account'), 300,
-          scrollable: find.byType(Scrollable).first);
+      await tester.ensureVisible(find.text('Join Flixie free'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-          find.text('About badges & milestones'), 300,
-          scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(find.text('About badges & milestones'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('About badges & milestones'));
-      await tester.pumpAndSettle();
-      expect(find.text('Badges & milestones'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Keep browsing'), 200,
-          scrollable: find.byType(Scrollable).last);
-      await tester.tap(find.text('Keep browsing'));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Create free account'), -200,
-          scrollable: find.byType(Scrollable).first);
-      await Scrollable.ensureVisible(
-          tester.element(find.text('Create free account')),
-          alignment: .5);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Create free account'));
+      await tester.tap(find.text('Join Flixie free'));
       await tester.pumpAndSettle();
       expect(find.text('Signup destination'), findsOneWidget);
       expect(tester.takeException(), isNull);

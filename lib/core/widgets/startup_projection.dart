@@ -254,7 +254,6 @@ class _StartupProjectionGateState extends State<StartupProjectionGate>
           '/onboarding',
           '/auth/login',
           '/auth/signup',
-          '/getting-started',
           '/why-flixie',
         }.contains(path);
   }

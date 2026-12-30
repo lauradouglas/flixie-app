@@ -8,6 +8,7 @@ class SearchResultItem {
   final MovieShort? movie;
   final TvShow? show;
   final Person? person;
+  final Map<(bool, int), String> knownForOverviews;
 
   const SearchResultItem._({
     required this.isPerson,
@@ -15,13 +16,31 @@ class SearchResultItem {
     this.movie,
     this.show,
     this.person,
+    this.knownForOverviews = const {},
   });
 
   factory SearchResultItem.fromJson(Map<String, dynamic> json) {
     final mediaType =
         _stringValue(json['mediaType'] ?? json['media_type'])?.toLowerCase();
     if (mediaType == 'person') {
+      // Descriptions can enrich a verified credit, but cannot establish one.
+      final knownFor = json['known_for'] ?? json['knownFor'];
+      final overviews = <(bool, int), String>{};
+      if (knownFor is List) {
+        for (final item in knownFor.whereType<Map>()) {
+          final id = item['id'];
+          final type = item['media_type'] ?? item['mediaType'];
+          final overview = item['overview'];
+          if (id is int &&
+              (type == 'movie' || type == 'tv' || type == 'show') &&
+              overview is String &&
+              overview.isNotEmpty) {
+            overviews[(type != 'movie', id)] = overview;
+          }
+        }
+      }
       return SearchResultItem._(
+        knownForOverviews: overviews,
         isPerson: true,
         isShow: false,
         person: Person.fromJson(json),
@@ -30,11 +49,11 @@ class SearchResultItem {
     if (mediaType == 'tv' || mediaType == 'show') {
       return SearchResultItem.fromShow(TvShow.fromJson(json));
     }
-    return SearchResultItem._(
-      isPerson: false,
-      isShow: false,
-      movie: MovieShort.fromJson(json),
-    );
+    return SearchResultItem.fromMovie(MovieShort.fromJson(json));
+  }
+
+  factory SearchResultItem.fromMovie(MovieShort movie) {
+    return SearchResultItem._(isPerson: false, isShow: false, movie: movie);
   }
 
   factory SearchResultItem.fromShow(TvShow show) {

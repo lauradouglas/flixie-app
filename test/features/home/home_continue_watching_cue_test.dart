@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -67,11 +66,9 @@ void main() {
           child: guidanceApp(
               auth: auth, router: router, soon: soon, textScale: scale)));
       await t.pumpAndSettle();
-      expect(find.text('You wanted to watch'), findsOneWidget);
-      final savedCard = t.widget<DecoratedBox>(
-          find.byKey(const ValueKey('watch-soon-card-348')));
-      expect(
-          (savedCard.decoration as BoxDecoration).color, FlixieColors.surface);
+      expect(find.text('Watch soon'), findsOneWidget);
+      expect(find.byKey(const ValueKey('watch-soon-card-348')), findsOneWidget);
+      expect(find.text('Log film'), findsOneWidget);
       expect(find.text('The Newsroom'), findsNothing);
       service.rows = [];
       await soon.refresh();

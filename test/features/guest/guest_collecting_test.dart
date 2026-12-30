@@ -95,12 +95,9 @@ Future<void> guestCollectingJourney(WidgetTester tester,
       child:
           MaterialApp.router(routerConfig: router, theme: AppTheme.darkTheme)));
   await tester.pumpAndSettle();
-  expect(
-      find.text(
-          'Find films and shows. Save your next watch.\nNo account needed.'),
-      findsOneWidget);
+  expect(find.text('Save films and shows without signing up.'), findsOneWidget);
   await capture?.call('home');
-  await tester.tap(find.text('Search films, shows and people'));
+  await tester.tap(find.text('Search films and shows'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Alien'));
   await tester.pumpAndSettle();
@@ -137,10 +134,10 @@ Future<void> guestCollectingJourney(WidgetTester tester,
   if (capture != null) {
     router.go('/');
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Dear film diary,'), 400,
+    await tester.scrollUntilVisible(find.text('Film night with friends?'), 400,
         scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
-    await capture('diary');
+    await capture('invite');
   }
   await tester.pumpWidget(const SizedBox());
 }
@@ -149,17 +146,19 @@ void main() {
   testWidgets(
       'guests inspect films/shows and collect more than two without signup',
       guestCollectingJourney);
-  testWidgets(
-      'community failure leaves trending, cinema and browsing available',
+  testWidgets('cinema retry leaves Trending and browsing available',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
-    var communityReads = 0, trendingReads = 0;
+    var cinemaReads = 0;
+    final paths = <String>[];
     useApiFixture(MockClient((r) async {
-      if (r.url.path == '/guest/home') {
-        communityReads++;
-        return http.Response('{"message":"Unavailable"}', 503);
+      paths.add(r.url.path);
+      if (r.url.path == '/movies/now_playing') {
+        if (++cinemaReads == 1) {
+          return http.Response('{"message":"Unavailable"}', 400);
+        }
+        return http.Response('[{"id":1,"title":"The Odyssey"}]', 200);
       }
-      trendingReads++;
       return http.Response('[]', 200);
     }));
     final router = GoRouter(routes: [
@@ -170,17 +169,14 @@ void main() {
         MaterialApp.router(routerConfig: router, theme: AppTheme.darkTheme));
     await tester.pumpAndSettle();
     expect(find.text('More titles will appear here soon.'), findsOneWidget);
-    await tester.scrollUntilVisible(
-        find.text('Couldn’t load communities. Retry'), 500,
-        scrollable: find.byType(Scrollable).first);
-    final catalogueReads = trendingReads;
-    await tester.tap(find.text('Couldn’t load communities. Retry'));
+    expect(find.text('Search films and shows'), findsOneWidget);
+    expect(paths, isNot(contains('/guest/home')));
+    paths.clear();
+    await tester.ensureVisible(find.text('Couldn’t load films. Retry'));
+    await tester.tap(find.text('Couldn’t load films. Retry'));
     await tester.pumpAndSettle();
-    expect(communityReads, 2);
-    expect(trendingReads, catalogueReads);
-    await tester.scrollUntilVisible(find.text('Create free account'), -300,
-        scrollable: find.byType(Scrollable).first);
-    expect(find.text('Create free account'), findsOneWidget);
+    expect(paths, ['/movies/now_playing']);
+    expect(find.text('The Odyssey'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

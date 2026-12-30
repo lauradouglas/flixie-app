@@ -68,7 +68,7 @@ void main() {
 
       final poster = find.byKey(const ValueKey('watch-soon-poster-348'));
       expect(tester.getSize(poster),
-          home ? const Size(96, 144) : const Size(48, 72));
+          home ? const Size(88, 132) : const Size(48, 72));
       final semantics = tester.ensureSemantics();
       try {
         expect(
@@ -95,7 +95,7 @@ void main() {
 
       router.pop();
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Log watch'));
+      await tester.tap(find.text(home ? 'Log film' : 'Log watch'));
       expect(logs, 1);
       expect(service.writes, 0);
       expect(tester.takeException(), isNull);
@@ -212,10 +212,11 @@ void main() {
                 const WatchSoonSection(home: true),
               ]))))));
       await tester.pumpAndSettle();
-      expect(find.text('You wanted to watch'), findsNothing);
+      expect(find.byKey(const ValueKey('watch-soon-card-348')), findsNothing);
       await tester.tap(find.text('Watch soon'));
       await tester.pumpAndSettle();
-      expect(find.text('You wanted to watch'), findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('watch-soon-card-348')), findsNWidgets(2));
       expect(find.text('Alien'), findsNWidgets(2));
       await tester.ensureVisible(find.text('Log watch'));
       await tester.tap(find.text('Log watch'));
@@ -225,7 +226,7 @@ void main() {
       await tester.tap(find.byTooltip('Remove Alien from Watch soon').first);
       await tester.pumpAndSettle();
       expect(controller.items, isEmpty);
-      expect(find.text('You wanted to watch'), findsNothing);
+      expect(find.byKey(const ValueKey('watch-soon-card-348')), findsNothing);
       expect(find.text('Watch soon'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

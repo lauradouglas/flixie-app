@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -101,30 +100,17 @@ void main() {
             scale: spec.$2, light: light));
         await t.pumpAndSettle();
         final next = find.byKey(const ValueKey('continue-next-15621'));
-        final more = find.byKey(const ValueKey('continue-more-15621'));
-        if (spec.$3) {
-          expect(t.getRect(next).center.dy,
-              closeTo(t.getRect(more).center.dy, .1));
-          expect(t.getRect(next).right, lessThan(t.getRect(more).left));
-        } else {
-          expect(t.getRect(more).top, greaterThan(t.getRect(next).bottom));
-        }
+        final more = find.byKey(const ValueKey('continue-options-15621'));
+        expect(
+            t.getRect(next).center.dy, closeTo(t.getRect(more).center.dy, .1));
+        expect(t.getRect(next).right, lessThan(t.getRect(more).left));
         expect(t.getSize(next).height, greaterThanOrEqualTo(48));
-        expect(t.getSize(more).height, greaterThanOrEqualTo(48));
         final title = find.byKey(const ValueKey('continue-title-15621'));
         final summary = find.byKey(const ValueKey('continue-summary-15621'));
         final menu = find.byKey(const ValueKey('continue-options-15621'));
         expect(t.getRect(summary).top - t.getRect(title).bottom,
             inInclusiveRange(0, 8));
-        final paragraph = t.renderObject<RenderParagraph>(title);
-        final firstLetter = paragraph
-            .getBoxesForSelection(
-                const TextSelection(baseOffset: 0, extentOffset: 1))
-            .first;
-        final firstLineCenter =
-            t.getRect(title).top + (firstLetter.top + firstLetter.bottom) / 2;
-        final icon = find.descendant(of: menu, matching: find.byType(Icon));
-        expect(t.getRect(icon).center.dy, closeTo(firstLineCenter, 2));
+        expect(t.getRect(menu).top, greaterThan(t.getRect(summary).bottom));
         expect(t.getSize(menu).height, greaterThanOrEqualTo(44));
         expect(t.getSize(menu).width, greaterThanOrEqualTo(44));
         expect(service.writes, isEmpty);
@@ -146,7 +132,7 @@ void main() {
     await t.pumpWidget(continueActionLayoutApp(auth, service));
     await t.pumpAndSettle();
     final next = find.byKey(const ValueKey('continue-next-15621'));
-    final more = find.byKey(const ValueKey('continue-more-15621'));
+    final more = find.byKey(const ValueKey('continue-options-15621'));
     final beforeNext = t.getRect(next), beforeMore = t.getRect(more);
     await t.tap(next);
     await t.pump(const Duration(milliseconds: 250));
@@ -156,15 +142,15 @@ void main() {
             of: next, matching: find.byType(CircularProgressIndicator)),
         findsOneWidget);
     expect(t.widget<FilledButton>(next).onPressed, isNull);
-    expect(t.widget<ButtonStyleButton>(more).onPressed, isNull);
+    expect(t.widget<IconButton>(more).onPressed, isNull);
     expect(t.getRect(next), beforeNext);
     expect(t.getRect(more), beforeMore);
     await t.tap(next);
     expect(service.writes, [3]);
     gate.complete();
     await t.pumpAndSettle();
-    expect(find.text('Up next · S1 E4'), findsOneWidget);
-    expect(find.text('Up next · S1 E3'), findsOneWidget);
+    expect(find.text('Watched S1 E4'), findsOneWidget);
+    expect(find.text('Watched S1 E3'), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 

@@ -18,6 +18,12 @@ class SearchService {
     return SearchResults.fromJson(data as Map<String, dynamic>);
   }
 
+  static Future<SearchResults> studioFilms(int id, {int page = 1}) async {
+    final data = await ApiClient.get('/search/company/$id/movies',
+        queryParams: {'page': '$page'});
+    return SearchResults.fromJson(data as Map<String, dynamic>);
+  }
+
   static Future<SearchEntityResults> searchCompany(
     String value, {
     int page = 1,

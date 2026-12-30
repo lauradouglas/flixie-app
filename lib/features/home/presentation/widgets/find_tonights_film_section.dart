@@ -3,33 +3,23 @@ import 'home_tablet_layout.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 
-/// Home's quiet journal shortcut, below discovery.
-class HomeJournalShortcuts extends StatelessWidget {
-  const HomeJournalShortcuts({super.key, required this.onDiary});
+class HomeDiaryAction extends StatelessWidget {
+  const HomeDiaryAction({super.key, required this.onDiary});
   final VoidCallback onDiary;
 
   @override
-  Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      child: LayoutBuilder(builder: (context, box) {
-        Widget action(IconData icon, String label, VoidCallback onTap) =>
-            TextButton.icon(
-                onPressed: onTap,
-                style: TextButton.styleFrom(
-                    minimumSize: const Size(44, 52),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    foregroundColor: context.colors.textPrimary),
-                icon: Icon(icon, color: context.colors.primaryText, size: 22),
-                label: Text(label));
-        final diary =
-            action(Icons.menu_book_outlined, 'Your film diary', onDiary);
-        return DecoratedBox(
-            decoration: BoxDecoration(
-                border: Border.symmetric(
-                    horizontal: BorderSide(
-                        color: context.colors.tabBarBorder, width: .5))),
-            child: Align(alignment: Alignment.centerLeft, child: diary));
-      }));
+  Widget build(BuildContext context) {
+    const icon = Icon(Icons.menu_book_outlined, size: 19);
+    if (MediaQuery.textScalerOf(context).scale(14) > 20) {
+      return IconButton(tooltip: 'Diary', onPressed: onDiary, icon: icon);
+    }
+    return TextButton.icon(
+        onPressed: onDiary,
+        icon: icon,
+        style:
+            TextButton.styleFrom(foregroundColor: context.colors.primaryText),
+        label: const Text('Diary'));
+  }
 }
 
 /// The two picker modes share one flow, with explicit entry intent.
@@ -40,72 +30,40 @@ class HomePickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-      child: DecoratedBox(
-          decoration: BoxDecoration(
-              border: Border.symmetric(
-                  horizontal: BorderSide(
-                      color: context.colors.tabBarBorder, width: .5))),
-          child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 18),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('Not sure what to watch?',
-                        style: Theme.of(context)
-                            .textTheme
-                            .titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 12),
-                    LayoutBuilder(builder: (context, box) {
-                      final solo = FilledButton.icon(
-                          onPressed: onPickForMe,
-                          style: FilledButton.styleFrom(
-                              minimumSize: const Size(0, 48),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 12),
-                              textStyle: Theme.of(context)
-                                  .textTheme
-                                  .labelLarge
-                                  ?.copyWith(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700)),
-                          icon: const Icon(Icons.shuffle, size: 20),
-                          label: const Text('Pick for me',
-                              textAlign: TextAlign.center));
-                      final together = OutlinedButton.icon(
-                          onPressed: onPickTogether,
-                          style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(0, 48),
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 12),
-                              textStyle: Theme.of(context)
-                                  .textTheme
-                                  .labelLarge
-                                  ?.copyWith(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700)),
-                          icon: const Icon(Icons.people_outline, size: 20),
-                          label: const Text('Pick together',
-                              textAlign: TextAlign.center));
-                      if (box.maxWidth /
-                              MediaQuery.textScalerOf(context).scale(1) <
-                          320) {
-                        return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              solo,
-                              const SizedBox(height: 10),
-                              together
-                            ]);
-                      }
-                      return Row(children: [
-                        Expanded(child: solo),
-                        const SizedBox(width: 10),
-                        Expanded(child: together)
-                      ]);
-                    }),
-                  ]))));
+      padding: EdgeInsets.symmetric(
+          horizontal: HomeTabletLayout.active(context) ? 0 : 20, vertical: 20),
+      child: LayoutBuilder(builder: (context, box) {
+        Widget action(String label, IconData icon, VoidCallback onPressed) =>
+            FilledButton.icon(
+                onPressed: onPressed,
+                style: FilledButton.styleFrom(
+                    backgroundColor: context.colors.surfaceElevated,
+                    foregroundColor: context.colors.textPrimary,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(11)),
+                    minimumSize: const Size(0, 48),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                    textStyle: Theme.of(context)
+                        .textTheme
+                        .labelLarge
+                        ?.copyWith(fontSize: 14, fontWeight: FontWeight.w700)),
+                icon: Icon(icon, size: 20, color: context.colors.primaryText),
+                label: Text(label, textAlign: TextAlign.center));
+        final solo = action('Pick for me', Icons.shuffle, onPickForMe);
+        final together =
+            action('Pick together', Icons.people_outline, onPickTogether);
+        if (box.maxWidth < MediaQuery.textScalerOf(context).scale(296)) {
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [solo, const SizedBox(height: 10), together]);
+        }
+        return Row(children: [
+          Expanded(child: solo),
+          const SizedBox(width: 12),
+          Expanded(child: together)
+        ]);
+      }));
 }
 
 class FindTonightsFilmSection extends StatelessWidget {

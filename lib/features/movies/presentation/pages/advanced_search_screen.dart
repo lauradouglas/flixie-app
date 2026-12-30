@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import '../../models/shared_title.dart';
 import '../controllers/advanced_search_controller.dart';
 import '../widgets/search/advanced_search_widgets.dart';
+import '../widgets/search/search_save_button.dart';
 import '../widgets/search/search_person_picker_sheet.dart';
 
 class AdvancedSearchScreen extends StatefulWidget {
@@ -57,7 +57,8 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => SearchWatchlistScope(
+          child: Scaffold(
         backgroundColor: context.colors.background,
         appBar: AppBar(
           title: const Text('Advanced search'),
@@ -109,15 +110,33 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
                                               color: context.colors.medium)),
                                 ],
                                 const SizedBox(height: 14),
-                                Wrap(spacing: 8, runSpacing: 8, children: [
+                                Wrap(spacing: 16, children: [
                                   for (final filter in SharedTitleFilter.values)
-                                    FlixiePill.choice(
-                                      label: Text(filter.label),
-                                      selected: _search.filter == filter,
-                                      showCheckmark: false,
-                                      onSelected: (_) =>
-                                          _search.setFilter(filter),
-                                    ),
+                                    Semantics(
+                                        selected: _search.filter == filter,
+                                        button: true,
+                                        child: InkWell(
+                                            onTap: () =>
+                                                _search.setFilter(filter),
+                                            child: Container(
+                                                padding: const EdgeInsets.symmetric(
+                                                    horizontal: 6,
+                                                    vertical: 12),
+                                                decoration: BoxDecoration(
+                                                    border: Border(
+                                                        bottom: BorderSide(
+                                                            width: 3,
+                                                            color: _search.filter ==
+                                                                    filter
+                                                                ? context.colors
+                                                                    .primaryText
+                                                                : Colors
+                                                                    .transparent))),
+                                                child: Text(filter.label,
+                                                    style: TextStyle(
+                                                        fontWeight: FontWeight.w800,
+                                                        fontSize: 15,
+                                                        color: _search.filter == filter ? context.colors.white : context.colors.medium))))),
                                 ]),
                               ],
                             ),
@@ -163,21 +182,31 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
             ),
           ),
         ),
-      );
+      ));
 
   Widget _controls(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (!_search.hasSearched) ...[
-            Text('Who worked together?',
-                style: Theme.of(context)
-                    .textTheme
-                    .titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 10),
-            const Text(
-                'Choose two people to find films and TV shows they both worked on.'),
-            const SizedBox(height: 26),
+          if (!_search.hasSearched ||
+              (MediaQuery.textScalerOf(context).scale(14) < 19 &&
+                  MediaQuery.sizeOf(context).height >= 600)) ...[
+            Row(children: [
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text('Who worked together?',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontSize: 25, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    const Text(
+                        'Choose two people to find films and shows they share. Cast and crew both count.'),
+                  ])),
+              if (MediaQuery.textScalerOf(context).scale(14) < 19)
+                Image.asset('assets/icon/community_pips/pip-director.png',
+                    width: 74, excludeFromSemantics: true),
+            ]),
+            const SizedBox(height: 20),
           ],
           AdvancedSearchPersonField(
               key: const ValueKey('advanced-first-person'),
@@ -185,18 +214,7 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
               first: true,
               compact: _search.hasSearched,
               onTap: () => _pick(true)),
-          if (!_search.hasSearched)
-            const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Row(children: [
-                  Expanded(child: Divider()),
-                  Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 10),
-                      child: Text('and')),
-                  Expanded(child: Divider()),
-                ]))
-          else
-            const SizedBox(height: 8),
+          const SizedBox(height: 10),
           AdvancedSearchPersonField(
               key: const ValueKey('advanced-second-person'),
               person: _search.second,
@@ -213,21 +231,12 @@ class _AdvancedSearchScreenState extends State<AdvancedSearchScreen> {
               icon: const Icon(Icons.search),
               label: const Text('Find shared titles'),
             ),
-            const SizedBox(height: 12),
-            Text('Includes cast and behind-the-scenes credits',
-                textAlign: TextAlign.center,
+            const SizedBox(height: 28),
+            Text('Try a pair',
                 style: Theme.of(context)
                     .textTheme
-                    .bodySmall
-                    ?.copyWith(color: context.colors.medium)),
-            const SizedBox(height: 30),
-            const Divider(),
-            const SizedBox(height: 12),
-            Text('Try this pair',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodySmall
-                    ?.copyWith(color: context.colors.medium)),
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800)),
             TextButton(
               onPressed: _search.exampleLoading ? null : _search.useExample,
               style: TextButton.styleFrom(

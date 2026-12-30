@@ -94,8 +94,8 @@ void main() {
     final watchlist = find.widgetWithText(OutlinedButton, 'Watchlist');
     expect(tester.getCenter(log).dy, tester.getCenter(watchlist).dy);
     expect(tester.getBottomLeft(log).dy,
-        lessThan(tester.getTopLeft(find.text('Plan')).dy));
-    expect(tester.getBottomLeft(find.text('Plan')).dy,
+        lessThan(tester.getTopLeft(find.text('Watch with someone')).dy));
+    expect(tester.getBottomLeft(find.text('Watch with someone')).dy,
         lessThan(tester.getTopLeft(find.text('Where to watch')).dy));
     expect(find.text('View purchase option').hitTestable(), findsOneWidget);
     await tester.tap(log);

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:flixie_app/models/movie_short.dart';
+import 'package:flixie_app/models/show.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -66,6 +68,26 @@ class ShowData extends WatchlistDataService {
     if (fail) throw Exception('Fixture unavailable');
     return null;
   }
+}
+
+class AddShowData extends WatchlistDataService {
+  final saves = <(String, int)>[];
+  @override
+  Future<List<MovieShort>> searchTitles(String query) async => const [
+        MovieShort(
+            id: 1,
+            name: 'The Bear',
+            mediaType: 'show',
+            releaseDate: '2022-06-23',
+            runtime: 32)
+      ];
+  @override
+  Future<void> addShowToWatchlist(String owner, int id) async {
+    saves.add((owner, id));
+  }
+
+  @override
+  Future<List<TvShow>> getShows(List<int> ids) async => [];
 }
 
 class ClearData extends WatchlistDataService {
@@ -142,6 +164,49 @@ Future<(ActionAuth, WatchlistController)> openClear(
 }
 
 void main() {
+  testWidgets('Add title saves a show and preserves previously saved shows',
+      (tester) async {
+    final auth = ShowAuth();
+    final data = AddShowData();
+    final analytics = ActionAnalytics();
+    final library = WatchlistController(
+        auth: auth, service: data, scheduleAfterFrame: (_) {})
+      ..loadWatchlist();
+    auth.addListener(library.onUserChanged);
+    addTearDown(() {
+      library.dispose();
+      auth.dispose();
+      analytics.dispose();
+    });
+    await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: auth),
+          ChangeNotifierProvider<AnalyticsController>.value(value: analytics),
+        ],
+        child: MaterialApp(
+            home: Scaffold(
+                body: Builder(
+                    builder: (context) => TextButton(
+                        onPressed: WatchlistActionFlow(
+                                context: context,
+                                watchlist: library,
+                                service: data)
+                            .addMovie,
+                        child: const Text('Add title')))))));
+    await tester.tap(find.text('Add title'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Bear');
+    await tester.pump(const Duration(milliseconds: 360));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('The Bear'));
+    await tester.pumpAndSettle();
+    expect(data.saves, [('viewer', 1)]);
+    expect(library.allShowWatchlist.map((e) => e.title),
+        unorderedEquals(['The Bear', 'Alien: Earth']));
+    expect(library.allWatchlist, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets(
       'clearing 300 watched films sends 12 confirmed batches and preserves history',
       (tester) async {

@@ -57,6 +57,8 @@ void main() {
             data = {
               'id': 'friend',
               'username': 'LauraD',
+              'communitySharing': true,
+              'communityProfileDetails': hasCover,
               'bio': hasCover
                   ? List.filled(
                           12, 'Sci-fi, big screens and a good plot twist.')
@@ -148,7 +150,9 @@ void main() {
           await tester.drag(find.byType(ListView).first, const Offset(0, 1000));
           await tester.pumpAndSettle();
         }
-        expect(find.text('Overview'), findsNothing);
+        expect(find.text('Overview'), findsOneWidget);
+        expect(find.text('Activity'), friends ? findsOneWidget : findsNothing);
+        expect(find.text('Reviews'), findsOneWidget);
         expect(find.text('Watched'), findsNothing);
         expect(
             find.text('Add Friend'), friends ? findsNothing : findsOneWidget);
@@ -158,11 +162,16 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Following'), findsOneWidget);
         } else {
-          expect(find.text('✓ Friends'), findsOneWidget);
+          expect(find.text('Friends'), findsOneWidget);
+          await tester.tap(find.text('Friends'));
+          await tester.pumpAndSettle();
+          expect(find.byType(BottomSheet), findsOneWidget);
           await tester.tap(find.byTooltip('Unfollow'));
           await tester.pumpAndSettle();
           expect(find.text('Follow'), findsOneWidget);
-          expect(find.text('✓ Friends'), findsOneWidget);
+          await tester.tapAt(const Offset(10, 10));
+          await tester.pumpAndSettle();
+          expect(find.text('Friends'), findsOneWidget);
           expect(find.text('Message'), findsOneWidget);
           expect(following, isFalse);
         }

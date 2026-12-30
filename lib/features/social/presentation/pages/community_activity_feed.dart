@@ -1,6 +1,5 @@
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/core/widgets/flixie_refresh.dart';
-import '../../data/starred_people.dart';
 import 'dart:async';
 import '../widgets/community_watchlist_button.dart';
 import 'package:go_router/go_router.dart';
@@ -50,14 +49,14 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
   CommunityConnectionsController? _connections;
   bool _loading = true, _loadingMore = false, _savingSetting = false;
   bool? _sharing;
-  String _filter = 'all', _sort = 'for-you';
+  String _filter = 'all', _sort = 'latest';
   bool _savedOnly = false,
       _following = false,
       _newPosts = false,
       _checking = false;
   Timer? _newPostsTimer;
   bool _tickerActive = true;
-  bool _foreground = true, _viewerKnown = false, _refreshOnVisible = false;
+  bool _foreground = true, _viewerKnown = false;
   String? _viewer;
   bool get _active => widget.active && _foreground && _tickerActive;
   void _syncPolling() {
@@ -66,10 +65,6 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
     if (!_active) return;
     _newPostsTimer =
         Timer.periodic(const Duration(minutes: 1), (_) => _checkNewPosts());
-    if (_refreshOnVisible) {
-      _refreshOnVisible = false;
-      _refresh();
-    }
   }
 
   @override
@@ -94,7 +89,6 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
     WidgetsBinding.instance.addObserver(this);
     _foreground = WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    StarredPeople.instance.addListener(_starsChanged);
     _following = widget.initialFollowing;
     _refresh();
     _syncPolling();
@@ -149,15 +143,6 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
     });
   }
 
-  void _starsChanged() {
-    if (!mounted || _sort != 'for-you' || _savedOnly) return;
-    if (_active) {
-      _refresh();
-    } else {
-      _refreshOnVisible = true;
-    }
-  }
-
   void _blockedChanged() {
     if (mounted) {
       setState(() =>
@@ -168,7 +153,6 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    StarredPeople.instance.removeListener(_starsChanged);
     _newPostsTimer?.cancel();
     _connections?.dispose();
     SafetyService.changes.removeListener(_blockedChanged);
@@ -256,7 +240,7 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
         _newPosts ||
         _loading ||
         _savedOnly ||
-        (_sort != 'latest' && _sort != 'for-you') ||
+        _sort != 'latest' ||
         _items.isEmpty ||
         !(ModalRoute.of(context)?.isCurrent ?? true)) {
       return;
@@ -495,7 +479,6 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                   id: item.userId,
                   username: item.username,
                   firstName: item.firstName,
-                  lastName: item.lastName,
                   avatar: item.avatar,
                   profileBadges: item.profileBadges)),
       saveAction: CommunityBookmarkButton(
@@ -611,8 +594,6 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                         value: _sort,
                         underline: const SizedBox.shrink(),
                         items: const [
-                          DropdownMenuItem(
-                              value: 'for-you', child: Text('For you')),
                           DropdownMenuItem(
                               value: 'latest', child: Text('Latest')),
                           DropdownMenuItem(

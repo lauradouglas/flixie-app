@@ -57,7 +57,6 @@ model.User _createdUser({String username = 'Movie_User.99'}) => model.User(
       id: 'profile-1',
       externalId: 'firebase-1',
       firstName: 'Laura',
-      lastName: 'Douglas',
       username: username,
       email: 'laura@example.com',
       bio: '',
@@ -69,7 +68,6 @@ model.User _createdUser({String username = 'Movie_User.99'}) => model.User(
 Map<String, Object?> _expectedBody() => <String, Object?>{
       'termsAccepted': true,
       'firstName': 'Laura',
-      'lastName': 'Douglas',
       'username': 'Movie_User.99',
       'email': 'laura@example.com',
       'bio': '',
@@ -95,8 +93,7 @@ void main() {
         termsAccepted: true,
         email: 'laura@example.com',
         password: 'Password1!',
-        firstName: 'Laura',
-        lastName: 'Douglas',
+        displayName: 'Laura',
         username: 'Movie_User.99',
       );
 
@@ -118,8 +115,7 @@ void main() {
                   termsAccepted: true,
                   email: 'casey@example.invalid',
                   password: 'Fictional1!',
-                  firstName: 'Casey',
-                  lastName: '',
+                  displayName: 'Casey',
                   username: 'casey_fixture',
                   countryId: 42,
                 ),
@@ -137,6 +133,8 @@ void main() {
                   final body = jsonDecode(request.body) as Map<String, dynamic>;
                   expect(body['signupPlatform'],
                       platform == TargetPlatform.iOS ? 'ios' : 'android');
+                  expect(body.containsKey('lastName'), isFalse);
+                  expect(body['firstName'], avatarFlow ? 'Casey' : 'Laura');
                   expect(body['countryId'], avatarFlow ? 42 : null);
                   expect(body.containsKey('analyticsConsent'), isFalse);
                   creates++;
@@ -262,8 +260,7 @@ void main() {
             termsAccepted: false,
             email: 'test@example.com',
             password: 'Password1!',
-            firstName: 'Test',
-            lastName: 'User',
+            displayName: 'Test',
             username: 'tester'),
         isFalse);
     expect(
@@ -271,8 +268,7 @@ void main() {
             termsAccepted: false,
             email: 'test@example.com',
             password: 'Password1!',
-            firstName: 'Test',
-            lastName: 'User',
+            displayName: 'Test',
             username: 'tester'),
         isFalse);
     expect(authService.signupCalls, 0);
@@ -328,12 +324,11 @@ void main() {
             termsAccepted: true,
             email: 'viewer@example.com',
             password: 'Password1!',
-            firstName: ' Film Fan ',
-            lastName: '',
+            displayName: ' Film Fan ',
             username: 'film_fan'),
         isTrue);
     expect(body?['firstName'], 'Film Fan');
-    expect(body?['lastName'], '');
+    expect(body, isNot(contains('lastName')));
     expect(body?['communitySharing'], true);
     expect(authService.submittedDisplayName, 'Film Fan');
     expect(provider.dbUser?.firstName, 'Film Fan');
@@ -353,8 +348,7 @@ void main() {
             communitySharing: false,
             email: 'viewer@example.com',
             password: 'Password1!',
-            firstName: 'Casey',
-            lastName: '',
+            displayName: 'Casey',
             username: 'casey_fixture'),
         true);
     expect(saved?['communitySharing'], false);
@@ -376,8 +370,7 @@ void main() {
       termsAccepted: true,
       email: 'laura@example.com',
       password: 'Password1!',
-      firstName: 'Laura',
-      lastName: 'Douglas',
+      displayName: 'Laura',
       username: 'Movie_User.99',
       referralCode: ' flxabc123 ',
     );
@@ -526,8 +519,7 @@ void main() {
         termsAccepted: true,
         email: 'laura@example.com',
         password: 'Password1!',
-        firstName: 'Laura',
-        lastName: 'Douglas',
+        displayName: 'Laura',
         username: 'Movie_User.99',
       ),
       isTrue,
@@ -580,8 +572,7 @@ void main() {
         termsAccepted: true,
         email: 'laura@example.com',
         password: 'Password1!',
-        firstName: 'Laura',
-        lastName: 'Douglas',
+        displayName: 'Laura',
         username: 'Movie_User.99',
       ),
       isFalse,
@@ -605,8 +596,7 @@ void main() {
             termsAccepted: true,
             email: 'fixture@example.invalid',
             password: 'Password1!',
-            firstName: 'Fixture',
-            lastName: '',
+            displayName: 'Fixture',
             username: 'fixture'),
         isTrue);
     expect(await provider.completeSignupWithDefaultAvatar(), isTrue);

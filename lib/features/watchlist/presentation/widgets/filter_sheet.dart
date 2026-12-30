@@ -1,3 +1,13 @@
+import 'dart:async';
+import 'package:provider/provider.dart';
+import 'package:flixie_app/core/widgets/account_prompt_guard.dart';
+import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
+import '../../domain/release_status.dart';
+import '../controllers/watchlist_controller.dart';
+import '../controllers/watchlist_opportunity_controller.dart';
+import 'watchlist_opportunity_shortcuts.dart';
+import 'recommendation_filter_button.dart';
+import 'watchlist_services_sheet.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -5,8 +15,6 @@ import 'package:flixie_app/core/utils/genre_catalogue.dart';
 import 'package:flixie_app/core/widgets/flixie_sheet_layout.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import '../../models/watchlist_filters.dart';
-import '../controllers/watchlist_controller.dart';
-import 'recommendation_filter_button.dart';
 
 class WatchlistFilterSheet extends StatefulWidget {
   const WatchlistFilterSheet({
@@ -14,11 +22,15 @@ class WatchlistFilterSheet extends StatefulWidget {
     required this.genres,
     required this.years,
     required this.initial,
-    this.watchlist,
     required this.countMatches,
+    this.library,
+    this.opportunities,
+    this.onSetup,
   });
 
-  final WatchlistController? watchlist;
+  final WatchlistController? library;
+  final WatchlistOpportunityController? opportunities;
+  final VoidCallback? onSetup;
   final List<String> genres;
   final List<int> years;
   final WatchlistFilters initial;
@@ -57,6 +69,7 @@ class _WatchlistFilterSheetState extends State<WatchlistFilterSheet> {
   static const _times = <int?, String>{
     null: 'Any',
     30: 'Up to 30 min',
+    45: 'Up to 45 min',
     60: 'Up to 1 hour',
     90: 'Up to 90 min',
     120: 'Up to 2 hours',
@@ -117,6 +130,101 @@ class _WatchlistFilterSheetState extends State<WatchlistFilterSheet> {
             ]),
       );
 
+  void _services(WatchlistController library) {
+    final owner = library.user?.id;
+    if (owner == null) return;
+    showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: true,
+        useSafeArea: true,
+        isScrollControlled: true,
+        constraints: BoxConstraints(
+            maxWidth: 560, maxHeight: MediaQuery.sizeOf(context).height * .9),
+        builder: (_) => AccountPromptGuard(
+            owner: owner,
+            child: WatchlistServicesSheet(
+              providers: {
+                for (final p in [
+                  ...library.savedProviders,
+                  ...library.searchProviders,
+                  ..._draft.serviceCatalog
+                ])
+                  p.id: p
+              }.values.toList(),
+              selected: _draft.providerIds ?? library.userWatchProviderIds,
+              saved: library.userWatchProviderIds,
+              rentals: _draft.includeRentals,
+              region: library.user?.watchProviderRegion ?? 'GB',
+              onApply: (catalog, ids, enabled, rentals) {
+                if (!mounted || library.user?.id != owner) return;
+                setState(() {
+                  _draft
+                    ..serviceCatalog = List.unmodifiable(catalog)
+                    ..providerIds = ids.toSet()
+                    ..servicesOnly = enabled
+                    ..includeRentals = rentals
+                    ..opportunity = null
+                    ..opportunityMovieIds = null;
+                });
+              },
+            )));
+  }
+
+  Widget _availability(WatchlistController library) {
+    final mine = library.userWatchProviderIds;
+    final custom = _draft.servicesOnly && _draft.providerIds != null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      _sectionTitle('Availability'),
+      const SizedBox(height: 8),
+      Wrap(spacing: 6, runSpacing: 4, children: [
+        _chip('Anywhere', !_draft.servicesOnly && _draft.opportunity == null,
+            () {
+          _draft
+            ..servicesOnly = false
+            ..includeRentals = false
+            ..providerIds = null
+            ..opportunity = null
+            ..opportunityMovieIds = null;
+        }),
+        FlixiePill.choice(
+            label: const Text('On my services'),
+            selected: _draft.servicesOnly && !custom,
+            onSelected: (selected) {
+              if (mine.isEmpty) {
+                _services(library);
+                return;
+              }
+              setState(() {
+                _draft
+                  ..servicesOnly = selected
+                  ..providerIds = null
+                  ..includeRentals = false
+                  ..opportunity = null
+                  ..opportunityMovieIds = null;
+              });
+            }),
+        FlixiePill.action(
+            label: Text(custom
+                ? 'Services · ${_draft.providerIds!.length}'
+                : 'Services'),
+            selected: custom,
+            onPressed: () => _services(library)),
+      ]),
+      const SizedBox(height: 10),
+      Wrap(spacing: 6, runSpacing: 4, children: [
+        for (final (value, label) in [
+          (null, 'All releases'),
+          (ReleaseStatus.outNow, 'Out now'),
+          (ReleaseStatus.comingSoon, 'Coming soon')
+        ])
+          _chip(label, _draft.release == value, () {
+            _draft.release = value;
+            if (_draft.tab == 2) _draft.tab = 0;
+          }),
+      ]),
+    ]);
+  }
+
   Widget _controls() {
     final genres = widget.genres.where(isVisibleGenre).toList();
     final commonGenres = {
@@ -127,18 +235,8 @@ class _WatchlistFilterSheetState extends State<WatchlistFilterSheet> {
     final time = _draft.maxRuntime;
     final genre = _draft.genre;
     final sections = <Widget>[
-      if (widget.watchlist case final watchlist?)
-        _line(
-            'Recommended by',
-            RecommendationFilterButton(
-                watchlist: watchlist,
-                draft: _draft,
-                onChanged: (filter) =>
-                    setState(() => _draft.recommendations = filter))),
+      if (widget.library case final library?) _availability(library),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text('Make your saved list fit tonight.',
-            style: Theme.of(context).textTheme.bodyMedium),
-        const SizedBox(height: 16),
         _sectionTitle('Sort by'),
         const SizedBox(height: 6),
         _picker(_Field.sort, _sorts[_draft.sort] ?? 'Recently added',
@@ -151,11 +249,52 @@ class _WatchlistFilterSheetState extends State<WatchlistFilterSheet> {
                 onPressed: () => _open(_Field.time),
                 child: const Text('More times'))),
         Wrap(spacing: 6, children: [
-          for (final t in <int?>{null, 90, 120, if (time != null) time})
+          for (final t in <int?>{null, 45, 90, 120, if (time != null) time})
             _chip(_times[t] ?? 'Up to $t min', t == time,
                 () => _draft.maxRuntime = t),
         ]),
       ]),
+      if (widget.library case final library?) ...[
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          _sectionTitle('Friends and activity'),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            _chip('Friends watched', _draft.friendsOnly,
+                () => _draft.friendsOnly = !_draft.friendsOnly),
+            if (context.read<CloseFriendsController?>() != null)
+              RecommendationFilterButton(
+                  watchlist: library,
+                  draft: _draft,
+                  onChanged: (value) {
+                    if (mounted) setState(() => _draft.recommendations = value);
+                  }),
+            _chip('Watched', _draft.tab == 3,
+                () => _draft.tab = _draft.tab == 3 ? 0 : 3),
+          ])
+        ]),
+        if (widget.opportunities != null &&
+            library.movieIds.isNotEmpty &&
+            !library.newlyAvailableOnly)
+          WatchlistOpportunityShortcuts(
+              controller: widget.opportunities!,
+              active: _draft.opportunity,
+              onSetup: () {
+                Navigator.pop(context);
+                widget.onSetup?.call();
+              },
+              onSelected: (kind) {
+                setState(() {
+                  _draft
+                    ..opportunity = kind
+                    ..servicesOnly = false
+                    ..includeRentals = false
+                    ..providerIds = null;
+                });
+                if (kind != null) {
+                  unawaited(widget.opportunities!.ensureLoaded());
+                }
+              }),
+      ],
       if (genres.isNotEmpty || genre != null)
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _line(
@@ -255,7 +394,13 @@ class _WatchlistFilterSheetState extends State<WatchlistFilterSheet> {
   @override
   Widget build(BuildContext context) {
     final field = _field;
+    final kind = _draft.opportunity;
+    _draft.opportunityMovieIds =
+        kind == null ? null : widget.opportunities?.matching(kind);
     final count = field == null ? widget.countMatches(_draft) : 0;
+    final checking = kind != null && widget.opportunities?.loading == true ||
+        (_draft.friendsOnly || _draft.servicesOnly) &&
+            widget.library?.hasPendingEnrichment == true;
     final scrollTitle = MediaQuery.sizeOf(context).width < 400 &&
         MediaQuery.textScalerOf(context).scale(14) > 21;
     final title = Semantics(
@@ -305,7 +450,9 @@ class _WatchlistFilterSheetState extends State<WatchlistFilterSheet> {
                 field == null ? Navigator.pop(context, _draft) : _open(null),
             label: Text(
                 field == null
-                    ? 'Show $count ${count == 1 ? 'title' : 'titles'}'
+                    ? checking
+                        ? 'Check matches'
+                        : 'Show $count ${count == 1 ? 'title' : 'titles'}'
                     : 'Done',
                 textAlign: TextAlign.center),
           )),

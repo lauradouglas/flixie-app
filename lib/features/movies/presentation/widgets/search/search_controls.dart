@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'search_mode.dart';
 
 class SearchQueryField extends StatelessWidget {
@@ -22,48 +21,45 @@ class SearchQueryField extends StatelessWidget {
   final VoidCallback onClear;
   @override
   Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(16);
+    final small = MediaQuery.sizeOf(context).width < 22 * scale;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+      padding: const EdgeInsets.fromLTRB(0, 6, 0, 6),
       child: TextField(
         controller: controller,
         focusNode: focusNode,
         onChanged: onChanged,
         onSubmitted: onSubmitted,
         textInputAction: TextInputAction.search,
-        style: TextStyle(color: context.colors.white),
+        style: TextStyle(
+            color: context.colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.w600),
         decoration: InputDecoration(
-          hintText: mode.hintText,
-          hintStyle: TextStyle(color: context.colors.medium),
-          prefixIcon: Icon(Icons.search_rounded, color: context.colors.medium),
-          suffixIcon: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (query.isNotEmpty)
-                IconButton(
+          hintText: small ? 'Search' : mode.hintText,
+          hintStyle: TextStyle(
+              color: context.colors.light,
+              fontSize: 16,
+              fontWeight: FontWeight.w500),
+          prefixIcon: Icon(Icons.search_rounded,
+              color: context.colors.primaryText, size: 25),
+          suffixIcon: query.isEmpty
+              ? null
+              : IconButton(
                   tooltip: 'Clear search',
                   icon: Icon(Icons.close_rounded, color: context.colors.medium),
-                  onPressed: onClear,
-                ),
-            ],
-          ),
+                  onPressed: onClear),
           filled: true,
-          fillColor: context.colors.tabBarBackgroundFocused,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-          ),
+          fillColor: context.colors.surfaceElevated,
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
-          ),
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: Theme.of(context).dividerColor)),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: FlixieColors.primary),
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 17,
-          ),
+              borderRadius: BorderRadius.circular(14),
+              borderSide:
+                  BorderSide(color: context.colors.primaryText, width: 1.5)),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
         ),
       ),
     );
@@ -78,47 +74,119 @@ class SearchModeSelector extends StatelessWidget {
   });
   final SearchMode value;
   final ValueChanged<SearchMode> onChanged;
-  @override
-  Widget build(BuildContext context) {
-    final modes = [
-      SearchMode.all,
-      SearchMode.movies,
-      SearchMode.shows,
-      SearchMode.people,
-      // TODO: Re-add Studios when its search experience is ready.
-      // SearchMode.companies,
-      SearchMode.collections,
-    ];
-
-    return SizedBox(
-      height: 42 + MediaQuery.textScalerOf(context).scale(16),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-        itemCount: modes.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          final mode = modes[index];
-          final selected = mode == value;
-          return FlixiePill.choice(
-            selected: selected,
-            showCheckmark: false,
-            label: Text(mode.label),
-            avatar: mode == SearchMode.all
-                ? null
-                : Icon(
-                    mode.icon,
-                    size: 17,
-                    color: selected
-                        ? const Color(0xFF271140)
-                        : Theme.of(context).brightness == Brightness.dark
-                            ? const Color(0xFFB9A0FF)
-                            : FlixieColors.primary,
-                  ),
-            onSelected: (_) => onChanged(mode),
-          );
-        },
-      ),
-    );
+  static const _more = [SearchMode.companies, SearchMode.collections];
+  Future<void> _pick(BuildContext context) async {
+    FocusScope.of(context).unfocus();
+    final result = await showModalBottomSheet<SearchMode>(
+        context: context,
+        useRootNavigator: true,
+        useSafeArea: true,
+        isScrollControlled: true,
+        showDragHandle: true,
+        backgroundColor: context.colors.surface,
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * .8, maxWidth: 600),
+        builder: (context) => SafeArea(
+            top: false,
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              children: [
+                Text('More search options',
+                    style: Theme.of(context).textTheme.titleLarge),
+                const SizedBox(height: 12),
+                for (final mode in _more) ...[
+                  if (mode != _more.first) const Divider(height: 1),
+                  ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading:
+                          Icon(mode.icon, color: context.colors.primaryText),
+                      title: Text(mode.label),
+                      trailing: Icon(
+                          mode == value ? Icons.check : Icons.chevron_right),
+                      onTap: () => Navigator.pop(context, mode)),
+                ],
+              ],
+            )));
+    if (result != null && context.mounted) onChanged(result);
   }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final full = box.maxWidth >= scaler.scale(510);
+        final modes = <SearchMode?>[
+          SearchMode.all,
+          SearchMode.movies,
+          SearchMode.shows,
+          SearchMode.people,
+          if (full) ..._more else null
+        ];
+        final size = box.maxWidth < 320 ? 13.5 : 15.0;
+        final style = DefaultTextStyle.of(context)
+            .style
+            .copyWith(fontSize: size, fontWeight: FontWeight.w800);
+        String label(SearchMode? m) =>
+            m?.label ?? (_more.contains(value) ? value.label : 'More');
+        final widths = modes.map((m) {
+          final t = TextPainter(
+              text: TextSpan(text: label(m), style: style),
+              maxLines: 1,
+              textDirection: Directionality.of(context),
+              textScaler: scaler)
+            ..layout();
+          final width = (t.width.ceilToDouble() + (m == null ? 21 : 2))
+              .clamp(44.0, double.infinity);
+          t.dispose();
+          return width;
+        }).toList();
+        final gap = ((box.maxWidth - widths.reduce((a, b) => a + b)) /
+                (modes.length - 1))
+            .clamp(10.0, 42.0);
+        return Container(
+            height: 32 + scaler.scale(size) * 1.2,
+            decoration: BoxDecoration(
+                border: Border(
+                    bottom: BorderSide(color: Theme.of(context).dividerColor))),
+            child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: modes.length,
+                separatorBuilder: (_, __) => SizedBox(width: gap),
+                itemBuilder: (context, index) {
+                  final m = modes[index];
+                  final selected =
+                      m == value || m == null && _more.contains(value);
+                  return Semantics(
+                      selected: selected,
+                      button: true,
+                      child: InkWell(
+                          onTap: () =>
+                              m == null ? _pick(context) : onChanged(m),
+                          child: Container(
+                              width: widths[index],
+                              decoration: BoxDecoration(
+                                  border: Border(
+                                      bottom: BorderSide(
+                                          width: 3,
+                                          color: selected
+                                              ? context.colors.primaryText
+                                              : Colors.transparent))),
+                              child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(label(m),
+                                        style: style.copyWith(
+                                            fontWeight: selected
+                                                ? FontWeight.w800
+                                                : FontWeight.w700,
+                                            color: selected
+                                                ? context.colors.white
+                                                : context.colors.medium)),
+                                    if (m == null)
+                                      Icon(Icons.expand_more,
+                                          size: 18,
+                                          color: context.colors.medium),
+                                  ]))));
+                }));
+      });
 }
