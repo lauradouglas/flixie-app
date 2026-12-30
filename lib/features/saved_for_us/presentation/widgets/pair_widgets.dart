@@ -63,9 +63,13 @@ class PairAvatars extends StatelessWidget {
 }
 
 class PairPoster extends StatelessWidget {
-  const PairPoster(this.media, {super.key, this.width = 68});
+  const PairPoster(this.media,
+      {super.key, this.width = 68, this.fadeIn = true});
   final MovieShort media;
   final double width;
+  final bool fadeIn;
+  static String imageUrl(String path) =>
+      path.startsWith('http') ? path : 'https://image.tmdb.org/t/p/w342$path';
   @override
   Widget build(BuildContext context) {
     final path = media.poster;
@@ -81,9 +85,13 @@ class PairPoster extends StatelessWidget {
             child: path == null || path.isEmpty
                 ? fallback
                 : CachedNetworkImage(
-                    imageUrl: path.startsWith('http')
-                        ? path
-                        : 'https://image.tmdb.org/t/p/w342$path',
+                    imageUrl: imageUrl(path),
+                    fadeInDuration: fadeIn
+                        ? const Duration(milliseconds: 500)
+                        : Duration.zero,
+                    fadeOutDuration: fadeIn
+                        ? const Duration(milliseconds: 1000)
+                        : Duration.zero,
                     fit: BoxFit.contain,
                     errorWidget: (_, __, ___) => fallback)));
   }

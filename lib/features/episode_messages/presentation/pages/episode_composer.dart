@@ -180,7 +180,7 @@ class _ComposerState extends State<EpisodeComposer> {
         if (code == 404) _who = null;
         _error = switch (code) {
           400 => 'Check your message and try again.',
-          404 => 'You both need to select each other in Close Friends.',
+          404 => 'Become Close Friends to leave episode messages.',
           409 => 'Log this episode before leaving a message.',
           _ => 'Couldn’t send. Your message is still here. Try again.'
         };
@@ -225,7 +225,7 @@ class _ComposerState extends State<EpisodeComposer> {
                                     child: const Text('Retry loading friends'))
                             ] else if (_people!.isEmpty) ...[
                               const Text(
-                                  'You can leave a message when you’ve both added each other to Close Friends.'),
+                                  'You can leave a message once you’re Close Friends.'),
                               TextButton(
                                   onPressed: () async {
                                     await showCloseFriends(context);

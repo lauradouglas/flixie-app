@@ -54,7 +54,8 @@ class SavedForUsController extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
-  Future<void> load({String? friendId, bool open = false}) async {
+  Future<void> load(
+      {String? friendId, bool open = false, bool requireFriend = false}) async {
     if (owner == null || _disposed || busy) return;
     final token = ++_read;
     final preferred = friendId ?? collection?.friendId;
@@ -72,7 +73,7 @@ class SavedForUsController extends ChangeNotifier {
       loaded = true;
       final id =
           people.where((p) => p.user.id == preferred).firstOrNull?.user.id ??
-              people.firstOrNull?.user.id;
+              (requireFriend ? null : people.firstOrNull?.user.id);
       if (collection?.friendId != id) collection = null;
       if (id != null && (open || collection != null)) {
         final result = await service.collection(id);
@@ -110,7 +111,7 @@ class SavedForUsController extends ChangeNotifier {
       failure = e is ApiException && e.statusCode == 409
           ? 'This title or invitation has changed. Check your Watchlist and try again.'
           : e is ApiException && e.statusCode == 404
-              ? 'You both need to add each other to Close Friends.'
+              ? 'Become Close Friends to save titles together.'
               : e is ApiException && e.statusCode == 400
                   ? 'Check the message or date and try again.'
                   : 'Couldn’t save this. Please try again.';

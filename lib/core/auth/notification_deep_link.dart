@@ -15,6 +15,43 @@ String? unifiedWatchPlanNotificationPath(Map<String, dynamic>? data) {
 }
 
 String notificationDeepLinkPath(Map<String, dynamic> data) {
+  if (data['type'] == 'CLOSE_FRIEND_REQUEST') return '/notifications';
+  if (data['type'] == 'CLOSE_FRIEND_ACTIVITY') {
+    final actor = data['actorId'],
+        item = data['itemId'],
+        owner = data['recipientId'];
+    final safe = RegExp(r'^[A-Za-z0-9_-]{1,128}$');
+    if (actor is! String ||
+        !safe.hasMatch(actor) ||
+        owner is! String ||
+        !safe.hasMatch(owner) ||
+        item is! String ||
+        !safe.hasMatch(item)) {
+      return '/notifications';
+    }
+    final year = int.tryParse(data['year']?.toString() ?? '');
+    final page = switch (data['event']) {
+      'WATCHLIST_RECOMMENDED' => 'recommendations',
+      'SAVE_TOGETHER' ||
+      'CONFIRM_WATCH' ||
+      'SAVE_ACCEPTED' ||
+      'WATCH_CONFIRMED' =>
+        'together',
+      'RECAP_REVIEW' ||
+      'RECAP_APPROVED' when year != null && year >= 1888 && year <= 9999 =>
+        'recap',
+      'CLOSE_FRIEND_ACCEPTED' => 'profile',
+      _ => null
+    };
+    if (page == null) return '/notifications';
+    if (page == 'profile') return '/friends/$actor';
+    return Uri(path: '/notifications/close-friends/$page', queryParameters: {
+      'owner': owner,
+      'friend': actor,
+      'item': item,
+      if (page == 'recap') 'year': '$year'
+    }).toString();
+  }
   if (data['type'] == 'EPISODE_MESSAGE') {
     final id = data['episodeThreadId'];
     return id is String && RegExp(r'^[A-Za-z0-9_-]{1,100}$').hasMatch(id)

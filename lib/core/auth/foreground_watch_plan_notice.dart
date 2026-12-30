@@ -43,7 +43,29 @@ class ForegroundWatchPlanNotice {
           .toString()
           .toUpperCase();
       final isMessage = type == 'DIRECT_MESSAGE';
-      final isInvite = type == 'FRIEND_REQUEST' || type == 'GROUP_INVITE';
+      final isInvite = type == 'FRIEND_REQUEST' ||
+          type == 'GROUP_INVITE' ||
+          type == 'CLOSE_FRIEND_REQUEST';
+      if (type == 'CLOSE_FRIEND_ACTIVITY' || type == 'CLOSE_FRIEND_REQUEST') {
+        if (data['delivery'] == 'inbox') return null;
+        final path = notificationDeepLinkPath(data);
+        final id = data['notificationId']?.toString();
+        if (id == null ||
+            id.isEmpty ||
+            body == null ||
+            body.isEmpty ||
+            currentUri?.path == Uri.parse(path).path ||
+            currentUri?.path == '/notifications') {
+          return null;
+        }
+        return ForegroundWatchPlanNotice(
+            key: id,
+            title: title ?? 'Close Friends',
+            body: body,
+            path: path,
+            actionLabel: isInvite ? 'View request' : 'View',
+            icon: Icons.favorite_border_rounded);
+      }
       // Reactions, votes and routine group chat remain quiet while using Flixie.
       if (!isMessage && !isInvite) return null;
       final path = isInvite ? '/notifications' : notificationDeepLinkPath(data);

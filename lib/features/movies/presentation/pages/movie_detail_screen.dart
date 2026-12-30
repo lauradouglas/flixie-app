@@ -1,6 +1,4 @@
-import 'package:flixie_app/models/movie_short.dart';
-import 'package:flixie_app/features/saved_for_us/presentation/widgets/save_for_us_sheet.dart';
-import 'package:flixie_app/features/watchlist/presentation/widgets/watch_soon_button.dart';
+import '../widgets/movie_watchlist_actions.dart';
 import 'package:flixie_app/features/flixie_picks/data/flixie_picks_catalog.dart';
 import 'package:flixie_app/features/flixie_picks/presentation/widgets/title_picks_section.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
@@ -716,28 +714,22 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   _actionFlow.toggleWatchlist();
                 },
         ),
-        SaveForUsAction(
-            MovieShort(
-                id: movie.id,
-                name: movie.title,
-                poster: movie.posterPath,
-                releaseDate: movie.releaseDate),
-            enabled: enabled, ensureSaved: () async {
-          if (!_data.inWatchlist) {
-            await _actionFlow.toggleWatchlist(forPair: true);
-          }
-          return mounted && _data.inWatchlist;
-        }),
-        if (_data.inWatchlist)
-          Align(
-              alignment: Alignment.centerLeft,
-              child: WatchSoonButton(
-                  movie: WatchlistMovieDetails(
-                id: movie.id,
-                title: movie.title,
-                posterPath: movie.posterPath,
-                releaseDate: movie.releaseDate,
-              ))),
+        MovieWatchlistActions(
+          movie: WatchlistMovieDetails(
+            id: movie.id,
+            title: movie.title,
+            posterPath: movie.posterPath,
+            releaseDate: movie.releaseDate,
+          ),
+          enabled: enabled,
+          saved: _data.inWatchlist,
+          ensureSaved: () async {
+            if (!_data.inWatchlist) {
+              await _actionFlow.toggleWatchlist(forPair: true);
+            }
+            return mounted && _data.inWatchlist;
+          },
+        ),
         const SizedBox(height: 14),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           secondaryAction(

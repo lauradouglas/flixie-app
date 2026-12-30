@@ -62,6 +62,8 @@ const owner = User(
 class SuggestionsFixture {
   final auth = ActionAuth()..current = owner;
   final members = {'s', 'j'};
+  bool incoming = false, outgoingInvite = false, legacy = false;
+  final responses = <String>[];
   final decisions = <String, String>{};
   String? filmNote = 'For our next horror night.';
   void withSavedTitles() {
@@ -110,10 +112,41 @@ class SuggestionsFixture {
     }
     if (path.endsWith('/close-friends')) {
       return reply({
+        'requests': [
+          if (incoming || outgoingInvite)
+            {'id': 'invite', 'user': priya, 'incoming': incoming}
+        ],
+        'legacy': [if (legacy) priya],
         'friends': [
           for (final p in [sophie, james, priya])
             if (members.contains(p['id'])) p
         ]
+      });
+    }
+    if (path.endsWith('/close-friends/requests')) {
+      expect(request.method, 'POST');
+      expect(body, {'friendId': 'p'});
+      outgoingInvite = true;
+      return reply({'id': 'invite', 'status': 'pending'});
+    }
+    if (path.endsWith('/close-friends/requests/invite')) {
+      expect(request.method, 'PUT');
+      if (reject) return reply({'error': 'Unavailable'}, 404);
+      final action = body['decision'] as String;
+      expect(action == 'cancel' ? outgoingInvite : incoming, isTrue);
+      responses.add(action);
+      if (action == 'accept') {
+        members.add('p');
+        legacy = false;
+      }
+      incoming = outgoingInvite = false;
+      return reply({
+        'id': 'invite',
+        'status': {
+          'accept': 'accepted',
+          'decline': 'declined',
+          'cancel': 'cancelled'
+        }[action]
       });
     }
     if (path.endsWith('/recipients')) return reply({'friends': targets});
@@ -177,11 +210,9 @@ class SuggestionsFixture {
     }
     if (path.contains('/close-friends/')) {
       final id = request.url.pathSegments.last;
-      if (body['active']) {
-        members.add(id);
-      } else {
-        members.remove(id);
-      }
+      expect(body['active'], isFalse);
+      members.remove(id);
+      legacy = false;
       return reply({'senderId': id, 'active': body['active']});
     }
     if (path.endsWith('/friend-recommendations')) {
@@ -244,6 +275,42 @@ Future<void> press(WidgetTester t, String text) async {
   await t.pumpAndSettle();
   await t.tap(button);
   await t.pumpAndSettle();
+}
+
+Future<void> closeRequestJourney(WidgetTester t) async {
+  final data = SuggestionsFixture();
+  await data.open(t);
+  await press(t, 'Close Friends');
+  expect(find.text('2 Close Friends'), findsOneWidget);
+  await t.enterText(find.byType(TextField), 'priyaplays');
+  await t.pumpAndSettle();
+  expect(find.text('Sophie'), findsNothing);
+  await press(t, 'Add');
+  expect(data.outgoingInvite, isFalse);
+  await press(t, 'Send request');
+  expect(data.members, isNot(contains('p')));
+  expect(data.outgoingInvite, isTrue);
+  expect(find.text('2 Close Friends'), findsOneWidget);
+  await press(t, 'Cancel request');
+  expect(data.responses, ['cancel']);
+  await press(t, 'Done');
+  data.incoming = true;
+  await press(t, 'Close Friends');
+  await press(t, 'Accept');
+  expect(data.responses, ['cancel', 'accept']);
+  expect(data.members, contains('p'));
+  expect(find.text('3 Close Friends'), findsOneWidget);
+  await t.enterText(find.byType(TextField), 'priyaplays');
+  await t.pumpAndSettle();
+  await press(t, 'Remove');
+  await press(t, 'Cancel');
+  expect(data.members, contains('p'));
+  await press(t, 'Remove');
+  await press(t, 'Remove from Close Friends');
+  expect(data.members, isNot(contains('p')));
+  await press(t, 'Done');
+  expect(find.text('Sophie, James'), findsOneWidget);
+  await t.pumpWidget(const SizedBox());
 }
 
 Future<void> recommendationsJourney(WidgetTester t) async {

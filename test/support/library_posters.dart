@@ -12,7 +12,8 @@ Future<void> primeLibraryPosters(
     for (final MapEntry(key: key, value: asset) in posters.entries) {
       final provider = CachedNetworkImageProvider(
           'https://image.tmdb.org/t/p/w342/fixture-$key.jpg');
-      final bytes = await rootBundle.load('assets/images/$asset');
+      final bytes = await rootBundle
+          .load(asset.startsWith('assets/') ? asset : 'assets/images/$asset');
       final codec = await ui.instantiateImageCodec(bytes.buffer.asUint8List());
       final frame = await codec.getNextFrame();
       codec.dispose();

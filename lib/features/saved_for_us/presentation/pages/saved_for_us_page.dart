@@ -105,9 +105,8 @@ String _description(PairTitle item, SavedForUsController state) {
 }
 
 class SavedForUsPage extends StatefulWidget {
-  const SavedForUsPage({
-    super.key,
-  });
+  const SavedForUsPage({super.key, this.initialRequest});
+  final String? initialRequest;
   @override
   State<SavedForUsPage> createState() => _SavedForUsPageState();
 }
@@ -152,8 +151,7 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                             : Icons.chevron_right)))
           ],
           const SizedBox(height: 14),
-          const Text(
-              'You’ll see a collection when you’ve both added each other to Close Friends.')
+          const Text('You’ll see a collection once you’re Close Friends.')
         ]));
     if (mounted && id != null) await c.load(friendId: id, open: true);
   }
@@ -167,7 +165,7 @@ class _SavedForUsPageState extends State<SavedForUsPage>
         Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const PairHeading('Matching Watchlists'),
           Text(
-              'When you and ${friend.label} both opt in, you’ll see titles on both Watchlists and when one of you has seen something on the other’s list.'),
+              'When matching is on for you and ${friend.label}, you’ll see titles you both saved and when one of you has watched something on the other’s list.'),
           const SizedBox(height: 12),
           const Text(
               'Your other titles, ratings and diary notes stay private. Turning this off keeps your agreed titles and shared history.'),
@@ -198,7 +196,9 @@ class _SavedForUsPageState extends State<SavedForUsPage>
             titleSpacing: 8,
             title: TextButton.icon(
                 icon: const Icon(Icons.chevron_left),
-                label: const Text('Watchlist'),
+                label: Text(widget.initialRequest == null
+                    ? 'Watchlist'
+                    : 'Notifications'),
                 onPressed: () => Navigator.pop(context)),
             actions: const [
               Padding(
@@ -227,7 +227,7 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                                 if (!c.loading) ...[
                                   const SizedBox(height: 20),
                                   const Text(
-                                      'When you both add each other to Close Friends, you can save titles to watch together.',
+                                      'Once you’re Close Friends, you can save titles to watch together.',
                                       textAlign: TextAlign.center),
                                   TextButton(
                                       onPressed: () async {
@@ -253,7 +253,7 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                                               children: [
                                                 Flexible(
                                                     child: Text(
-                                                        'With ${user.label}',
+                                                        'You & ${user.label}',
                                                         style: Theme.of(context)
                                                             .textTheme
                                                             .titleLarge
@@ -287,7 +287,12 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                                       child: const Text(
                                           'View requests from other friends')),
                                 const SizedBox(height: 8),
-                                for (final invite in collection.pending)
+                                for (final invite in [
+                                  ...collection.pending.where((r) =>
+                                      r.requestId == widget.initialRequest),
+                                  ...collection.pending.where((r) =>
+                                      r.requestId != widget.initialRequest)
+                                ])
                                   _Pending(invite, user),
                                 for (final group in PairGroup.values)
                                   if (collection.inGroup(group).isNotEmpty)

@@ -93,6 +93,19 @@ import UserNotifications
   }
 
   private func registerChannels(with messenger: FlutterBinaryMessenger) {
+    FlutterMethodChannel(name: "flixie/recap_image", binaryMessenger: messenger)
+      .setMethodCallHandler { call, result in
+        guard call.method == "copy" else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        guard let png = call.arguments as? FlutterStandardTypedData else {
+          result(FlutterError(code: "IMAGE_REQUIRED", message: "Expected PNG data", details: nil))
+          return
+        }
+        UIPasteboard.general.setData(png.data, forPasteboardType: "public.png")
+        result(nil)
+      }
     registerAppIconChannel(with: messenger)
     registerWatchlistWidgetChannel(with: messenger)
     registerBadgeChannel(with: messenger)

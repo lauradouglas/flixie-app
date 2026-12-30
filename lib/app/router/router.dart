@@ -80,6 +80,7 @@ import 'package:flixie_app/features/profile/presentation/pages/friend_profile_sc
 import 'package:flixie_app/features/movies/presentation/pages/my_reviews_screen.dart';
 import 'package:flixie_app/features/profile/presentation/pages/notification_screen.dart';
 import 'package:flixie_app/features/episode_messages/presentation/pages/episode_messages_page.dart';
+import 'package:flixie_app/features/close_friends/presentation/pages/close_friend_activity_page.dart';
 import 'package:flixie_app/features/episode_messages/presentation/pages/episode_thread_page.dart';
 import 'package:flixie_app/features/settings/presentation/pages/help_support_screen.dart';
 import 'package:flixie_app/features/settings/presentation/pages/settings_screen.dart';
@@ -1094,6 +1095,15 @@ GoRouter buildRouter(
         path: '/notifications',
         pageBuilder: (context, state) =>
             _calmPage(state, const NotificationScreen()),
+        routes: [
+          GoRoute(
+            path: 'close-friends/:page',
+            pageBuilder: (context, state) => _pushPage(
+                state,
+                CloseFriendActivityPage(
+                    key: ValueKey(state.uri), uri: state.uri)),
+          )
+        ],
       ),
       GoRoute(
           path: '/profile/diary',
