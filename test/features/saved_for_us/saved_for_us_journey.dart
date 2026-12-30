@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
+import 'package:flixie_app/features/close_friends/presentation/pages/close_friend_activity_page.dart';
 import 'package:flixie_app/features/saved_for_us/presentation/controllers/saved_for_us_controller.dart';
 import 'package:flixie_app/features/saved_for_us/presentation/widgets/save_for_us_sheet.dart';
 import 'package:flixie_app/features/watchlist/presentation/pages/watchlist_screen.dart';
@@ -139,18 +140,20 @@ class PairFixture extends SuggestionsFixture {
   }
 
   Future<void> launch(WidgetTester t,
-      {double scale = 1, bool action = false}) async {
+      {double scale = 1, bool action = false, Uri? notification}) async {
     useApiFixture(MockClient(respond));
     addTearDown(auth.dispose);
     decisions.addAll({'one': 'decline', 'two': 'decline'});
     final router = GoRouter(routes: [
       GoRoute(
           path: '/',
-          builder: (_, __) => action
-              ? const Scaffold(
-                  body: SaveForUsAction(MovieShort(
-                      id: 348, name: 'Severance', mediaType: 'show')))
-              : const WatchlistScreen()),
+          builder: (_, __) => notification != null
+              ? CloseFriendActivityPage(uri: notification)
+              : action
+                  ? const Scaffold(
+                      body: SaveForUsAction(MovieShort(
+                          id: 348, name: 'Severance', mediaType: 'show')))
+                  : const WatchlistScreen()),
       GoRoute(
           path: '/plans/:id',
           builder: (_, state) {

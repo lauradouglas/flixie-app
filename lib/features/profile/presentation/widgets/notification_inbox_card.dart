@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/notification.dart';
+import 'package:flixie_app/features/close_friends/models/close_friend_request.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import 'package:flixie_app/features/watch_plans/presentation/utils/watch_plan_display_state.dart';
 import 'package:flixie_app/features/watch_plans/presentation/widgets/shared/watch_plan_components.dart';
@@ -70,6 +71,8 @@ String? notificationPlanLabel(FlixieNotification n) {
 String notificationHeadline(FlixieNotification n, {AppLocalizations? strings}) {
   final copy = strings ?? britishEnglish;
   if (n.type == FlixieNotification.availabilityAlert ||
+      n.type == FlixieNotification.closeFriendRequest ||
+      n.type == FlixieNotification.closeFriendActivity ||
       n.type == 'EPISODE_MESSAGE') {
     return n.message;
   }
@@ -189,32 +192,44 @@ class NotificationInboxCard extends StatelessWidget {
         '${local.day}/${local.month} · ${TimeOfDay.fromDateTime(local).format(context)}',
       if (n.watchRequestLocation?.isNotEmpty == true) n.watchRequestLocation!
     ].join(' · ');
-    final cta = n.type == 'EPISODE_MESSAGE'
-        ? 'View message'
-        : needs &&
-                options.length > 1 &&
-                n.linkedWatchRequest?.isAccepted == true
-            ? 'Choose films'
-            : switch (n.watchPlanEvent) {
-                'PLAN_INVITED' => needs ? 'View invitation' : 'View plan',
-                'SCHEDULE_PROPOSED' => needs ? 'Review proposal' : 'View plan',
-                'PLAN_READY_TO_LOG' ||
-                'COMPANION_LOGGED' ||
-                'COMPANION_RATED' =>
-                  'Log watch',
-                'ALL_PARTICIPANTS_LOGGED' || 'RECAP_UPDATED' => 'View recap',
-                _ => n.type == FlixieNotification.communityInvite
-                    ? (n.action == FlixieNotification.actionAccepted
-                        ? 'View community'
-                        : 'View invitation')
-                    : n.type == FlixieNotification.groupInvite
-                        ? 'View invitation'
-                        : n.isWatchPlanNotification
-                            ? 'View plan'
-                            : n.type == FlixieNotification.listShared
-                                ? 'View list'
-                                : 'View profile',
-              };
+    final cta = n.type == FlixieNotification.closeFriendActivity
+        ? switch (n.event) {
+            'WATCHLIST_RECOMMENDED' => 'View recommendation',
+            'RECAP_REVIEW' => 'Review recap',
+            'RECAP_APPROVED' => 'View recap',
+            'CONFIRM_WATCH' => 'Review watch',
+            'CLOSE_FRIEND_ACCEPTED' => 'View profile',
+            _ => 'View Saved for us'
+          }
+        : n.type == 'EPISODE_MESSAGE'
+            ? 'View message'
+            : needs &&
+                    options.length > 1 &&
+                    n.linkedWatchRequest?.isAccepted == true
+                ? 'Choose films'
+                : switch (n.watchPlanEvent) {
+                    'PLAN_INVITED' => needs ? 'View invitation' : 'View plan',
+                    'SCHEDULE_PROPOSED' =>
+                      needs ? 'Review proposal' : 'View plan',
+                    'PLAN_READY_TO_LOG' ||
+                    'COMPANION_LOGGED' ||
+                    'COMPANION_RATED' =>
+                      'Log watch',
+                    'ALL_PARTICIPANTS_LOGGED' ||
+                    'RECAP_UPDATED' =>
+                      'View recap',
+                    _ => n.type == FlixieNotification.communityInvite
+                        ? (n.action == FlixieNotification.actionAccepted
+                            ? 'View community'
+                            : 'View invitation')
+                        : n.type == FlixieNotification.groupInvite
+                            ? 'View invitation'
+                            : n.isWatchPlanNotification
+                                ? 'View plan'
+                                : n.type == FlixieNotification.listShared
+                                    ? 'View list'
+                                    : 'View profile',
+                  };
     final avatar = ProfileAvatarView(
         avatar: n.senderAvatar,
         fallbackColor: FlixieColors.primary,
@@ -255,6 +270,12 @@ class NotificationInboxCard extends StatelessWidget {
                                         CrossAxisAlignment.start,
                                     children: [
                                   _NotificationHeadline(notification: n),
+                                  if (needs &&
+                                      n.type ==
+                                          FlixieNotification.closeFriendRequest)
+                                    const Padding(
+                                        padding: EdgeInsets.only(top: 8),
+                                        child: Text(closeFriendMatchingInfo)),
                                   if (planLabel != null) ...[
                                     const SizedBox(height: 5),
                                     Text(planLabel,
@@ -585,6 +606,10 @@ class NotificationInboxCard extends StatelessWidget {
                               color: context.colors.warning, fontSize: 12))
                     ]),
               ],
+              if (needs && n.type == FlixieNotification.closeFriendRequest)
+                const Padding(
+                    padding: EdgeInsets.only(top: 8),
+                    child: Text(closeFriendMatchingInfo)),
               if (processing)
                 const Padding(
                     padding: EdgeInsets.all(12),

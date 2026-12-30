@@ -66,7 +66,7 @@ class FriendshipFilmsController extends ChangeNotifier {
     } catch (e) {
       if (valid(token)) {
         error = e is ApiException && e.statusCode == 404
-            ? 'This page is available when you both add each other to Close Friends.'
+            ? 'This page is available once you’re Close Friends.'
             : 'Couldn’t load your friendship in films. Try again.';
       }
     } finally {

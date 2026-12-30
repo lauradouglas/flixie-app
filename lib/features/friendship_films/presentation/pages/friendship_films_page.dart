@@ -27,7 +27,8 @@ Future<void> openFriendshipFilms(BuildContext context,
 
 class FriendshipFilmsPage extends StatefulWidget {
   const FriendshipFilmsPage(
-      {super.key, required this.owner, this.initialFriend});
+      {super.key, required this.owner, this.initialFriend, this.recapYear});
+  final int? recapYear;
   final String owner;
   final String? initialFriend;
   @override
@@ -46,7 +47,13 @@ class _PageState extends State<FriendshipFilmsPage>
         widget.owner, () => mounted && auth.dbUser?.id == widget.owner);
     WidgetsBinding.instance.addObserver(this);
     EndorsementChanges.instance.addListener(_refresh);
-    c.load(friend: widget.initialFriend);
+    c.load(friend: widget.initialFriend, year: widget.recapYear).then((_) {
+      if (mounted &&
+          widget.recapYear != null &&
+          c.history?.recap?.year == widget.recapYear) {
+        c.go(FilmView.recap);
+      }
+    });
   }
 
   void _refresh() {
@@ -103,7 +110,7 @@ class _PageState extends State<FriendshipFilmsPage>
             const SizedBox(height: 7),
             Text(
                 c.friends.isEmpty && !c.busy
-                    ? 'Add each other to Close Friends to start your first movie night.'
+                    ? 'Become Close Friends to start your first movie night.'
                     : 'Choose a Close Friend to look back at what you’ve watched together.',
                 style: TextStyle(color: context.colors.light)),
             const SizedBox(height: 12),
@@ -123,7 +130,7 @@ class _PageState extends State<FriendshipFilmsPage>
                     onTap: () => c.load(friend: f.user.id, year: f.review))
             ]),
             const FilmNotice(
-                'Only friends who’ve also added you to Close Friends appear here.')
+                'Your Close Friends appear here once a request is accepted.')
           ]);
         } else if (h == null) {
           body = const SizedBox.shrink();

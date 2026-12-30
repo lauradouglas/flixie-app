@@ -24,7 +24,7 @@ class RecommendationsEntry extends StatelessWidget {
         MaterialPageRoute(
             builder: (_) => AccountPromptGuard(
                 owner: owner,
-                child: _RecommendationsPage(fromFriends: fromFriends))));
+                child: RecommendationsPage(fromFriends: fromFriends))));
     if (saved == true &&
         fromFriends &&
         context.mounted &&
@@ -110,13 +110,17 @@ class RecommendationsEntry extends StatelessWidget {
   }
 }
 
-class _RecommendationsPage extends StatelessWidget {
-  const _RecommendationsPage({required this.fromFriends});
+class RecommendationsPage extends StatelessWidget {
+  const RecommendationsPage(
+      {super.key, this.fromFriends = false, this.initialId});
   final bool fromFriends;
+  final String? initialId;
   @override
   Widget build(BuildContext context) {
     final state = context.watch<CloseFriendsController>();
-    final items = state.pending;
+    final items = [...state.pending];
+    final index = items.indexWhere((i) => i.id == initialId);
+    if (index > 0) items.insert(0, items.removeAt(index));
     return Scaffold(
         backgroundColor: context.colors.background,
         body: SafeArea(
@@ -142,13 +146,18 @@ class _RecommendationsPage extends StatelessWidget {
                                         alignment: WrapAlignment.spaceBetween,
                                         children: [
                                           TextButton.icon(
-                                              onPressed: () =>
-                                                  Navigator.pop(context),
+                                              onPressed: () => initialId !=
+                                                          null &&
+                                                      !Navigator.canPop(context)
+                                                  ? context.go('/notifications')
+                                                  : Navigator.pop(context),
                                               icon: const Icon(
                                                   Icons.chevron_left_rounded),
-                                              label: Text(fromFriends
-                                                  ? 'Friends'
-                                                  : 'Watchlist')),
+                                              label: Text(initialId != null
+                                                  ? 'Notifications'
+                                                  : fromFriends
+                                                      ? 'Friends'
+                                                      : 'Watchlist')),
                                           TextButton.icon(
                                               onPressed: () =>
                                                   showCloseFriends(context),
@@ -176,6 +185,13 @@ class _RecommendationsPage extends StatelessWidget {
                                     const SizedBox(height: 14),
                                     if (state.inboxLoading)
                                       const LinearProgressIndicator(),
+                                    if (!state.inboxLoading &&
+                                        state.inboxError == null &&
+                                        initialId != null &&
+                                        index == -1 &&
+                                        items.isNotEmpty)
+                                      const Text(
+                                          'That recommendation is no longer pending. Your other recommendations are below.'),
                                     if (state.inboxError != null)
                                       TextButton.icon(
                                           onPressed: () =>
@@ -202,8 +218,10 @@ class _RecommendationsPage extends StatelessWidget {
                                       const SizedBox(height: 12),
                                       Center(
                                           child: OutlinedButton(
-                                              onPressed: () =>
-                                                  Navigator.pop(context, true),
+                                              onPressed: () => initialId != null
+                                                  ? context.go('/watchlist')
+                                                  : Navigator.pop(
+                                                      context, true),
                                               child: const Text(
                                                   'View Watchlist'))),
                                     ],

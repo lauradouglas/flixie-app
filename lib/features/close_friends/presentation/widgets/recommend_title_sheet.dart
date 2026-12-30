@@ -60,10 +60,8 @@ class _ComposerState extends State<_Composer> {
   String? _error;
   bool _sending = false;
   Future<List<FriendshipUser>> _fetch() async {
-    final people = await context
-        .read<CloseFriendsController>()
-        .service
-        .friends(recipients: true);
+    final people =
+        await context.read<CloseFriendsController>().service.recipients();
     if (widget.recipientId == null) return people;
     final allowed = people.where((p) => p.id == widget.recipientId).toList();
     if (mounted) _selected = allowed.firstOrNull;
@@ -167,7 +165,7 @@ class _ComposerState extends State<_Composer> {
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
         const SizedBox(height: 10),
         if (widget.recipientId == null)
-          Text('Choose a friend who’s added you to their Close Friends.',
+          Text('Choose a friend to send a recommendation to.',
               style: TextStyle(color: context.colors.light)),
         const SizedBox(height: 14),
         if (_error != null)
@@ -192,7 +190,7 @@ class _ComposerState extends State<_Composer> {
                 return const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: Text(
-                        'Nobody has added you yet. You can still share this title in a chat.'));
+                        'Become Close Friends to recommend titles. You can still share this title in a chat.'));
               }
               return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

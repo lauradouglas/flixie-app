@@ -5,9 +5,10 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/recommendations/models/endorsement_changes.dart';
 import 'package:flixie_app/models/friendship.dart';
 import '../../data/close_friends_service.dart';
+import '../../models/close_friend_request.dart';
 import '../../models/watchlist_suggestion.dart';
 
-/// Private, account-scoped grants and recommendation evidence. No reads at startup.
+/// Account-scoped mutual friendships, invitations and recommendation evidence.
 class CloseFriendsController extends ChangeNotifier {
   CloseFriendsController({this.service = const CloseFriendsService()}) {
     EndorsementChanges.instance.addListener(_friendshipChanged);
@@ -25,6 +26,16 @@ class CloseFriendsController extends ChangeNotifier {
   List<FriendshipUser> get members => _members?.values.toList() ?? const [];
   bool get membersLoaded => _members != null;
   bool contains(String id) => _members?.containsKey(id) == true;
+  final _requests = <String, CloseFriendRequest>{};
+  final _legacy = <String, FriendshipUser>{};
+  Iterable<CloseFriendRequest> get incoming =>
+      _requests.values.where((r) => r.incoming);
+  Iterable<CloseFriendRequest> get outgoing =>
+      _requests.values.where((r) => !r.incoming);
+  Iterable<FriendshipUser> get legacy => _legacy.values;
+  bool wasSelected(String id) => _legacy.containsKey(id);
+  CloseFriendRequest? requestFor(String id) => _requests[id];
+  bool get busy => changing != null || answering != null;
   List<WatchlistSuggestion>? _pending;
   List<WatchlistSuggestion> get pending => _pending ?? const [];
   bool get inboxLoaded => _pending != null;
@@ -72,6 +83,8 @@ class CloseFriendsController extends ChangeNotifier {
     _membersRead++;
     _inboxRead++;
     _members = null;
+    _requests.clear();
+    _legacy.clear();
     _pending = null;
     _credits = {};
     _formerSenders.clear();
@@ -112,15 +125,21 @@ class CloseFriendsController extends ChangeNotifier {
     membersError = null;
     _publish();
     try {
-      final list = await service.friends();
+      final list = await service.membership();
       if (_current(session) && read == _membersRead) {
-        _members = {for (final u in list) u.id: u};
+        _members = {for (final u in list.friends) u.id: u};
+        _legacy
+          ..clear()
+          ..addEntries(list.legacy.map((u) => MapEntry(u.id, u)));
+        _requests
+          ..clear()
+          ..addEntries(list.requests.map((r) => MapEntry(r.person.id, r)));
         _formerSenders
           ..clear()
           ..addAll(_credits.values
               .expand((rows) => rows)
               .map((credit) => credit.sender.id)
-              .where((id) => !contains(id)));
+              .where((id) => !contains(id) && !wasSelected(id)));
       }
     } catch (_) {
       if (_current(session) && read == _membersRead) {
@@ -134,34 +153,76 @@ class CloseFriendsController extends ChangeNotifier {
     }
   }
 
-  Future<void> setMember(FriendshipUser user, bool active) async {
-    if (!_current(_session) ||
-        changing != null ||
-        answering != null ||
-        !membersLoaded) {
-      return;
+  Future<bool> invite(FriendshipUser user) async {
+    if (!membersLoaded || contains(user.id) || requestFor(user.id) != null) {
+      return false;
     }
+    return _change(user.id, () async {
+      final id = await service.invite(user.id);
+      return () {
+        _requests[user.id] =
+            CloseFriendRequest(id: id, person: user, incoming: false);
+      };
+    });
+  }
+
+  Future<bool> remove(FriendshipUser user) async {
+    if (!contains(user.id) && !wasSelected(user.id)) return false;
+    return _change(user.id, () async {
+      await service.remove(user.id);
+      return () {
+        _members!.remove(user.id);
+        _legacy.remove(user.id);
+        _formerSenders.add(user.id);
+        _pending?.removeWhere((item) => item.sender.id == user.id);
+      };
+    });
+  }
+
+  // Notifications can be answered before the directory has ever been opened.
+  Future<bool> respond(
+      String id, String personId, CloseFriendDecision decision) async {
+    final request = requestFor(personId);
+    final known = request != null && request.id == id;
+    final saved = await _change(personId, () async {
+      await service.respond(id, decision);
+      return () {
+        if (!known) return;
+        _requests.remove(personId);
+        if (decision == CloseFriendDecision.accept) {
+          _legacy.remove(personId);
+          _members![personId] = request.person;
+          _formerSenders.remove(personId);
+        }
+      };
+    });
+    if (saved && !known) await loadMembers(refresh: true);
+    return saved;
+  }
+
+  Future<bool> _change(
+      String personId, Future<VoidCallback> Function() write) async {
+    if (!_current(_session) || busy) return false;
     final session = _session;
-    changing = user.id;
+    changing = personId;
     _membersRead++;
     membersLoading = false;
     _publish();
     try {
-      await service.setMember(user.id, active);
-      if (!_current(session)) return;
-      if (active) {
-        _members![user.id] = user;
-        _formerSenders.remove(user.id);
-      } else {
-        _members!.remove(user.id);
-        _formerSenders.add(user.id);
-        _pending?.removeWhere((item) => item.sender.id == user.id);
-      }
+      final apply = await write();
+      if (!_current(session)) return false;
+      apply();
       if (inboxLoading) {
         _inboxRead++;
         inboxLoading = false;
         unawaited(loadInbox(refresh: true));
       }
+      return true;
+    } catch (_) {
+      if (_current(session)) {
+        scheduleMicrotask(() => loadMembers(refresh: true));
+      }
+      rethrow;
     } finally {
       if (_current(session)) {
         changing = null;

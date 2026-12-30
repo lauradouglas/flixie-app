@@ -56,8 +56,8 @@ class _WatchSoonButtonState extends State<WatchSoonButton> {
                   },
             icon: Icon(
                 selected
-                    ? Icons.bookmark_added_outlined
-                    : Icons.bookmark_add_outlined,
+                    ? Icons.check_circle_rounded
+                    : Icons.schedule_rounded,
                 size: 18),
             label: Text(selected
                 ? (widget.closeOnSave

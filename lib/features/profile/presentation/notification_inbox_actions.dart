@@ -5,6 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flixie_app/models/notification.dart';
+import 'package:flixie_app/core/api/api_client.dart';
+import 'package:flixie_app/features/close_friends/models/close_friend_request.dart';
+import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
+import 'package:flixie_app/features/saved_for_us/presentation/controllers/saved_for_us_controller.dart';
 import 'package:flixie_app/features/social/presentation/controllers/friend_actions_controller.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/profile/data/notification_service.dart';
@@ -29,11 +33,34 @@ Future<void> respondToInboxNotification(
   final userId = auth.dbUser?.id;
   bool isCurrent() =>
       context.mounted && controller.owns(token) && auth.dbUser?.id == userId;
-  final analytics = context.read<AnalyticsController>();
   try {
     final requestId = notification.linkedRequestId;
     if (requestId == null) throw StateError('Missing invitation request');
 
+    if (notification.type == FlixieNotification.closeFriendRequest) {
+      final state = context.read<CloseFriendsController>();
+      final sender = notification.senderId;
+      if (userId == null ||
+          notification.userId != userId ||
+          state.owner != userId ||
+          sender == null) {
+        return;
+      }
+      final accept = action == FlixieNotification.actionAccepted;
+      final saved = await state.respond(requestId, sender,
+          accept ? CloseFriendDecision.accept : CloseFriendDecision.decline);
+      if (!isCurrent() || !context.mounted || !saved) return;
+      controller.responseSaved(id, token);
+      if (accept) context.read<SavedForUsController?>()?.invalidate();
+      ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
+          type: FlixieToastType.success,
+          content: Text(accept
+              ? 'You’re now Close Friends.'
+              : 'Close Friends request declined.')));
+      return;
+    }
+
+    final analytics = context.read<AnalyticsController>();
     if (notification.type == FlixieNotification.friendRequest) {
       if (action == FlixieNotification.actionAccepted) {
         await FriendActionsController.instance.acceptRequest(requestId);
@@ -154,6 +181,17 @@ Future<void> respondToInboxNotification(
       );
     }
   } catch (e) {
+    if (notification.type == FlixieNotification.closeFriendRequest &&
+        e is ApiException &&
+        e.statusCode == 404 &&
+        context.mounted &&
+        isCurrent()) {
+      controller.responseSaved(id, token);
+      ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
+          type: FlixieToastType.error,
+          content: const Text('This request is no longer available.')));
+      return;
+    }
     logger.e('[NotificationScreen] respond error: $e');
     if (context.mounted && isCurrent()) {
       ScaffoldMessenger.of(context).showFlixieToast(

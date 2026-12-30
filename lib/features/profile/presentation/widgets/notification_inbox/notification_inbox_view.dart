@@ -479,6 +479,7 @@ class _NotificationInboxViewState extends State<NotificationInboxView> {
       processing: widget.processingIds.contains(n.id),
       onOptions: () => widget.onOptions(n),
       onAccept: (n.type == FlixieNotification.friendRequest ||
+                  n.type == FlixieNotification.closeFriendRequest ||
                   (n.type == FlixieNotification.groupInvite &&
                       route == '/notifications')) &&
               notificationNeedsResponse(n)
