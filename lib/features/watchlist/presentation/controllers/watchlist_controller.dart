@@ -299,6 +299,7 @@ class WatchlistController extends ChangeNotifier {
   Set<int> _movieIds = UnmodifiableSetView(<int>{});
   Set<int> get movieIds => _movieIds;
   Set<int> _showIds = const {};
+  bool isSaved(bool show, int id) => (show ? _showIds : _movieIds).contains(id);
   int _membershipRevision = 0;
 
   void _syncMembership() {
@@ -586,6 +587,8 @@ class WatchlistController extends ChangeNotifier {
     if (_disposed) return;
     final auth = _auth;
     if (_savedTitlesOwner != auth.dbUser?.id) {
+      _filters = WatchlistFilters();
+      _searchQuery = '';
       _savedTitlesGeneration++;
       _savedTitlesInFlight = null;
       _savedTitles = null;
@@ -1041,6 +1044,7 @@ class WatchlistController extends ChangeNotifier {
   List<int> allYears() => _selection.allYears();
 
   bool get hasActiveFilters =>
+      _filters.recommendations != null ||
       _filters.opportunityMovieIds != null ||
       newlyAvailableOnly ||
       usesExperience ||
@@ -1058,6 +1062,7 @@ class WatchlistController extends ChangeNotifier {
     _searchQuery = '';
     _change(() {
       _filters.friendsOnly = false;
+      _filters.recommendations = null;
       _filters.availableMovieIds = null;
       _filters.opportunityMovieIds = null;
       _filters.tab = 0;
@@ -1164,6 +1169,7 @@ class WatchlistController extends ChangeNotifier {
       _filters.media,
       _filters.tab,
       _filters.friendsOnly,
+      _filters.recommendations,
       _filters.servicesOnly,
       searchQuery,
       _filters.sort,

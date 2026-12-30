@@ -112,17 +112,23 @@ class ShowService {
     required bool watched,
     bool recordWatchDate = true,
     String? watchedAt,
+    String? expectedUpdatedAt,
     int? rating,
   }) async {
-    await ApiClient.patch(
+    final result = await ApiClient.patch(
       '/users/$userId/shows/$showId/episodes/$episodeId/progress',
       body: {
         'watched': watched,
         if (watched && !recordWatchDate) 'recordWatchDate': false,
+        if (expectedUpdatedAt != null) 'expectedUpdatedAt': expectedUpdatedAt,
         if (watchedAt != null) 'watchedAt': watchedAt,
         if (rating != null) 'rating': rating,
       },
     );
+    if (expectedUpdatedAt != null &&
+        (result is! Map || result['applied'] != true)) {
+      throw StateError('Episode progress changed');
+    }
   }
 
   static Future<void> updateSeasonProgress({

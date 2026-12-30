@@ -1,4 +1,6 @@
 import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
+import 'package:flixie_app/features/saved_for_us/presentation/controllers/saved_for_us_controller.dart';
+import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
 import 'package:flixie_app/features/offline_library/presentation/controllers/offline_library_controller.dart';
 import 'package:flixie_app/core/widgets/startup_wordmark.dart';
 import 'package:flixie_app/core/widgets/startup_projection.dart';
@@ -203,6 +205,14 @@ Future<void> main() async {
               currentIdentity: () =>
                   context.read<AuthProvider>().firebaseUser?.uid),
           update: (_, auth, controller) => controller!..sync(auth),
+        ),
+        ChangeNotifierProxyProvider<AuthProvider, CloseFriendsController>(
+          create: (_) => CloseFriendsController(),
+          update: (_, auth, controller) => controller!..sync(auth),
+        ),
+        ChangeNotifierProxyProvider<AuthProvider, SavedForUsController>(
+          create: (_) => SavedForUsController(),
+          update: (_, auth, controller) => controller!..sync(auth.dbUser?.id),
         ),
         ChangeNotifierProxyProvider<AuthProvider, WatchSoonController>(
           lazy: false,

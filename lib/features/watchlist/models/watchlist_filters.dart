@@ -1,6 +1,15 @@
 import '../domain/release_status.dart';
 import '../domain/tonight_filters.dart';
 
+/// A snapshot of accepted titles from current Close Friends. A null sender
+/// includes every Close Friend. Movie and TV identifiers can overlap.
+class RecommendationFilter {
+  RecommendationFilter(this.senderId, Set<(bool, int)> titles)
+      : titles = Set.unmodifiable(titles);
+  final String? senderId;
+  final Set<(bool, int)> titles;
+}
+
 /// Editable filter choices; apply changes through WatchlistController.updateFilters.
 class WatchlistFilters {
   WatchlistFilters();
@@ -23,6 +32,7 @@ class WatchlistFilters {
     maxRuntime = source.maxRuntime;
     release = source.release;
     friendsOnly = source.friendsOnly;
+    recommendations = source.recommendations;
     availableMovieIds = source.availableMovieIds == null
         ? null
         : Set.of(source.availableMovieIds!);
@@ -31,8 +41,9 @@ class WatchlistFilters {
         : Set.of(source.opportunityMovieIds!);
   }
 
-  /// Copies only the five fields edited by the Sort & filter sheet.
+  /// Copies only the fields edited by the Sort & filter sheet.
   void applySortAndFilter(WatchlistFilters draft) {
+    recommendations = draft.recommendations;
     genre = draft.genre;
     minRating = draft.minRating;
     year = draft.year;
@@ -56,6 +67,7 @@ class WatchlistFilters {
   int? maxRuntime;
   ReleaseStatus? release;
   bool friendsOnly = false;
+  RecommendationFilter? recommendations;
   Set<int>? availableMovieIds;
   Set<int>? opportunityMovieIds;
 }

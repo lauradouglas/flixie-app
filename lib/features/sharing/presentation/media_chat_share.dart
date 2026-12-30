@@ -1,4 +1,5 @@
 import 'widgets/share_destination_picker.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/recommend_title_sheet.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -36,6 +37,10 @@ class MediaChatShare {
                   child: Text('Account changed. Close this sheet to continue.'))
               : ShareDestinationPicker(media: movie)));
       if (destination == null || !context.mounted || !session.isCurrent) return;
+      if (destination == 'recommend') {
+        await showRecommendationComposer(context, movie);
+        return;
+      }
       if (destination == 'external') {
         await _external(movie);
         return;

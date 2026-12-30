@@ -5,6 +5,8 @@ import 'package:flixie_app/core/utils/genre_catalogue.dart';
 import 'package:flixie_app/core/widgets/flixie_sheet_layout.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import '../../models/watchlist_filters.dart';
+import '../controllers/watchlist_controller.dart';
+import 'recommendation_filter_button.dart';
 
 class WatchlistFilterSheet extends StatefulWidget {
   const WatchlistFilterSheet({
@@ -12,9 +14,11 @@ class WatchlistFilterSheet extends StatefulWidget {
     required this.genres,
     required this.years,
     required this.initial,
+    this.watchlist,
     required this.countMatches,
   });
 
+  final WatchlistController? watchlist;
   final List<String> genres;
   final List<int> years;
   final WatchlistFilters initial;
@@ -123,6 +127,14 @@ class _WatchlistFilterSheetState extends State<WatchlistFilterSheet> {
     final time = _draft.maxRuntime;
     final genre = _draft.genre;
     final sections = <Widget>[
+      if (widget.watchlist case final watchlist?)
+        _line(
+            'Recommended by',
+            RecommendationFilterButton(
+                watchlist: watchlist,
+                draft: _draft,
+                onChanged: (filter) =>
+                    setState(() => _draft.recommendations = filter))),
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Text('Make your saved list fit tonight.',
             style: Theme.of(context).textTheme.bodyMedium),
@@ -282,6 +294,7 @@ class _WatchlistFilterSheetState extends State<WatchlistFilterSheet> {
       footer: SizedBox(
           width: double.infinity,
           child: FilledButton.icon(
+            key: const ValueKey('watchlist-apply-filters'),
             iconAlignment: IconAlignment.end,
             icon: field == null
                 ? const Icon(Icons.arrow_forward_rounded, size: 17)

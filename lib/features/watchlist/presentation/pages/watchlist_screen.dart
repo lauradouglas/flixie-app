@@ -1,3 +1,9 @@
+import 'package:flixie_app/features/close_friends/presentation/pages/recommendations_page.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/close_friends_sheet.dart';
+import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
+import 'package:flixie_app/features/saved_for_us/presentation/controllers/saved_for_us_controller.dart';
+import 'package:flixie_app/features/saved_for_us/presentation/pages/saved_for_us_page.dart';
+import 'package:flixie_app/features/watchlist/presentation/widgets/recommendation_filter_button.dart';
 import 'package:flixie_app/features/movies/presentation/pages/watch_history_screen.dart';
 import '../widgets/watchlist_library_switch.dart';
 import 'package:flixie_app/core/widgets/account_prompt_guard.dart';
@@ -10,6 +16,8 @@ import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import '../widgets/guest_picks_recovery_button.dart';
 import '../widgets/watchlist_tablet_gallery.dart';
 import 'dart:async';
+import 'package:flutter/foundation.dart' show setEquals;
+import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -88,6 +96,8 @@ class _WatchlistScreenState extends State<WatchlistScreen>
       WatchlistActionFlow(context: context, watchlist: _watchlist);
 
   late final WatchlistController _watchlist;
+  CloseFriendsController? _recommendations;
+  String? _inboxOwner;
   final _opportunities = WatchlistOpportunityController();
   WatchlistOpportunityKind? _activeOpportunity;
   String? _opportunityOwner;
@@ -156,9 +166,11 @@ class _WatchlistScreenState extends State<WatchlistScreen>
     );
     _opportunities.addListener(_onOpportunitiesChanged);
     _watchlist.addListener(_onWatchlistChanged);
+    _recommendations = context.read<CloseFriendsController?>();
+    _recommendations?.addListener(_syncRecommendations);
     _authProvider!.addListener(_watchlist.onUserChanged);
     WidgetsBinding.instance.addObserver(this);
-    TabRefreshController.watchlist.addListener(_watchlist.refreshWatchlist);
+    TabRefreshController.watchlist.addListener(_refreshSaved);
     _watchlist.loadWatchlist();
     if (widget.availableOn != null) {
       unawaited(_watchlist.setAvailabilityDate(widget.availableOn));
@@ -178,6 +190,27 @@ class _WatchlistScreenState extends State<WatchlistScreen>
         auth.dbUser?.watchProviderRegion ?? 'GB',
         auth.cachedUserWatchProviderIds);
     if (mounted) setState(() {});
+  }
+
+  void _syncRecommendations() {
+    final selected = _watchlist.filters.recommendations;
+    final source = _recommendations;
+    if (selected == null || source == null) return;
+    final titles = source.recommendedTitles(selected.senderId);
+    if (source.inboxLoaded && titles.isEmpty) {
+      _watchlist.updateFilters((filters) => filters.recommendations = null);
+      return;
+    }
+    if (setEquals(titles, selected.titles)) return;
+    _watchlist.updateFilters((filters) {
+      filters.recommendations = RecommendationFilter(selected.senderId, titles);
+    });
+  }
+
+  void _refreshSaved() {
+    _watchlist.refreshWatchlist();
+    _recommendations?.loadInbox(refresh: true);
+    context.read<SavedForUsController?>()?.load();
   }
 
   void _onOpportunitiesChanged() {
@@ -253,7 +286,8 @@ class _WatchlistScreenState extends State<WatchlistScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    TabRefreshController.watchlist.removeListener(_watchlist.refreshWatchlist);
+    TabRefreshController.watchlist.removeListener(_refreshSaved);
+    _recommendations?.removeListener(_syncRecommendations);
     _authProvider?.removeListener(_watchlist.onUserChanged);
     _watchlist.removeListener(_onWatchlistChanged);
     _watchlist.dispose();
@@ -286,6 +320,7 @@ class _WatchlistScreenState extends State<WatchlistScreen>
             genres: _watchlist.allGenres(),
             years: _watchlist.allYears(),
             initial: _watchlist.filters,
+            watchlist: _recommendations?.owner == null ? null : _watchlist,
             countMatches: _watchlist.previewFilterCount,
           ),
         ),
@@ -438,8 +473,45 @@ class _WatchlistScreenState extends State<WatchlistScreen>
     );
   }
 
+  Future<void> _watchlistOptions() async {
+    final owner = _recommendations?.owner;
+    if (owner == null) return;
+    final action = await showFlixiePromptSheet<String>(
+        context: context,
+        builder: (sheet) => AccountPromptGuard(
+            owner: owner,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(
+                  leading: const Icon(Icons.people_outline),
+                  title: const Text('Close Friends'),
+                  onTap: () => Navigator.pop(sheet, 'friends')),
+              ListTile(
+                  leading: const Icon(Icons.help_outline),
+                  title: const Text('Watchlist guide'),
+                  onTap: () => Navigator.pop(sheet, 'guide')),
+            ])));
+    if (!mounted || owner != _recommendations?.owner) return;
+    if (action == 'friends') await showCloseFriends(context);
+    if (action == 'guide') _showHelp();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final owner = context
+        .select<CloseFriendsController?, String?>((state) => state?.owner);
+    if (_showWatched ||
+        !TickerMode.valuesOf(context).enabled ||
+        owner == null) {
+      _inboxOwner = null;
+    } else if (_inboxOwner != owner) {
+      _inboxOwner = owner;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _inboxOwner == owner) {
+          _recommendations?.loadInbox(refresh: true);
+          context.read<SavedForUsController?>()?.load();
+        }
+      });
+    }
     return FlixiePageScaffold(
       backgroundColor: context.colors.background,
       adaptiveContent: true,
@@ -463,12 +535,20 @@ class _WatchlistScreenState extends State<WatchlistScreen>
                 Column(children: [
                   Row(mainAxisAlignment: MainAxisAlignment.end, children: [
                     Expanded(child: _buildStatsRow()),
-                    IconButton(
-                      key: const ValueKey('watchlist-help'),
-                      tooltip: 'Watchlist guide',
-                      icon: const Icon(Icons.help_outline_rounded),
-                      onPressed: _showHelp,
-                    ),
+                    const RecommendationsEntry(compact: true),
+                    if (owner != null)
+                      IconButton(
+                        tooltip: 'Watchlist options',
+                        icon: const Icon(Icons.more_horiz_rounded),
+                        onPressed: _watchlistOptions,
+                      )
+                    else
+                      IconButton(
+                        key: const ValueKey('watchlist-help'),
+                        tooltip: 'Watchlist guide',
+                        icon: const Icon(Icons.help_outline_rounded),
+                        onPressed: _showHelp,
+                      ),
                     IconButton(
                       tooltip: 'Add film',
                       icon: const Icon(Icons.add_rounded),
@@ -517,6 +597,15 @@ class _WatchlistScreenState extends State<WatchlistScreen>
         _watchlist.allShowWatchlist.isNotEmpty;
 
     final header = <Widget>[
+      if (context.watch<SavedForUsController?>()?.owner != null)
+        const SavedForUsEntry(key: ValueKey('watchlist-view-shared')),
+      if (_recommendations?.owner != null &&
+          _watchlist.filters.recommendations != null)
+        Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: RecommendationFilterButton(watchlist: _watchlist))),
       if (_watchlist.allWatchlist.isNotEmpty && !_watchlist.newlyAvailableOnly)
         WatchlistOpportunityShortcuts(
             controller: _opportunities,
@@ -816,7 +905,16 @@ class _WatchlistScreenState extends State<WatchlistScreen>
         itemCount: header.length + items.length,
         separatorBuilder: (context, index) => index < header.length
             ? const SizedBox.shrink()
-            : const SizedBox(height: 4),
+            : Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+                child: Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: Theme.of(context).brightness == Brightness.light
+                      ? context.colors.textPrimary.withValues(alpha: .2)
+                      : context.colors.tabBarBorder,
+                )),
         itemBuilder: (context, index) => index < header.length
             ? header[index]
             : Padding(

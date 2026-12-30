@@ -746,7 +746,7 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
   Widget _planCard(UnifiedWatchPlan p) => WatchPlanListCard(
       key: ValueKey('watch-plan-${p.id}'),
       title: p.title,
-      film: p.film ?? p.films.firstOrNull,
+      film: p.show ?? p.film ?? p.films.firstOrNull,
       company: p.company(widget.viewer.id),
       people: p.people
           .where((person) => person.response != 'declined')
@@ -812,7 +812,12 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (stacked) ...[heading, const SizedBox(height: 12)],
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          if (p.films.isNotEmpty) ...[
+          if (p.show case final show?) ...[
+            InkWell(
+                onTap: () => context.push('/shows/${show.id}'),
+                child: PlanPoster(film: show, width: 88)),
+            const SizedBox(width: 18),
+          ] else if (p.films.isNotEmpty) ...[
             if (film == null)
               InkWell(
                   onTap: data.busy ? null : () => _films(p),
@@ -886,7 +891,7 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
                                           ? 'Ready to log your watch?'
                                           : p.allDeclined
                                               ? 'Everyone else declined'
-                                              : p.selectedMovieId == null
+                                              : !p.hasTitle
                                                   ? 'Choose your film'
                                                   : p.confirmed
                                                       ? schedule == null
@@ -917,7 +922,9 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
                                               ? 'Others who attended are prompted to log. Their entries and ratings stay their own.'
                                               : 'Add your rating later to prompt the others who attended. Their diary entries stay their own.'
                                           : schedule == null
-                                              ? 'You can choose a date later, or log your watch after you see the film.'
+                                              ? p.show != null
+                                                  ? 'Choose a date later and log episodes from the show page.'
+                                                  : 'You can choose a date later, or log your watch after you see the film.'
                                               : proposal != null && p.confirmed
                                                   ? 'The current arrangement stays in place while you review the proposed change.'
                                                   : p.arranged
@@ -926,13 +933,20 @@ class _PlansPageState extends State<_PlansPage> with WidgetsBindingObserver {
                     ])),
             const SizedBox(height: 12),
             PlanSummaryRows(children: [
-              PlanSummaryRow(
-                  icon: Icons.movie_outlined,
-                  title: 'Film',
-                  subtitle: p.selectedMovieId == null
-                      ? '${p.films.length} options · pick together'
-                      : p.title,
-                  onTap: data.busy ? null : () => _films(p)),
+              if (p.show case final show?)
+                PlanSummaryRow(
+                    icon: Icons.tv,
+                    title: 'Show',
+                    subtitle: show.name,
+                    onTap: () => context.push('/shows/${show.id}'))
+              else
+                PlanSummaryRow(
+                    icon: Icons.movie_outlined,
+                    title: 'Film',
+                    subtitle: p.selectedMovieId == null
+                        ? '${p.films.length} options · pick together'
+                        : p.title,
+                    onTap: data.busy ? null : () => _films(p)),
               PlanSummaryRow(
                   icon: Icons.people_outline,
                   title: p.solo

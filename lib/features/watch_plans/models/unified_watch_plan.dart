@@ -94,6 +94,13 @@ class UnifiedWatchPlan {
         confirmed = json['confirmed'] == true,
         status = json['status'] as String,
         selectedMovieId = json['selectedMovieId'] as int?,
+        show = json['show'] == null
+            ? null
+            : MovieShort(
+                id: json['show']['id'] as int,
+                name: json['show']['title'] as String,
+                poster: json['show']['posterPath'] as String?,
+                mediaType: 'show'),
         firstWatch = json['firstWatch'] == null
             ? null
             : PlanActualWatch.fromJson(
@@ -125,6 +132,8 @@ class UnifiedWatchPlan {
   final String? groupName, groupId, originalId;
   final int revision;
   final int? selectedMovieId;
+  final MovieShort? show;
+  bool get hasTitle => selectedMovieId != null || show != null;
   final PlanActualWatch? firstWatch;
   PlanActualWatch? get sharedWatch =>
       where.kind == 'separately' ? null : firstWatch;
@@ -145,7 +154,10 @@ class UnifiedWatchPlan {
           : schedule;
   MovieShort? get film =>
       films.where((f) => f.id == selectedMovieId).firstOrNull;
-  String get title => film?.name ?? '${films.length} film options';
+  String get title =>
+      show?.name ??
+      film?.name ??
+      (films.isEmpty ? 'Film to decide' : '${films.length} film options');
   PlanPerson? person(String id) => people.where((p) => p.id == id).firstOrNull;
   List<PlanPerson> get going => people.where((p) => p.going).toList();
   int get pending => people.where((p) => p.response == 'pending').length;
@@ -194,7 +206,7 @@ class UnifiedWatchPlan {
       place.kind != 'home' || going.any((p) => p.id == place.hostId);
   bool get canConfirm =>
       !closed &&
-      selectedMovieId != null &&
+      hasTitle &&
       !allDeclined &&
       (solo || arranged || going.length > 1) &&
       hostValid(proposal?.where ?? where) &&

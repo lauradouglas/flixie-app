@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/close_friends/presentation/widgets/recommended_by.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'watchlist_providers_inline.dart';
 import 'watch_soon_home_card.dart';
@@ -170,6 +171,8 @@ class _WatchSoonSectionState extends State<WatchSoonSection> {
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodySmall),
+                                if (!widget.home)
+                                  RecommendedBy(titleId: movie.id),
                                 if (widget.home)
                                   Text('Watch soon',
                                       style: TextStyle(

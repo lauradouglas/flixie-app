@@ -1,3 +1,5 @@
+import 'package:flixie_app/models/movie_short.dart';
+import 'package:flixie_app/features/saved_for_us/presentation/widgets/save_for_us_sheet.dart';
 import 'package:flixie_app/features/watchlist/presentation/widgets/watch_soon_button.dart';
 import 'package:flixie_app/features/flixie_picks/data/flixie_picks_catalog.dart';
 import 'package:flixie_app/features/flixie_picks/presentation/widgets/title_picks_section.dart';
@@ -36,6 +38,7 @@ import 'package:flixie_app/core/widgets/flixie_section_header.dart';
 import 'package:flixie_app/features/collections/movie_collection_card.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/media_detail_action.dart';
 import 'package:flixie_app/features/sharing/presentation/media_chat_share.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/recommend_title_sheet.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/movie_social_opinions.dart';
 import 'package:flixie_app/features/settings/presentation/pages/settings_screen.dart'
     show showSettingsEditDetailsSheet;
@@ -461,6 +464,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 const SizedBox(height: 18),
             ],
             _buildSynopsis(context, movie),
+            RecommendTitleAction(ChatShareMedia(
+                id: movie.id,
+                title: movie.title,
+                posterPath: movie.posterPath)),
             if (_data.friendsActivity.isNotEmpty ||
                 _data.sectionStates.containsKey('activity')) ...[
               const SizedBox(height: 18),
@@ -709,6 +716,18 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   _actionFlow.toggleWatchlist();
                 },
         ),
+        SaveForUsAction(
+            MovieShort(
+                id: movie.id,
+                name: movie.title,
+                poster: movie.posterPath,
+                releaseDate: movie.releaseDate),
+            enabled: enabled, ensureSaved: () async {
+          if (!_data.inWatchlist) {
+            await _actionFlow.toggleWatchlist(forPair: true);
+          }
+          return mounted && _data.inWatchlist;
+        }),
         if (_data.inWatchlist)
           Align(
               alignment: Alignment.centerLeft,

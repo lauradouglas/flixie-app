@@ -79,6 +79,8 @@ import 'package:flixie_app/features/profile/presentation/pages/profile_screen.da
 import 'package:flixie_app/features/profile/presentation/pages/friend_profile_screen.dart';
 import 'package:flixie_app/features/movies/presentation/pages/my_reviews_screen.dart';
 import 'package:flixie_app/features/profile/presentation/pages/notification_screen.dart';
+import 'package:flixie_app/features/episode_messages/presentation/pages/episode_messages_page.dart';
+import 'package:flixie_app/features/episode_messages/presentation/pages/episode_thread_page.dart';
 import 'package:flixie_app/features/settings/presentation/pages/help_support_screen.dart';
 import 'package:flixie_app/features/settings/presentation/pages/settings_screen.dart';
 import 'package:flixie_app/features/whats_new/presentation/pages/whats_new_screen.dart';
@@ -195,6 +197,7 @@ String _screenNameFor(GoRouterState state) {
     '/people/:id' => 'Person Detail',
     '/chat/:id' => 'Friend Chat',
     '/notifications' => 'Notifications',
+    '/episode-messages' => 'Episode messages',
     '/watch-history' => 'Watch History',
     '/profile/diary' => 'Film diary',
     '/movie-lists' => 'Lists',
@@ -1073,6 +1076,19 @@ GoRouter buildRouter(
                 : null,
           ),
         ),
+      ),
+      GoRoute(
+        path: '/episode-messages',
+        pageBuilder: (context, state) =>
+            _pushPage(state, const EpisodeMessagesPage()),
+      ),
+      GoRoute(
+        path: '/episode-messages/:id',
+        pageBuilder: (context, state) => _pushPage(
+            state,
+            EpisodeThreadPage(
+                key: ValueKey(state.pathParameters['id']),
+                id: state.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/notifications',

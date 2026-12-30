@@ -1,3 +1,5 @@
+import 'package:flixie_app/features/close_friends/presentation/pages/recommendations_page.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/close_friends_sheet.dart';
 import 'dart:async';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -293,6 +295,10 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
       });
     final starred = people.where((u) => _stars.contains(u.id)).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (!_showFollowing) ...[
+        const RecommendationsEntry(fromFriends: true),
+        CloseFriendsEntry(active: widget.active),
+      ],
       TextField(
           key: ValueKey(widget.userId),
           style: const TextStyle(fontSize: 14),

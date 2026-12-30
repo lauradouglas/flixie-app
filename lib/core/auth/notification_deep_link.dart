@@ -15,6 +15,12 @@ String? unifiedWatchPlanNotificationPath(Map<String, dynamic>? data) {
 }
 
 String notificationDeepLinkPath(Map<String, dynamic> data) {
+  if (data['type'] == 'EPISODE_MESSAGE') {
+    final id = data['episodeThreadId'];
+    return id is String && RegExp(r'^[A-Za-z0-9_-]{1,100}$').hasMatch(id)
+        ? '/episode-messages/$id'
+        : '/episode-messages';
+  }
   final planPath = unifiedWatchPlanNotificationPath(data);
   if (planPath != null) return planPath;
   final route = data['route']?.toString();
@@ -22,7 +28,8 @@ String notificationDeepLinkPath(Map<String, dynamic> data) {
   // Let a later month's check-in reopen the picker even if the old receipt is
   // still on screen. Native and FCM taps for the same send resolve identically.
   if (type == 'RETURN_PROMPT' &&
-      (route == '/profile/diary?checkIn=log' || route == '/watchlist?checkIn=log')) {
+      (route == '/profile/diary?checkIn=log' ||
+          route == '/watchlist?checkIn=log')) {
     final day = data['checkInDay'];
     if (day is String && RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(day)) {
       return '$route&day=$day';
