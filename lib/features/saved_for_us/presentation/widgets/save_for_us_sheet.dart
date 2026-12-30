@@ -24,7 +24,7 @@ class SaveForUsAction extends StatelessWidget {
         context.select<SavedForUsController?, String?>((c) => c?.owner);
     if (owner == null) return const SizedBox.shrink();
     return TextButton.icon(
-        icon: const Icon(Icons.bookmarks_outlined, size: 20),
+        icon: const Icon(Icons.people_alt_outlined, size: 18),
         label: const Text('Save this for us'),
         onPressed: !enabled
             ? null
@@ -165,7 +165,7 @@ class _PickerState extends State<_Picker> {
             child: const Text('Couldn’t load friends. Retry'))
       else if (c.friends.isEmpty && !_sending) ...[
         const Text(
-            'You can invite friends once you’ve both added each other to Close Friends. Your title is saved on your Watchlist.'),
+            'You can invite someone once you’re Close Friends. Your title is saved on your Watchlist.'),
         TextButton(
             onPressed: () async {
               await showCloseFriends(context);

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/close_friends/data/close_friends_service.dart';
 import 'package:flixie_app/features/close_friends/models/watchlist_suggestion.dart';
+import 'package:flixie_app/features/close_friends/models/close_friend_request.dart';
 import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
@@ -34,11 +35,30 @@ class DelayedService extends CloseFriendsService {
     return items;
   }
 
+  bool incoming = false;
   @override
-  Future<List<FriendshipUser>> friends({bool recipients = false}) async =>
-      [FriendshipUser.fromJson(sophie)];
+  Future<CloseFriendsMembership> membership() async {
+    final person = FriendshipUser.fromJson(sophie);
+    return (
+      friends: [if (!incoming) person],
+      legacy: <FriendshipUser>[],
+      requests: [
+        if (incoming)
+          CloseFriendRequest(id: 'id', person: person, incoming: true)
+      ]
+    );
+  }
+
   @override
-  Future<void> setMember(String id, bool active) async {}
+  Future<void> remove(String id) async {}
+  @override
+  Future<String> invite(String id) async => 'outgoing';
+  @override
+  Future<void> respond(String id, CloseFriendDecision decision) async {
+    writes++;
+    await write?.future;
+  }
+
   @override
   Future<RecommendationDecision> decide(
       String owner, WatchlistSuggestion item, bool accept) async {
@@ -136,12 +156,31 @@ void main() {
     service.items.add(item(sophie, accepted: true));
     await state.loadMembers();
     await state.loadInbox();
-    await state.setMember(state.members.single, false);
+    await state.remove(state.members.single);
     expect(state.members, isEmpty);
     expect(state.pending.single.sender.label, 'James');
     expect(state.credits(false, 348).single.label, 'Sophie');
     expect(state.recommendedTitles(null), isEmpty);
-    await state.setMember(FriendshipUser.fromJson(sophie), true);
+    await state.invite(FriendshipUser.fromJson(sophie));
+    expect(state.recommendedTitles('s'), isEmpty);
+    service.incoming = true;
+    await state.loadMembers(refresh: true);
+    await state.respond('id', 's', CloseFriendDecision.accept);
     expect(state.recommendedTitles('s'), {(false, 348)});
+  });
+  test('an old account cannot publish a late acceptance or answer twice',
+      () async {
+    service.incoming = true;
+    await state.loadMembers();
+    service.write = Completer();
+    final accepting = state.respond('id', 's', CloseFriendDecision.accept);
+    expect(await state.respond('id', 's', CloseFriendDecision.accept), false);
+    expect(service.writes, 1);
+    auth.current = account;
+    state.sync(auth);
+    service.write!.complete();
+    expect(await accepting, false);
+    expect(state.members, isEmpty);
+    expect(state.incoming, isEmpty);
   });
 }

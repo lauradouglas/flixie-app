@@ -3,6 +3,7 @@ import 'package:flixie_app/features/social/data/friend_service.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/models/watchlist_movie.dart';
 import '../models/watchlist_suggestion.dart';
+import '../models/close_friend_request.dart';
 
 class CloseFriendsService {
   const CloseFriendsService();
@@ -19,8 +20,8 @@ class CloseFriendsService {
         .toList();
   }
 
-  Future<List<FriendshipUser>> friends({bool recipients = false}) async {
-    final data = await ApiClient.get(recipients ? '$_root/recipients' : _root,
+  Future<List<FriendshipUser>> recipients() async {
+    final data = await ApiClient.get('$_root/recipients',
         requestScope: 'close:${++_read}');
     return (data['friends'] as List)
         .cast<Map<String, dynamic>>()
@@ -28,10 +29,45 @@ class CloseFriendsService {
         .toList();
   }
 
-  Future<void> setMember(String id, bool active) async {
+  Future<CloseFriendsMembership> membership() async {
+    final data = await ApiClient.get(_root,
+        requestScope: 'close:${++_read}', queryParams: {'requests': 'true'});
+    List<FriendshipUser> people(String key) => (data[key] as List)
+        .cast<Map<String, dynamic>>()
+        .map(FriendshipUser.fromJson)
+        .toList();
+    return (
+      friends: people('friends'),
+      legacy: people('legacy'),
+      requests: (data['requests'] as List)
+          .cast<Map<String, dynamic>>()
+          .map(CloseFriendRequest.fromJson)
+          .toList(),
+    );
+  }
+
+  Future<String> invite(String id) async {
+    final data =
+        await ApiClient.post('$_root/requests', body: {'friendId': id});
+    if (data['status'] != 'pending') {
+      throw const FormatException('Request not confirmed');
+    }
+    return data['id'] as String;
+  }
+
+  Future<void> respond(String id, CloseFriendDecision decision) async {
+    final data = await ApiClient.put(
+        '$_root/requests/${Uri.encodeComponent(id)}',
+        body: {'decision': decision.name});
+    if (data['id'] != id || data['status'] != decision.status) {
+      throw const FormatException('Request response not confirmed');
+    }
+  }
+
+  Future<void> remove(String id) async {
     final data = await ApiClient.put('$_root/${Uri.encodeComponent(id)}',
-        body: {'active': active});
-    if (data['senderId'] != id || data['active'] != active) {
+        body: {'active': false});
+    if (data['senderId'] != id || data['active'] != false) {
       throw const FormatException('Membership not confirmed');
     }
   }

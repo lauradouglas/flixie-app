@@ -117,5 +117,12 @@
         <meta-data
             android:name="google_analytics_default_allow_ad_personalization_signals"
             android:value="false" />
+        <provider android:name="com.flixie.app.RecapImageProvider"
+            android:authorities="${applicationId}.recapimages"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/recap_image_paths" />
+        </provider>
     </application>
 </manifest>

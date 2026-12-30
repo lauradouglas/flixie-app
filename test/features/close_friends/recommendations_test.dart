@@ -145,38 +145,40 @@ void main() {
       'Search, add, cancel removal, then confirm removal from Close Friends',
       (t) async {
     screen(t, const Size(390, 844));
-    final data = SuggestionsFixture();
-    await data.open(t);
-    await press(t, 'Close Friends');
-    expect(find.text('2 selected'), findsOneWidget);
-    await t.enterText(find.byType(TextField), 'priyaplays');
-    await t.pumpAndSettle();
-    expect(find.text('Sophie'), findsNothing);
-    await press(t, 'Add');
-    expect(data.members, contains('p'));
-    expect(find.text('3 selected'), findsOneWidget);
-    await press(t, 'Remove');
-    await press(t, 'Cancel');
-    expect(data.members, contains('p'));
-    await press(t, 'Remove');
-    await press(t, 'Remove from Close Friends');
-    expect(data.members, isNot(contains('p')));
-    await press(t, 'Done');
-    expect(find.text('Sophie, James'), findsOneWidget);
+    await closeRequestJourney(t);
   });
   testWidgets(
-      'profile grants recommendation access without a second star control',
+      'profile shows a pending invitation until the other person accepts',
       (t) async {
-    final data = SuggestionsFixture();
+    final data = SuggestionsFixture()..legacy = true;
     await data.open(t,
         light: true,
         page: Scaffold(
-            body: CloseFriendsEntry(person: FriendshipUser.fromJson(priya))));
+            body: SingleChildScrollView(
+                child: CloseFriendsEntry(
+                    person: FriendshipUser.fromJson(priya)))));
+    expect(find.text('Stop recommendations'), findsOneWidget);
     await press(t, 'Add to Close Friends');
-    expect(find.text('Remove from Close Friends'), findsOneWidget);
-    expect(data.members, contains('p'));
+    await press(t, 'Send request');
+    expect(find.text('Request sent'), findsOneWidget);
+    expect(data.members, isNot(contains('p')));
     expect(find.text('Star friend'), findsNothing);
     expect(find.text('Unstar friend'), findsNothing);
+  });
+  testWidgets('Decline from a friend’s profile keeps the ordinary friendship',
+      (t) async {
+    screen(t, const Size(320, 568));
+    final data = SuggestionsFixture()..incoming = true;
+    await data.open(t,
+        scale: 1.6,
+        page: Scaffold(
+            body: SingleChildScrollView(
+                child: CloseFriendsEntry(
+                    person: FriendshipUser.fromJson(priya)))));
+    await press(t, 'Decline');
+    expect(data.responses, ['decline']);
+    expect(find.text('Add to Close Friends'), findsOneWidget);
+    expect(data.members, isNot(contains('p')));
   });
   testWidgets(
       'only eligible recipients, retry keeps the note and sends the right show',
@@ -203,7 +205,7 @@ void main() {
     final data = SuggestionsFixture()..targets = [];
     await data.open(t);
     await press(t, 'Recommend to a friend');
-    expect(find.textContaining('Nobody has added you'), findsOneWidget);
+    expect(find.textContaining('Become Close Friends'), findsOneWidget);
     expect(find.text('Send recommendation'), findsNothing);
   });
   for (final size in [
@@ -218,6 +220,8 @@ void main() {
       await data.open(t, scale: 2, light: true);
       await press(t, 'Close Friends');
       await press(t, 'Add');
+      await press(t, 'Send request');
+      expect(find.text('Cancel request'), findsOneWidget);
       await press(t, 'Done');
       await press(t, 'Recommend to a friend');
       await press(t, 'Priya');

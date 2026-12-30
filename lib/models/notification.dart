@@ -5,6 +5,8 @@ class FlixieNotification {
   // Notification type constants
   static const String availabilityAlert = 'AVAILABILITY_ALERT';
   static const String friendRequest = 'FRIEND_REQUEST';
+  static const String closeFriendRequest = 'CLOSE_FRIEND_REQUEST';
+  static const String closeFriendActivity = 'CLOSE_FRIEND_ACTIVITY';
   static const String groupRequest = 'GROUP_REQUEST';
   static const String groupInvite = 'GROUP_INVITE';
   static const String movieWatchRequest = 'MOVIE_WATCH_REQUEST';
@@ -68,6 +70,14 @@ class FlixieNotification {
 
   /// Whether this notification is a request type that can be accepted/declined.
   bool get isRequest =>
+      (type == closeFriendActivity &&
+          const {
+            'WATCHLIST_RECOMMENDED',
+            'SAVE_TOGETHER',
+            'CONFIRM_WATCH',
+            'RECAP_REVIEW'
+          }.contains(event)) ||
+      type == closeFriendRequest ||
       type == friendRequest ||
       type == groupRequest ||
       type == groupInvite ||
@@ -460,6 +470,9 @@ class FlixieNotification {
 
   /// The ID of the embedded request object (used to update it on accept/decline).
   String? get linkedRequestId {
+    if (type == closeFriendRequest) {
+      return data?['closeFriendRequestId']?.toString() ?? linkId;
+    }
     final payloadPlanId = data?['watchPlanId']?.toString() ??
         data?['watchRequestId']?.toString() ??
         data?['requestId']?.toString();
