@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import '../../models/episode_message.dart';
 import '../controllers/episode_thread_controller.dart';
@@ -29,7 +30,7 @@ Future<void> logEpisode(BuildContext context,
       const SizedBox(height: 8),
       Wrap(spacing: 10, children: [
         for (final (i, day) in ['Today', 'Yesterday'].indexed)
-          ChoiceChip(
+          FlixiePill.choice(
               label: Text(day),
               selected: yesterday == (i == 1),
               onSelected: (_) => update(() => yesterday = i == 1))

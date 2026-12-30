@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'package:uuid/uuid.dart';
@@ -240,7 +241,7 @@ class _LogState extends State<_Log> {
             const Text('When did you watch it?'),
             Wrap(spacing: 12, children: [
               for (final yesterday in [false, true])
-                ChoiceChip(
+                FlixiePill.choice(
                     label: Text(yesterday ? 'Yesterday' : 'Today'),
                     selected: yesterday == _yesterday,
                     onSelected: (_) => setState(() => _yesterday = yesterday))
