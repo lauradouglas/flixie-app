@@ -145,7 +145,7 @@ void main() {
     await tester.pumpWidget(
         MaterialApp.router(theme: AppTheme.darkTheme, routerConfig: router));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('All (2)').first);
+    await tester.tap(find.text('See all 2').first);
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
         of: find.byType(BottomSheet), matching: find.text('Alien')));

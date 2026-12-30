@@ -18,6 +18,7 @@ class SharedTitle {
     required this.popularity,
     this.posterPath,
     this.releaseDate,
+    this.rating,
   });
 
   final int id;
@@ -26,4 +27,5 @@ class SharedTitle {
   final String? posterPath, releaseDate;
   final List<String> firstRoles, secondRoles;
   final double popularity;
+  final double? rating;
 }

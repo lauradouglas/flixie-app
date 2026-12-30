@@ -25,7 +25,7 @@ void main() {
         await composerTap($, 'Date to decide');
         await composerTap($, 'A date');
         await composerTap($, 'Done');
-        final send = group ? 'Send 3 invitations' : 'Send 1 invitation';
+        final send = group ? 'Send 3 invitations' : 'Invite Robin';
         await composerTap($, send);
         expect(api.creates.single['movies'], [348]);
         expect((api.creates.single['schedule'] as Map)['dateOnly'], true);

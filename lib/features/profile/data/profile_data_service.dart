@@ -1,5 +1,7 @@
 import 'package:flixie_app/models/movie_watch_entry.dart';
 import 'milestone_cache.dart';
+import 'package:flixie_app/core/api/api_client.dart';
+import '../models/diary_episode.dart';
 import 'package:flixie_app/models/profile_milestone.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
 import 'package:flixie_app/models/movie_rating.dart';
@@ -16,6 +18,16 @@ import 'user_service.dart';
 /// Injectable access to existing profile services; adds no cache.
 class ProfileDataService {
   const ProfileDataService();
+  Future<List<DiaryEpisode>> diaryEpisodes(String viewer) async {
+    final data = await ApiClient.get('/users/me/diary-episodes',
+        requestScope: 'diary:$viewer');
+    if (data['owner'] != viewer) throw const FormatException('Wrong account');
+    return [
+      for (final item in data['items'] as List)
+        DiaryEpisode.fromJson(item as Map<String, dynamic>)
+    ];
+  }
+
   Future<DiaryRead> diaryWeekPreview(String userId, DateTime monday) =>
       UserService.getDiaryWeekPreview(userId, monday);
   Future<List<MovieWatchEntry>> movieWatches(String userId) =>

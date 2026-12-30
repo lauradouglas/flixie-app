@@ -1,3 +1,4 @@
+import 'home_tablet_layout.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -96,14 +97,18 @@ class _HomePersonalSectionState extends State<HomePersonalSection> {
         });
       }
       _resolved = true;
-      return WatchSoonSection(home: true, onLog: widget.onLog);
+      return Padding(
+          padding: EdgeInsets.symmetric(
+              horizontal: HomeTabletLayout.active(context) ? 0 : 20),
+          child: WatchSoonSection(home: true, onLog: widget.onLog));
     }
     // Ready TV does not wait for diary or Watch soon. A returned film priority
     // takes the branch above; Home then keeps TV in its lower continuation rail.
+    final inset = HomeTabletLayout.active(context) ? 0.0 : 20.0;
     if (widget.continueWatching.isNotEmpty && widget.onContinue != null) {
       _resolved = true;
       return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          padding: EdgeInsets.symmetric(horizontal: inset),
           child: ContinueWatchingCarousel(
               key: widget.continueWatchingKey,
               heading: 'Continue watching',
@@ -114,12 +119,11 @@ class _HomePersonalSectionState extends State<HomePersonalSection> {
               onRemove: widget.onRemoveContinue));
     }
     // A ready diary can occupy the same slot until a higher priority arrives.
-    // Home moves it below discovery when Watch Soon or TV takes its place.
     final diary = widget.latestDiary;
     if (diary != null && diary.userId == user.id && !diary.removed) {
       _resolved = true;
       return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          padding: EdgeInsets.symmetric(horizontal: inset),
           child: HomeDiaryCard(
               entry: diary, onOpen: () => context.push('/profile/diary')));
     }
@@ -128,10 +132,23 @@ class _HomePersonalSectionState extends State<HomePersonalSection> {
     if (!_resolved && pending) return const HomePersonalSkeleton();
     _resolved = true;
     final films = homeSavedFilms(user);
-    if (films.isEmpty) return const SizedBox.shrink();
+    if (films.isEmpty) {
+      return Padding(
+          padding: EdgeInsets.symmetric(horizontal: inset),
+          child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  backgroundColor: context.colors.surfaceElevated,
+                  foregroundColor: context.colors.textPrimary,
+                  minimumSize: const Size(0, 48),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11))),
+              onPressed: () => context.go('/search?focus=1'),
+              icon: Icon(Icons.search, color: context.colors.primaryText),
+              label: const Text('Search films and shows')));
+    }
     final movie = films.first;
     return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+        padding: EdgeInsets.symmetric(horizontal: inset),
         child: Container(
             padding: const EdgeInsets.all(17),
             decoration: BoxDecoration(

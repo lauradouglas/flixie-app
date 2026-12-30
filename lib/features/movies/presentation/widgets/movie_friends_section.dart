@@ -1,6 +1,5 @@
 import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/features/social/presentation/utils/friend_selection.dart';
-import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -245,7 +244,6 @@ class MovieFriendsSection extends StatelessWidget {
           final visible = selectFriends(members,
               userOf: (f) => FriendshipUser(
                   id: f.userId, username: f.username, firstName: f.firstName),
-              starred: StarredPeople.instance.ids,
               query: query);
           final labels = {
             FriendActivityTab.all: 'All',

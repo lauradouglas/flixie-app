@@ -1,5 +1,5 @@
 import 'package:flixie_app/models/friendship.dart';
-import 'package:flixie_app/features/social/presentation/widgets/friend_search_scope.dart';
+import 'package:flixie_app/features/social/presentation/utils/friend_selection.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/utils/color_utils.dart';
@@ -14,8 +14,7 @@ class ComposerRecipients extends StatefulWidget {
   State<ComposerRecipients> createState() => _ComposerRecipientsState();
 }
 
-class _ComposerRecipientsState extends State<ComposerRecipients>
-    with StarredFriendsState<ComposerRecipients> {
+class _ComposerRecipientsState extends State<ComposerRecipients> {
   final _recipientSearchController = TextEditingController();
   String _recipientSearch = '';
   bool _editingRecipient = false;
@@ -57,8 +56,8 @@ class _ComposerRecipientsState extends State<ComposerRecipients>
             ? selectedGroup != null
             : selectedFriend != null);
     final query = _recipientSearch.toLowerCase();
-    final visibleFriends =
-        orderedFriends(controller.friends, (f) => f.friendUser, query);
+    final visibleFriends = selectFriends(controller.friends,
+        userOf: (f) => f.friendUser, query: query);
     final visibleGroups = controller.groups
         .where((group) =>
             query.isEmpty ||

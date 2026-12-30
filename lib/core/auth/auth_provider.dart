@@ -1,7 +1,6 @@
 import 'package:flixie_app/core/auth/firebase_environment.dart';
 import 'package:flixie_app/core/widgets/watchlist_widget_sync.dart';
 import 'package:flixie_app/features/movies/data/show_service.dart';
-import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flixie_app/features/social/data/people_cache.dart';
 import 'package:flixie_app/features/profile/data/milestone_cache.dart';
 import 'package:flixie_app/features/profile/data/milestone_badge_cache.dart';
@@ -577,12 +576,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
-  Future<void> retrySession() async {
-    if (_dbUser != null) {
-      unawaited(StarredPeople.instance.refresh().catchError((_) {}));
-    }
-    await _recovery.retry();
-  }
+  Future<void> retrySession() => _recovery.retry();
 
   Future<void> _retrySessionRecovery() async {
     if (_dbUser == null) {
@@ -790,7 +784,6 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   void _runPrefetch(String userId, {String? region}) {
     PeopleCache.instance.selectAccount(userId);
-    unawaited(StarredPeople.instance.refresh().catchError((_) {}));
     // Following and milestone details load when their screens are opened.
     final session = _sessionGeneration;
     final generation = ++_prefetchGeneration;
@@ -1199,8 +1192,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     required bool termsAccepted,
     required String email,
     required String password,
-    required String firstName,
-    required String lastName,
+    required String displayName,
     required String username,
     int? languageId,
     int? countryId,
@@ -1219,8 +1211,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final normalizedEmail = email.trim();
       final createUserBody = <String, dynamic>{
-        'firstName': firstName.trim(),
-        'lastName': lastName.trim(),
+        'firstName': displayName.trim(),
         'username': username.trim(),
         'email': normalizedEmail,
         'bio': '',
@@ -1236,8 +1227,8 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
           _authService.currentUser != null;
 
       if (!canRetryProfile) {
-        final displayName = '${firstName.trim()} ${lastName.trim()}'.trim();
-        await _authService.signUp(normalizedEmail, password, displayName);
+        await _authService.signUp(
+            normalizedEmail, password, displayName.trim());
         _pendingSignupEmail = normalizedEmail;
         _pendingSignupProfile = createUserBody;
       } else {
@@ -1310,8 +1301,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
     bool communitySharing = true,
     required String email,
     required String password,
-    required String firstName,
-    required String lastName,
+    required String displayName,
     required String username,
     int? languageId,
     int? countryId,
@@ -1335,8 +1325,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
         return false;
       }
       _pendingSignupProfile = {
-        'firstName': firstName.trim(),
-        'lastName': lastName.trim(),
+        'firstName': displayName.trim(),
         'username': username.trim(),
         'email': normalizedEmail,
         'bio': '',
@@ -1353,7 +1342,7 @@ class AuthProvider extends ChangeNotifier with WidgetsBindingObserver {
         await _authService.signUp(
           normalizedEmail,
           password,
-          '${firstName.trim()} ${lastName.trim()}'.trim(),
+          displayName.trim(),
         );
       }
       _firebaseUser = _authService.currentUser;

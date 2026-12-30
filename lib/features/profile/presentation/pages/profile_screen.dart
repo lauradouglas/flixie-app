@@ -22,6 +22,7 @@ import '../widgets/profile_tabs.dart';
 import '../widgets/profile_notification_button.dart';
 import 'profile_diary_screen.dart';
 import '../widgets/profile_watch_history_shortcut.dart';
+import '../widgets/profile_cover.dart';
 import '../controllers/featured_people_controller.dart';
 import '../controllers/profile_diary_controller.dart';
 import '../widgets/profile_diary_preview.dart';
@@ -38,6 +39,7 @@ class ProfileScreen extends StatefulWidget {
 
 class _ProfileScreenState extends State<ProfileScreen> {
   late final ProfileController _data;
+  final _diaryPage = GlobalKey<ProfileDiaryScreenState>();
   late final ProfileDiaryController _diary;
   late final FeaturedPeopleController _people;
   ProfileActionFlow get _flow =>
@@ -50,7 +52,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     _people = FeaturedPeopleController(auth: context.read<AuthProvider>())
       ..addListener(_changed);
     _diary = ProfileDiaryController(
-        auth: context.read<AuthProvider>(), previewOnly: true);
+        auth: context.read<AuthProvider>(),
+        includeEpisodes: true,
+        previewOnly: true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _data.loadAll();
@@ -113,14 +117,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
             SliverToBoxAdapter(
                 child: ProfileHeader(
               topInset: MediaQuery.paddingOf(context).top,
-              headerActions: [
-                IconButton(
-                  tooltip: 'Settings',
-                  icon: const Icon(Icons.settings_outlined),
-                  onPressed: () => context.push('/settings'),
-                ),
-                const ProfileNotificationButton(),
-              ],
+              headerActions: _data.selectedTab == ProfileTab.diary
+                  ? [
+                      IconButton(
+                          tooltip: 'Search diary',
+                          onPressed: () =>
+                              _diaryPage.currentState?.searchDiary(),
+                          icon: const Icon(Icons.search)),
+                      FilledButton.icon(
+                          onPressed: () => _diaryPage.currentState?.logFilm(),
+                          icon: const Icon(Icons.add),
+                          label: const Text('Log'))
+                    ]
+                  : [
+                      IconButton(
+                        tooltip: 'Settings',
+                        icon: const Icon(Icons.settings_outlined),
+                        onPressed: () => context.push('/settings'),
+                      ),
+                      const ProfileNotificationButton(),
+                    ],
               displayName: displayName,
               userId: userId,
               username: username,
@@ -131,19 +147,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               memberSince: _memberSinceLabel(dbUser.createdAt),
               onPreview: () => context.push('/friends/$userId?preview=true'),
               onPeople: () => context.push('/profile/people'),
-              historyShortcut: ProfileWatchHistoryShortcut(
-                  user: dbUser,
-                  onOpen: () => context.go('/watchlist?view=watched')),
+              cover: profileCover(favoriteMovies,
+                  creator: dbUser.creatorProfile?.coverUrl),
+              compact: _data.selectedTab == ProfileTab.diary,
             )),
-            SliverToBoxAdapter(
-                child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton.icon(
-                            onPressed: () => context.push('/explore-flixie'),
-                            icon: const Icon(Icons.explore_outlined),
-                            label: const Text('Explore Flixie'))))),
             SliverPersistentHeader(
                 pinned: true,
                 delegate: ProfileTabsDelegate(
@@ -158,7 +165,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 sliver: _data.selectedTab == ProfileTab.diary
                     ? SliverToBoxAdapter(
                         child: ProfileDiaryScreen(
-                            controller: _diary, embedded: true))
+                            key: _diaryPage,
+                            controller: _diary,
+                            embedded: true))
                     : _data.selectedTab == ProfileTab.activity
                         ? _activityTab()
                         : SliverToBoxAdapter(
@@ -193,6 +202,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                                 _selectTab(ProfileTab.diary)),
                                         libraryTotals:
                                             ProfileLibraryTotals(user: dbUser),
+                                        historyShortcut:
+                                            ProfileWatchHistoryShortcut(
+                                                user: dbUser,
+                                                onOpen: () => context.go(
+                                                    '/watchlist?view=watched')),
                                         favoriteMovies: favoriteMovies,
                                         favoritePeople: favoritePeople,
                                         favoriteShows: favoriteShows,

@@ -33,7 +33,6 @@ final _items = [
         userId: 'fictional-robin',
         username: 'Robin',
         firstName: 'Robin',
-        lastName: 'Demo',
         removed: false,
         createdAt: DateTime.now()
             .subtract(const Duration(hours: 4))
@@ -140,8 +139,9 @@ void main() {
         ));
         await tester.pumpAndSettle();
         final stories = find.byType(HomeCommunityPreview);
-        expect(stories, findsNWidgets(3));
-        for (var i = 0; i < _items.length; i++) {
+        final count = community ? 3 : 2;
+        expect(stories, findsNWidgets(count));
+        for (var i = 0; i < count; i++) {
           final item = _items[i];
           final media = tester
               .getRect(find.byKey(ValueKey('home-story-media-${item.id}')));
@@ -153,7 +153,7 @@ void main() {
           final artwork =
               tester.getSize(find.byKey(ValueKey('home-story-art-${item.id}')));
           expect(artwork, const Size(72, 108));
-          if (i + 1 < _items.length) {
+          if (i + 1 < count) {
             expect(tester.getRect(stories.at(i + 1)).top - story.bottom,
                 closeTo(16, .01));
           }
@@ -163,9 +163,9 @@ void main() {
           expect(avatar.profileBadges, ['FOUNDER']);
           expect(avatar.contentSize, 40);
         }
-        // The section boundary plus two separators, with none after the last.
+        // Only the public preview has a section boundary. Neither has a trailing divider.
         final dividers = find.byType(Divider);
-        expect(dividers, findsNWidgets(3));
+        expect(dividers, findsNWidgets(community ? 3 : 1));
         expect(tester.getRect(dividers.last).bottom,
             closeTo(tester.getRect(stories.last).top, .01));
         for (final button in find.byType(TextButton).evaluate()) {

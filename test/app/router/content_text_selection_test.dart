@@ -146,7 +146,7 @@ void main() {
       fixture.router.go('/search');
       await tester.pumpWidget(fixture.app());
       await tester.pumpAndSettle();
-      await copyWord(tester, find.text('Search').first, 'Search');
+      await copyWord(tester, find.text('What are you looking for?'), 'What');
       await tester.enterText(find.byType(TextField).first, 'Alien');
       await tester.pumpAndSettle();
       expect(

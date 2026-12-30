@@ -159,7 +159,6 @@ class FriendProfileActionFlow {
         id: user.id,
         username: user.username,
         firstName: user.firstName,
-        lastName: user.lastName,
         initials: user.initials,
         iconColor: user.iconColor,
         avatar: user.avatar,

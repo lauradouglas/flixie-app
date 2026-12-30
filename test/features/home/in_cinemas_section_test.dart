@@ -41,6 +41,7 @@ void main() {
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(find.text('UK cinema releases'), findsOneWidget);
+    expect(find.text('See all'), findsOneWidget);
     final synopsis = tester.widget<Text>(find.text(alien.overview!));
     expect(synopsis.maxLines, 4);
     expect(synopsis.style?.fontSize, 12);

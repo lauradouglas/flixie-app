@@ -1,3 +1,4 @@
+import 'support/watchlist_controls.dart';
 import 'support/watchlist_opportunity_fixture.dart';
 import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
 import 'package:flixie_app/features/watchlist/presentation/widgets/watchlist_movie_row.dart';
@@ -229,12 +230,7 @@ void main() {
           findsOneWidget);
       await tester.enterText(find.byType(TextField).first, '');
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('More watchlist filters'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Friends watched'));
-      await tester.pumpAndSettle();
-      expect(requested.length, 400);
-      Navigator.of(tester.element(find.text('Friends watched'))).pop();
+      await filterWatchlistBy(tester, 'Friends watched');
       await tester.pumpAndSettle();
       expect(
           find.descendant(
@@ -315,9 +311,7 @@ void main() {
       auth.notifyOnly();
       await tester.pumpAndSettle();
       expect(batches, 5);
-      await tester.tap(find.byTooltip('More watchlist filters'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Refresh watchlist'));
+      await watchlistOption(tester, 'Refresh watchlist');
       await tester.pumpAndSettle();
       expect(batches, 6);
       expect(savedReads, 1);

@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
 import 'package:provider/provider.dart';
+import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
 
 import 'package:flixie_app/models/user.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
@@ -21,6 +22,7 @@ import 'package:flixie_app/features/movies/presentation/widgets/review_card.dart
 
 import '../controllers/friend_profile_controller.dart';
 import 'friend_shared_ratings_sheet.dart';
+import '../friend_profile_action_flow.dart';
 
 class _EmptyProfileTab extends StatelessWidget {
   const _EmptyProfileTab({required this.icon, required this.text});
@@ -54,8 +56,12 @@ class _FriendProfileContent {
   final FriendProfileController controller;
   final bool previewMode;
   List<Widget> build(BuildContext context) => switch (controller.selectedTab) {
-        1 => _activityContent(context, controller.user!),
-        2 => _reviewsContent(context),
+        1 when controller.friendshipStatus == FriendshipStatus.friends =>
+          _activityContent(context, controller.user!),
+        2
+            when controller.friendshipStatus == FriendshipStatus.friends ||
+                controller.user?.communitySharing == true =>
+          _reviewsContent(context),
         _ => _adaptiveOverview(context, controller.user!),
       };
   List<Widget> _adaptiveOverview(BuildContext context, User user) {
@@ -93,6 +99,11 @@ class _FriendProfileContent {
         controller.friendshipStatus != FriendshipStatus.friends) {
       return [];
     }
+    // Matches for a Close Friend are handled by their permission-checked pair collection.
+    final grants = context.watch<CloseFriendsController?>();
+    if (grants != null && (!grants.membersLoaded || grants.contains(user.id))) {
+      return [];
+    }
     final mine = context.read<AuthProvider>().dbUser?.movieWatchlist ?? [];
     final ids = mine
         .where((entry) => entry.removed != true)
@@ -101,24 +112,39 @@ class _FriendProfileContent {
     final shared = (user.movieWatchlist ?? [])
         .where((entry) => entry.removed != true && ids.contains(entry.movieId))
         .toList();
-    if (shared.isEmpty) return [];
     return [
-      const Text('Your next film night',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-      const SizedBox(height: 4),
-      Text('Films you both want to see',
-          style: TextStyle(color: context.colors.medium, fontSize: 13)),
-      const SizedBox(height: 10),
-      SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final entry in shared)
-              _profilePoster(
-                  context,
-                  entry.movie?.title ?? 'Film',
-                  entry.movie?.posterPath,
-                  () => context.push(movieDetailPath(entry.movieId))),
-          ])),
+      if (shared.isNotEmpty) ...[
+        const Text('Your next film night',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 4),
+        Text('Films you both want to see',
+            style: TextStyle(color: context.colors.medium, fontSize: 13)),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final entry in shared)
+                _profilePoster(
+                    context,
+                    entry.movie?.title ?? 'Film',
+                    entry.movie?.posterPath,
+                    () => context.push(movieDetailPath(entry.movieId))),
+            ])),
+      ],
+      Wrap(spacing: 10, runSpacing: 8, children: [
+        FilledButton.tonalIcon(
+            onPressed: () => context.push(Uri(
+                    path: "/pick-for-us",
+                    queryParameters: {"company": "friend", "friendId": user.id})
+                .toString()),
+            icon: const Icon(Icons.shuffle),
+            label: const Text("Pick for us")),
+        FilledButton.tonalIcon(
+            onPressed:
+                FriendProfileActionFlow(context, controller).inviteToWatch,
+            icon: const Icon(Icons.event_outlined),
+            label: const Text("Watch Plan"))
+      ]),
       const SizedBox(height: 18),
     ];
   }
@@ -147,7 +173,7 @@ class _FriendProfileContent {
                                         imageUrl: path.startsWith('http')
                                             ? path
                                             : 'https://image.tmdb.org/t/p/w342$path',
-                                        fit: BoxFit.cover))),
+                                        fit: BoxFit.contain))),
                         const SizedBox(height: 6),
                         Text(title,
                             style: TextStyle(
@@ -171,11 +197,17 @@ class _FriendProfileContent {
       );
 
   List<Widget> _overviewContent(BuildContext context, User user) => [
-        if (user.creatorProfile != null &&
+        if (controller.detailsVisible &&
+            user.creatorProfile != null &&
             (user.creatorProfile!.answers.isNotEmpty ||
                 user.creatorProfile!.credits.isNotEmpty))
           CreatorInterview(profile: user.creatorProfile!),
-        if (user.creatorProfile == null &&
+        if (!controller.detailsVisible)
+          const Padding(
+              padding: EdgeInsets.only(bottom: 20),
+              child: Text('Profile details are private.')),
+        if (controller.detailsVisible &&
+            user.creatorProfile == null &&
             !controller.activityLoading &&
             !controller.reviewsLoading &&
             !controller.activityFailed &&
@@ -254,9 +286,10 @@ class _FriendProfileContent {
         ],
         if (controller.friendshipStatus == FriendshipStatus.friends)
           ..._sharedWatchlist(context, user),
-        if (favouriteMovieItems(user.favoriteMovies ?? []).isNotEmpty ||
-            favouriteShowItems(user.favoriteShows ?? []).isNotEmpty ||
-            featuredProfilePeople(user).isNotEmpty) ...[
+        if (controller.detailsVisible &&
+            (favouriteMovieItems(user.favoriteMovies ?? []).isNotEmpty ||
+                favouriteShowItems(user.favoriteShows ?? []).isNotEmpty ||
+                featuredProfilePeople(user).isNotEmpty)) ...[
           FriendProfileFavourites(user: user),
           const SizedBox(height: 24),
         ],
@@ -272,7 +305,9 @@ class _FriendProfileContent {
               (!controller.isSelf &&
                   controller.friendshipStatus != FriendshipStatus.friends),
         ),
-        if (controller.reviews.isNotEmpty) ...[
+        if ((controller.friendshipStatus == FriendshipStatus.friends ||
+                user.communitySharing) &&
+            controller.reviews.isNotEmpty) ...[
           const SizedBox(height: 24),
           FlixieSectionHeader(
               title: 'Latest review',

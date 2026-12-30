@@ -1,196 +1,130 @@
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/show.dart';
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'search_content.dart';
+import 'search_artwork.dart';
+import 'search_save_button.dart';
 
 class SearchMediaTile extends StatelessWidget {
-  const SearchMediaTile._({
-    required this.name,
-    required this.posterPath,
-    required this.year,
-    required this.overview,
-    required this.rating,
-    required this.mediaId,
-    required this.isShow,
-    required this.query,
-    this.onTap,
-  });
+  const SearchMediaTile.movie(
+      {super.key,
+      required MovieShort movie,
+      required this.query,
+      this.onTap,
+      this.credits})
+      : title = movie;
 
-  factory SearchMediaTile.movie({
-    required MovieShort movie,
-    required String query,
-    VoidCallback? onTap,
-  }) =>
-      SearchMediaTile._(
-        mediaId: movie.id,
-        name: movie.name,
-        posterPath: movie.poster,
-        year: searchReleaseYear(movie.releaseDate),
-        overview: movie.overview,
-        rating: movie.voteAverage,
-        isShow: false,
-        query: query,
-        onTap: onTap,
-      );
+  factory SearchMediaTile.show(
+          {required TvShow show, required String query, VoidCallback? onTap}) =>
+      SearchMediaTile.movie(
+          movie: MovieShort(
+              id: show.id,
+              name: show.name,
+              poster: show.posterPath,
+              mediaType: 'tv',
+              releaseDate: show.firstAirDate,
+              overview: show.overview,
+              voteAverage: show.voteAverage),
+          query: query,
+          onTap: onTap);
 
-  factory SearchMediaTile.show({
-    required TvShow show,
-    required String query,
-    VoidCallback? onTap,
-  }) =>
-      SearchMediaTile._(
-        mediaId: show.id,
-        name: show.name,
-        posterPath: show.posterPath,
-        year: searchReleaseYear(show.firstAirDate),
-        overview: show.overview,
-        rating: show.voteAverage,
-        isShow: true,
-        query: query,
-        onTap: onTap,
-      );
-
-  final String name;
-  final String? posterPath;
-  final String? year;
-  final String? overview;
-  final double? rating;
-  final int mediaId;
-  final bool isShow;
+  final MovieShort title;
   final String query;
   final VoidCallback? onTap;
+  final Widget? credits;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 112),
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: Colors.white.withValues(alpha: .07)),
-            ),
-          ),
-          child: Row(
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(8),
-                child: SizedBox(
-                  width: 67,
-                  height: 100,
-                  child: posterPath == null
-                      ? _MediaPlaceholder(isShow: isShow)
-                      : CachedNetworkImage(
-                          imageUrl:
-                              'https://image.tmdb.org/t/p/w185$posterPath',
-                          fit: BoxFit.cover,
-                          errorWidget: (_, __, ___) =>
-                              _MediaPlaceholder(isShow: isShow),
-                        ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SearchHighlightedText(
-                      text: name,
-                      query: query,
-                      baseStyle: TextStyle(
-                        color: context.colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    Wrap(
-                      spacing: 11,
-                      runSpacing: 5,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        FlixiePill.label(
-                          label: Text(isShow ? 'Show' : 'Film'),
-                        ),
-                        if (year != null)
-                          Text(
-                            year!,
-                            style: TextStyle(
-                              color: context.colors.medium,
-                              fontSize: 13,
-                            ),
-                          ),
-                        if (!hideMovieRatings(
-                              context,
-                              mediaId,
-                              isShow: isShow,
-                            ) &&
-                            rating != null &&
-                            rating! > 0)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.star_rounded,
-                                color: context.colors.warning,
-                                size: 17,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                rating!.toStringAsFixed(1),
-                                style: TextStyle(
-                                  color: context.colors.medium,
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                    if ((overview ?? '').isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        overview!,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: context.colors.light,
-                          fontSize: 12.5,
-                          height: 1.28,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              Icon(Icons.chevron_right_rounded, color: context.colors.medium),
-            ],
-          ),
-        ),
-      ),
-    );
+    final year = searchReleaseYear(title.releaseDate);
+    final rating = title.voteAverage;
+    final showRating = rating != null &&
+        rating > 0 &&
+        !hideMovieRatings(context, title.id, isShow: title.isShow);
+    final description = title.overview?.trim() ?? '';
+    final copy =
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SearchHighlightedText(
+          text: title.name,
+          query: query,
+          baseStyle: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -.35,
+              height: 1.32,
+              color: context.colors.white)),
+      const SizedBox(height: 5),
+      Wrap(
+          spacing: 10,
+          runSpacing: 3,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+                [title.isShow ? 'TV show' : 'Film', if (year != null) year]
+                    .join(' · '),
+                style: TextStyle(
+                    color: context.colors.light,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13)),
+            if (showRating)
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.star_rounded,
+                    color: context.colors.warning, size: 17),
+                const SizedBox(width: 3),
+                Text(rating.toStringAsFixed(1),
+                    style: TextStyle(
+                        color: context.colors.warning,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800)),
+              ]),
+          ]),
+      if (credits != null) ...[
+        const SizedBox(height: 7),
+        credits!
+      ] else if (description.isNotEmpty) ...[
+        const SizedBox(height: 7),
+        Text(description,
+            maxLines: 4,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+                fontSize: 12, color: context.colors.light, height: 1.5)),
+      ],
+    ]);
+    return LayoutBuilder(builder: (context, box) {
+      final stack = box.maxWidth < MediaQuery.textScalerOf(context).scale(240);
+      final poster = SearchArtwork(
+          path: title.poster,
+          width: box.maxWidth < 320 ? 60 : 68,
+          kind: title.isShow ? 'tv' : 'movie');
+      final save = SearchSaveButton(title: title);
+      if (stack) {
+        return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [InkWell(onTap: onTap, child: poster), save]),
+                  const SizedBox(height: 10),
+                  InkWell(onTap: onTap, child: copy),
+                ]));
+      }
+      return Row(children: [
+        Expanded(
+            child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    child: Row(children: [
+                      poster,
+                      const SizedBox(width: 14),
+                      Expanded(child: copy)
+                    ])))),
+        const SizedBox(width: 8),
+        save,
+      ]);
+    });
   }
-}
-
-class _MediaPlaceholder extends StatelessWidget {
-  const _MediaPlaceholder({required this.isShow});
-  final bool isShow;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        color: context.colors.surfaceElevated,
-        child: Icon(
-          isShow ? Icons.live_tv_rounded : Icons.movie_outlined,
-          color: context.colors.medium,
-        ),
-      );
 }

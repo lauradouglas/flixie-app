@@ -28,7 +28,7 @@ void main() {
     f.install();
     addTearDown(f.dispose);
     await $.pumpWidgetAndSettle(f.app(1.5));
-    final gallery = find.text('All (10)');
+    final gallery = find.text('See all 10');
     for (var i = 0; i < 15 && gallery.hitTestable().evaluate().isEmpty; i++) {
       await $.tester.drag(find.byType(ListView).first, const Offset(0, -200));
       await $.pumpAndSettle();

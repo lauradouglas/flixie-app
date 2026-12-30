@@ -5,7 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flixie_app/features/pip_pairs/presentation/pages/pip_pairs_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:flixie_app/features/pip_games/presentation/widgets/pip_games_home_entry.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flixie_app/features/pip/presentation/controllers/pip_collection_controller.dart';
+import 'package:flixie_app/features/pip/presentation/widgets/pip_companion.dart';
+import '../pip/pip_collection_test.dart' show FakePips;
 
 void main() {
   setUp(() {
@@ -15,12 +19,16 @@ void main() {
     GameAudioSession.backendFactory = NativeGameAudioBackend.new;
   });
   testWidgets(
-      'Play with Pip opens the games area and both games remain reachable',
+      'holding the Home mascot opens the arcade and keeps the games reachable',
       (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final pips = PipCollectionController(service: FakePips());
+    addTearDown(pips.dispose);
+    pips.syncUser('fixture', 0);
     final router = GoRouter(routes: [
       GoRoute(
           path: '/',
-          builder: (_, __) => const Scaffold(body: PipGamesHomeEntry())),
+          builder: (_, __) => const Scaffold(body: PipHeaderCompanion())),
       GoRoute(path: '/play', builder: (_, __) => const PipGamesScreen()),
       GoRoute(
           path: '/play/pip-pairs',
@@ -31,8 +39,11 @@ void main() {
               const Scaffold(body: Text('Popcorn destination'))),
     ]);
     addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
-    await tester.tap(find.text('Fancy a quick game?'));
+    await tester.pumpWidget(ChangeNotifierProvider.value(
+        value: pips, child: MaterialApp.router(routerConfig: router)));
+    await tester.pumpAndSettle();
+    expect(find.text('Fancy a quick game?'), findsNothing);
+    await tester.longPress(find.byTooltip('My Pip'));
     await tester.pumpAndSettle();
     expect(find.byType(PipGamesScreen), findsOneWidget);
     await tester.tap(find.text('PIP PAIRS'));

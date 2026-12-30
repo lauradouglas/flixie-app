@@ -63,6 +63,8 @@ class PlanSheetFrame extends StatelessWidget {
                       maxHeight: MediaQuery.sizeOf(context).height * .88),
                   child: LayoutBuilder(builder: (context, box) {
                     final scrollHeader = box.maxHeight < 320;
+                    final scrollAction = box.maxHeight < 240 ||
+                        MediaQuery.textScalerOf(context).scale(14) > 23;
                     return Column(mainAxisSize: MainAxisSize.min, children: [
                       Offstage(offstage: scrollHeader, child: _header(context)),
                       Flexible(
@@ -86,6 +88,8 @@ class PlanSheetFrame extends StatelessWidget {
                                         CrossAxisAlignment.stretch,
                                     children: [
                                       child,
+                                      if (scrollAction && action != null)
+                                        action!,
                                       if (actionDescription != null) ...[
                                         const SizedBox(height: 16),
                                         Text(actionDescription!,
@@ -98,7 +102,7 @@ class PlanSheetFrame extends StatelessWidget {
                                       ],
                                     ])),
                           ]))),
-                      if (action != null)
+                      if (action != null && !scrollAction)
                         Padding(
                             padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                             child: SizedBox(
@@ -119,7 +123,16 @@ class PlanPeopleSheet extends StatefulWidget {
       {super.key,
       required this.friends,
       required this.groups,
+      this.onSelected,
+      this.header,
+      this.friendsOnly = false,
+      this.allowLink = true,
+      this.limit = 20,
       required this.initial});
+  final ValueChanged<PlanAudienceSelection>? onSelected;
+  final Widget? header;
+  final bool friendsOnly, allowLink;
+  final int limit;
   final List<WatchRequestUser> friends;
   final List<Group> groups;
   final PlanAudienceSelection initial;
@@ -132,6 +145,29 @@ class _PlanPeopleSheetState extends State<PlanPeopleSheet> {
   late Set<String> ids = Set.of(widget.initial.friendIds);
   late String? groupId = widget.initial.groupId;
   String query = '';
+  void _continue() {
+    final result = PlanAudienceSelection(kind,
+        kind == 'friends' ? Set.of(ids) : {}, kind == 'group' ? groupId : null);
+    if (widget.onSelected != null) {
+      widget.onSelected!(result);
+    } else {
+      Navigator.pop(context, result);
+    }
+  }
+
+  String get _label {
+    if (widget.friendsOnly) return 'Review invitations';
+    if (widget.onSelected == null) return 'Done';
+    if (kind == 'friends' && ids.length == 1) {
+      final friend =
+          widget.friends.where((p) => ids.contains(p.id)).firstOrNull;
+      if (friend != null) return 'Continue with ${friend.displayName}';
+    }
+    return kind == 'friends' && ids.isNotEmpty
+        ? 'Continue with ${ids.length} friends'
+        : 'Continue';
+  }
+
   @override
   Widget build(BuildContext context) => PlanSheetFrame(
       title: 'Who’s watching?',
@@ -139,31 +175,43 @@ class _PlanPeopleSheetState extends State<PlanPeopleSheet> {
           onPressed: kind == 'friends' && ids.isEmpty ||
                   kind == 'group' && groupId == null
               ? null
-              : () => Navigator.pop(
-                  context,
-                  PlanAudienceSelection(kind, kind == 'friends' ? ids : {},
-                      kind == 'group' ? groupId : null)),
-          child: const Text('Done')),
+              : _continue,
+          child: Text(_label, textAlign: TextAlign.center)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final pair in [
-            ('solo', 'Just me'),
-            ('friends', 'Friends'),
-            ('group', 'A group')
-          ])
-            FlixiePill.choice(
-                label: Text(pair.$2),
-                selected: kind == pair.$1,
-                onSelected: (_) => setState(() => kind = pair.$1))
-        ]),
+        if (widget.header != null) widget.header!,
+        if (!widget.friendsOnly)
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final pair in [
+              ('solo', 'Just me'),
+              ('friends', 'Friends'),
+              ('group', 'A group')
+            ])
+              FlixiePill.choice(
+                  label: Text(pair.$2),
+                  selected: kind == pair.$1,
+                  onSelected: (_) => setState(() => kind = pair.$1))
+          ]),
         const SizedBox(height: 16),
         if (kind == 'solo')
           const Text(
               'A private plan for you. Add a date when you know it, or leave it flexible.'),
         if (kind == 'friends') ...[
-          const Text(
-              'Choose one friend or several. Everyone shares the same plan and replies for themselves.'),
-          const SizedBox(height: 12),
+          if (ids.isNotEmpty) ...[
+            Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text('${ids.length} selected',
+                      style: TextStyle(
+                          color: context.colors.primaryText,
+                          fontWeight: FontWeight.w700)),
+                  for (final friend
+                      in widget.friends.where((f) => ids.contains(f.id)))
+                    PlanAvatar(user: friend, size: 30)
+                ]),
+            const SizedBox(height: 12),
+          ],
           TextField(
               decoration: const InputDecoration(
                   hintText: 'Find a friend', prefixIcon: Icon(Icons.search)),
@@ -171,6 +219,10 @@ class _PlanPeopleSheetState extends State<PlanPeopleSheet> {
           const SizedBox(height: 12),
           if (widget.friends.isEmpty)
             const Text('Your friends will appear here.'),
+          if (query.isNotEmpty &&
+              !widget.friends
+                  .any((p) => p.displayName.toLowerCase().contains(query)))
+            const Text('No matching friends. Try another name.'),
           PlanSummaryRows(children: [
             for (final user in widget.friends
                 .where((p) => p.displayName.toLowerCase().contains(query)))
@@ -178,16 +230,28 @@ class _PlanPeopleSheetState extends State<PlanPeopleSheet> {
                   contentPadding: EdgeInsets.zero,
                   secondary: PlanAvatar(user: user),
                   title: Text(user.displayName),
+                  selected: ids.contains(user.id),
                   value: ids.contains(user.id),
-                  onChanged: (on) => setState(() {
-                        if (on == true) {
-                          if (ids.length < 20) ids.add(user.id);
-                        } else {
-                          ids.remove(user.id);
-                        }
-                      }))
+                  onChanged: !ids.contains(user.id) &&
+                          ids.length >= widget.limit
+                      ? null
+                      : (on) => setState(() {
+                            if (on == true) {
+                              if (ids.length < widget.limit) ids.add(user.id);
+                            } else {
+                              ids.remove(user.id);
+                            }
+                          }))
           ]),
         ],
+        if (!widget.friendsOnly && widget.allowLink)
+          TextButton.icon(
+              onPressed: () {
+                setState(() => kind = 'link');
+                _continue();
+              },
+              icon: const Icon(Icons.link),
+              label: const Text('Invite someone outside Flixie')),
         if (kind == 'group') ...[
           const Text(
               'Invite the current members. Each person can join or decline.'),

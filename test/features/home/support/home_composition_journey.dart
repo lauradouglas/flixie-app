@@ -51,7 +51,7 @@ Future<void> runHomeCompositionJourney(WidgetTester t,
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(HomeDiscoverySection), findsOneWidget);
-    expect(find.byType(HomeJournalShortcuts), findsOneWidget);
+    expect(find.byType(HomeDiaryAction), findsOneWidget);
     expect(
         find.descendant(
             of: find.byType(HomePickActions),
@@ -88,19 +88,11 @@ Future<void> runHomeCompositionJourney(WidgetTester t,
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(find.byType(BottomSheet), findsNothing);
-    await t
-        .ensureVisible(find.byKey(const ValueKey('home-discovery-watchlist')));
-    await t.pump();
-    await t.tap(find.byKey(const ValueKey('home-discovery-watchlist')));
-    await t.pump(const Duration(milliseconds: 300));
-    await t.pump();
-    expect(find.byType(HomeSavedFilmRail), findsOneWidget);
+    expect(find.byType(HomeSavedFilmRail, skipOffstage: false), findsNothing);
     final discovery = find.byType(HomeDiscoverySection);
     final seeAll =
         find.descendant(of: discovery, matching: find.text('See all'));
-    await t.ensureVisible(seeAll);
-    await t.pump();
-    await t.tap(seeAll);
+    await t.tap(find.byIcon(Icons.bookmark_outline).hitTestable().last);
     for (var i = 0; i < 6; i++) {
       await t.pump(const Duration(milliseconds: 100));
     }
@@ -152,7 +144,7 @@ Future<void> runHomeCompositionJourney(WidgetTester t,
       await t.pump(const Duration(milliseconds: 100));
     }
     expect(t.getTopLeft(find.byType(HomePickActions)).dy,
-        lessThan(t.getTopLeft(find.byType(HomeDiscoverySection)).dy));
+        greaterThan(t.getBottomLeft(find.byType(HomeDiscoverySection)).dy));
     await t.ensureVisible(find.text('Pick together'));
     await t.tap(find.text('Pick together'));
     for (var i = 0; i < 7; i++) {

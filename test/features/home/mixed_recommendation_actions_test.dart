@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
-import 'package:flixie_app/features/home/presentation/widgets/home_for_you_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_spotlight_carousel.dart';
 import 'package:flixie_app/features/movies/data/movie_service.dart';
 import 'package:flixie_app/core/analytics/detail_source.dart';
 import 'package:flixie_app/features/movies/presentation/pages/show_detail_screen.dart';
@@ -46,12 +46,12 @@ void main() {
       await t.ensureVisible(tab);
       await t.tap(tab);
       await t.pumpAndSettle();
-      await reveal(t, find.byTooltip('Next recommendation'));
-      await t.tap(find.byTooltip('Next recommendation'));
+      final second = find.bySemanticsLabel('Show Attack on Titan, 2 of 3');
+      await reveal(t, second);
+      await t.tap(second);
       await t.pumpAndSettle();
-      final episodes = find.byKey(const ValueKey('home-pick-seen--348'));
+      final episodes = find.text('Attack on Titan');
       await reveal(t, episodes);
-      expect(find.text('View show'), findsOneWidget);
       await t.tap(episodes);
       await t.pumpAndSettle();
       final details = t.widget<ShowDetailScreen>(find.byType(ShowDetailScreen));
@@ -71,14 +71,18 @@ void main() {
       expect(f.auth.dbUser!.showWatchlist!.any((row) => row['showId'] == 348),
           isTrue);
       expect(f.auth.dbUser!.isMovieInWatchlist(348), isTrue);
-      final hide = find.byKey(const ValueKey('home-pick-hide--348'));
-      await reveal(t, hide);
+      final options = find.byKey(const ValueKey('home-pick-options--348'));
+      await reveal(t, options);
+      await t.tap(options);
+      await t.pumpAndSettle();
+      final hide = find.text('Not interested');
+      await t.ensureVisible(hide);
       await t.tap(hide);
       await t.pumpAndSettle();
       expect(f.hiddenShowRecommendations, {348});
       expect(f.hiddenRecommendations, isEmpty);
       List<int> keys() => t
-          .widget<HomeForYouCarousel>(find.byType(HomeForYouCarousel))
+          .widget<HomeSpotlightCarousel>(find.byType(HomeSpotlightCarousel))
           .movies
           .map((m) => m.homeKey)
           .toList();

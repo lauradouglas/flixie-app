@@ -48,6 +48,9 @@ class FriendProfileController extends ChangeNotifier {
       sharedFavCount = 0,
       selectedTab = 0,
       reviewLimit = 10;
+  bool get detailsVisible =>
+      friendshipStatus == FriendshipStatus.friends ||
+      user?.publicDetails == true;
   bool get isSelf => auth.dbUser?.id == subjectId;
   bool owns(int version, String? viewer) =>
       !_disposed && version == generation && auth.dbUser?.id == viewer;

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/features/movies/models/episode_catch_up.dart';
@@ -107,7 +108,11 @@ Future<void> verifyEpisodeCatchUp(WidgetTester tester) async {
   expect(find.text('Up next · S2 E2'), findsOneWidget);
   expect(find.textContaining('One episode is already marked.'), findsOneWidget);
   expect(_writes(fixture), isEmpty);
+  final before = fixture.auth.revisionFor(ActivityArea.showProgress);
+  final plans = fixture.auth.revisionFor(ActivityArea.plans);
   await _tap(tester, find.text('Mark 3 episodes watched'));
+  expect(fixture.auth.revisionFor(ActivityArea.showProgress), before + 1);
+  expect(fixture.auth.revisionFor(ActivityArea.plans), plans);
   final post = _writes(fixture).single;
   expect(post.method, 'POST');
   expect(post.url.path, '/users/viewer/shows/101/episode-catch-up');
@@ -123,6 +128,7 @@ Future<void> verifyEpisodeCatchUp(WidgetTester tester) async {
   await tester.tap(find.text('Undo').hitTestable());
   await tester.pumpAndSettle();
   expect(_writes(fixture).length, 2);
+  expect(fixture.auth.revisionFor(ActivityArea.showProgress), before + 2);
   expect(jsonDecode(_writes(fixture).last.body), {
     'action': 'undo',
     'episodeIds': [101, 103, 201],

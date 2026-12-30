@@ -1,23 +1,20 @@
 import 'package:flixie_app/models/friendship.dart';
 
-/// Filter without losing selection; stable partition keeps the existing order
-/// within starred and ordinary friends, and never mutates the source snapshot.
+/// Search by display name or username without reordering the source list.
 List<T> selectFriends<T>(
   Iterable<T> source, {
   required FriendshipUser? Function(T) userOf,
-  required Set<String> starred,
   String query = '',
 }) {
   final q = query.trim().toLowerCase();
-  final favourites = <T>[], others = <T>[];
+  final matches = <T>[];
   for (final item in source) {
     final user = userOf(item);
     if (user == null) continue;
-    final name =
-        '${user.displayName} ${user.username} ${user.firstName ?? ''} ${user.lastName ?? ''}'
-            .toLowerCase();
+    final name = '${user.displayName} ${user.username} ${user.firstName ?? ''}'
+        .toLowerCase();
     if (q.isNotEmpty && !name.contains(q)) continue;
-    (starred.contains(user.id) ? favourites : others).add(item);
+    matches.add(item);
   }
-  return [...favourites, ...others];
+  return matches;
 }

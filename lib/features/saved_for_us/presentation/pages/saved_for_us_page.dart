@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flixie_app/features/friendship_films/presentation/pages/friendship_films_page.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/widgets/account_prompt_guard.dart';
 import 'package:flixie_app/core/widgets/flixie_wordmark.dart';
 import 'package:flixie_app/features/close_friends/models/watchlist_suggestion.dart';
@@ -105,7 +107,8 @@ String _description(PairTitle item, SavedForUsController state) {
 }
 
 class SavedForUsPage extends StatefulWidget {
-  const SavedForUsPage({super.key, this.initialRequest});
+  const SavedForUsPage({super.key, this.embedded = false, this.initialRequest});
+  final bool embedded;
   final String? initialRequest;
   @override
   State<SavedForUsPage> createState() => _SavedForUsPageState();
@@ -127,7 +130,7 @@ class _SavedForUsPageState extends State<SavedForUsPage>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState status) {
-    if (status == AppLifecycleState.resumed) {
+    if (!widget.embedded && status == AppLifecycleState.resumed) {
       context.read<SavedForUsController>().load(open: true);
     }
   }
@@ -189,6 +192,86 @@ class _SavedForUsPageState extends State<SavedForUsPage>
     final collection = c.collection;
     final user = c.selected?.user;
     final enabled = !c.loading && !c.busy;
+    if (widget.embedded) {
+      return RefreshIndicator(
+          onRefresh: () => c.load(open: true),
+          child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
+              children: [
+                if (c.loading || c.busy) const LinearProgressIndicator(),
+                if (c.error != null) ...[
+                  Text(c.error!),
+                  TextButton(
+                      onPressed: () => c.load(open: true),
+                      child: const Text('Retry'))
+                ] else if (user == null || collection == null) ...[
+                  if (!c.loading) ...[
+                    const SizedBox(height: 20),
+                    const Text(
+                        'Once you’re Close Friends, you can save titles to watch together.',
+                        textAlign: TextAlign.center),
+                    TextButton(
+                        onPressed: () async {
+                          await showCloseFriends(context);
+                          if (mounted) await c.load(open: true);
+                        },
+                        child: const Text('Manage Close Friends')),
+                  ]
+                ] else ...[
+                  Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        TextButton(
+                            onPressed: enabled ? () => _switch(c) : null,
+                            style:
+                                TextButton.styleFrom(padding: EdgeInsets.zero),
+                            child:
+                                Row(mainAxisSize: MainAxisSize.min, children: [
+                              Flexible(
+                                  child: Text('With ${user.label}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleLarge
+                                          ?.copyWith(
+                                              fontWeight: FontWeight.w800))),
+                              const Icon(Icons.expand_more)
+                            ])),
+                        TextButton.icon(
+                            onPressed: enabled ? () => _sharing(c) : null,
+                            icon: const Icon(Icons.people_outline, size: 18),
+                            label: Text(collection.matches
+                                ? 'Matching on'
+                                : collection.sharing
+                                    ? 'Matching pending'
+                                    : 'Matching off')),
+                      ]),
+                  if (c.count > c.selected!.incoming)
+                    TextButton(
+                        onPressed: () => _switch(c),
+                        child: const Text('View requests from other friends')),
+                  const SizedBox(height: 8),
+                  for (final invite in collection.pending)
+                    _Pending(invite, user),
+                  for (final group in PairGroup.values)
+                    if (collection.inGroup(group).isNotEmpty)
+                      _SharedTitles(c, group),
+                  if (collection.items.isEmpty && collection.pending.isEmpty)
+                    const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 22),
+                        child: Text(
+                            'Choose Save for us to suggest a title from your Watchlist.')),
+                  TextButton.icon(
+                      onPressed: enabled
+                          ? () =>
+                              openFriendshipFilms(context, friendId: user.id)
+                          : null,
+                      icon: const Icon(Icons.local_movies_outlined, size: 18),
+                      label: const Text('Your friendship in films')),
+                ]
+              ]));
+    }
     return Scaffold(
         backgroundColor: context.colors.background,
         appBar: AppBar(
@@ -206,14 +289,15 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                   child: FlixieWordmark(fontSize: 22))
             ]),
         body: SafeArea(
-            child: Center(
-                child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 650),
-                    child: RefreshIndicator(
-                        onRefresh: () => c.load(open: true),
+            child: RefreshIndicator(
+                onRefresh: () => c.load(open: true),
+                child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 650),
                         child: ListView(
                             physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                             children: [
                               if (c.loading || c.busy)
                                 const LinearProgressIndicator(),
@@ -225,7 +309,11 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                               ] else if (user == null ||
                                   collection == null) ...[
                                 if (!c.loading) ...[
-                                  const SizedBox(height: 20),
+                                  Text('Saved for us',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .headlineSmall),
+                                  const SizedBox(height: 10),
                                   const Text(
                                       'Once you’re Close Friends, you can save titles to watch together.',
                                       textAlign: TextAlign.center),
@@ -238,50 +326,58 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                                           const Text('Manage Close Friends')),
                                 ]
                               ] else ...[
-                                Wrap(
-                                    alignment: WrapAlignment.spaceBetween,
-                                    crossAxisAlignment:
-                                        WrapCrossAlignment.center,
-                                    children: [
-                                      TextButton(
-                                          onPressed:
+                                Row(children: [
+                                  Expanded(
+                                      child: InkWell(
+                                          onTap:
                                               enabled ? () => _switch(c) : null,
-                                          style: TextButton.styleFrom(
-                                              padding: EdgeInsets.zero),
-                                          child: Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Flexible(
-                                                    child: Text(
-                                                        'You & ${user.label}',
-                                                        style: Theme.of(context)
-                                                            .textTheme
-                                                            .titleLarge
-                                                            ?.copyWith(
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w800))),
-                                                const Icon(Icons.expand_more)
-                                              ])),
-                                      TextButton.icon(
-                                          onPressed: enabled
-                                              ? () => chooseSavedTitle(context)
-                                              : null,
-                                          icon: const Icon(Icons.add, size: 18),
-                                          label: const Text('Save for us')),
-                                      TextButton.icon(
-                                          onPressed: enabled
-                                              ? () => _sharing(c)
-                                              : null,
-                                          icon: const Icon(Icons.people_outline,
-                                              size: 18),
-                                          label: Text(collection.matches
-                                              ? 'Matching on'
-                                              : collection.sharing
-                                                  ? 'Matching pending'
-                                                  : 'Matching off')),
-                                    ]),
-                                if (c.count > c.selected!.incoming)
+                                          child: Row(children: [
+                                            PairAvatars(user,
+                                                size: MediaQuery.sizeOf(context)
+                                                            .width <
+                                                        360
+                                                    ? 34
+                                                    : 42),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                                child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                  Row(children: [
+                                                    Flexible(
+                                                        child: Text(
+                                                            'You & ${user.label}',
+                                                            style: Theme.of(
+                                                                    context)
+                                                                .textTheme
+                                                                .titleLarge)),
+                                                    const Icon(
+                                                        Icons.expand_more,
+                                                        size: 20)
+                                                  ]),
+                                                  const Row(children: [
+                                                    Icon(Icons.lock_outline,
+                                                        size: 13),
+                                                    SizedBox(width: 4),
+                                                    Flexible(
+                                                        child: Text(
+                                                            'Only you two',
+                                                            style: TextStyle(
+                                                                fontSize: 13)))
+                                                  ])
+                                                ]))
+                                          ]))),
+                                  TextButton.icon(
+                                      onPressed: enabled
+                                          ? () => chooseSavedTitle(context)
+                                          : null,
+                                      icon: const Icon(Icons.add, size: 18),
+                                      label: const Text('Add'))
+                                ]),
+                                if (c.count > 0 &&
+                                    c.count > c.selected!.incoming)
                                   TextButton(
                                       onPressed: () => _switch(c),
                                       child: const Text(
@@ -294,16 +390,39 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                                       r.requestId != widget.initialRequest)
                                 ])
                                   _Pending(invite, user),
-                                for (final group in PairGroup.values)
-                                  if (collection.inGroup(group).isNotEmpty)
-                                    _SharedTitles(c, group),
-                                if (collection.items.isEmpty &&
-                                    collection.pending.isEmpty)
-                                  const Padding(
+                                if (!collection.matches)
+                                  Padding(
                                       padding:
-                                          EdgeInsets.symmetric(vertical: 22),
-                                      child: Text(
-                                          'Choose Save for us to suggest a title from your Watchlist.')),
+                                          const EdgeInsets.only(bottom: 12),
+                                      child: TextButton.icon(
+                                          onPressed: enabled
+                                              ? () => _sharing(c)
+                                              : null,
+                                          icon: const Icon(Icons.lock_outline,
+                                              size: 17),
+                                          label: Text(collection.sharing
+                                              ? 'Waiting for ${user.label} to share matches'
+                                              : 'Turn on matching Watchlists'))),
+                                _Highlights(c),
+                                for (final group in [
+                                  PairGroup.both,
+                                  PairGroup.one,
+                                  PairGroup.together
+                                ]) ...[
+                                  if (group != PairGroup.both)
+                                    Divider(
+                                        height: 1,
+                                        color: context.colors.tabBarBorder),
+                                  _GroupRow(group, c)
+                                ],
+                                if (collection.matches)
+                                  TextButton.icon(
+                                      onPressed:
+                                          enabled ? () => _sharing(c) : null,
+                                      icon: const Icon(Icons.lock_outline,
+                                          size: 16),
+                                      label: const Text(
+                                          'Manage matching Watchlists'))
                               ]
                             ]))))));
   }
@@ -514,6 +633,167 @@ Future<void> _openTitle(BuildContext context, PairTitle item) async {
   await GoRouter.maybeOf(context)
       ?.push('/${item.media.isShow ? 'shows' : 'movies'}/${item.media.id}');
   if (context.mounted && owner == c.owner) await c.load(open: true);
+}
+
+class _Highlights extends StatelessWidget {
+  const _Highlights(this.c);
+  final SavedForUsController c;
+  @override
+  Widget build(BuildContext context) {
+    final all = c.collection!.inGroup(PairGroup.agreed);
+    final first = all.firstOrNull;
+    final friend = c.selected!.user;
+    final me = context.read<AuthProvider>().dbUser!;
+    final person = first?.mine == true
+        ? FriendshipUser(
+            id: me.id,
+            username: me.username,
+            firstName: me.firstName,
+            profileBadges: me.profileBadges,
+            avatar: me.avatar)
+        : friend;
+    final narrow = MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(14) > 17;
+    final waiting = first != null && c.collection!.waiting(first.media);
+    final plan = FilledButton.icon(
+        onPressed: first == null
+            ? null
+            : () => waiting
+                ? _viewRequest(context, first)
+                : openPairPlan(context, first),
+        icon: Icon(waiting ? Icons.schedule : Icons.calendar_month_outlined,
+            size: 17),
+        label: Text(
+            waiting
+                ? 'View request'
+                : first?.planAction ?? 'Start a Watch Plan',
+            textAlign: TextAlign.center));
+    return Container(
+        padding: const EdgeInsets.fromLTRB(14, 4, 14, 15),
+        margin: const EdgeInsets.only(bottom: 6),
+        decoration: BoxDecoration(
+            color: context.colors.surface,
+            borderRadius: BorderRadius.circular(16)),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          InkWell(
+              onTap: first == null
+                  ? null
+                  : () => _group(context, PairGroup.agreed),
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  child: Row(children: [
+                    Icon(Icons.bookmark_rounded,
+                        color: context.colors.primaryText, size: 20),
+                    const SizedBox(width: 7),
+                    Expanded(
+                        child: Text(
+                            all.length > 1
+                                ? 'Saved for us · ${all.length}'
+                                : 'Saved for us',
+                            style: Theme.of(context).textTheme.titleMedium)),
+                    if (first != null) const Icon(Icons.chevron_right, size: 20)
+                  ]))),
+          if (first == null) ...[
+            const Text('When you both say yes to a title, it’ll appear here.'),
+            TextButton.icon(
+                onPressed: () => chooseSavedTitle(context),
+                icon: const Icon(Icons.add),
+                label: const Text('Save a title'))
+          ] else ...[
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              InkWell(
+                  onTap: () => _actions(context, first),
+                  child: PairPoster(first.media, width: narrow ? 76 : 96)),
+              const SizedBox(width: 13),
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                    InkWell(
+                        onTap: () => _actions(context, first),
+                        child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(first.media.name,
+                                  style:
+                                      Theme.of(context).textTheme.titleMedium),
+                              const SizedBox(height: 4),
+                              Row(children: [
+                                Icon(Icons.check_circle_outline,
+                                    size: 15, color: context.colors.secondary),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                    child: Text('You both said yes',
+                                        style: TextStyle(
+                                            fontSize: 13,
+                                            color: context.colors.secondary,
+                                            fontWeight: FontWeight.w700)))
+                              ])
+                            ])),
+                    if (first.note != null) ...[
+                      const SizedBox(height: 9),
+                      Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FriendAvatar(person, size: 27),
+                            const SizedBox(width: 6),
+                            Expanded(child: Text('“${first.note}”'))
+                          ])
+                    ],
+                    if (!narrow) ...[const SizedBox(height: 10), plan]
+                  ]))
+            ]),
+            if (narrow) ...[const SizedBox(height: 12), plan]
+          ]
+        ]));
+  }
+}
+
+class _GroupRow extends StatelessWidget {
+  const _GroupRow(this.group, this.c);
+  final PairGroup group;
+  final SavedForUsController c;
+  @override
+  Widget build(BuildContext context) {
+    final rows = c.collection!.inGroup(group);
+    final first = rows.firstOrNull;
+    final caption = first == null
+        ? 'Nothing here yet'
+        : group == PairGroup.both
+            ? '${rows.length} ${rows.length == 1 ? 'title' : 'titles'} on both Watchlists'
+            : rows.length > 1
+                ? '${rows.length} ${group == PairGroup.one ? 'titles' : 'shared watches'}'
+                : group == PairGroup.one
+                    ? '${first.watchedBy == c.owner ? 'You' : c.selected!.user.label} watched ${first.media.name}'
+                    : '${first.media.name} · ${_date(first)}';
+    final small = MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(14) > 18;
+    return InkWell(
+        onTap: () => _group(context, group),
+        child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 15),
+            child: Row(children: [
+              Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                    Text(group.label,
+                        style: const TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text(caption,
+                        style: TextStyle(
+                            fontSize: 13, color: context.colors.light))
+                  ])),
+              for (final row in rows.take(small ? 1 : 2))
+                Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: PairPoster(row.media, width: 43)),
+              const SizedBox(width: 6),
+              const Icon(Icons.chevron_right, size: 18)
+            ])));
+  }
 }
 
 void _group(BuildContext context, PairGroup group) {

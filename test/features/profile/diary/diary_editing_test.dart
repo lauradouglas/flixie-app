@@ -9,7 +9,6 @@ import 'package:flixie_app/features/profile/presentation/controllers/profile_dia
 import 'package:flixie_app/features/profile/presentation/diary/diary_entry_flow.dart';
 import 'package:flixie_app/features/profile/presentation/diary/diary_film_search_sheet.dart';
 import 'package:flixie_app/features/profile/presentation/pages/profile_diary_screen.dart';
-import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
@@ -216,9 +215,6 @@ void main() {
 Future<void> diaryMemoryJourney(WidgetTester tester) async {
   await tester.binding.setSurfaceSize(const Size(800, 1200));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  StarredPeople.instance.selectAccount('fixture');
-  StarredPeople.instance.loaded = true;
-  addTearDown(() => StarredPeople.instance.selectAccount(null));
   final auth = ProfileAuth(), service = EntryData();
   MovieWatchEntry? saved;
   await tester.pumpWidget(MaterialApp(

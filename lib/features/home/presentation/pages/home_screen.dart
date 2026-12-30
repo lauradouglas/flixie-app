@@ -1,22 +1,22 @@
+import '../widgets/compact_trending_carousel.dart';
+import 'package:flixie_app/features/movies/data/movie_service.dart';
+import 'package:flixie_app/core/storage/movie_cache_service.dart';
+import '../widgets/home_cinema_rail.dart';
+import '../widgets/home_spotlight_carousel.dart';
+import '../widgets/home_watch_options.dart';
 import 'package:uuid/uuid.dart';
 import 'package:flixie_app/features/watch_plans/presentation/widgets/home_watch_plans_carousel.dart';
 import 'package:flixie_app/features/watchlist/presentation/watchlist_save_feedback.dart';
 import 'package:flixie_app/features/movies/presentation/watch_log_feedback.dart';
 import '../widgets/home_personal_section.dart';
-import '../widgets/home_diary_card.dart';
 import '../home_personal_selection.dart';
 import '../widgets/home_discovery_section.dart';
-import '../widgets/home_for_you_carousel.dart';
 import '../widgets/home_friends_section.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
-import 'package:flixie_app/features/curated_lists/presentation/widgets/curated_lists_home_section.dart';
-import 'package:flixie_app/features/flixie_picks/presentation/widgets/flixie_picks_home_section.dart';
 import '../widgets/home_cinema_country_action.dart';
-import 'package:flixie_app/features/pip/presentation/widgets/pip_companion.dart';
 import 'package:flixie_app/core/reviews/app_review_service.dart';
-import '../../../taste/presentation/widgets/taste_home_card.dart';
 import '../widgets/home_startup_gate.dart';
 import '../home_startup_preparation.dart';
 import 'package:flixie_app/features/movies/models/watch_log_details.dart';
@@ -30,7 +30,6 @@ import 'package:flixie_app/features/guest/presentation/guest_home_screen.dart';
 import '../widgets/in_cinemas_section.dart';
 import '../models/home_image_urls.dart';
 import '../widgets/trending_carousel.dart';
-import '../widgets/compact_trending_carousel.dart';
 import '../../data/continue_watching_store.dart';
 import '../controllers/home_controller.dart';
 import '../controllers/home_watch_plans_controller.dart';
@@ -45,15 +44,12 @@ import 'package:flixie_app/core/widgets/flixie_toast.dart';
 
 import 'dart:async';
 import 'package:flixie_app/features/taste/models/taste_interest_changes.dart';
-import 'package:flixie_app/features/pip_games/presentation/widgets/pip_games_home_entry.dart';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderOffstage;
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
-import 'package:flixie_app/features/movies/data/movie_service.dart';
-import 'package:flixie_app/core/storage/movie_cache_service.dart';
 
 import 'package:flixie_app/models/movie_short.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
@@ -81,7 +77,6 @@ import 'package:flixie_app/core/analytics/recommendation_attribution.dart';
 import 'package:flixie_app/features/home/presentation/widgets/greeting_header.dart';
 import 'package:flixie_app/features/home/presentation/widgets/section_header.dart';
 import 'package:flixie_app/features/home/presentation/widgets/continue_watching_carousel.dart';
-import 'package:flixie_app/features/home/presentation/widgets/home_community_section.dart';
 import 'package:flixie_app/features/home/presentation/widgets/personalized_recommendation_card.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/rewatch_log_sheet.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/write_review_sheet.dart';
@@ -109,11 +104,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   late final HomeController _home;
   bool _didCreateController = false;
-  final _curatedListsKey = GlobalKey<CuratedListsHomeSectionState>();
   final _cinemasKey = GlobalKey<InCinemasSectionState>();
-  final _communityKey = GlobalKey<HomeCommunitySectionState>();
   final _friendsKey = GlobalKey<HomeFriendsSectionState>();
-  final _savedFilmsKey = GlobalKey<HomeSavedFilmRailState>();
   // Reparent the same cards when a late Watch soon priority takes the top slot.
   // Their in-flight saves and catch-up controller must survive that move.
   final _continueWatchingKey = GlobalKey();
@@ -146,7 +138,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       PageController(viewportFraction: .5);
   final ScrollController _watchPlansScrollController = ScrollController();
   final ScrollController _homeScrollController = ScrollController();
-  final _forYouPreviewKeys = List.generate(3, (_) => GlobalKey());
+  final _forYouPreviewKeys = List.generate(4, (_) => GlobalKey());
   bool _recommendationVisibilityCheckScheduled = false;
   final ValueNotifier<int> _forYouPage = ValueNotifier(0);
   final ValueNotifier<int> _watchPlansPage = ValueNotifier(0);
@@ -265,10 +257,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final session = _home.session;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_home.ownsSession(session)) return;
-      unawaited(_savedFilmsKey.currentState?.refresh());
-      unawaited(_curatedListsKey.currentState?.refresh());
       unawaited(_cinemasKey.currentState?.refresh());
-      unawaited(_communityKey.currentState?.refresh());
       unawaited(_friendsKey.currentState?.refresh());
     });
     await primary;
@@ -773,20 +762,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         surfaceTintColor: Colors.transparent,
         iconTheme: IconThemeData(color: context.colors.light),
         actionsIconTheme: IconThemeData(color: context.colors.light),
-        title: Row(mainAxisSize: MainAxisSize.min, children: [
-          Flexible(
-              child: SizedBox(
-                  key: _startupWordmarkKey,
-                  width: 84,
-                  height: 84 / StartupWordmark.aspectRatio,
-                  child: Opacity(
-                      opacity: _handoffCompleted ? 1 : 0,
-                      child: const StartupWordmark(width: 84)))),
-          if (MediaQuery.sizeOf(context).width < 1000)
-            const PipHeaderCompanion(),
-        ]),
-        actions: const [
-          HomeNotificationAction(),
+        title: SizedBox(
+            key: _startupWordmarkKey,
+            width: 84,
+            height: 84 / StartupWordmark.aspectRatio,
+            child: Opacity(
+                opacity: _handoffCompleted ? 1 : 0,
+                child: const StartupWordmark(width: 84))),
+        actions: [
+          HomeDiaryAction(onDiary: () => context.push('/profile/diary')),
+          const HomeNotificationAction(),
         ],
       ),
       body: FlixieRefresh(
@@ -808,7 +793,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     if (mounted) await _refreshAll();
                   }),
               HomeTabletLayout(
-                greeting: _buildGreetingAndPlans(showPlans: false),
+                greeting: _buildGreeting(),
                 personal: _initialHomeRevealed
                     ? _buildPersonalCue()
                     : const SizedBox.shrink(),
@@ -820,41 +805,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 continuation: _initialHomeRevealed
                     ? _buildContinuation()
                     : const SizedBox.shrink(),
-                curatedLists: _initialHomeRevealed
-                    ? Builder(
-                        builder: (context) => CuratedListsHomeSection(
-                            key: _curatedListsKey,
-                            horizontalPadding:
-                                HomeTabletLayout.active(context) ? 0 : 16))
-                    : const SizedBox.shrink(),
                 cinemas: _initialHomeRevealed
                     ? _buildInCinemasSection()
                     : const SizedBox.shrink(),
                 plans: _buildTabletPlans(),
-                flixiePicks: Builder(
-                    builder: (context) => FlixiePicksHomeSection(
-                        horizontalPadding:
-                            HomeTabletLayout.active(context) ? 0 : 16)),
-                picker: HomeJournalShortcuts(
-                    onDiary: () => context.push('/profile/diary')),
-                footer: const TasteHomeCard(),
                 community: _initialHomeRevealed
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                            HomeFriendsSection(
-                                key: _friendsKey, userId: userId),
-                            HomeCommunitySection(
-                                key: _communityKey,
-                                userId: userId,
-                                previewLimit: 2),
-                          ])
+                    ? HomeFriendsSection(key: _friendsKey, userId: userId)
                     : const SizedBox.shrink(),
-                games: Builder(
-                    builder: (context) => HomeTabletLayout.active(context)
-                        ? const PipGamesHomeEntry(
-                            compact: true, padding: EdgeInsets.zero)
-                        : const PipGamesHomeEntry()),
               ),
             ],
           ),
@@ -895,18 +852,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   initialMovies:
                       context.read<AuthProvider>().cachedNowPlaying ?? const [],
                   loadingPlaceholder: const CinemaListSkeleton(),
-                  mediaBuilder: (movies) => CinemaList(
-                        movies: movies,
-                        savedIds: _watchlistMovieIds,
-                        pendingIds: _watchlistUpdatesInFlight,
-                        onDetails: (movie) => context
-                            .push(movieDetailPath(movie.id), extra: {
-                          'title': movie.name,
-                          'poster': movie.poster
-                        }),
-                        onSave: (movie) => _toggleHeroWatchlist(context, movie),
-                        onTrailer: (movie) => _openHeroTrailer(context, movie),
-                      ),
+                  mediaBuilder: (movies) => HomeCinemaRail(
+                      movies: movies,
+                      onDetails: (movie) => context
+                              .push(movieDetailPath(movie.id), extra: {
+                            'title': movie.name,
+                            'poster': movie.poster
+                          })),
                   savedIds: _watchlistMovieIds,
                   pendingIds: _watchlistUpdatesInFlight,
                   onDetails: (movie) => context.push(movieDetailPath(movie.id),
@@ -914,55 +866,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   onSave: (movie) => _toggleHeroWatchlist(context, movie),
                   onTrailer: (movie) => _openHeroTrailer(context, movie)))));
 
-  Widget _buildGreetingAndPlans({bool showPlans = true}) =>
-      Selector<AuthProvider, models.User?>(
-        selector: (_, auth) => auth.dbUser,
-        builder: (context, user, _) => ListenableBuilder(
-          listenable: _home.watchPlans,
+  Widget _buildGreeting() => Selector<AuthProvider, models.User?>(
+      selector: (_, auth) => auth.dbUser,
+      builder: (context, user, _) => ListenableBuilder(
+          listenable: Listenable.merge(
+              [_home.watchPlans, _home.latestDiary, _home.continueWatching]),
           builder: (context, _) {
-            final greetingName = (user?.firstName?.trim().isNotEmpty ?? false)
-                ? user!.firstName!.trim()
-                : user?.username;
-            final selected = user == null
-                ? null
-                : selectHomeWatchPlanState(_watchPlansToShow, user.id);
-            final attention = user == null
-                ? 0
-                : homeWatchPlanAttentionCount(_watchPlansToShow, user.id);
-            return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                      padding: EdgeInsets.only(
-                          top: HomeTabletLayout.active(context) ? 0 : 8),
-                      child: GreetingHeader(
-                        showShortcuts: false,
-                        name: greetingName,
-                        avatar: user?.avatar,
-                        profileBadges: user?.profileBadges ?? const [],
-                        requestCount: attention,
-                        onSearch: () => context.push('/search'),
-                        onWatchlist: () => context.go('/watchlist'),
-                        onInvite: () => context.go('/social'),
-                        onRequests: () => context.push('/plans'),
-                      )),
-                  if (!showPlans && attention > 0)
-                    Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.event_available_outlined),
-                            title: Text(
-                                '$attention ${attention == 1 ? 'plan needs' : 'plans need'} your attention'),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => context.push('/plans'))),
-                  if (showPlans)
-                    _buildUpcomingWatchPlanSection(context, user,
-                        selectedState: selected, suppressEmptyState: false),
-                ]);
-          },
-        ),
-      );
+            if (user == null) return const SizedBox.shrink();
+            final states = homeWatchPlanStates(_watchPlansToShow, user.id);
+            final today = states
+                .where((state) => state.type == HomeWatchPlanStateType.today)
+                .firstOrNull;
+            final first = user.firstName?.trim();
+            final noHistory = user.watchedMovies?.isEmpty == true &&
+                user.watchedShows?.isEmpty == true &&
+                user.displayMovies?.isEmpty == true &&
+                user.displayShows?.isEmpty == true &&
+                _recentDiary(user.id) == null &&
+                _continueWatchingShows.isEmpty;
+            return HomeGreeting(
+                name: first?.isNotEmpty == true ? first : user.username,
+                viewerId: user.id,
+                today: today,
+                attention:
+                    states.where((state) => state.requiresAttention).length,
+                newViewer: noHistory,
+                onPlans: () {
+                  if (today == null) {
+                    context.push('/plans');
+                  } else {
+                    _openHomeWatchPlan(today, user);
+                  }
+                });
+          }));
 
   Widget _buildTabletPlans() => ListenableBuilder(
       listenable: _home.watchPlans,
@@ -1070,25 +1006,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       });
 
   Widget _buildContinuation() => ListenableBuilder(
-      listenable: Listenable.merge([_home.latestDiary, _home.continueWatching]),
+      listenable: _home.continueWatching,
       builder: (context, _) {
-        final userId = context.watch<AuthProvider>().dbUser?.id;
-        final soon = context.watch<WatchSoonController?>();
-        final diary = _recentDiary(userId);
-        final diaryIsLower =
-            soon?.items.isNotEmpty == true || _continueWatchingShows.isNotEmpty;
+        if (context.watch<WatchSoonController?>()?.items.isNotEmpty != true) {
+          return const SizedBox.shrink();
+        }
         return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (soon?.items.isNotEmpty == true)
-                _buildSeasonRatingReminder(context),
+              _buildSeasonRatingReminder(context),
               _buildContinueWatchingSection(context),
-              if (diaryIsLower && diary != null)
-                Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    child: HomeDiaryCard(
-                        entry: diary,
-                        onOpen: () => context.push('/profile/diary'))),
             ]);
       });
 
@@ -1101,10 +1028,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ]),
       builder: (context, _) {
         _scheduleRecommendationVisibilityCheck();
-        final preloadActive = TickerMode.valuesOf(context).enabled;
         return HomeDiscoverySection(
             key: ValueKey('discovery:${_home.userId}'),
             hasPersonalPicks: _forYouMovies.isNotEmpty,
+            hasTrending: _isLoading || _heroMovies.isNotEmpty,
             onTune: _forYouMovies.isEmpty
                 ? () => context.push('/tune-your-picks')
                 : null,
@@ -1129,65 +1056,86 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                 onPressed: _refreshRecommendations,
                                 child: const Text('Refresh picks'))
                           ])
-                    : HomeForYouCarousel(
-                        key: ValueKey('for-you:${_home.userId}'),
-                        movies: _forYouMovies,
-                        onTune: () => context.push('/tune-your-picks'),
-                        loading: _isLoadingRecommendations,
-                        cardKeys: _forYouPreviewKeys,
-                        savedIds: _watchlistMovieIds,
-                        pendingIds: _watchlistUpdatesInFlight,
-                        watchedIds: {
-                          for (final movie in _forYouMovies)
-                            if (_hasWatchedRecommendation(movie)) movie.homeKey
-                        },
-                        onSave: (movie) => _saveRecommendation(movie),
-                        onOpen: _openRecommendation,
-                        onSeen: _logRecommendation,
-                        onNotInterested: _markMovieNotInterested,
-                        onPageChanged: (_) =>
-                            _scheduleRecommendationVisibilityCheck(),
-                        onMore: (movie, index) =>
-                            _previewOptions(movie, index, personalised: true)),
+                    : _buildSpotlight(personalised: true),
             trending: (context) => _heroMovies.isEmpty && _error != null
                 ? ErrorRetryWidget(message: _error!, onRetry: _loadAll)
-                : _buildCompactTrending(),
-            watchlist: (tabContext) => ListenableBuilder(
-                listenable: _home.latestDiary,
-                builder: (context, child) => HomeSavedFilmRail(
-                    key: _savedFilmsKey,
-                    embedded: true,
-                    active: preloadActive,
-                    loading: _home.latestDiary.value.loading)));
+                : _buildSpotlight(personalised: false));
       });
 
-  Widget _buildCompactTrending() {
+  Widget _buildSpotlight({required bool personalised}) {
+    final movies = personalised ? _forYouMovies : _heroMovies;
+    if (personalised && movies.isEmpty) {
+      return const RecommendationsLoadingCard();
+    }
     final session = _home.session;
-    return ListenableBuilder(
-        listenable: _home.watchlist,
-        builder: (context, _) => CompactTrendingCarousel(
-            key: ValueKey('compact-trending:${_home.userId}'),
-            cinematic: true,
-            cachedDetails: MovieCacheService().getMovie,
-            loadDetails: context.read<MovieService?>()?.getMovieById,
-            movies: _heroMovies,
-            loading: _isLoading,
-            savedIds: _watchlistMovieIds,
-            pendingIds: _watchlistUpdatesInFlight,
-            friendActivity: _home.userId == null ? null : _home.friendActivity,
-            isCurrent: () => _home.ownsSession(session),
-            onPageChanged: (index) {
-              unawaited(_initialHomeReveal.future.then((_) {
-                if (mounted && _home.ownsSession(session)) {
-                  return _home.showHeroPage(index);
-                }
-              }));
-            },
-            onFriendsRetry: (movie) =>
-                unawaited(_home.retryFriendActivity(movie)),
-            onDetails: _openTrending,
-            onSave: (movie) => _toggleHeroWatchlist(context, movie),
-            onTrailer: (movie) => _openHeroTrailer(context, movie)));
+    bool current() => mounted && _home.ownsSession(session);
+    void open(MovieShort movie) {
+      if (!current()) return;
+      if (personalised) {
+        _openRecommendation(movie, movies.indexOf(movie));
+      } else {
+        _openTrending(movie);
+      }
+    }
+
+    void save(MovieShort movie) {
+      if (!current() || _watchlistUpdatesInFlight.contains(movie.homeKey)) {
+        return;
+      }
+      if (personalised) {
+        _saveRecommendation(movie);
+      } else {
+        _toggleHeroWatchlist(context, movie);
+      }
+    }
+
+    void more(MovieShort movie) => _previewOptions(movie, movies.indexOf(movie),
+        personalised: personalised);
+    void watch(MovieShort movie) => showHomeWatchOptions(context,
+        movie: movie,
+        saved: _watchlistMovieIds.contains(movie.homeKey),
+        region:
+            context.read<AuthProvider>().dbUser?.watchProviderRegion ?? 'GB',
+        onSave: () => save(movie),
+        onDetails: () => open(movie));
+
+    if (!personalised) {
+      return CompactTrendingCarousel(
+        key: ValueKey('compact-trending:${_home.userId}'),
+        cinematic: true,
+        movies: movies.take(4).toList(growable: false),
+        loading: _isLoading,
+        cachedDetails: MovieCacheService().getMovie,
+        loadDetails: context.read<MovieService?>()?.getMovieById,
+        savedIds: _watchlistMovieIds,
+        pendingIds: _watchlistUpdatesInFlight,
+        friendActivity: _home.friendActivity,
+        isCurrent: current,
+        onPageChanged: (index) => unawaited(_initialHomeReveal.future.then((_) {
+          if (current()) return _home.showHeroPage(index);
+        })),
+        onFriendsRetry: (movie) => unawaited(_home.retryFriendActivity(movie)),
+        onDetails: open,
+        onSave: save,
+        onTrailer: (movie) => _openHeroTrailer(context, movie),
+        onMore: more,
+        onWatch: watch,
+      );
+    }
+
+    return HomeSpotlightCarousel(
+      key: ValueKey('spotlight:${_home.userId}:forYou'),
+      movies: movies,
+      savedIds: _watchlistMovieIds,
+      pendingIds: _watchlistUpdatesInFlight,
+      cardKeys: _forYouPreviewKeys,
+      isRewatch: _hasWatchedRecommendation,
+      onPageChanged: (_) => _scheduleRecommendationVisibilityCheck(),
+      onDetails: open,
+      onSave: save,
+      onMore: more,
+      onWatch: watch,
+    );
   }
 
   void _openTrending(MovieShort movie) => context.push(
@@ -1265,8 +1213,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     Icons.check
                   ),
                 ('trailer', 'Watch trailer', Icons.play_arrow_outlined),
-                if (personalised)
+                if (personalised) ...[
                   ('hide', 'Not interested', Icons.visibility_off_outlined),
+                  ('tune', 'Tune your picks', Icons.tune),
+                ],
               ])
                 ListTile(
                     contentPadding: EdgeInsets.zero,
@@ -1320,14 +1270,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         await _openHeroTrailer(context, movie);
       case 'hide':
         await _markMovieNotInterested(movie);
+      case 'tune':
+        context.push('/tune-your-picks');
     }
   }
 
   Future<void> _browseDiscovery(HomeDiscoveryTab tab) async {
-    if (tab == HomeDiscoveryTab.watchlist) {
-      context.go('/watchlist');
-      return;
-    }
     final session = _home.session;
     if (tab == HomeDiscoveryTab.trending) unawaited(_home.showHeroPage(0));
     // Keep the rich cards and their existing reasons, social evidence and actions.
@@ -1348,8 +1296,41 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ? TextButton(
                       onPressed: close, child: const Text('Return to Home'))
                   : tab == HomeDiscoveryTab.forYou
-                      ? _buildBecauseYouRatedSection(context,
-                          beforeAction: close)
+                      ? Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                              _buildBecauseYouRatedSection(context,
+                                  beforeAction: close),
+                              const SizedBox(height: 12),
+                              for (final (label, path, icon) in [
+                                (
+                                  'Tune your picks',
+                                  '/tune-your-picks',
+                                  Icons.tune
+                                ),
+                                (
+                                  'Flixie Picks',
+                                  '/picks',
+                                  Icons.collections_bookmark_outlined
+                                ),
+                                (
+                                  'Curated lists & challenges',
+                                  '/flixie-lists',
+                                  Icons.emoji_events_outlined
+                                ),
+                              ])
+                                ListTile(
+                                    leading: Icon(icon),
+                                    title: Text(label),
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () {
+                                      close();
+                                      if (mounted &&
+                                          _home.ownsSession(session)) {
+                                        context.push(path);
+                                      }
+                                    }),
+                            ])
                       : Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -1462,7 +1443,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (_isLoadingRecommendations && _forYouMovies.isEmpty) {
       return _buildRecommendationsLoadingState();
     }
-    if (_forYouMovies.isEmpty) return const SizedBox.shrink();
+    if (_forYouMovies.isEmpty) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('For you', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(_home.recommendations.value.error ??
+            'Choose a favourite to start getting personal picks.'),
+      ]);
+    }
 
     final movies = _forYouMovies.take(10).toList(growable: false);
 

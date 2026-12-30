@@ -54,14 +54,14 @@ void main() {
   for (final spec in [
     (name: 'tablet', size: const Size(1366, 1024), scale: 1.0, wide: true),
     (name: 'small-tablet', size: const Size(1024, 768), scale: 1.0, wide: true),
-    (name: 'portrait', size: const Size(820, 1180), scale: 1.0, wide: false),
+    (name: 'portrait', size: const Size(820, 1180), scale: 1.0, wide: true),
     (name: 'phone', size: const Size(390, 844), scale: 1.0, wide: false),
     (name: 'large-phone', size: const Size(430, 932), scale: 1.0, wide: false),
     (
       name: 'phone-landscape',
       size: const Size(932, 430),
       scale: 1.0,
-      wide: false
+      wide: true
     ),
     (name: 'split-view', size: const Size(600, 1024), scale: 1.0, wide: false),
     (name: 'large-text', size: const Size(1366, 1024), scale: 2.0, wide: false),
@@ -87,50 +87,32 @@ void main() {
                       discovery:
                           const SizedBox(height: 260, child: Text('Discovery')),
                       cinemas: const Text('Cinema fixture'),
-                      flixiePicks: const Text('Flixie Picks fixture'),
-                      plans: LayoutBuilder(
-                          builder: (context, constraints) =>
-                              const Text('Plans fixture')),
-                      picker: FindTonightsFilmSection(onPick: () => picks++),
-                      community: const Text('Activity fixture'),
-                      games: const Text('Pip fixture'))))));
-      expect(find.text('Flixie Picks fixture'), findsOneWidget);
-      expect(tester.getTopLeft(find.text('Flixie Picks fixture')).dy,
-          greaterThan(tester.getTopLeft(find.text('Cinema fixture')).dy));
-      expect(find.byKey(const ValueKey('home-tablet-layout')),
-          spec.wide ? findsOneWidget : findsNothing);
+                      personal: const Text('Continue watching'),
+                      plans: const Text('Plans fixture'),
+                      pickActions: HomePickActions(
+                          onPickForMe: () => picks++, onPickTogether: () {}),
+                      community: const Text('Activity fixture'))))));
+      final picker = find.text('Pick for me');
+      final discovery = tester.getTopLeft(find.text('Discovery'));
+      final personal = tester.getTopLeft(find.text('Continue watching'));
+      expect(tester.getTopLeft(picker).dy, greaterThan(personal.dy));
       if (spec.wide) {
-        expect(tester.getTopLeft(find.text('Plans fixture')).dx,
-            greaterThan(tester.getTopLeft(find.text('Discovery')).dx));
-        expect(
-            tester.getTopLeft(find.text('Activity fixture')).dx,
-            greaterThanOrEqualTo(
-                tester.getTopLeft(find.text('Plans fixture')).dx));
-      } else if (spec.name == 'portrait') {
-        expect(find.byKey(const ValueKey('home-tablet-portrait-layout')),
-            findsOneWidget);
-        expect(tester.getTopLeft(find.text('Plans fixture')).dy,
-            greaterThan(tester.getTopLeft(find.text('Cinema fixture')).dy));
-        expect(tester.getTopLeft(find.text('Pick for me')).dy,
-            greaterThan(tester.getTopLeft(find.text('Discovery')).dy));
-        expect(tester.getTopLeft(find.text('Pip fixture')).dx,
-            tester.getTopLeft(find.text('Plans fixture')).dx);
-        expect(tester.getTopLeft(find.text('Pip fixture')).dy,
-            greaterThan(tester.getTopLeft(find.text('Plans fixture')).dy));
-        expect(tester.getTopLeft(find.text('Activity fixture')).dy,
-            lessThan(tester.getTopLeft(find.text('Pip fixture')).dy));
+        expect(discovery.dx, greaterThan(personal.dx));
+        expect(discovery.dy, personal.dy);
       } else {
-        expect(find.text('Plans fixture'), findsOneWidget);
-        expect(tester.getTopLeft(find.text('Cinema fixture')).dy,
-            greaterThan(tester.getTopLeft(find.text('Discovery')).dy));
-        expect(tester.getTopLeft(find.text('Plans fixture')).dy,
-            greaterThan(tester.getTopLeft(find.text('Cinema fixture')).dy));
-        expect(tester.getTopLeft(find.text('Activity fixture')).dy,
-            greaterThan(tester.getTopLeft(find.text('Plans fixture')).dy));
+        expect(
+            discovery.dy,
+            greaterThan(
+                tester.getTopLeft(find.text('Good morning, Casey')).dy));
+        expect(personal.dy, greaterThan(discovery.dy));
+        expect(tester.getTopLeft(picker).dy, greaterThan(discovery.dy));
       }
-      final picker = find.text(spec.wide || spec.name == 'portrait'
-          ? 'Pick for me'
-          : 'Find something to watch');
+      final cinema = tester.getTopLeft(find.text('Cinema fixture'));
+      final activity = tester.getTopLeft(find.text('Activity fixture'));
+      expect(cinema.dy, greaterThan(discovery.dy));
+      expect(activity.dy, greaterThan(cinema.dy));
+      expect(tester.getTopLeft(find.text('Plans fixture')).dy,
+          greaterThan(activity.dy));
       await tester.ensureVisible(picker);
       await tester.tap(picker);
       expect(picks, 1);
@@ -182,9 +164,9 @@ void main() {
                             onSave: (m) => saved.add(m.id),
                             onTrailer: (_) {}),
                         plans: const Text('Watch together'),
-                        picker: FindTonightsFilmSection(onPick: () {}),
+                        pickActions: FindTonightsFilmSection(onPick: () {}),
                         community: const Text('Around Flixie'),
-                        games: const Text('Play with Pip')))))));
+                        continuation: const Text('Continuation fixture')))))));
     await tester.pumpAndSettle();
     expect(
         tester

@@ -15,6 +15,7 @@ List<SharedTitle> selectSharedTitles(
       id: entry.key.$2,
       isShow: entry.key.$1,
       title: credit.title.isEmpty ? other.title : credit.title,
+      rating: credit.rating > 0 ? credit.rating : other.rating,
       posterPath: credit.poster ?? other.poster,
       releaseDate: credit.date ?? other.date,
       popularity: credit.popularity > other.popularity
@@ -40,13 +41,14 @@ class _Credit {
   String title;
   String? poster, date;
   double popularity;
+  double rating = 0;
   final roles = <String>{};
 }
 
 Map<(bool, int), _Credit> _index(PersonCredits credits) {
   final result = <(bool, int), _Credit>{};
   void add(int id, String type, String title, String? poster, String? date,
-      double popularity, String role) {
+      double popularity, double rating, String role) {
     final normalized = type.toLowerCase();
     if (id <= 0 || !{'movie', 'tv', 'show'}.contains(normalized)) return;
     final key = (normalized != 'movie', id);
@@ -56,16 +58,17 @@ Map<(bool, int), _Credit> _index(PersonCredits credits) {
     item.poster ??= _nonempty(poster);
     item.date ??= _nonempty(date);
     if (popularity > item.popularity) item.popularity = popularity;
+    if (rating > 0) item.rating = rating;
     item.roles.add(role.trim().isEmpty ? 'Crew' : role.trim());
   }
 
   for (final c in credits.allCredits) {
     add(c.id, c.type, c.title, c.posterPath, c.releaseDate, c.popularity,
-        'Cast');
+        c.voteAverage, 'Cast');
   }
   for (final c in credits.crewCredits) {
     add(c.id, c.type, c.title, c.posterPath, c.releaseDate, c.popularity,
-        c.job);
+        c.voteAverage, c.job);
   }
   return result;
 }

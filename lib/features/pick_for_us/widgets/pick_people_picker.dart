@@ -1,5 +1,4 @@
-import 'package:flixie_app/features/social/data/starred_people.dart';
-import 'package:flixie_app/features/social/presentation/widgets/friend_search_scope.dart';
+import 'package:flixie_app/features/social/presentation/utils/friend_selection.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/friendship.dart';
@@ -30,8 +29,7 @@ class PickPeoplePicker extends StatefulWidget {
   State<PickPeoplePicker> createState() => _PickPeoplePickerState();
 }
 
-class _PickPeoplePickerState extends State<PickPeoplePicker>
-    with StarredFriendsState<PickPeoplePicker> {
+class _PickPeoplePickerState extends State<PickPeoplePicker> {
   final _search = TextEditingController();
   bool _editingSelection = false;
   @override
@@ -46,17 +44,8 @@ class _PickPeoplePickerState extends State<PickPeoplePicker>
       fallbackText: friend.initials ?? friend.displayName,
       fallbackColor: FlixieColors.primary,
       size: 40);
-  Widget _friendName(FriendshipUser friend) => Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 6,
-          children: [
-            Text(friend.displayName, style: const TextStyle(fontSize: 14)),
-            if (StarredPeople.instance.ids.contains(friend.id))
-              const Tooltip(
-                  message: 'Favourite friend',
-                  child: Icon(Icons.star_rounded,
-                      size: 16, color: Color(0xffffca61))),
-          ]);
+  Widget _friendName(FriendshipUser friend) =>
+      Text(friend.displayName, style: const TextStyle(fontSize: 14));
 
   bool _eligibleGroup(Group group) =>
       group.memberCount == null ||
@@ -136,10 +125,10 @@ class _PickPeoplePickerState extends State<PickPeoplePicker>
           ));
     }
     final query = _search.text.trim().toLowerCase();
-    final friends = orderedFriends(
+    final friends = selectFriends(
         widget.friends.map((f) => f.friendUser).whereType<FriendshipUser>(),
-        (f) => f,
-        query);
+        userOf: (f) => f,
+        query: query);
     final groups = widget.groups
         .where((g) => g.name.toLowerCase().contains(query))
         .toList();

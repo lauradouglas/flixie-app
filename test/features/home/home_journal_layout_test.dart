@@ -53,7 +53,7 @@ void main() {
               HomePickActions(
                   onPickForMe: () => actions.add('pick'),
                   onPickTogether: () => actions.add('together')),
-              HomeJournalShortcuts(onDiary: () => actions.add('diary')),
+              HomeDiaryAction(onDiary: () => actions.add('diary')),
               Padding(
                   padding: const EdgeInsets.all(16),
                   child: CuratedListHomePreview(
@@ -107,10 +107,12 @@ void main() {
         for (final (label, action) in [
           ('Pick for me', 'pick'),
           ('Pick together', 'together'),
-          ('Your film diary', 'diary'),
+          ('Diary', 'diary'),
           ('View list', 'challenge'),
         ]) {
-          final control = find.text(label);
+          final control = label == 'Diary' && scale == 2
+              ? find.byTooltip('Diary')
+              : find.text(label);
           await t.ensureVisible(control);
           await t.pumpAndSettle();
           await t.tap(control);

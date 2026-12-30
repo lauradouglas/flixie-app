@@ -569,6 +569,41 @@ void main() {
     );
   });
 
+  test('unified plan events require consent and reject private fields',
+      () async {
+    final backend = _FakeBackend();
+    final controller =
+        _controller(backend, _FakeConsentStore(AnalyticsConsent.accepted));
+    await controller.initialize();
+    for (final event in [
+      'invite_preview',
+      'accepted',
+      'voted',
+      'scheduled',
+      'logged',
+      'completed',
+      'repeated'
+    ]) {
+      await controller.logEvent('watch_plan_$event', {
+        'source': 'watch_plan',
+        'size_bucket': 'two',
+        'plan_type': 'friend',
+        'watch_plan_id': 'private',
+        'token': 'private',
+        'notes': 'private',
+        'person_id': 'private'
+      });
+    }
+    expect(backend.events, hasLength(7));
+    for (final event in backend.events) {
+      expect(event.parameters, containsPair('size_bucket', 'two'));
+      expect(event.parameters.toString(), isNot(contains('private')));
+    }
+    await controller.decline();
+    await controller.logEvent('watch_plan_voted');
+    expect(backend.events, hasLength(7));
+  });
+
   test('watch-plan lifecycle keeps stable funnel dimensions', () async {
     final backend = _FakeBackend();
     final controller =

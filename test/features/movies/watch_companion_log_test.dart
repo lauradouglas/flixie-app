@@ -9,7 +9,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/rewatch_log_sheet.dart';
 import 'package:flixie_app/features/movies/models/watch_log_details.dart';
-import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 
@@ -26,9 +25,6 @@ void main() {
   testWidgets(
       'an empty friend response preserves an existing companion selection',
       (tester) async {
-    StarredPeople.instance.selectAccount('fixture');
-    StarredPeople.instance.loaded = true;
-    addTearDown(() => StarredPeople.instance.selectAccount(null));
     List<FriendshipUser>? result;
     await tester.pumpWidget(MaterialApp(
         theme: AppTheme.darkTheme,
@@ -61,9 +57,6 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetViewInsets);
-    StarredPeople.instance.selectAccount('fixture');
-    StarredPeople.instance.loaded = true;
-    addTearDown(() => StarredPeople.instance.selectAccount(null));
     List<FriendshipUser>? selected;
     await tester.pumpWidget(MaterialApp(
         theme: AppTheme.darkTheme,
@@ -104,12 +97,8 @@ void main() {
     expect(tester.takeException(), isNull);
   });
   testWidgets(
-      'favourited friends appear first and multiple selected companions save without a rating',
+      'friends retain their order and multiple selected companions save without a rating',
       (tester) async {
-    StarredPeople.instance.selectAccount('fixture');
-    StarredPeople.instance.ids = {'sophie'};
-    StarredPeople.instance.loaded = true;
-    addTearDown(() => StarredPeople.instance.selectAccount(null));
     WatchLogDetails? details;
     bool submitted = false;
     final friends = [
@@ -153,7 +142,7 @@ void main() {
             matching: find.byType(ListTile)))
         .where((w) => w.title is Text)
         .toList();
-    expect((tiles.first.title! as Text).data, 'Sophie');
+    expect((tiles.first.title! as Text).data, 'Casey');
     await tester.enterText(
         find.descendant(
             of: find.byType(WatchCompanionPicker),

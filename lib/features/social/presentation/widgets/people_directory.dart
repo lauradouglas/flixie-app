@@ -1,19 +1,15 @@
+import 'dart:async';
 import 'package:flixie_app/features/close_friends/presentation/pages/recommendations_page.dart';
 import 'package:flixie_app/features/close_friends/presentation/widgets/close_friends_sheet.dart';
-import 'dart:async';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
-import 'package:flixie_app/core/api/api_client.dart';
-import 'package:flixie_app/core/utils/app_logger.dart';
 import '../../data/people_cache.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../data/starred_people.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import '../../data/community_service.dart';
 
-/// Private account-synced stars; no public friendship ranking.
 class PeopleDirectory extends StatefulWidget {
   const PeopleDirectory(
       {super.key,
@@ -32,22 +28,16 @@ class PeopleDirectory extends StatefulWidget {
   State<PeopleDirectory> createState() => _PeopleDirectoryState();
 }
 
-class _PeopleDirectoryState extends State<PeopleDirectory>
-    with WidgetsBindingObserver {
-  Set<String> get _stars => StarredPeople.instance.ids;
+class _PeopleDirectoryState extends State<PeopleDirectory> {
   final _cache = PeopleCache.instance;
   Timer? _search;
   String _query = '';
-  bool _showFollowing = false, _saving = false;
-  bool _starsFailed = false, _needsStarsRefresh = false;
+  bool _showFollowing = false;
   final Set<String> _busy = {};
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     PeopleCache.instance.selectAccount(widget.userId);
-    StarredPeople.instance.addListener(_starsChanged);
-    _readStars();
     _cache.addListener(_cacheChanged);
   }
 
@@ -58,92 +48,13 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
       PeopleCache.instance.selectAccount(widget.userId);
       _search?.cancel();
       _query = '';
-      _showFollowing = _saving = _starsFailed = false;
+      _showFollowing = false;
       _busy.clear();
-      _needsStarsRefresh = true;
-    }
-    if (!identical(oldWidget.friends, widget.friends)) {
-      _needsStarsRefresh = true;
-    }
-    if (_canSyncStars && _needsStarsRefresh) {
-      _needsStarsRefresh = false;
-      _readStars();
-    }
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) return;
-    if (_canSyncStars) {
-      _needsStarsRefresh = false;
-      _readStars();
-    } else {
-      _needsStarsRefresh = true;
-    }
-  }
-
-  bool get _canSyncStars =>
-      widget.active &&
-      TickerMode.valuesOf(context).enabled &&
-      (ModalRoute.of(context)?.isCurrent ?? true);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!_canSyncStars || !_needsStarsRefresh) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _canSyncStars && _needsStarsRefresh) {
-        _needsStarsRefresh = false;
-        _readStars();
-      }
-    });
-  }
-
-  void _starsChanged() {
-    if (mounted) setState(() {});
-  }
-
-  Future<void> _readStars() async {
-    final userId = widget.userId;
-    try {
-      await StarredPeople.instance.refresh();
-      if (mounted && widget.userId == userId) {
-        setState(() => _starsFailed = false);
-      }
-    } catch (error) {
-      // Social can stay mounted behind Home. Keep background failures in the
-      // directory instead of posting a snackbar over an unrelated screen.
-      apiLogger.w(
-          'Starred people sync failed (${error is ApiException ? error.statusCode : error.runtimeType})');
-      if (mounted && widget.userId == userId) {
-        setState(() => _starsFailed = true);
-      }
     }
   }
 
   void _message(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  Future<void> _star(String id) async {
-    final userId = widget.userId;
-    if (_saving) return;
-    setState(() => _saving = true);
-    try {
-      final starred = !_stars.contains(id);
-      await StarredPeople.instance.setStar(id, starred);
-      if (starred && _cache.userId == userId) {
-        _cache.starredOutsidePage(id);
-        if (mounted && _showFollowing && _cache.following == null) {
-          _loadFollowing();
-        }
-      }
-    } catch (_) {
-      if (mounted && widget.userId == userId) {
-        _message('Couldn’t save starred friends. Try again.');
-      }
-    } finally {
-      if (mounted && widget.userId == userId) setState(() => _saving = false);
-    }
-  }
 
   void _cacheChanged() {
     if (!mounted || PeopleCache.instance.userId != widget.userId) return;
@@ -154,8 +65,6 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
   void dispose() {
     _search?.cancel();
     _cache.removeListener(_cacheChanged);
-    StarredPeople.instance.removeListener(_starsChanged);
-    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -191,14 +100,11 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
     }
   }
 
-  String _name(FriendshipUser u) => [u.firstName, u.lastName]
-          .whereType<String>()
-          .where((s) => s.trim().isNotEmpty)
-          .join(' ')
-          .trim()
-          .isEmpty
-      ? u.username
-      : [u.firstName, u.lastName].whereType<String>().join(' ').trim();
+  String _name(FriendshipUser u) {
+    final displayName = u.firstName?.trim() ?? '';
+    return displayName.isEmpty ? u.username : displayName;
+  }
+
   Widget _row(FriendshipUser u, {bool isFriend = false}) {
     return Row(children: [
       Expanded(
@@ -258,16 +164,6 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
                           Icon(Icons.expand_more, size: 18)
                         ])),
               ),
-      IconButton(
-          tooltip: _stars.contains(u.id)
-              ? 'Unstar ${u.username}'
-              : 'Star ${u.username}',
-          onPressed: _saving ? null : () => _star(u.id),
-          icon: Icon(
-              _stars.contains(u.id)
-                  ? Icons.star_rounded
-                  : Icons.star_border_rounded,
-              color: _stars.contains(u.id) ? Colors.amber : null)),
     ]);
   }
 
@@ -286,14 +182,8 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
         .where(
             (u) => '${_name(u)} ${u.username}'.toLowerCase().contains(_query))
         .toList()
-      ..sort((a, b) {
-        final priority =
-            (_stars.contains(b.id) ? 1 : 0) - (_stars.contains(a.id) ? 1 : 0);
-        return _showFollowing && priority != 0
-            ? priority
-            : _name(a).toLowerCase().compareTo(_name(b).toLowerCase());
-      });
-    final starred = people.where((u) => _stars.contains(u.id)).toList();
+      ..sort(
+          (a, b) => _name(a).toLowerCase().compareTo(_name(b).toLowerCase()));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (!_showFollowing) ...[
         const RecommendationsEntry(fromFriends: true),
@@ -338,14 +228,6 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
             }),
       ]),
       const SizedBox(height: 16),
-      if (_starsFailed)
-        Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            children: [
-              const Text('Couldn’t sync starred people.'),
-              TextButton(onPressed: _readStars, child: const Text('Retry')),
-            ]),
       if (_showFollowing) ...[
         const Text('People whose posts appear in your Following feed'),
         for (final person in people)
@@ -370,14 +252,9 @@ class _PeopleDirectoryState extends State<PeopleDirectory>
         const SizedBox(height: 12),
         const Text('Unfollowing a friend keeps your friendship.'),
       ] else ...[
-        if (starred.isNotEmpty) ...[
-          const Text('Starred', style: TextStyle(fontWeight: FontWeight.w700)),
-          ...starred.map(_row),
-          const Divider()
-        ],
         const Text('All friends · A–Z',
             style: TextStyle(fontWeight: FontWeight.w700)),
-        ...people.where((u) => !_stars.contains(u.id)).map(_row),
+        ...people.map(_row),
         if (people.isEmpty)
           const Padding(
               padding: EdgeInsets.symmetric(vertical: 20),

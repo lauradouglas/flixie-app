@@ -1,4 +1,9 @@
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
+import 'support/watchlist_controls.dart';
+import 'package:flixie_app/features/watchlist/presentation/widgets/watchlist_services_sheet.dart';
+import 'package:flixie_app/features/watchlist/presentation/pages/watchlist_screen.dart';
+import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:provider/provider.dart';
+import 'watchlist_screen_states_test.dart' show ScreenAuth, handle;
 import 'package:flixie_app/features/watchlist/presentation/widgets/watch_request_input.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -109,31 +114,25 @@ void main() {
       await tester.pumpWidget(MaterialApp(
           theme: AppTheme.darkTheme,
           home: Scaffold(
-              body: TonightFiltersPanel(
-            minutes: null,
-            mood: WatchlistMood.any,
-            providers: providers,
-            selectedProviders: saved,
-            savedProviderIds: saved,
-            servicesOnly: false,
-            rentals: false,
-            count: 2,
-            loading: false,
-            region: 'GB',
-            onTime: (_) {},
-            onMood: (_) {},
-            onServices: (catalog, ids, enabled, rental) {
-              applied = ids;
-              expect(enabled, true);
-            },
-            onClear: () {},
-            onPick: () {},
-            onMore: () {},
-            onSort: () {},
-            sortLabel: 'Date added',
-          ))));
-      await tester.tap(find.ancestor(
-          of: find.text('Services'), matching: find.byType(FlixiePill)));
+              body: Builder(
+                  builder: (context) => TextButton(
+                      onPressed: () => showModalBottomSheet<void>(
+                          context: context,
+                          useRootNavigator: true,
+                          useSafeArea: true,
+                          isScrollControlled: true,
+                          builder: (_) => WatchlistServicesSheet(
+                              providers: providers,
+                              selected: saved,
+                              saved: saved,
+                              rentals: false,
+                              region: 'GB',
+                              onApply: (catalog, ids, enabled, rental) {
+                                applied = ids;
+                                expect(enabled, true);
+                              })),
+                      child: const Text('Services'))))));
+      await tester.tap(find.text('Services'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add another service'));
       await tester.pumpAndSettle();
@@ -186,55 +185,41 @@ void main() {
         (tester) async {
       await tester.binding.setSurfaceSize(size);
       addTearDown(() => tester.binding.setSurfaceSize(null));
-      int? time;
-      String? appliedGenre;
-      await tester.pumpWidget(MaterialApp(
-          theme: AppTheme.darkTheme,
-          builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(context)
-                  .copyWith(textScaler: const TextScaler.linear(1.8)),
-              child: child!),
-          home: Scaffold(
-              body: SingleChildScrollView(
-                  child: TonightFiltersPanel(
-            minutes: null,
-            mood: WatchlistMood.gripping,
-            providers: const [],
-            selectedProviders: const {},
-            savedProviderIds: const {},
-            servicesOnly: false,
-            rentals: false,
-            count: 3,
-            loading: false,
-            region: 'GB',
-            onTime: (v) => time = v,
-            onMood: (_) {},
-            onGenre: (genre) => appliedGenre = genre,
-            onServices: (_, __, ___, ____) {},
-            onClear: () {},
-            onPick: () {},
-            onMore: () {},
-            onSort: () {},
-            sortLabel: 'Date added',
-          )))));
-      expect(find.text('What fits tonight?'), findsNothing);
-      await tester.tap(find.ancestor(
-          of: find.text('Time'), matching: find.byType(FlixiePill)));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('30 min'));
-      await tester.tap(find.text('30 min'));
-      await tester.pumpAndSettle();
-      expect(time, 30);
-      await tester.tap(find.ancestor(
-          of: find.text('Genre'), matching: find.byType(FlixiePill)));
-      await tester.pumpAndSettle();
-      expect(find.byType(TextField), findsNothing);
-      await tester.ensureVisible(find.text('Rom com'));
-      await tester.tap(find.text('Rom com'));
-      await tester.pumpAndSettle();
-      expect(appliedGenre, 'Rom com');
-      expect(find.text('Pick one'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      final auth = ScreenAuth();
+      addTearDown(auth.dispose);
+      await http.runWithClient(() async {
+        await tester.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+            value: auth,
+            child: MaterialApp(
+                theme: AppTheme.darkTheme,
+                builder: (context, child) => MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(textScaler: const TextScaler.linear(1.8)),
+                    child: child!),
+                home: const WatchlistScreen())));
+        await tester.pumpAndSettle();
+        expect(find.text('What fits tonight?'), findsNothing);
+        await openWatchlistFilters(tester);
+        await chooseWatchlistFilter(tester, 'More times');
+        await chooseWatchlistFilter(tester, 'Up to 30 min');
+        await applyWatchlistFilters(tester);
+        TonightFiltersPanel current() => tester
+            .widget<TonightFiltersPanel>(find.byType(TonightFiltersPanel));
+        final time = current().minutes;
+        expect(time, 30);
+        await openWatchlistFilters(tester);
+        expect(
+            find.descendant(
+                of: find.byType(BottomSheet), matching: find.byType(TextField)),
+            findsNothing);
+        await chooseWatchlistFilter(tester, 'Rom com');
+        await applyWatchlistFilters(tester);
+        final appliedGenre = current().watchlist.filters.genre;
+        expect(appliedGenre, 'Rom com');
+        expect(find.text('Pick one'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      }, () => MockClient((request) async => handle(request)));
     });
   }
 }

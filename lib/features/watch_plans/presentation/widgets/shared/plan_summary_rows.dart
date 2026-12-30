@@ -25,17 +25,19 @@ class PlanSummaryRow extends StatelessWidget {
       required this.title,
       this.subtitle,
       this.leading,
+      this.compact = false,
       this.onTap});
   final IconData icon;
   final String title;
   final String? subtitle;
   final Widget? leading;
+  final bool compact;
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => InkWell(
       onTap: onTap,
       child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 18),
+          padding: EdgeInsets.symmetric(vertical: compact ? 9 : 18),
           child: Row(children: [
             leading ?? Icon(icon, color: context.colors.primaryText, size: 24),
             const SizedBox(width: 14),

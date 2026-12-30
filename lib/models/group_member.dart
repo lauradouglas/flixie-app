@@ -7,7 +7,6 @@ class GroupMember {
   final String? inviteStatus;
   final String? username;
   final String? firstName;
-  final String? lastName;
   final Map<String, dynamic>? iconColor;
   final String? initials;
   final ProfileAvatar? avatar;
@@ -20,7 +19,6 @@ class GroupMember {
     this.inviteStatus,
     this.username,
     this.firstName,
-    this.lastName,
     this.iconColor,
     this.initials,
     this.avatar,
@@ -36,7 +34,6 @@ class GroupMember {
       inviteStatus: json['inviteStatus'] as String?,
       username: (user?['username'] ?? json['username']) as String?,
       firstName: (user?['firstName'] ?? json['firstName']) as String?,
-      lastName: (user?['lastName'] ?? json['lastName']) as String?,
       iconColor:
           (user?['iconColor'] ?? json['iconColor']) as Map<String, dynamic>?,
       initials: (user?['initials'] ?? json['initials']) as String?,
@@ -61,7 +58,6 @@ class GroupMember {
       'inviteStatus': inviteStatus,
       'username': username,
       'firstName': firstName,
-      'lastName': lastName,
       'iconColor': iconColor,
       'initials': initials,
       'avatar': avatar?.toJson(),

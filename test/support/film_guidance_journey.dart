@@ -67,13 +67,13 @@ Future<void> filmGuidanceJourney(WidgetTester t) async {
   await t.ensureVisible(find.text('Done'));
   await t.tap(find.text('Done'));
   await t.pumpAndSettle();
-  expect(find.text('You wanted to watch'), findsOneWidget);
+  expect(find.text('Watch soon'), findsOneWidget);
   await t.tap(find.text('Save Alien'));
   await t.pumpAndSettle();
   expect(find.text('Alien saved to Watchlist'), findsOneWidget);
   expect(find.text('Alien is in your watchlist'), findsNothing);
-  await t.ensureVisible(find.text('Log watch'));
-  await t.tap(find.text('Log watch'));
+  await t.ensureVisible(find.text('Log film'));
+  await t.tap(find.text('Log film'));
   await t.pumpAndSettle();
   expect(find.text('Added to your diary'), findsOneWidget);
   expect(find.text('8/10'), findsWidgets);

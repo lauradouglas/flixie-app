@@ -12,6 +12,19 @@ import 'title_video_service.dart';
 /// Injectable access to the existing TV APIs; cache ownership stays in services.
 class ShowDetailService {
   const ShowDetailService();
+
+  Future<void> setEpisodeReminder(
+      String viewer, int showId, bool enabled) async {
+    final result = await ApiClient.put(
+        '/shows/$showId/episode-reminder?userId=${Uri.encodeComponent(viewer)}',
+        body: {'enabled': enabled});
+    if (result is! Map ||
+        result['showId'] != showId ||
+        result['enabled'] != enabled) {
+      throw const FormatException('Unconfirmed episode reminder');
+    }
+  }
+
   Future<EpisodeCatchUpReceipt> catchUp(
       String viewer, int showId, EpisodeRange range,
       {EpisodeCatchUpReceipt? undo}) async {

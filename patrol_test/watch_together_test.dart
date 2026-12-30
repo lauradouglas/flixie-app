@@ -18,7 +18,6 @@ import 'package:uuid/uuid.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/rewatch_log_sheet.dart';
 import 'package:flixie_app/features/movies/models/watch_log_details.dart';
 import 'package:flixie_app/features/profile/data/user_service.dart';
-import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
 import 'package:flixie_app/models/friendship.dart';
 import '../test/support/api_fixture.dart';
@@ -31,7 +30,7 @@ class JoinedWatchAuth extends StoreScreenshotAuth {
 
 void main() {
   patrolTest(
-      'favourite-first companions can be logged together without a plan or rating',
+      'companions in source order can be logged together without a plan or rating',
       ($) async {
     final writes = <Map<String, dynamic>>[];
     final client = MockClient((request) async {
@@ -55,9 +54,6 @@ void main() {
           headers: {'content-type': 'application/json'});
     });
     useApiFixture(client);
-    StarredPeople.instance.selectAccount('store-viewer');
-    StarredPeople.instance.ids = {'sophie'};
-    StarredPeople.instance.loaded = true;
     final auth = StoreScreenshotAuth();
     var saved = false;
     final router = GoRouter(routes: [
@@ -112,14 +108,13 @@ void main() {
     ]);
     addTearDown(auth.dispose);
     addTearDown(router.dispose);
-    addTearDown(() => StarredPeople.instance.selectAccount(null));
     await $.pumpWidgetAndSettle(storeScreenshotApp(auth, router));
     await $('Log Alien').tap();
     await $('Add someone').tap();
     await $('Sophie').waitUntilVisible();
     final sophie = $.tester.getTopLeft(find.text('Sophie')),
         casey = $.tester.getTopLeft(find.text('Casey'));
-    expect(sophie.dy, lessThan(casey.dy));
+    expect(casey.dy, lessThan(sophie.dy));
     await $('Sophie').tap();
     await $('Casey').tap();
     await $('Done · 2 selected').tap();
@@ -161,7 +156,6 @@ void main() {
               {'url': 'https://www.flixie.co.uk/invite?watch=${'a' * 43}'}),
           200);
     }));
-    StarredPeople.instance.loaded = true;
     final auth = StoreScreenshotAuth();
     final router = GoRouter(routes: [
       GoRoute(

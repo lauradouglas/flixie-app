@@ -29,14 +29,15 @@ class RecommendTitleAction extends StatelessWidget {
 }
 
 Future<void> showRecommendationComposer(
-    BuildContext context, ChatShareMedia media) async {
+    BuildContext context, ChatShareMedia media,
+    {String? recipientId}) async {
   final state = context.read<CloseFriendsController>();
   final owner = state.owner;
   if (owner == null) return;
   final notice = await showMediaShareSheet<String>(
       context: context,
-      builder: (_) =>
-          AccountPromptGuard(owner: owner, child: _Composer(media, owner)));
+      builder: (_) => AccountPromptGuard(
+          owner: owner, child: _Composer(media, owner, recipientId)));
   if (context.mounted && state.owner == owner && notice != null) {
     ScaffoldMessenger.of(context).showFlixieToast(
         FlixieToast(type: FlixieToastType.info, content: Text(notice)));
@@ -44,7 +45,8 @@ Future<void> showRecommendationComposer(
 }
 
 class _Composer extends StatefulWidget {
-  const _Composer(this.media, this.owner);
+  const _Composer(this.media, this.owner, this.recipientId);
+  final String? recipientId;
   final ChatShareMedia media;
   final String owner;
   @override
@@ -57,8 +59,15 @@ class _ComposerState extends State<_Composer> {
   FriendshipUser? _selected;
   String? _error;
   bool _sending = false;
-  Future<List<FriendshipUser>> _fetch() =>
-      context.read<CloseFriendsController>().service.recipients();
+  Future<List<FriendshipUser>> _fetch() async {
+    final people =
+        await context.read<CloseFriendsController>().service.recipients();
+    if (widget.recipientId == null) return people;
+    final allowed = people.where((p) => p.id == widget.recipientId).toList();
+    if (mounted) _selected = allowed.firstOrNull;
+    return allowed;
+  }
+
   @override
   void dispose() {
     _note.dispose();
@@ -155,8 +164,9 @@ class _ComposerState extends State<_Composer> {
         Text(widget.media.title,
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
         const SizedBox(height: 10),
-        Text('Choose a friend to send a recommendation to.',
-            style: TextStyle(color: context.colors.light)),
+        if (widget.recipientId == null)
+          Text('Choose a friend to send a recommendation to.',
+              style: TextStyle(color: context.colors.light)),
         const SizedBox(height: 14),
         if (_error != null)
           Semantics(

@@ -2,7 +2,6 @@ import '../../domain/home_community_selection.dart';
 import 'home_tablet_layout.dart';
 import 'home_activity_story.dart';
 import '../models/home_activity_presentation.dart';
-import 'package:flixie_app/features/social/data/starred_people.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:go_router/go_router.dart';
@@ -31,18 +30,12 @@ class HomeCommunitySectionState extends State<HomeCommunitySection> {
   @override
   void initState() {
     super.initState();
-    StarredPeople.instance.addListener(_starsChanged);
     SafetyService.changes.addListener(_safetyChanged);
     refresh();
   }
 
-  void _starsChanged() {
-    if (mounted) refresh();
-  }
-
   @override
   void dispose() {
-    StarredPeople.instance.removeListener(_starsChanged);
     SafetyService.changes.removeListener(_safetyChanged);
     super.dispose();
   }
@@ -70,8 +63,7 @@ class HomeCommunitySectionState extends State<HomeCommunitySection> {
       _items = [];
     });
     try {
-      final page = await widget.service
-          .load(sort: 'for-you', limit: widget.previewLimit);
+      final page = await widget.service.load(limit: widget.previewLimit);
       if (mounted && generation == _generation) {
         setState(() => _items = selectHomeCommunityItems(page.items
                 .where((item) => !SafetyService.isBlocked(item.userId)))
@@ -120,8 +112,7 @@ class HomeCommunitySectionState extends State<HomeCommunitySection> {
                 TextButton(onPressed: refresh, child: const Text('Try again'))
               ] else if (_items.isEmpty) ...[
                 const SizedBox(height: 12),
-                const Text(
-                    'Shared ratings and reviews will appear here.'),
+                const Text('Shared ratings and reviews will appear here.'),
                 TextButton(
                     onPressed: () => _open('/friends-activity?tab=community'),
                     child: const Text('Explore Around Flixie'))

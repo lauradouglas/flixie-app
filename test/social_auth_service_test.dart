@@ -36,6 +36,7 @@ class _User extends Fake implements fb.User {
   @override
   Future<fb.UserCredential> linkWithProvider(fb.AuthProvider provider) async {
     expect(provider.providerId, 'apple.com');
+    expect((provider as fb.AppleAuthProvider).scopes, ['email']);
     links++;
     return _Credential();
   }
@@ -44,6 +45,7 @@ class _User extends Fake implements fb.User {
   Future<fb.UserCredential> reauthenticateWithProvider(
       fb.AuthProvider provider) async {
     expect(provider.providerId, 'apple.com');
+    expect((provider as fb.AppleAuthProvider).scopes, ['email']);
     confirmations++;
     return _Credential();
   }
@@ -67,6 +69,7 @@ class _Firebase extends Fake implements fb.FirebaseAuth {
   @override
   Future<fb.UserCredential> signInWithProvider(fb.AuthProvider provider) async {
     expect(provider.providerId, 'apple.com');
+    expect((provider as fb.AppleAuthProvider).scopes, ['email']);
     signIns++;
     return _Credential();
   }

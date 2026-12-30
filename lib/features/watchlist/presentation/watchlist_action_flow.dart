@@ -15,6 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/core/widgets/account_prompt_guard.dart';
 import 'package:flixie_app/core/analytics/flixie_analytics.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/api/api_client.dart';
@@ -68,10 +69,14 @@ class WatchlistActionFlow {
           BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => WatchlistMovieSearchSheet(
-        existingMovieIds: existingMovieIds,
-        service: _service,
-      ),
+      builder: (_) => AccountPromptGuard(
+          owner: user.id,
+          child: WatchlistMovieSearchSheet(
+            existingMovieIds: existingMovieIds,
+            existingShowIds:
+                _watchlist.allShowWatchlist.map((e) => e.showId).toSet(),
+            service: _service,
+          )),
     );
     if (!context.mounted ||
         selected == null ||
@@ -79,7 +84,7 @@ class WatchlistActionFlow {
       return;
     }
 
-    if (existingMovieIds.contains(selected.id)) {
+    if (_watchlist.isSaved(selected.isShow, selected.id)) {
       ScaffoldMessenger.of(context).showFlixieToast(
         FlixieToast(
             type: FlixieToastType.info,
@@ -89,6 +94,45 @@ class WatchlistActionFlow {
     }
 
     try {
+      if (selected.isShow) {
+        await _service.addShowToWatchlist(user.id, selected.id);
+        if (!context.mounted || authProvider.dbUser?.id != user.id) return;
+        final entries =
+            List<dynamic>.of(_watchlist.user?.showWatchlist ?? const [])
+              ..removeWhere((entry) =>
+                  entry is Map && watchlistInt(entry['showId']) == selected.id);
+        authProvider.updateUserList(showWatchlist: [
+          {
+            'showId': selected.id,
+            'removed': false,
+            'createdAt': DateTime.now().toUtc().toIso8601String(),
+            'show': {
+              'id': selected.id,
+              'name': selected.name,
+              'posterPath': selected.poster,
+              'firstAirDate': selected.releaseDate,
+              'voteAverage': selected.voteAverage,
+              'episodeRuntime': selected.runtime
+            }
+          },
+          ...entries,
+        ]);
+        authProvider.markChanged(ActivityArea.watchlist);
+        unawaited(analytics
+            .watchlistAdded(
+                contentType: 'show',
+                contentId: selected.id,
+                source: 'watchlist')
+            .catchError((Object error) {
+          logger.w('Watchlist saved; analytics unavailable.', error: error);
+        }));
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
+              type: FlixieToastType.success,
+              content: Text('${selected.name} saved to Watchlist')));
+        }
+        return;
+      }
       final addedResponse = await _service.addToWatchlist(user.id, selected.id);
       if (!context.mounted || authProvider.dbUser?.id != user.id) {
         return;
@@ -119,12 +163,12 @@ class WatchlistActionFlow {
             isCurrent: () => authProvider.dbUser?.id == user.id);
       }
     } catch (e) {
-      debugPrint('Error adding movie to watchlist: $e');
-      if (!context.mounted) return;
+      debugPrint('Error adding title to watchlist: $e');
+      if (!context.mounted || authProvider.dbUser?.id != user.id) return;
       ScaffoldMessenger.of(context).showFlixieToast(
         FlixieToast(
           type: FlixieToastType.error,
-          content: const Text('Failed to add film to watchlist'),
+          content: const Text('Failed to add title to watchlist'),
           backgroundColor: context.colors.danger,
         ),
       );
@@ -695,6 +739,7 @@ class WatchlistActionFlow {
       builder: (_) => MovieWatchRequestSheet(
         movieId: item.movieId,
         movieTitle: item.movie?.title,
+        moviePoster: item.movie?.posterPath,
         requesterId: userId,
         friends: friends,
         onSuccess: () {
@@ -702,7 +747,7 @@ class WatchlistActionFlow {
             ScaffoldMessenger.of(context).showFlixieToast(
               FlixieToast(
                   type: FlixieToastType.success,
-                  content: const Text('Watch Plan sent!')),
+                  content: const Text('Watch Plan saved')),
             );
           }
         },

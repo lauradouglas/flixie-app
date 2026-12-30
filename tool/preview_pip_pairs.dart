@@ -5,7 +5,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/features/pip_games/presentation/pages/pip_games_screen.dart';
-import 'package:flixie_app/features/pip_games/presentation/widgets/pip_games_home_entry.dart';
 import 'package:flixie_app/features/popcorn_catch/presentation/pages/popcorn_catch_screen.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/pip_pairs/presentation/controllers/pip_pairs_controller.dart';
@@ -25,10 +24,7 @@ void main() {
   game.flip(first);
   game.flip(second);
   final router = GoRouter(initialLocation: '/play', routes: [
-    GoRoute(
-        path: '/',
-        builder: (_, __) =>
-            const Scaffold(body: SafeArea(child: PipGamesHomeEntry()))),
+    GoRoute(path: '/', redirect: (_, __) => '/play'),
     GoRoute(path: '/play', builder: (_, __) => const PipGamesScreen()),
     GoRoute(
         path: '/play/space-premiere',

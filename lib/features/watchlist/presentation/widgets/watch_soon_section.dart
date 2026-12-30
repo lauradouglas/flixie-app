@@ -1,5 +1,5 @@
-import 'package:flixie_app/features/close_friends/presentation/widgets/recommended_by.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/recommended_by.dart';
 import 'watchlist_providers_inline.dart';
 import 'watch_soon_home_card.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -13,8 +13,12 @@ import '../controllers/watch_soon_controller.dart';
 
 /// Home shows one quiet cue; Watchlist retains access to the complete collection.
 class WatchSoonSection extends StatefulWidget {
-  const WatchSoonSection({super.key, this.home = false, this.onLog});
-  final bool home;
+  const WatchSoonSection(
+      {super.key,
+      this.home = false,
+      this.initiallyExpanded = false,
+      this.onLog});
+  final bool home, initiallyExpanded;
   final void Function(WatchlistMovieDetails movie)? onLog;
   @override
   State<WatchSoonSection> createState() => _WatchSoonSectionState();
@@ -41,26 +45,41 @@ class _WatchSoonSectionState extends State<WatchSoonSection> {
     if (controller == null) return const SizedBox.shrink();
     final items = controller.items;
     if (items.isEmpty && controller.error == null) {
+      if (widget.initiallyExpanded) {
+        return Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Watch soon is empty',
+                      style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Done')),
+                ]));
+      }
       return const SizedBox.shrink();
     }
     final shown = widget.home
         ? items.take(1)
-        : _expanded
+        : _expanded || widget.initiallyExpanded
             ? items
             : items.take(3);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: widget.home
+          ? EdgeInsets.zero
+          : const EdgeInsets.fromLTRB(16, 16, 16, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Wrap(
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(widget.home ? 'You wanted to watch' : 'Watch soon',
-                  style: Theme.of(context).textTheme.titleLarge),
-              if (widget.home && items.length > 1)
+              Text('Watch soon', style: Theme.of(context).textTheme.titleLarge),
+              if (widget.home)
                 TextButton(
                     onPressed: () => context.go('/watchlist'),
-                    child: Text('See all ${items.length}')),
+                    child: const Text('Watchlist')),
             ]),
         if (!widget.home && items.isNotEmpty)
           Padding(
@@ -71,7 +90,7 @@ class _WatchSoonSectionState extends State<WatchSoonSection> {
           Padding(
               padding: const EdgeInsets.only(top: 8),
               child: _card(context, controller, movie)),
-        if (!widget.home && items.length > 3)
+        if (!widget.home && !widget.initiallyExpanded && items.length > 3)
           TextButton(
               onPressed: () => setState(() => _expanded = !_expanded),
               child:

@@ -21,6 +21,7 @@ class ProfileLibraryTab extends StatelessWidget {
       required this.userId,
       this.diaryPreview,
       this.libraryTotals,
+      this.historyShortcut,
       this.featuredPeople = const {},
       this.onChoosePerson,
       this.savingPeople = false,
@@ -45,6 +46,7 @@ class ProfileLibraryTab extends StatelessWidget {
   final List<dynamic> favoriteMovies, favoritePeople, favoriteShows;
   final List<ActivityListItem> activity;
   final List<ContinueWatchingShow> continueWatching;
+  final Widget? historyShortcut;
   final List<WatchProvider> watchProviders;
   final bool loadingExtras, failedExtras, loadingActivity;
   final ValueChanged<ContinueWatchingShow> onRemoveShow;
@@ -70,6 +72,7 @@ class ProfileLibraryTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final userId = this.userId;
     final favourites = ProfileFavouritesLibrary(
+        afterFilms: libraryTotals,
         featuredPeople: featuredPeople,
         onChoosePerson: onChoosePerson,
         savingPeople: savingPeople,
@@ -78,7 +81,7 @@ class ProfileLibraryTab extends StatelessWidget {
         shows: favoriteShows);
     final extrasAndLists = <Widget>[
       const SizedBox(height: 20),
-      if (libraryTotals != null) libraryTotals!,
+      if (historyShortcut != null) historyShortcut!,
       _libraryRow(context,
           icon: Icons.tune,
           label:

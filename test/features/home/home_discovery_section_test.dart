@@ -44,8 +44,7 @@ void main() {
                         hasPersonalPicks: personal,
                         onBrowse: selected.add,
                         forYou: (_) => const Text('Taste picks'),
-                        trending: (_) => grid(),
-                        watchlist: (_) => const Text('Saved availability')))));
+                        trending: (_) => grid()))));
         await t.pumpWidget(app(false));
         expect(find.text('Alien'), findsOneWidget);
         expect(find.text('Obsession'), findsNothing,
@@ -68,11 +67,11 @@ void main() {
         expect(find.text('Alien'), findsNothing);
         await t.tap(find.text('See all'));
         expect(selected.last, HomeDiscoveryTab.forYou);
-        await t.tap(find.byKey(const ValueKey('home-discovery-watchlist')));
+        await t.tap(find.byKey(const ValueKey('home-discovery-trending')));
         await t.pump();
-        expect(find.text('Saved availability'), findsOneWidget);
+        expect(find.text('Alien'), findsOneWidget);
         await t.tap(find.text('See all'));
-        expect(selected.last, HomeDiscoveryTab.watchlist);
+        expect(selected.last, HomeDiscoveryTab.trending);
         expect(t.takeException(), isNull);
       });
     }

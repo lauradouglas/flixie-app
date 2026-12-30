@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/home/presentation/widgets/recommendations_loading_card.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -8,7 +9,7 @@ import 'package:flixie_app/core/widgets/startup_wordmark.dart';
 import 'package:flixie_app/core/widgets/startup_projection.dart';
 import 'package:flixie_app/core/widgets/startup_loading_dots.dart';
 import 'package:flixie_app/features/authentication/presentation/pages/splash_screen.dart';
-import 'package:flixie_app/features/home/presentation/widgets/home_for_you_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_spotlight_carousel.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_startup_gate.dart';
 import 'package:flixie_app/features/home/presentation/widgets/home_personal_section.dart';
 import '../features/home/support/startup_handoff_fixture.dart';
@@ -76,34 +77,21 @@ Future<void> startupHandoffJourney(WidgetTester t) async {
         findsOneWidget);
     await t.tap(find.byKey(const ValueKey('home-discovery-forYou')));
     await t.pump();
-    expect(find.byType(HomeForYouCarousel), findsOneWidget);
-    expect(
-        t.widget<HomeForYouCarousel>(find.byType(HomeForYouCarousel)).loading,
-        true);
-    await t
-        .ensureVisible(find.byKey(const ValueKey('home-discovery-watchlist')));
-    await t.pump();
-    await t.tap(find.byKey(const ValueKey('home-discovery-watchlist')));
-    await t.pump();
+    expect(find.byType(RecommendationsLoadingCard), findsOneWidget);
+    expect(find.byType(HomeSavedFilmRail, skipOffstage: false), findsNothing);
     expect(f.trendingGate.isCompleted, false);
     expect(f.plansGate.isCompleted, false);
     expect(f.libraryReads, 0, reason: 'The Home preview needs no full library');
     final hydration = f.auth.ensureLibraryLoaded();
     await t.pump();
     expect(f.libraryReads, 1);
-    final rail = find.byType(HomeSavedFilmRail);
+    final rail = find.byType(RecommendationsLoadingCard);
     final initialHeight = t.getSize(rail).height;
     await capture('before');
     f.releaseLibrary();
     await t.pump();
     await hydration;
-    // Explicit hydration replaces the preview. Its height must stay
-    // fixed even when the native frame budget skips an animation sample.
-    for (var i = 0;
-        i < 20 && find.text('Your watchlist').evaluate().isEmpty;
-        i++) {
-      await t.pump(const Duration(milliseconds: 10));
-    }
+    // The selected preview must not jump during unrelated library hydration.
     await t.pump(const Duration(milliseconds: 80));
     final intermediateHeight = t.getSize(rail).height;
     await capture('intermediate');
@@ -115,7 +103,7 @@ Future<void> startupHandoffJourney(WidgetTester t) async {
     expect(intermediateHeight, initialHeight);
     expect(settledHeight, initialHeight);
     await capture('settled');
-    expect(find.text('Alien'), findsWidgets);
+    expect(find.byType(RecommendationsLoadingCard), findsOneWidget);
     expect(f.trendingGate.isCompleted, false);
     f.releaseTrending();
     f.recommendationsGate!.complete();
@@ -130,10 +118,8 @@ Future<void> startupHandoffJourney(WidgetTester t) async {
     await t.pump();
     await t.tap(find.byKey(const ValueKey('home-discovery-forYou')));
     await t.pump();
-    expect(find.byType(HomeForYouCarousel), findsOneWidget);
-    expect(
-        t.widget<HomeForYouCarousel>(find.byType(HomeForYouCarousel)).loading,
-        false);
+    expect(find.byType(HomeSpotlightCarousel), findsOneWidget);
+    expect(find.byType(RecommendationsLoadingCard), findsNothing);
     expect(find.text('Couldn’t refresh all plans.'), findsNothing);
     expect(find.text('Some Home sections couldn’t refresh.'), findsNothing);
     // Returning to the retained Home never reinstates its startup overlay.

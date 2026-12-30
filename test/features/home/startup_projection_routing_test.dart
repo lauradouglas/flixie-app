@@ -1,10 +1,12 @@
+import 'package:flixie_app/features/home/presentation/widgets/compact_trending_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/recommendations_loading_card.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/core/storage/movie_cache_service.dart';
 import 'package:flixie_app/core/widgets/startup_projection.dart';
 import 'package:flixie_app/core/widgets/startup_wordmark.dart';
-import 'package:flixie_app/features/home/presentation/widgets/home_for_you_carousel.dart';
+import 'package:flixie_app/features/home/presentation/widgets/home_spotlight_carousel.dart';
 import 'support/startup_handoff_fixture.dart';
 
 void main() {
@@ -56,12 +58,7 @@ void main() {
             findsOneWidget);
         await t.tap(find.byKey(const ValueKey('home-discovery-forYou')));
         await t.pump();
-        expect(find.byType(HomeForYouCarousel), findsOneWidget);
-        expect(
-            t
-                .widget<HomeForYouCarousel>(find.byType(HomeForYouCarousel))
-                .loading,
-            true);
+        expect(find.byType(RecommendationsLoadingCard), findsOneWidget);
         f.releaseLibrary();
         f.releaseTrending();
         f.recommendationsGate!.complete();
@@ -69,11 +66,7 @@ void main() {
         for (var i = 0; i < 12; i++) {
           await t.pump(const Duration(milliseconds: 100));
         }
-        expect(
-            t
-                .widget<HomeForYouCarousel>(find.byType(HomeForYouCarousel))
-                .loading,
-            false);
+        expect(find.byType(HomeSpotlightCarousel), findsOneWidget);
         expect(find.text('Couldn’t refresh all plans.'), findsNothing);
         expect(find.text('Some Home sections couldn’t refresh.'), findsNothing);
         f.router.go('/search');
@@ -121,9 +114,7 @@ void main() {
       expect(find.byType(StartupProjectionFrame), findsNothing,
           reason: 'Prepared first content releases before the four-second cap');
       expect(f.libraryGate.isCompleted, isFalse);
-      expect(
-          t.widget<HomeForYouCarousel>(find.byType(HomeForYouCarousel)).loading,
-          isFalse);
+      expect(find.byType(CompactTrendingCarousel), findsOneWidget);
       expect(t.takeException(), isNull);
     } finally {
       if (!f.recommendationsGate!.isCompleted) {

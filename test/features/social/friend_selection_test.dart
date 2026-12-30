@@ -9,26 +9,33 @@ void main() {
     FriendshipUser(id: 'three', username: 'SpiderFan', firstName: 'Casey'),
     FriendshipUser(id: 'four', username: 'ObsessionFan'),
   ];
-  test('starred friends come first with stable order and source unchanged', () {
-    final visible =
-        selectFriends(people, userOf: (p) => p, starred: {'two', 'four'});
-    expect(visible.map((p) => p.id), ['two', 'four', 'one', 'three']);
+  test('the source order is preserved and the original list stays unchanged',
+      () {
+    final visible = selectFriends(people, userOf: (p) => p);
+    expect(visible.map((p) => p.id), ['one', 'two', 'three', 'four']);
     expect(people.first.id, 'one');
   });
-  test('name and username matching keeps starred matches first', () {
+  test('search uses the complete display name and ignores a legacy surname',
+      () {
+    final friend = FriendshipUser.fromJson({
+      'id': 'fixture',
+      'username': 'filmfan',
+      'firstName': 'Cinema Cat',
+      'lastName': 'Legacy',
+    });
+    List<FriendshipUser> search(String query) =>
+        selectFriends([friend], userOf: (p) => p, query: query);
+    expect(search('cinema cat'), [friend]);
+    expect(search('legacy'), isEmpty);
+  });
+
+  test('name and username matching preserves source order', () {
     expect(
-        selectFriends(people,
-                userOf: (p) => p, starred: {'three'}, query: ' CASEY ')
+        selectFriends(people, userOf: (p) => p, query: ' CASEY ')
             .map((p) => p.id),
-        ['three', 'one']);
-    expect(
-        selectFriends(people, userOf: (p) => p, starred: {}, query: 'Odyssey')
-            .single
-            .id,
+        ['one', 'three']);
+    expect(selectFriends(people, userOf: (p) => p, query: 'Odyssey').single.id,
         'two');
-    expect(
-        selectFriends(people,
-            userOf: (p) => p, starred: {'two'}, query: 'missing'),
-        isEmpty);
+    expect(selectFriends(people, userOf: (p) => p, query: 'missing'), isEmpty);
   });
 }

@@ -110,6 +110,7 @@ class GuestAccess {
         '/explore-flixie',
         '/around-flixie',
         '/help-support',
+        '/getting-started', // Old links redirect to the public Help Center.
         '/about-credits',
         '/play',
         '/play/pip-pairs',
@@ -130,6 +131,7 @@ class GuestAccess {
     String? intent,
     String? mediaTitle,
     String? mediaPoster,
+    ValueChanged<bool>? onWatchlistChanged,
     int? selectedEpisodeId,
     int? selectedSeasonNumber,
     int? selectedEpisodeNumber,
@@ -179,6 +181,10 @@ class GuestAccess {
             mediaPoster,
             isShow: target.startsWith('/shows/')));
         if (context.mounted) {
+          if (onWatchlistChanged != null) {
+            onWatchlistChanged(added);
+            return false;
+          }
           if (added) {
             final preferences = await SharedPreferences.getInstance();
             if (!context.mounted) return false;

@@ -44,8 +44,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Join free').hitTestable(), findsOneWidget);
     expect(find.text('Sign in').hitTestable(), findsOneWidget);
-    expect(find.text('Your watchlist · 1 pick'), findsOneWidget);
-    expect(find.text('Saved on this device'), findsOneWidget);
+    expect(find.text('Your watchlist · 1'), findsOneWidget);
+    expect(paths, isNot(contains('/guest/home')));
     expect(paths, contains('/trending/movie/day'));
     expect(
         paths.any((p) =>
@@ -66,12 +66,12 @@ void main() {
     expect(paths, ['/trending/movie/day']);
   });
   testWidgets(
-      'guest Home scrolls past tall sections and header signin replaces stale intent',
+      'guest Home stays concise and header signin replaces stale intent',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     GuestAccess.clear();
     addTearDown(GuestAccess.clear);
-    tester.view.physicalSize = const Size(390, 844);
+    tester.view.physicalSize = const Size(390, 520);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -93,20 +93,15 @@ void main() {
             .descendant(of: scroll, matching: find.byType(Scrollable))
             .first)
         .position;
-    for (var i = 0; i < 12; i++) {
-      final before = position.pixels;
-      await tester.drag(scroll, const Offset(0, -350));
-      await tester.pumpAndSettle();
-      expect(position.pixels, greaterThanOrEqualTo(before));
-    }
-    expect(position.pixels, greaterThan(1500));
-    expect(find.text('A little more Flixie').hitTestable(), findsOneWidget);
-    for (var i = 0; i < 18 && position.pixels > 0; i++) {
-      final before = position.pixels;
-      await tester.drag(scroll, const Offset(0, 450));
-      await tester.pumpAndSettle();
-      expect(position.pixels, lessThanOrEqualTo(before));
-    }
+    await tester.drag(scroll, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(position.pixels, greaterThan(0));
+    expect(position.maxScrollExtent, lessThan(1000));
+    await tester.ensureVisible(find.text('Join Flixie free'));
+    await tester.pumpAndSettle();
+    expect(find.text('Join Flixie free').hitTestable(), findsOneWidget);
+    await tester.drag(scroll, const Offset(0, 1000));
+    await tester.pumpAndSettle();
     expect(position.pixels, 0);
     GuestAccess.destination = '/flixie-lists/stale-christmas';
     GuestAccess.action = 'curated-list';

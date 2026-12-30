@@ -17,6 +17,18 @@ final historySearch = find.byKey(const ValueKey('watch-history-search'));
 Finder historyTitle(String text) => find.descendant(
     of: find.byType(WatchHistoryCard), matching: find.text(text));
 
+Future<void> revealHistoryShortcut(WidgetTester tester, Finder shortcut) async {
+  // The Taste tab builds the library lazily below the profile header.
+  final profile = find.byKey(const PageStorageKey('profile-scroll'));
+  for (var step = 0; step < 20 && shortcut.evaluate().isEmpty; step++) {
+    await tester.drag(profile, const Offset(0, -180));
+    await tester.pumpAndSettle();
+  }
+  await Scrollable.ensureVisible(tester.element(shortcut), alignment: .5);
+  await tester.pumpAndSettle();
+  expect(shortcut.hitTestable(), findsOneWidget);
+}
+
 Future<void> watchHistoryNavigationJourney(WidgetTester tester,
     {double textScale = 1,
     bool light = false,
@@ -92,7 +104,7 @@ Future<void> watchHistoryNavigationJourney(WidgetTester tester,
   f.router.go('/profile');
   await tester.pumpAndSettle();
   final shortcut = find.byKey(const ValueKey('profile-watch-history'));
-  await tester.ensureVisible(shortcut);
+  await revealHistoryShortcut(tester, shortcut);
   await tester.pumpAndSettle();
   await capture?.call('03-profile');
   await tester.tap(shortcut);
@@ -121,7 +133,7 @@ void main() {
     final avatar =
         tester.widget<ProfileAvatarView>(find.byType(ProfileAvatarView).first);
     expect(avatar.profileBadges, ['EARLY_ADOPTER']);
-    await tester.ensureVisible(shortcut);
+    await revealHistoryShortcut(tester, shortcut);
     await tester.tap(shortcut);
     await tester.pumpAndSettle();
     expect(historyTitle('Interstellar'), findsOneWidget);
@@ -129,7 +141,7 @@ void main() {
     await tester.pumpAndSettle();
     f.router.go('/profile');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(shortcut);
+    await revealHistoryShortcut(tester, shortcut);
     await tester.tap(shortcut);
     await tester.pumpAndSettle();
     expect(f.router.routeInformationProvider.value.uri.queryParameters['view'],
@@ -230,7 +242,7 @@ void main() {
       f.router.go('/profile');
       await tester.pumpAndSettle();
       final shortcut = find.byKey(const ValueKey('profile-watch-history'));
-      await tester.ensureVisible(shortcut);
+      await revealHistoryShortcut(tester, shortcut);
       await tester.pumpAndSettle();
       expect(shortcut.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);

@@ -1,3 +1,4 @@
+import 'home_title.dart';
 import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import 'home_tablet_layout.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
@@ -315,20 +316,7 @@ class _CinemaListState extends State<CinemaList> {
           Wrap(spacing: 8, runSpacing: 4, children: [
             if (year != null)
               Text(year, style: TextStyle(color: colors.medium, fontSize: 12)),
-            if ((movie.voteAverage ?? 0) > 0)
-              Semantics(
-                  label:
-                      'Rating ${movie.voteAverage!.toStringAsFixed(1)} out of 10',
-                  child: ExcludeSemantics(
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.star_rounded, size: 15, color: colors.warning),
-                    const SizedBox(width: 3),
-                    Text(movie.voteAverage!.toStringAsFixed(1),
-                        style: TextStyle(
-                            color: colors.warning,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600)),
-                  ]))),
+            CinemaRating(movie),
           ]),
         ])),
         IconButton(

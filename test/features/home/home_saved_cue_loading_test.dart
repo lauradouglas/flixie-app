@@ -39,9 +39,9 @@ void main() {
     await t.pumpWidget(guidanceApp(auth: auth, router: router, soon: soon));
     await t.pumpAndSettle();
     expect(loading.value, true);
-    expect(find.text('You wanted to watch'), findsOneWidget);
+    expect(find.text('Watch soon'), findsOneWidget);
     expect(find.text('Alien'), findsOneWidget);
-    await t.tap(find.text('Log watch'));
+    await t.tap(find.text('Log film'));
     expect(logs, 1);
     expect(
         marks
@@ -59,7 +59,7 @@ void main() {
     soon.syncUser('other', 0);
     service.rows = [];
     await t.pumpAndSettle();
-    expect(find.text('You wanted to watch'), findsNothing);
+    expect(find.text('Watch soon'), findsNothing);
     expect(t.takeException(), isNull);
   });
 }

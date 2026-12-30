@@ -79,14 +79,14 @@ void main() {
           await t.pump();
           await t.pump();
           if (outcome == 'film') {
-            expect(find.text('You wanted to watch'), findsOneWidget);
+            expect(find.text('Watch soon'), findsOneWidget);
             expect(find.text('Alien'), findsOneWidget);
             expect(find.text('The Newsroom'), findsNothing,
                 reason:
                     'The personal slot belongs to the explicit film priority');
           } else {
             expect(find.text('The Newsroom'), findsOneWidget);
-            expect(find.text('You wanted to watch'), findsNothing);
+            expect(find.text('Watch soon'), findsNothing);
           }
           expect(episodes.reads, 0);
           expect(t.takeException(), isNull);

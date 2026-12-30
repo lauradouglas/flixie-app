@@ -35,7 +35,6 @@ const item = ActivityListItem(
     userId: 'friend',
     username: 'LauraD',
     firstName: '',
-    lastName: '',
     removed: false,
     createdAt: '',
     updatedAt: '',

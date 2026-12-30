@@ -214,9 +214,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Films'));
     await tester.pumpAndSettle();
-    expect(service.queries.last, 'films:for-you:false');
+    expect(service.queries.last, 'films:latest:false');
     expect(service.cursors.last, isNull);
-    await tester.tap(find.text('For you'));
+    expect(find.text('For you'), findsNothing);
+    await tester.tap(find.text('Latest'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Popular').last);
     await tester.pumpAndSettle();

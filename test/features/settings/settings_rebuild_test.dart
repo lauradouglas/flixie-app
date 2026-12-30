@@ -44,5 +44,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(identical(tester.widget(target), original),
         !const bool.fromEnvironment('SETTINGS_BEFORE'));
+    await tester.scrollUntilVisible(find.text('Help Center'), 350,
+        scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Flixie guide'), findsNothing);
+    expect(find.text('Explore Flixie'), findsOneWidget);
+    expect(find.text('Help Center'), findsOneWidget);
+    expect(find.text('What’s new'), findsOneWidget);
   });
 }

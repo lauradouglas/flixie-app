@@ -1,4 +1,4 @@
-import 'dart:math' as math;
+import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -129,7 +129,7 @@ class _HomeContinueWatchingCueState extends State<HomeContinueWatchingCue> {
     await _save(choice.endpoint, watchedAt: choice.watchedAt);
   }
 
-  Future<void> _options() async {
+  Future<void> _options({bool canCatchUp = false}) async {
     final owner = context.read<AuthProvider>().dbUser?.id;
     final showId = widget.show.showId;
     bool current() =>
@@ -143,6 +143,12 @@ class _HomeContinueWatchingCueState extends State<HomeContinueWatchingCue> {
               Text(widget.show.name,
                   style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 12),
+              if (canCatchUp)
+                TextButton.icon(
+                    key: ValueKey('continue-more-$showId'),
+                    onPressed: () => Navigator.pop(sheetContext, 'more'),
+                    icon: const Icon(Icons.done_all),
+                    label: const Text('I’ve watched more')),
               TextButton.icon(
                   onPressed: () => Navigator.pop(sheetContext, 'manage'),
                   icon: const Icon(Icons.tv_outlined),
@@ -154,6 +160,7 @@ class _HomeContinueWatchingCueState extends State<HomeContinueWatchingCue> {
                     label: const Text('Remove from Continue Watching')),
             ]));
     if (!mounted || !current()) return;
+    if (choice == 'more') return _more();
     if (choice == 'manage') widget.onOpen();
     if (choice == 'remove') {
       final remove = await showFlixiePromptSheet<bool>(
@@ -249,243 +256,152 @@ class _HomeContinueWatchingCueState extends State<HomeContinueWatchingCue> {
               : episodes.length;
           final last = show.lastWatchedEpisode;
           final path = homeContinueWatchingImageUrl(show);
+          final canLog = ready && nextId != null;
+          final text = Theme.of(context).textTheme;
+          final poster = Semantics(
+              button: true,
+              label: 'View ${show.name}',
+              child: InkWell(
+                  onTap: widget.onOpen,
+                  child: SizedBox(
+                      width: 88,
+                      height: 132,
+                      child: path?.isNotEmpty != true
+                          ? const Icon(Icons.tv_outlined)
+                          : ClipRRect(
+                              borderRadius: BorderRadius.circular(9),
+                              child: CachedNetworkImage(
+                                  imageUrl: path!.startsWith('http')
+                                      ? path
+                                      : 'https://image.tmdb.org/t/p/w185$path',
+                                  fit: BoxFit.contain,
+                                  errorWidget: (_, __, ___) =>
+                                      const Icon(Icons.tv_outlined))))));
+          final options = IconButton.filledTonal(
+              key: ValueKey('continue-options-${show.showId}'),
+              style: IconButton.styleFrom(
+                  backgroundColor: context.colors.surfaceElevated,
+                  foregroundColor: context.colors.light,
+                  minimumSize: const Size(44, 44),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10))),
+              onPressed: busy ? null : () => _options(canCatchUp: canLog),
+              tooltip: 'Continue Watching options',
+              icon: const Icon(Icons.more_horiz, size: 21));
+          final details =
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            InkWell(
+                onTap: widget.onOpen,
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(show.name,
+                          key: ValueKey('continue-title-${show.showId}'),
+                          style: text.titleLarge?.copyWith(
+                              fontSize: 19,
+                              height: 1.3,
+                              fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 4),
+                      Text(
+                          total > 0
+                              ? 'Season $season · $watched of $total watched'
+                              : last == null
+                                  ? '${show.watchedEpisodes} episodes watched'
+                                  : 'Last watched · S${last.seasonNumber} E${last.episodeNumber}',
+                          key: ValueKey('continue-summary-${show.showId}'),
+                          style: text.bodySmall?.copyWith(
+                              fontSize: 13, color: context.colors.light)),
+                    ])),
+            if (total > 0) ...[
+              const SizedBox(height: 10),
+              LinearProgressIndicator(
+                  semanticsLabel: '$watched of $total episodes logged',
+                  value: watched / total,
+                  minHeight: 5,
+                  color: context.colors.primaryText,
+                  backgroundColor: context.colors.tabBarBorder,
+                  borderRadius: BorderRadius.circular(3)),
+            ],
+            const SizedBox(height: 12),
+            if (canLog)
+              Row(children: [
+                Expanded(
+                    child: FilledButton.icon(
+                        key: ValueKey('continue-next-${show.showId}'),
+                        onPressed: busy ? null : () => _save(nextId),
+                        style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 48),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 10),
+                            textStyle: text.labelLarge?.copyWith(
+                                fontSize: 14, fontWeight: FontWeight.w700),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(11))),
+                        icon: controller.saving
+                            ? const SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    semanticsLabel: 'Saving episode progress'))
+                            : const Icon(Icons.check, size: 18),
+                        label: Text(controller.saving
+                            ? 'Saving…'
+                            : 'Watched $nextCode'))),
+                const SizedBox(width: 8),
+                options,
+              ])
+            else ...[
+              Row(children: [
+                Expanded(
+                    child: Text(nextLabel,
+                        style: text.bodyMedium
+                            ?.copyWith(fontWeight: FontWeight.w700))),
+                options
+              ]),
+              if (controller.error != null)
+                Text(controller.error!, style: text.bodyMedium),
+              _EpisodeManagementActions(
+                  showId: show.showId,
+                  checking: controller.loading,
+                  onRetry: !busy &&
+                          (controller.error != null ||
+                              progress?.missingDetails == true)
+                      ? controller.refresh
+                      : null,
+                  onOpen: controller.saving ? null : widget.onOpen),
+            ],
+          ]);
           return Padding(
               padding: widget.padding,
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (widget.showHeading) ...[
-                      Text('Continue watching',
-                          style: Theme.of(context).textTheme.titleLarge),
+                      Text('Continue watching', style: text.titleLarge),
                       const SizedBox(height: 12),
                     ],
-                    Padding(
+                    LayoutBuilder(
                         key: ValueKey('continue-card-${show.showId}'),
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              LayoutBuilder(builder: (context, box) {
-                                final artwork = SizedBox(
-                                    width: 76,
-                                    height: 114,
-                                    child: path?.isNotEmpty != true
-                                        ? const Icon(Icons.tv_outlined)
-                                        : ClipRRect(
-                                            borderRadius:
-                                                BorderRadius.circular(7),
-                                            child: CachedNetworkImage(
-                                                imageUrl: path!
-                                                        .startsWith('http')
-                                                    ? path
-                                                    : 'https://image.tmdb.org/t/p/w185$path',
-                                                fit: BoxFit.contain,
-                                                errorWidget: (_, __, ___) =>
-                                                    const Icon(
-                                                        Icons.tv_outlined))));
-                                final header = _ContinueWatchingHeader(
-                                  show: show,
-                                  summary: total > 0
-                                      ? 'Season $season · $watched of $total logged'
-                                      : last == null
-                                          ? '${show.watchedEpisodes} episodes watched'
-                                          : 'Last watched · S${last.seasonNumber} E${last.episodeNumber}',
-                                  progress: total == 0 ? null : watched / total,
-                                  progressLabel:
-                                      '$watched of $total episodes logged',
-                                  nextLabel: nextLabel,
-                                  onOptions:
-                                      controller.saving ? null : _options,
-                                );
-                                final scale =
-                                    MediaQuery.textScalerOf(context).scale(14) /
-                                        14;
-                                if ((box.maxWidth - 134) / scale < 88) {
-                                  return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      children: [
-                                        Align(
-                                            alignment: AlignmentDirectional
-                                                .centerStart,
-                                            child: artwork),
-                                        const SizedBox(height: 12),
-                                        header,
-                                      ]);
-                                }
-                                return Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      artwork,
-                                      const SizedBox(width: 14),
-                                      Expanded(child: header),
-                                    ]);
-                              }),
-                              const SizedBox(height: 14),
-                              if (controller.error != null) ...[
-                                Text(controller.error!,
-                                    style:
-                                        Theme.of(context).textTheme.bodyMedium),
-                                const SizedBox(height: 8),
-                              ],
-                              if (ready && nextId != null)
-                                _EpisodeQuickActions(
-                                    showId: show.showId,
-                                    label: 'Watched $nextCode',
-                                    saving: controller.saving,
-                                    onNext: busy ? null : () => _save(nextId),
-                                    onMore: busy ? null : _more)
-                              else
-                                _EpisodeManagementActions(
-                                  showId: show.showId,
-                                  checking: controller.loading,
-                                  onRetry: !busy &&
-                                          (controller.error != null ||
-                                              progress?.missingDetails == true)
-                                      ? controller.refresh
-                                      : null,
-                                  onOpen:
-                                      controller.saving ? null : widget.onOpen,
-                                ),
-                            ])),
+                        builder: (context, box) {
+                          if (box.maxWidth - 104 <
+                              MediaQuery.textScalerOf(context).scale(172)) {
+                            return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Center(child: poster),
+                                  const SizedBox(height: 12),
+                                  details
+                                ]);
+                          }
+                          return Row(children: [
+                            poster,
+                            const SizedBox(width: 16),
+                            Expanded(child: details)
+                          ]);
+                        }),
                   ]));
         });
   }
-}
-
-class _ContinueWatchingHeader extends StatelessWidget {
-  const _ContinueWatchingHeader(
-      {required this.show,
-      required this.summary,
-      required this.nextLabel,
-      required this.progressLabel,
-      this.progress,
-      this.onOptions});
-  final ContinueWatchingShow show;
-  final String summary, nextLabel, progressLabel;
-  final double? progress;
-  final VoidCallback? onOptions;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final titleStyle = text.titleLarge!;
-    final lineHeight =
-        MediaQuery.textScalerOf(context).scale(titleStyle.fontSize!) *
-            (titleStyle.height ?? 1.3);
-    final menuHeight = math.max(44.0, lineHeight);
-    final iconTop = math.max(0.0, (lineHeight - 24) / 2);
-    return Stack(children: [
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Padding(
-            padding: const EdgeInsetsDirectional.only(end: 44),
-            child: Text(show.name,
-                key: ValueKey('continue-title-${show.showId}'),
-                style: titleStyle)),
-        const SizedBox(height: 4),
-        Text(summary,
-            key: ValueKey('continue-summary-${show.showId}'),
-            style: text.bodySmall),
-        if (progress != null) ...[
-          const SizedBox(height: 10),
-          Semantics(
-              label: progressLabel,
-              child: LinearProgressIndicator(
-                  value: progress,
-                  minHeight: 5,
-                  borderRadius: BorderRadius.circular(3))),
-        ],
-        const SizedBox(height: 12),
-        Text(nextLabel,
-            style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700)),
-      ]),
-      PositionedDirectional(
-          top: 0,
-          end: 0,
-          child: IconButton(
-              key: ValueKey('continue-options-${show.showId}'),
-              onPressed: onOptions,
-              padding: EdgeInsets.only(
-                  top: iconTop, bottom: menuHeight - 24 - iconTop),
-              constraints:
-                  BoxConstraints.tightFor(width: 44, height: menuHeight),
-              tooltip: 'Continue Watching options',
-              icon: const Icon(Icons.more_horiz, size: 24))),
-    ]);
-  }
-}
-
-class _EpisodeQuickActions extends StatelessWidget {
-  const _EpisodeQuickActions(
-      {required this.showId,
-      required this.label,
-      required this.saving,
-      this.onNext,
-      this.onMore});
-  final int showId;
-  final String label;
-  final bool saving;
-  final VoidCallback? onNext, onMore;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final style =
-            Theme.of(context).textTheme.labelLarge!.copyWith(fontSize: 14);
-        double textWidth(String value) {
-          final painter = TextPainter(
-              text: TextSpan(text: value, style: style),
-              textDirection: Directionality.of(context),
-              textScaler: MediaQuery.textScalerOf(context))
-            ..layout();
-          final width = painter.width.ceilToDouble();
-          painter.dispose();
-          return width;
-        }
-
-        const moreLabel = 'I’ve watched more';
-        final nextWidth = math.max(textWidth(label), textWidth('Saving…')) + 42;
-        final moreWidth = textWidth(moreLabel) + 16;
-        final next = FilledButton.icon(
-            key: ValueKey('continue-next-$showId'),
-            onPressed: onNext,
-            style: FilledButton.styleFrom(
-                textStyle: style,
-                minimumSize: const Size(44, 48),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 12)),
-            icon: saving
-                ? SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        semanticsLabel: 'Saving episode progress'))
-                : const Icon(Icons.check, size: 18),
-            label: Text(saving ? 'Saving…' : label));
-        final more = TextButton(
-            key: ValueKey('continue-more-$showId'),
-            onPressed: onMore,
-            style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.onSurfaceVariant,
-                textStyle: style,
-                minimumSize: const Size(44, 48),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 12)),
-            child: const Text(moreLabel));
-        if (box.maxWidth < nextWidth + moreWidth + 8) {
-          return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [next, const SizedBox(height: 8), more]);
-        }
-        return IntrinsicHeight(
-            child:
-                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(flex: nextWidth.ceil(), child: next),
-          const SizedBox(width: 8),
-          Expanded(flex: moreWidth.ceil(), child: more),
-        ]));
-      });
 }
 
 class _EpisodeManagementActions extends StatelessWidget {

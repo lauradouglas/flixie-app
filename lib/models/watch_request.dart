@@ -41,7 +41,6 @@ class WatchRequestUser {
   final String id;
   final String username;
   final String? firstName;
-  final String? lastName;
   final Map<String, dynamic>? iconColor;
   final ProfileAvatar? avatar;
   final List<String> profileBadges;
@@ -50,7 +49,6 @@ class WatchRequestUser {
     required this.id,
     required this.username,
     this.firstName,
-    this.lastName,
     this.iconColor,
     this.avatar,
     this.profileBadges = const [],
@@ -65,7 +63,6 @@ class WatchRequestUser {
       id: json['id']?.toString() ?? '',
       username: json['username']?.toString() ?? '',
       firstName: json['firstName'] as String?,
-      lastName: json['lastName'] as String?,
       iconColor: json['iconColor'] as Map<String, dynamic>?,
       avatar: json['avatar'] == null
           ? null
@@ -133,7 +130,6 @@ class WatchRequestParticipant {
                 json['id'],
             'username': json['username'],
             'firstName': json['firstName'],
-            'lastName': json['lastName'],
             'iconColor': json['iconColor'],
             'avatar': json['avatar'],
             'profileBadges': json['profileBadges'],

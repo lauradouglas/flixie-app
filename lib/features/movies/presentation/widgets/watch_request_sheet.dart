@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
@@ -57,6 +58,7 @@ class _MovieWatchRequestSheetState extends State<MovieWatchRequestSheet> {
       return const SizedBox.shrink();
     }
     return UnifiedPlanComposer(
+      guided: true,
       service: widget.service,
       viewer: WatchRequestUser(
           id: user.id,
@@ -73,9 +75,13 @@ class _MovieWatchRequestSheetState extends State<MovieWatchRequestSheet> {
       initialGroupMode: widget.initialGroupMode,
       initialGroupId: widget.initialGroupId,
       initialCinema: widget.initialCinema,
-      onSaved: (_) {
+      onSaved: (plan) {
+        final router = GoRouter.maybeOf(context);
         Navigator.pop(context);
         widget.onSuccess();
+        if (widget.movieId != null || plan.openInvite) {
+          router?.push('/plans/${plan.id}');
+        }
       },
     );
   }

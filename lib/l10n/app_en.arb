@@ -633,10 +633,6 @@
   "@noSharedFavourites": {
     "description": "Regional English app copy."
   },
-  "guideFavouriteAction": "Tap Favourite on a film or show to shape your taste",
-  "@guideFavouriteAction": {
-    "description": "Regional English app copy."
-  },
   "communityHeroes": "Marvel, DC and beyond. Favourite heroes. Big theories.",
   "@communityHeroes": {
     "description": "Regional English app copy."

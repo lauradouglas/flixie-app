@@ -163,10 +163,6 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         TextButton(
             onPressed: () => context.push('/why-flixie'),
             child: const Text('Take the original story tour')),
-        if (context.watch<AuthProvider?>()?.dbUser != null)
-          TextButton(
-              onPressed: () => context.push('/getting-started?from=settings'),
-              child: const Text('Open the detailed Flixie guide')),
       ];
 
   List<Widget> _returning() => [
@@ -227,11 +223,6 @@ class _DiscoveryScreenState extends State<DiscoveryScreen> {
         TextButton(
             onPressed: () => context.push(discoveryPath(returning: true)),
             child: const Text('More reasons to return')),
-        if (topic == DiscoveryTopic.libraryImport &&
-            context.watch<AuthProvider?>()?.dbUser != null)
-          TextButton(
-              onPressed: () => context.push('/getting-started?from=settings'),
-              child: const Text('Where do I get my export files?')),
       ];
 
   Widget _heading(String text) => Semantics(

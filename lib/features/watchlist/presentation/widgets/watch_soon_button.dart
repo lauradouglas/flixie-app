@@ -5,7 +5,9 @@ import 'package:flixie_app/models/watchlist_movie.dart';
 import '../controllers/watch_soon_controller.dart';
 
 class WatchSoonButton extends StatefulWidget {
-  const WatchSoonButton({super.key, required this.movie});
+  const WatchSoonButton(
+      {super.key, required this.movie, this.closeOnSave = false});
+  final bool closeOnSave;
   final WatchlistMovieDetails movie;
   @override
   State<WatchSoonButton> createState() => _WatchSoonButtonState();
@@ -39,6 +41,12 @@ class _WatchSoonButtonState extends State<WatchSoonButton> {
                 ? null
                 : () async {
                     final saved = await controller.set(movie, !selected);
+                    if (saved &&
+                        widget.closeOnSave &&
+                        context.mounted &&
+                        ModalRoute.of(context)?.isCurrent == true) {
+                      Navigator.pop(context);
+                    }
                     if (!saved && context.mounted) {
                       ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
                           type: FlixieToastType.error,
@@ -51,6 +59,10 @@ class _WatchSoonButtonState extends State<WatchSoonButton> {
                     ? Icons.check_circle_rounded
                     : Icons.schedule_rounded,
                 size: 18),
-            label: Text(selected ? 'Watching soon' : 'Watch soon')));
+            label: Text(selected
+                ? (widget.closeOnSave
+                    ? 'Remove from Watch soon'
+                    : 'Watching soon')
+                : 'Watch soon')));
   }
 }

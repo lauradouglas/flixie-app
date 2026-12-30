@@ -26,7 +26,6 @@ ActivityListItem _item({
     userId: 'u1',
     username: username,
     firstName: 'Doug',
-    lastName: '',
     movieId: 101,
     removed: false,
     createdAt: DateTime.now().toUtc().toIso8601String(),

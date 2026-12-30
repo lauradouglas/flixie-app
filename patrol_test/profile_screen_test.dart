@@ -35,7 +35,7 @@ void main() {
       expect(f.paths.where((p) => p.contains('/wrapped/')), isEmpty);
       await $(find.descendant(
               of: find.byType(FavouritePosterRail).first,
-              matching: find.text('See all')))
+              matching: find.text('See all 10')))
           .tap();
       await $.tester.scrollUntilVisible(find.text('Spider-Man'), 200,
           scrollable: find.descendant(

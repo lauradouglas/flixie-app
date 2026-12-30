@@ -1,10 +1,11 @@
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
-import 'package:flixie_app/features/close_friends/presentation/widgets/close_friends_sheet.dart';
-import 'package:flixie_app/models/friendship.dart' show FriendshipUser;
+import '../widgets/profile_cover.dart';
+import '../widgets/close_friend_overview.dart';
+import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
 import 'package:flixie_app/features/profile/presentation/pages/milestones_screen.dart';
 
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -45,6 +46,9 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
     flow = FriendProfileActionFlow(context, controller);
     controller.addListener(_changed);
     controller.loadAll();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.read<CloseFriendsController?>()?.loadMembers();
+    });
   }
 
   void _changed() {
@@ -79,6 +83,7 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
       );
     }
 
+    final friend = controller.friendshipStatus == FriendshipStatus.friends;
     final watched =
         (user.watchedMovies?.length ?? 0) + (user.watchedShows?.length ?? 0);
     final watchlist =
@@ -94,13 +99,15 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
           return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: header),
             const SizedBox(width: 32),
-            if (watched + watchlist + favourites > 0)
+            if (friend && watched + watchlist + favourites > 0)
               SizedBox(
                   width: 280,
                   child: FriendProfileTotals(user: user, tablet: true)),
           ]);
         });
-    final coverUrl = user.creatorProfile?.coverUrl;
+    final coverUrl = profileCover(user.favoriteMovies,
+        creator: user.creatorProfile?.coverUrl,
+        visible: controller.detailsVisible);
     final hasCover = coverUrl != null;
     final toolbar = AppBar(
       leading: const FlixieBackButton(),
@@ -196,53 +203,12 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
               padding: EdgeInsets.only(top: hasCover ? 0 : 8, bottom: 32),
               children: [
                 if (hasCover)
-                  LayoutBuilder(
-                    key: const ValueKey('profile-cover'),
-                    builder: (context, constraints) {
-                      final top =
-                          MediaQuery.paddingOf(context).top + kToolbarHeight;
-                      final imageSpace =
-                          (constraints.maxWidth * .36).clamp(100.0, 200.0);
-                      return Stack(children: [
-                        Positioned(
-                          top: 0,
-                          left: 0,
-                          right: 0,
-                          height: top + imageSpace + 88,
-                          child: Stack(fit: StackFit.expand, children: [
-                            CachedNetworkImage(
-                              imageUrl: coverUrl,
-                              fit: BoxFit.cover,
-                              errorWidget: (_, __, ___) =>
-                                  const SizedBox.shrink(),
-                            ),
-                            DecoratedBox(
-                                decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                stops: const [0, .4, 1],
-                                colors: [
-                                  Colors.black.withValues(alpha: .45),
-                                  context.colors.background
-                                      .withValues(alpha: .3),
-                                  context.colors.background
-                                ],
-                              ),
-                            )),
-                          ]),
-                        ),
-                        Column(children: [
-                          SizedBox(height: top, child: toolbar),
-                          SizedBox(height: imageSpace),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 20),
-                            child: profileHeader(),
-                          ),
-                        ]),
-                      ]);
-                    },
-                  )
+                  ProfileCover(
+                      key: const ValueKey('profile-cover'),
+                      image: coverUrl,
+                      inset: MediaQuery.paddingOf(context).top,
+                      top: toolbar,
+                      child: profileHeader())
                 else
                   profileHeader(),
                 // Notification deep links use preview mode to suppress ordinary
@@ -256,33 +222,37 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                   FriendProfileActions(
                       controller: controller,
                       flow: flow,
-                      showCommunityFollow: widget.showCommunityFollow),
-                  if (controller.friendshipStatus == FriendshipStatus.friends)
-                    CloseFriendsEntry(
-                        person: FriendshipUser(
-                            id: user.id,
-                            username: user.username,
-                            firstName: user.firstName,
-                            avatar: user.avatar,
-                            profileBadges: user.profileBadges)),
+                      showCommunityFollow:
+                          widget.showCommunityFollow || user.communitySharing),
                 ],
                 const SizedBox(height: 20),
-                if (!tablet && watched + watchlist + favourites > 0)
+                if (controller.isSelf && !user.communitySharing)
+                  const Text(
+                      'Your community profile is private. Only friends can see your details and reviews.')
+                else ...[
+                  FriendProfileTabs(controller: controller),
+                  const SizedBox(height: 18),
+                  if (friend &&
+                      controller.selectedTab == 0 &&
+                      !widget.previewMode)
+                    CloseFriendOverview(
+                        key: ValueKey((
+                          controller.auth.dbUser?.id,
+                          user.id,
+                          controller.generation
+                        )),
+                        id: user.id,
+                        onPlan: flow.inviteToWatch),
+                  ...buildFriendProfileContent(context,
+                      controller: controller, previewMode: widget.previewMode),
+                ],
+                if (friend &&
+                    !tablet &&
+                    controller.selectedTab == 0 &&
+                    watched + watchlist + favourites > 0)
                   FriendProfileTotals(
                       key: const ValueKey("profile-totals"), user: user),
-                const SizedBox(height: 12),
-                if (controller.activity.isNotEmpty ||
-                    controller.reviews.isNotEmpty ||
-                    controller.activityFailed ||
-                    controller.reviewsFailed ||
-                    controller.selectedTab != 0)
-                  FriendProfileTabs(controller: controller),
-                const SizedBox(height: 18),
-                ...buildFriendProfileContent(context,
-                    controller: controller, previewMode: widget.previewMode),
-                if (controller.isSelf ||
-                    controller.friendshipStatus ==
-                        FriendshipStatus.friends) ...[
+                if (friend) ...[
                   const SizedBox(height: 20),
                   Material(
                     color: context.colors.surface,

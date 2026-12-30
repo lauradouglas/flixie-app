@@ -485,10 +485,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noSharedFavourites => 'No films rated or favourited in common yet';
 
   @override
-  String get guideFavouriteAction =>
-      'Tap Favourite on a film or show to shape your taste';
-
-  @override
   String get communityHeroes =>
       'Marvel, DC and beyond. Favourite heroes. Big theories.';
 
@@ -1059,10 +1055,6 @@ class AppLocalizationsEnGb extends AppLocalizationsEn {
   String get noSharedFavourites => 'No films rated or favourited in common yet';
 
   @override
-  String get guideFavouriteAction =>
-      'Tap Favourite on a film or show to shape your taste';
-
-  @override
   String get communityHeroes =>
       'Marvel, DC and beyond. Favourite heroes. Big theories.';
 
@@ -1629,10 +1621,6 @@ class AppLocalizationsEnUs extends AppLocalizationsEn {
 
   @override
   String get noSharedFavourites => 'No films rated or favorited in common yet';
-
-  @override
-  String get guideFavouriteAction =>
-      'Tap Favorite on a film or show to shape your taste';
 
   @override
   String get communityHeroes =>

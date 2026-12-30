@@ -176,3 +176,90 @@ class _RecommendationContext extends StatelessWidget {
         ]);
   }
 }
+
+/// Only use evidence supplied for this viewer and permitted by their settings.
+class HomePickReason extends StatelessWidget {
+  const HomePickReason(
+      {super.key,
+      required this.movie,
+      required this.measuring,
+      required this.watched});
+  final MovieShort movie;
+  final bool measuring, watched;
+
+  @override
+  Widget build(BuildContext context) {
+    final reasons = <String>{
+      if (watched) 'One you might enjoy watching again',
+      for (final reason in movie.recommendationReasons)
+        if (reason.trim().isNotEmpty) reason.trim()
+    }.toList();
+    final evidence = _visibleEvidence(context, movie);
+    final friend = evidence
+        .where((e) => e.action == 'rating' && e.rating != null)
+        .firstOrNull;
+    if (reasons.isEmpty && evidence.isEmpty) return const SizedBox.shrink();
+    return Semantics(
+        button: true,
+        label: 'Why this pick',
+        child: InkWell(
+            key: measuring ? null : ValueKey('home-pick-why-${movie.homeKey}'),
+            onTap: () => showHomeRecommendationContext(context,
+                movie: movie, reasons: reasons),
+            child: Padding(
+                padding: const EdgeInsets.only(top: 9),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (reasons.isNotEmpty)
+                        Text(reasons.first,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(height: 1.4)),
+                      if (friend != null) ...[
+                        const SizedBox(height: 7),
+                        Wrap(
+                            spacing: 6,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              SizedBox.square(
+                                  dimension: 34,
+                                  child: measuring
+                                      ? null
+                                      : Center(
+                                          child: ProfileAvatarView(
+                                              avatar: friend.avatar,
+                                              fallbackText: friend.username
+                                                      .characters.firstOrNull ??
+                                                  '?',
+                                              fallbackColor:
+                                                  FlixieColors.primary,
+                                              size: 30,
+                                              contentSize: 24,
+                                              profileBadges:
+                                                  friend.profileBadges))),
+                              Text(friend.username,
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700)),
+                              Row(mainAxisSize: MainAxisSize.min, children: [
+                                Icon(Icons.star_rounded,
+                                    size: 16, color: context.colors.warning),
+                                Flexible(
+                                    child: Text('${friend.rating}/10',
+                                        style: TextStyle(
+                                            color: context.colors.warning,
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800))),
+                              ]),
+                            ]),
+                      ] else if (evidence.isNotEmpty)
+                        HomeRecommendationFriends(
+                            movie: movie,
+                            reasons: reasons,
+                            inline: true,
+                            measuring: measuring),
+                    ]))));
+  }
+}

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flixie_app/core/storage/movie_cache_service.dart';
 import 'package:flixie_app/core/widgets/flixie_refresh.dart';
@@ -22,35 +21,15 @@ void main() {
     addTearDown(t.view.resetDevicePixelRatio);
   }
 
-  testWidgets('an iOS Home pull shows fresh cards before saved offers arrive',
+  testWidgets(
+      'an iOS Home pull refreshes cards without loading offstage offers',
       (t) async {
     phone(t);
     final f = StartupHandoffFixture()
       ..hasWatchSoon = false
       ..availability = const HomeWatchlistDataService();
     const batch = '/users/me/home-watchlist-picks';
-    final offers = Completer<http.Response>();
     final owner = f.session.identity.uid;
-    http.Response saved({bool available = false}) => f.response({
-          'userId': owner,
-          'region': 'GB',
-          'selectedProviders': [8],
-          'items': [
-            if (available)
-              {
-                'movieId': 348,
-                'offers': [
-                  {
-                    'id': 8,
-                    'providerName': 'Netflix',
-                    'availabilityType': 'flatrate'
-                  }
-                ],
-                'releases': []
-              }
-          ]
-        });
-    f.handleRequest = (r) => r.url.path == batch ? saved() : null;
     await f.install();
     try {
       await t.pumpWidget(f.app(reduced: true));
@@ -77,7 +56,6 @@ void main() {
       ];
       f.watchSoonGate = Completer<void>();
       f.handleRequest = (r) {
-        if (r.url.path == batch) return offers.future;
         if (r.url.path == '/trending/movie/day') {
           return f.response([
             {'id': 329865, 'title': 'Arrival'}
@@ -96,8 +74,10 @@ void main() {
       for (var i = 0; i < 20; i++) {
         await t.pump(const Duration(milliseconds: 50));
       }
-      expect(f.requests.where((r) => r.url.path == batch), hasLength(1));
+      expect(f.requests.where((r) => r.url.path == batch), isEmpty);
       expect(find.text('Refreshing…'), findsOneWidget);
+      await t.ensureVisible(find.text('Forrest Gump'));
+      await t.pump();
       expect(find.text('Forrest Gump').hitTestable(), findsOneWidget);
       final paths = f.requests.map((r) => r.url.path).toList();
       for (final suffix in [
@@ -106,8 +86,8 @@ void main() {
         '/watch-soon'
       ]) {
         final position = paths.indexWhere((p) => p.endsWith(suffix));
-        expect(position, inInclusiveRange(0, paths.indexOf(batch) - 1),
-            reason: 'Start $suffix before offstage saved film availability');
+        expect(position, inInclusiveRange(0, paths.length - 1),
+            reason: 'Refresh $suffix without offstage availability requests');
       }
       f.watchSoonGate!.complete();
       await t.pump();
@@ -119,13 +99,8 @@ void main() {
           find.byType(CompactTrendingCarousel, skipOffstage: false));
       expect(trending.movies.single.name, 'Arrival');
       expect(find.text('Refreshing…'), findsNothing);
-      expect(offers.isCompleted, isFalse);
-      offers.complete(saved(available: true));
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 100));
-      expect(find.text('On Netflix', skipOffstage: false), findsOneWidget);
+      expect(f.requests.where((r) => r.url.path == batch), isEmpty);
     } finally {
-      if (!offers.isCompleted) offers.complete(saved());
       await t.pumpWidget(const SizedBox());
       await f.dispose();
     }
@@ -243,14 +218,10 @@ void main() {
             unorderedEquals([
               '/users/$owner/movie/watchlist/348',
               '/users/me/watch-soon',
-              batch
             ]));
       }
-      expect(count(batch), 1);
-      final request = f.requests.singleWhere((r) => r.url.path == batch);
-      expect(request.method, 'POST');
-      expect(jsonDecode(request.body)['movieIds'], hasLength(24));
-      expect(count(lists) + count(progress), toggle ? 0 : 2);
+      expect(count(batch), 0);
+      expect(count(lists) + count(progress), 0);
       expect(count(seed), cold ? 1 : 0);
       final membership =
           f.requests.where((r) => r.url.path.endsWith('/watchlists'));
@@ -283,7 +254,7 @@ void main() {
       await t.ensureVisible(tab);
       await t.tap(tab);
       await settle();
-      final remove = find.byTooltip('Remove Alien from watchlist');
+      final remove = find.byKey(const ValueKey('home-pick-save-348'));
       await t.ensureVisible(remove);
       final before = f.libraryReads;
       expect(before, 0, reason: 'Cold Home uses only the saved preview');

@@ -62,6 +62,36 @@ void main() {
     }));
   });
 
+  testWidgets(
+      'Already seen rates today without changing the schedule or reporting a friend',
+      (t) async {
+    final service = UnifiedPlanFixtureService(
+        initial: unifiedPlanJson(timed: true)..['confirmed'] = false);
+    await openPlan(t, service);
+    await t.ensureVisible(find.text('Already seen'));
+    await t.tap(find.text('Already seen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Today · Only your watch'), findsOneWidget);
+    expect(service.logs, isEmpty);
+    await t.tap(rating(8));
+    await t.pump();
+    await t.tap(find.text('Save watch'));
+    await t.pumpAndSettle();
+    final log = service.logs.single;
+    expect(log['rating'], 8);
+    expect(
+        DateUtils.isSameDay(
+            DateTime.parse(log['watchedAt'] as String).toLocal(),
+            DateTime.now()),
+        isTrue);
+    expect(log['attendance'], isEmpty);
+    expect(service.value.schedule!.at.year, 2099);
+    expect(service.value.person('jamie')!.logged, isFalse);
+    expect(service.value.isPastFor('viewer'), isTrue);
+    expect(find.text('Already seen'), findsNothing);
+    expect(unifiedPlanNeedsReminders(service.value, 'viewer'), isFalse);
+  });
+
   for (final place in ['cinema', 'home', 'separately']) {
     testWidgets(
         '$place keeps early actual dates distinct from the planned schedule',

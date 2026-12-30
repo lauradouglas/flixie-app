@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flixie_app/models/friendship.dart';
-import 'starred_people.dart';
 
 class FollowingPage {
   const FollowingPage(this.items, {this.nextCursor, this.legacy = false});
@@ -33,7 +32,6 @@ class PeopleCache extends ChangeNotifier {
   void selectAccount(String? id) {
     if (userId == id) return;
     userId = id;
-    StarredPeople.instance.selectAccount(id);
     _reset('');
   }
 
@@ -83,15 +81,6 @@ class PeopleCache extends ChangeNotifier {
       _pending = null;
       notifyListeners();
     });
-  }
-
-  // Starring someone on Friends can move a previously unseen person ahead
-  // of the current cursor. Re-read on the next open, never behind Friends.
-  void starredOutsidePage(String id) {
-    if ((hasMore || loading) &&
-        !(following?.any((person) => person.id == id) ?? false)) {
-      _reset('');
-    }
   }
 
   void remove(String id) => _update(id, null);

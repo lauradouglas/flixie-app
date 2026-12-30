@@ -1,4 +1,5 @@
 import '../watch_log_feedback.dart';
+import 'package:flixie_app/features/watchlist/presentation/widgets/watchlist_library_switch.dart';
 import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soon_controller.dart';
 import '../rewatch_reflection_flow.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
@@ -347,7 +348,7 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
       headerSliverBuilder: (context, innerScrolled) => [
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(18, 15, 18, 0),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               TextField(
@@ -355,9 +356,20 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
                 controller: _searchController,
                 textInputAction: TextInputAction.search,
                 decoration: InputDecoration(
-                  hintText: _showShows
-                      ? 'Search watched shows...'
-                      : 'Search watched films...',
+                  filled: true,
+                  fillColor: context.colors.surfaceElevated,
+                  enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide:
+                          BorderSide(color: context.colors.tabBarBorder)),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                  hintText: MediaQuery.textScalerOf(context).scale(15) * 12 >
+                          MediaQuery.sizeOf(context).width - 118
+                      ? 'Search'
+                      : _showShows
+                          ? 'Search watched shows...'
+                          : 'Search watched films...',
                   prefixIcon: const Icon(Icons.search_rounded),
                   suffixIcon: _searchController.text.isEmpty
                       ? null
@@ -373,18 +385,18 @@ class _WatchHistoryScreenState extends State<WatchHistoryScreen> {
               ),
               const SizedBox(height: 8),
               Wrap(
-                  spacing: 8,
+                  spacing: 18,
                   runSpacing: 4,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    FlixiePill.choice(
-                        label: const Text('Films'),
+                    LibraryTab(
+                        label: 'Films',
                         selected: !_showShows,
-                        onSelected: (_) => _selectShows(false)),
-                    FlixiePill.choice(
-                        label: const Text('Shows'),
+                        onTap: () => _selectShows(false)),
+                    LibraryTab(
+                        label: 'Shows',
                         selected: _showShows,
-                        onSelected: (_) => _selectShows(true)),
+                        onTap: () => _selectShows(true)),
                     TextButton(
                       key: const ValueKey('watch-history-sort'),
                       onPressed: _chooseSort,

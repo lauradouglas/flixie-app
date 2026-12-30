@@ -1,4 +1,4 @@
-import 'package:flixie_app/features/social/presentation/widgets/friend_search_scope.dart';
+import 'package:flixie_app/features/social/presentation/utils/friend_selection.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
@@ -20,10 +20,12 @@ class FriendShareComposer extends StatefulWidget {
   State<FriendShareComposer> createState() => _FriendShareComposerState();
 }
 
-class _FriendShareComposerState extends State<FriendShareComposer>
-    with StarredFriendsState<FriendShareComposer> {
-  late String selectedFriendId =
-      orderedFriends(widget.friends, (f) => f.friendUser).first.friendUser!.id;
+class _FriendShareComposerState extends State<FriendShareComposer> {
+  late String selectedFriendId = widget.friends
+      .map((f) => f.friendUser)
+      .whereType<FriendshipUser>()
+      .first
+      .id;
   final messageController = TextEditingController();
   String _query = '';
   bool sending = false;
@@ -49,7 +51,8 @@ class _FriendShareComposerState extends State<FriendShareComposer>
           orElse: () => friends.first,
         );
         final friendUser = selectedFriend.friendUser;
-        final visible = orderedFriends(friends, (f) => f.friendUser, _query);
+        final visible =
+            selectFriends(friends, userOf: (f) => f.friendUser, query: _query);
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),

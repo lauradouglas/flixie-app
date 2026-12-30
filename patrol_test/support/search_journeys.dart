@@ -241,11 +241,15 @@ void searchJourneys(
     }));
     await openSearch($);
     await submitSearch($, 'Alien');
-    await $.tester.scrollUntilVisible(find.text('Collections'), 120,
-        scrollable: find.descendant(
-            of: find.byWidgetPredicate(
-                (w) => w is ListView && w.scrollDirection == Axis.horizontal),
-            matching: find.byType(Scrollable)));
+    if (find.text('More').evaluate().isNotEmpty) {
+      await tapSearch($, find.text('More'));
+    } else {
+      await $.tester.scrollUntilVisible(find.text('Collections'), 120,
+          scrollable: find.descendant(
+              of: find.byWidgetPredicate(
+                  (w) => w is ListView && w.scrollDirection == Axis.horizontal),
+              matching: find.byType(Scrollable)));
+    }
     await tapSearch($, find.text('Collections'));
     expect(find.text('Alien Collection'), findsOneWidget);
     fail = true;

@@ -78,7 +78,7 @@ Future<void> watchSoonJourney(WidgetTester tester) async {
                         : const WatchlistScreen(),
                   )))));
   await tester.pumpAndSettle();
-  await tester.scrollUntilVisible(find.text('Watch soon'), 350,
+  await tester.scrollUntilVisible(find.byTooltip('More actions'), 350,
       scrollable: find
           .descendant(
               of: find.byKey(const ValueKey('watchlist-cards')),
@@ -86,20 +86,22 @@ Future<void> watchSoonJourney(WidgetTester tester) async {
           .first,
       maxScrolls: 12);
   await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('More actions'));
+  await tester.pumpAndSettle();
   await tester.tap(find.text('Watch soon'));
   await tester.pumpAndSettle();
   expect(saved, isTrue);
   expect(controller.contains(348), isTrue);
   await tester.tap(find.text('Open Home'));
   await tester.pumpAndSettle();
-  expect(find.text('You wanted to watch'), findsOneWidget);
+  expect(find.text('Watch soon'), findsOneWidget);
   expect(find.text('Film 348'), findsOneWidget);
   await tester.tap(find.byTooltip('Watch soon options for Film 348'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('Remove from Watch soon'));
   await tester.pumpAndSettle();
   expect(saved, isFalse);
-  expect(find.text('You wanted to watch'), findsNothing);
+  expect(find.text('Watch soon'), findsNothing);
   await tester.tap(find.text('Open Watchlist'));
   await tester.pumpAndSettle();
   await tester.scrollUntilVisible(find.text('Film 348'), 250,
@@ -111,6 +113,8 @@ Future<void> watchSoonJourney(WidgetTester tester) async {
       maxScrolls: 15);
   await tester.pumpAndSettle();
   expect(find.text('Film 348'), findsOneWidget);
+  await tester.tap(find.byTooltip('More actions'));
+  await tester.pumpAndSettle();
   expect(find.text('Watch soon'), findsOneWidget);
   expect(auth.dbUser.movieWatchlist!.single.movieId, 348);
   expect(writes, 2);

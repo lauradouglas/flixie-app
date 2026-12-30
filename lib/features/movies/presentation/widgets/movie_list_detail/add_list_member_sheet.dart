@@ -1,4 +1,4 @@
-import 'package:flixie_app/features/social/presentation/widgets/friend_search_scope.dart';
+import 'package:flixie_app/features/social/presentation/utils/friend_selection.dart';
 import 'package:flutter/material.dart';
 
 import 'package:flixie_app/models/friendship.dart';
@@ -14,8 +14,7 @@ class AddListMemberSheet extends StatefulWidget {
   State<AddListMemberSheet> createState() => AddListMemberSheetState();
 }
 
-class AddListMemberSheetState extends State<AddListMemberSheet>
-    with StarredFriendsState<AddListMemberSheet> {
+class AddListMemberSheetState extends State<AddListMemberSheet> {
   final _searchController = TextEditingController();
   String _query = '';
 
@@ -28,7 +27,8 @@ class AddListMemberSheetState extends State<AddListMemberSheet>
   @override
   Widget build(BuildContext context) {
     final query = _query.trim().toLowerCase();
-    final visible = orderedFriends(widget.friends, (f) => f, query);
+    final visible =
+        selectFriends(widget.friends, userOf: (f) => f, query: query);
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(

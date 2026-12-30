@@ -1,3 +1,4 @@
+import 'support/watchlist_controls.dart';
 import 'support/watchlist_opportunity_fixture.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'dart:convert';
@@ -149,17 +150,12 @@ void main() {
           child: MaterialApp(
               theme: AppTheme.darkTheme, home: const WatchlistScreen())));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Genre'));
-      await tester.tap(find.text('Genre'));
-      await tester.pumpAndSettle();
+      await openWatchlistFilters(tester);
       expect(find.text('What do you fancy?'), findsNothing);
-      await tester.tap(find.text('Rom com'));
-      await tester.pumpAndSettle();
+      await chooseWatchlistFilter(tester, 'Rom com');
+      await applyWatchlistFilters(tester);
       expect(find.text('A title with an included offer'), findsNothing);
-      await tester.tap(find.text('Rom com'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('All genres'));
-      await tester.pumpAndSettle();
+      await tapWatchlistControl(tester, find.text('Rom com'));
       await tester.scrollUntilVisible(
           find.text('A title with an included offer'), 150,
           scrollable: find.byType(Scrollable).first);
@@ -183,16 +179,8 @@ void main() {
           child: MaterialApp(
               theme: AppTheme.darkTheme, home: const WatchlistScreen())));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Time'), 180,
-          scrollable: find.byType(Scrollable).first);
-      await tester.tap(find.ancestor(
-          of: find.text('Time'), matching: find.byType(FlixiePill)));
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('90 min'), 180,
-          scrollable: find.byType(Scrollable).first);
-      await tester.tap(find.text('90 min'));
-      await tester.pumpAndSettle();
-      expect(find.text('Date added · 0'), findsOneWidget);
+      await filterWatchlistBy(tester, 'Up to 90 min');
+      expect(find.text('0'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('No watchlist matches'), 180,
           scrollable: find.byType(Scrollable).first);
       expect(find.text('No watchlist matches'), findsOneWidget);
@@ -263,10 +251,10 @@ void main() {
           child: MaterialApp(
               theme: AppTheme.darkTheme, home: const WatchlistScreen())));
       await tester.pumpAndSettle();
-      await tester.tap(find.ancestor(
-          of: find.text('Services'), matching: find.byType(FlixiePill)));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Use for this search'));
+      await openWatchlistFilters(tester);
+      await chooseWatchlistFilter(tester, 'Services');
+      await tapWatchlistControl(tester, find.text('Use for this search'));
+      await applyWatchlistFilters(tester);
       await tester.pumpAndSettle();
       expect(find.text('A title with an included offer'), findsOneWidget);
       auth.services = {};
@@ -367,58 +355,30 @@ void main() {
                   .writeAsBytes(bytes!.buffer.asUint8List());
             });
           }
-          final servicesControl = find.ancestor(
-              of: find.text('Services'), matching: find.byType(FlixiePill));
-          await tester.scrollUntilVisible(servicesControl, 200,
-              scrollable: find.byType(Scrollable).first);
-          await tester.pumpAndSettle();
-          await tester.tap(servicesControl);
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Use for this search'));
-          await tester.pumpAndSettle();
+          await openWatchlistFilters(tester);
+          await chooseWatchlistFilter(tester, 'Services');
+          await tapWatchlistControl(tester, find.text('Use for this search'));
+          await applyWatchlistFilters(tester);
           expect(find.text('A rental on the same service'), findsNothing);
-          // Clear via the toolbar, then verify the friends shortcut includes TV.
-          await tester.ensureVisible(find.byTooltip('More watchlist filters'));
-          await tester.tap(find.byTooltip('More watchlist filters'));
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text('Clear filters').first);
-          await tester.tap(find.text('Clear filters').first);
-          Navigator.of(tester.element(find.text('More watchlist filters')))
-              .pop();
-          await tester.pumpAndSettle();
-          await Scrollable.ensureVisible(
-              tester.element(find.byTooltip('More watchlist filters')),
-              alignment: .5);
-          await tester.pumpAndSettle();
-          await tester.tap(find.byTooltip('More watchlist filters'));
-          await tester.pumpAndSettle();
-          await tester.scrollUntilVisible(find.text('Friends watched'), -150,
-              scrollable: find.byType(Scrollable).first);
-          await Scrollable.ensureVisible(
-              tester.element(find.text('Friends watched')),
-              alignment: .5);
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Friends watched'));
-          await tester.pumpAndSettle();
+          await tapWatchlistControl(tester, find.text('Services · 1'));
+          await openWatchlistFilters(tester);
+          await chooseWatchlistFilter(tester, 'Friends watched');
           expect(
               tester
-                  .widget<Semantics>(find.bySemanticsLabel('Friends watched'))
-                  .properties
-                  .checked,
+                  .widget<FlixiePill>(find.ancestor(
+                      of: find.text('Friends watched'),
+                      matching: find.byType(FlixiePill)))
+                  .selected,
               isTrue);
-          await tester.pumpAndSettle();
-          Navigator.of(tester.element(find.text('Friends watched'))).pop();
-          await tester.pumpAndSettle();
-          await tester.scrollUntilVisible(find.text('Shows'), -150,
-              scrollable: find.byType(Scrollable).first);
-          await Scrollable.ensureVisible(tester.element(find.text('Shows')),
-              alignment: .5);
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Shows'));
-          await tester.pumpAndSettle();
+          await applyWatchlistFilters(tester);
+          await tapWatchlistControl(tester, find.text('Shows'));
           await tester.scrollUntilVisible(
               find.text('A show my friends watched'), 150,
-              scrollable: find.byType(Scrollable).first);
+              scrollable: find
+                  .descendant(
+                      of: find.byKey(const ValueKey('watchlist-cards')),
+                      matching: find.byType(Scrollable))
+                  .first);
           expect(find.text('A show my friends watched'), findsOneWidget);
           expect(tester.takeException(), isNull);
         },

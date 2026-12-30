@@ -9,24 +9,18 @@ class HomeTabletLayout extends StatelessWidget {
       required this.discovery,
       required this.cinemas,
       required this.plans,
-      required this.picker,
       required this.community,
-      required this.games,
-      this.curatedLists = const SizedBox.shrink(),
-      this.flixiePicks = const SizedBox.shrink(),
       this.personal = const SizedBox.shrink(),
       this.pickActions = const SizedBox.shrink(),
-      this.continuation = const SizedBox.shrink(),
-      this.footer = const SizedBox.shrink()});
-  final Widget personal, pickActions, continuation, footer, flixiePicks;
+      this.continuation = const SizedBox.shrink()});
   final Widget greeting,
+      personal,
+      pickActions,
       discovery,
+      continuation,
       cinemas,
-      plans,
-      picker,
       community,
-      games,
-      curatedLists;
+      plans;
 
   static bool trendingActive(BuildContext context) =>
       active(context) ||
@@ -45,103 +39,41 @@ class HomeTabletLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
-        final portrait = box.maxWidth >= 700 &&
-            MediaQuery.sizeOf(context).shortestSide >= 600 &&
-            MediaQuery.sizeOf(context).height >
-                MediaQuery.sizeOf(context).width &&
-            MediaQuery.textScalerOf(context).scale(1) <= 1.4;
-        final tablet = MediaQuery.sizeOf(context).shortestSide >= 600 &&
-            box.maxWidth >= 900 &&
-            MediaQuery.textScalerOf(context).scale(1) <= 1.4;
-        if (portrait) {
-          return HomeTabletScope(
-              portrait: true,
-              child: Column(
-                  key: const ValueKey('home-tablet-portrait-layout'),
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    greeting,
-                    personal,
-                    Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              pickActions,
-                              discovery,
-                              picker,
-                              continuation,
-                              curatedLists,
-                              cinemas,
-                              flixiePicks,
-                              const SizedBox(height: 16),
-                              plans,
-                              community,
-                              games,
-                              footer,
-                            ])),
-                  ]));
-        }
-        if (!tablet) {
-          return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                greeting,
-                personal,
-                pickActions,
-                discovery,
-                picker,
-                continuation,
-                curatedLists,
-                cinemas,
-                flixiePicks,
-                plans,
-                community,
-                games,
-                footer,
-              ]);
-        }
-        return HomeTabletScope(
-            child: Column(
-                key: const ValueKey('home-tablet-layout'),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+        final wide = box.maxWidth >= 680 &&
+            MediaQuery.textScalerOf(context).scale(14) <= 19;
+        final portrait =
+            MediaQuery.orientationOf(context) == Orientation.portrait;
+        final body = Column(
+            key: wide
+                ? ValueKey(portrait
+                    ? 'home-tablet-portrait-layout'
+                    : 'home-tablet-layout')
+                : null,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               greeting,
-              const SizedBox(height: 4),
-              Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                            flex: 13,
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  personal,
-                                  pickActions,
-                                  discovery,
-                                  picker,
-                                  continuation,
-                                  curatedLists,
-                                  cinemas,
-                                  flixiePicks
-                                ])),
-                        const SizedBox(width: 16),
-                        Expanded(
-                            flex: 7,
-                            child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  plans,
-                                  const SizedBox(height: 12),
-                                  community,
-                                  const SizedBox(height: 12),
-                                  games,
-                                  footer,
-                                ]))
-                      ]))
-            ]));
+              if (wide)
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(
+                      flex: 45,
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [personal, pickActions])),
+                  const SizedBox(width: 28),
+                  Expanded(flex: 55, child: discovery),
+                ])
+              else ...[discovery, personal, pickActions],
+              continuation,
+              cinemas,
+              community,
+              plans,
+            ]);
+        if (!wide) return body;
+        return HomeTabletScope(
+            portrait: portrait,
+            child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: body));
       });
 }
 

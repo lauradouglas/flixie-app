@@ -17,14 +17,14 @@ void main() {
               actionLabel: 'Take a look',
               onTap: () => destination = '/around-flixie'),
           GuestHomeLinkCard(
-              icon: Icons.sports_esports,
-              title: 'Take a break with Pip’s games',
-              onTap: () => destination = '/play'),
+              icon: Icons.explore_outlined,
+              title: 'Take a look around',
+              onTap: () => destination = '/why-flixie'),
         ]))));
     await tester.tap(find.text('Take a look'));
     expect(destination, '/around-flixie');
-    await tester.tap(find.text('Take a break with Pip’s games'));
-    expect(destination, '/play');
+    await tester.tap(find.text('Take a look around'));
+    expect(destination, '/why-flixie');
     expect(tester.takeException(), isNull);
   });
 }

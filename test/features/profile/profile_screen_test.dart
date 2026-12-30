@@ -224,6 +224,7 @@ void main() {
         await http.runWithClient(() async {
           await tester.pumpWidget(f.app(scale));
           await tester.pumpAndSettle();
+          expect(find.text('Explore Flixie'), findsNothing);
           expect(tester.takeException(), isNull);
           await openProfileTab(tester, 'Activity');
           expect(tester.takeException(), isNull);

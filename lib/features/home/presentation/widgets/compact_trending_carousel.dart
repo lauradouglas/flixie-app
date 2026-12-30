@@ -14,6 +14,8 @@ import '../models/home_section.dart';
 import 'compact_trending_friends.dart';
 import 'content_sized_carousel.dart';
 import 'inspiration_controls.dart';
+import 'home_title.dart';
+import 'home_carousel_dots.dart';
 
 part 'trending_spotlight.dart';
 
@@ -25,6 +27,8 @@ class CompactTrendingCarousel extends StatefulWidget {
     required this.onDetails,
     required this.onSave,
     required this.onTrailer,
+    this.onWatch,
+    this.onMore,
     this.loading = false,
     this.savedIds = const {},
     this.pendingIds = const {},
@@ -46,6 +50,7 @@ class CompactTrendingCarousel extends StatefulWidget {
   final bool loading;
   final Set<int> savedIds, pendingIds;
   final ValueChanged<MovieShort> onDetails, onSave, onTrailer;
+  final ValueChanged<MovieShort>? onWatch, onMore;
   final HomeSection<List<FriendMediaInteraction>> Function(int)? friendActivity;
   final ValueChanged<MovieShort>? onFriendsRetry;
   final ValueChanged<int>? onPageChanged;
@@ -60,7 +65,7 @@ class CompactTrendingCarousel extends StatefulWidget {
 }
 
 class _CompactTrendingCarouselState extends State<CompactTrendingCarousel> {
-  final _pages = PageController();
+  final _pages = PageController(keepPage: false);
   int _selected = 0;
   int _columns = 1;
 
@@ -293,7 +298,11 @@ class _CompactTrendingCarouselState extends State<CompactTrendingCarousel> {
               ]
             ])),
         if (movies.length > 1)
-          _PageDots(count: movies.length, selected: _selected)
+          if (widget.onWatch != null)
+            HomeCarouselDots(
+                movies: movies, selected: _selected, controller: _pages)
+          else
+            _PageDots(count: movies.length, selected: _selected)
       ]);
     }
     Widget card(int index) {

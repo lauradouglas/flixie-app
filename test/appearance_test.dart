@@ -13,6 +13,7 @@ import 'package:flixie_app/app/theme/appearance_controller.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/settings/presentation/widgets/appearance_setting.dart';
 import 'package:flixie_app/features/watchlist/presentation/pages/watchlist_screen.dart';
+import 'support/watchlist_controls.dart';
 import 'watchlist_screen_states_test.dart' show ScreenAuth, handle;
 
 void main() {
@@ -123,35 +124,33 @@ void main() {
                           child: WatchlistScreen())))));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          // The library switch replaces the page heading. Its selected and
-          // inactive labels inherit their contrasting colours from TextButton.
+          // Selection uses a purple underline and high-contrast text.
           final saved = find.byKey(const ValueKey('watchlist-view-saved'));
           final watched = find.byKey(const ValueKey('watchlist-view-watched'));
           for (final (button, label, color) in [
-            (saved, 'Watchlist', const Color(0xFFF3EDFC)),
+            (saved, 'Watchlist', const Color(0xFF261735)),
             (watched, 'Watched', const Color(0xFF51465E)),
           ]) {
             final text =
                 find.descendant(of: button, matching: find.text(label));
-            expect(
-                DefaultTextStyle.of(tester.element(text)).style.color, color);
+            expect(tester.widget<Text>(text).style!.color, color);
           }
+          final underline = tester.widget<Container>(find
+              .descendant(of: saved, matching: find.byType(Container))
+              .first);
           expect(
-              tester
-                  .widget<TextButton>(saved)
-                  .style!
-                  .backgroundColor!
-                  .resolve({}),
+              ((underline.decoration! as BoxDecoration).border! as Border)
+                  .bottom
+                  .color,
               const Color(0xFF6534B8));
           final watchlistScroll = find
               .descendant(
-                  of: find.byType(WatchlistScreen),
+                  of: find.byKey(const ValueKey('watchlist-cards')),
                   matching: find.byType(Scrollable))
               .first;
           await tester.scrollUntilVisible(find.text('All'), 120,
               scrollable: watchlistScroll);
-          expect(
-              DefaultTextStyle.of(tester.element(find.text('All'))).style.color,
+          expect(tester.widget<Text>(find.text('All')).style!.color,
               const Color(0xFF261735));
           if (Platform.environment['LIGHT_CAPTURE'] == '1' && scale == 1) {
             await tester.runAsync(() async {
@@ -165,13 +164,10 @@ void main() {
               image.dispose();
             });
           }
-          await tester.scrollUntilVisible(find.text('Genre').hitTestable(), 80,
-              scrollable: watchlistScroll);
-          await tester.pumpAndSettle();
-          await tester.tap(find.text('Genre'));
-          await tester.pumpAndSettle();
-          await tester.ensureVisible(find.text('Rom com'));
-          await tester.tap(find.text('Rom com'));
+          await openWatchlistFilters(tester);
+          await chooseWatchlistFilter(tester, 'Rom com');
+          await applyWatchlistFilters(tester);
+          expect(find.text('Rom com'), findsOneWidget);
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }, () => MockClient((request) async => handle(request)));

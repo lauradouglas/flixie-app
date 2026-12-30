@@ -22,7 +22,6 @@ void main() {
           userId: 'author',
           username: 'Someone with a long username',
           firstName: '',
-          lastName: '',
           removed: false,
           createdAt: '2026-09-25T12:00:00Z',
           updatedAt: '',

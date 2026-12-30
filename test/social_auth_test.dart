@@ -140,12 +140,13 @@ void main() {
               termsAccepted: true,
               email: 'untrusted@example.invalid',
               password: '',
-              firstName: 'Alien Fan',
-              lastName: '',
+              displayName: 'Cinema Cat',
               username: 'alien_fan'),
           isTrue);
       expect(submitted!['email'], 'alien-fan@example.invalid');
       expect(submitted!['termsAccepted'], isTrue);
+      expect(submitted!['firstName'], 'Cinema Cat');
+      expect(submitted!.containsKey('lastName'), isFalse);
       expect(creates, 1);
       service.changes.add(service.user);
       await tester.pump();
@@ -291,8 +292,7 @@ void main() {
             termsAccepted: false,
             email: '',
             password: '',
-            firstName: 'Alien Fan',
-            lastName: '',
+            displayName: 'Alien Fan',
             username: 'alien_fan'),
         isFalse);
     expect(creates, 0);

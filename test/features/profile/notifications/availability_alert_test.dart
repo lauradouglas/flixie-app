@@ -23,6 +23,36 @@ FlixieNotification notice(String type) => FlixieNotification(
         });
 
 void main() {
+  testWidgets(
+      'show bell alerts open the show without provider or saved-list claims',
+      (tester) async {
+    const item = FlixieNotification(
+        userId: 'viewer',
+        type: FlixieNotification.availabilityAlert,
+        event: 'NEW_EPISODE_RELEASE',
+        message: 'Harry Potter · Season 1, episode 2 has aired.',
+        data: {
+          'episodeReminder': 'true',
+          'mediaType': 'tv',
+          'mediaTitle': 'Harry Potter',
+          'route': '/shows/224377?source=notification',
+        });
+    String? opened;
+    await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+            body: NotificationInboxCard(
+                notification: item,
+                date: 'Today',
+                onOptions: () {},
+                onOpen: () => opened = notificationDestination(item)))));
+    expect(find.text('New episode'), findsOneWidget);
+    expect(find.textContaining('Episode reminders'), findsOneWidget);
+    expect(find.textContaining('watchlist'), findsNothing);
+    expect(find.textContaining('JustWatch'), findsNothing);
+    await tester.tap(find.text('View title →'));
+    expect(opened, '/shows/224377?source=notification');
+  });
   for (final viewport in [
     (const Size(320, 640), 2.0),
     (const Size(430, 900), 1.0),

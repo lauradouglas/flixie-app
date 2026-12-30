@@ -65,10 +65,8 @@ void main() {
             builder: (context, child) => MediaQuery(
                 data: MediaQuery.of(context).copyWith(disableAnimations: true),
                 child: child!))));
-    await $.tester.scrollUntilVisible(
-        find.text('Take a break with Pip’s games'), 400,
-        scrollable: find.byType(Scrollable).first);
-    await $('Take a break with Pip’s games').tap();
+    await $.tester.longPress(find.byKey(const ValueKey('guest-home-pip')));
+    await $.pumpAndSettle();
     expect(find.byType(PipGamesScreen), findsOneWidget);
     for (final path in [
       '/play/pip-pairs',

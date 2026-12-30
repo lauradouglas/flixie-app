@@ -1,27 +1,28 @@
+import 'home_tablet_layout.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flixie_app/models/movie_short.dart';
 
-enum HomeDiscoveryTab { forYou, trending, watchlist }
+enum HomeDiscoveryTab { trending, forYou }
 
 /// One place to browse existing Home sources. Choosing a tab performs no write.
 class HomeDiscoverySection extends StatefulWidget {
   const HomeDiscoverySection(
       {super.key,
       required this.hasPersonalPicks,
+      this.hasTrending = true,
       required this.forYou,
       required this.trending,
-      required this.watchlist,
       required this.onBrowse,
       this.onChanged,
       this.onTune,
       this.forYouRequest = 0});
-  final bool hasPersonalPicks;
+  final bool hasPersonalPicks, hasTrending;
   final VoidCallback? onTune;
   final int forYouRequest;
-  final WidgetBuilder forYou, trending, watchlist;
+  final WidgetBuilder forYou, trending;
   final ValueChanged<HomeDiscoveryTab> onBrowse;
   final ValueChanged<HomeDiscoveryTab>? onChanged;
   @override
@@ -33,7 +34,8 @@ class _HomeDiscoverySectionState extends State<HomeDiscoverySection> {
   @override
   void initState() {
     super.initState();
-    _selected = (widget.forYouRequest > 0 || widget.hasPersonalPicks)
+    _selected = (widget.forYouRequest > 0 ||
+            (!widget.hasTrending && widget.hasPersonalPicks))
         ? HomeDiscoveryTab.forYou
         : HomeDiscoveryTab.trending;
   }
@@ -49,54 +51,63 @@ class _HomeDiscoverySectionState extends State<HomeDiscoverySection> {
   @override
   Widget build(BuildContext context) {
     final selected = _selected;
-    final text = Theme.of(context).textTheme;
+    final inset = HomeTabletLayout.active(context) ? 0.0 : 20.0;
     return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: EdgeInsets.fromLTRB(inset, 0, inset, 10),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 12,
-              children: [
-                Text('A little inspiration', style: text.titleLarge),
-                TextButton(
-                    onPressed: () => widget.onBrowse(selected),
-                    child: const Text('See all'))
-              ]),
-          const SizedBox(height: 4),
-          Wrap(spacing: 16, runSpacing: 4, children: [
-            for (final tab in HomeDiscoveryTab.values)
-              Semantics(
-                  selected: selected == tab,
-                  child: TextButton(
-                      key: ValueKey('home-discovery-${tab.name}'),
-                      style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 8),
-                          foregroundColor: selected == tab
-                              ? context.colors.primaryText
-                              : context.colors.medium,
-                          shape: const RoundedRectangleBorder()),
-                      onPressed: () {
-                        setState(() => _selected = tab);
-                        widget.onChanged?.call(tab);
-                      },
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Text(switch (tab) {
-                          HomeDiscoveryTab.forYou => 'For you',
-                          HomeDiscoveryTab.trending => 'Trending',
-                          HomeDiscoveryTab.watchlist => 'Your watchlist'
-                        }),
-                        const SizedBox(height: 7),
-                        Container(
-                            height: 3,
-                            width: selected == tab ? 28 : 0,
-                            decoration: BoxDecoration(
-                                color: context.colors.primaryText,
-                                borderRadius: BorderRadius.circular(3))),
-                      ]))),
-          ]),
-          const SizedBox(height: 12),
+          DecoratedBox(
+              decoration: BoxDecoration(
+                  border: Border(
+                      bottom: BorderSide(color: context.colors.tabBarBorder))),
+              child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Wrap(spacing: 20, children: [
+                      for (final tab in HomeDiscoveryTab.values)
+                        Semantics(
+                            selected: selected == tab,
+                            button: true,
+                            child: InkWell(
+                                key: ValueKey('home-discovery-${tab.name}'),
+                                onTap: () {
+                                  setState(() => _selected = tab);
+                                  widget.onChanged?.call(tab);
+                                },
+                                child: Container(
+                                    constraints:
+                                        const BoxConstraints(minHeight: 48),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 10),
+                                    decoration: BoxDecoration(
+                                        border: Border(
+                                            bottom: BorderSide(
+                                                color: selected == tab
+                                                    ? context.colors.primaryText
+                                                    : Colors.transparent,
+                                                width: 3))),
+                                    child: Text(
+                                        tab == HomeDiscoveryTab.forYou
+                                            ? 'For you'
+                                            : 'Trending',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 19,
+                                            letterSpacing: -.5,
+                                            color: selected == tab
+                                                ? context.colors.textPrimary
+                                                : context.colors.medium))))),
+                    ]),
+                    TextButton.icon(
+                        onPressed: () => widget.onBrowse(selected),
+                        icon: const Icon(Icons.chevron_right, size: 16),
+                        iconAlignment: IconAlignment.end,
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                        label: const Text('See all')),
+                  ])),
+          const SizedBox(height: 20),
           if (selected == HomeDiscoveryTab.forYou && widget.onTune != null)
             Align(
                 alignment: Alignment.centerLeft,
@@ -114,7 +125,6 @@ class _HomeDiscoverySectionState extends State<HomeDiscoverySection> {
                         builder: switch (tab) {
                       HomeDiscoveryTab.forYou => widget.forYou,
                       HomeDiscoveryTab.trending => widget.trending,
-                      HomeDiscoveryTab.watchlist => widget.watchlist
                     }))),
         ]));
   }

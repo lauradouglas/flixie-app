@@ -75,8 +75,6 @@ Widget discoveryAndPipPreview() => Builder(
               onBrowse: (_) {},
               forYou: (_) => const Text(
                   'Personal picks appear with your viewing history.'),
-              watchlist: (_) =>
-                  const Text('Availability-checked saves appear here.'),
               trending: (_) => HomeFilmGrid(movies: const [
                     MovieShort(id: 348, name: 'Alien'),
                     MovieShort(id: 1368337, name: 'The Odyssey'),

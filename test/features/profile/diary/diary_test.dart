@@ -160,6 +160,38 @@ void main() {
     c.dispose();
     auth.dispose();
   });
+  testWidgets('profile diary search returns from the weekly view',
+      (tester) async {
+    final auth = ProfileAuth();
+    final controller = ProfileDiaryController(auth: auth, service: DiaryData());
+    final key = GlobalKey<ProfileDiaryScreenState>();
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: ListView(children: [
+      ProfileDiaryScreen(
+        key: key,
+        embedded: true,
+        controller: controller,
+        today: DateTime(2026, 10, 17),
+      ),
+    ]))));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('This week'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('This week'));
+    await tester.pumpAndSettle();
+    expect(find.text('Back to month'), findsOneWidget);
+    key.currentState!.searchDiary();
+    await tester.pumpAndSettle();
+    expect(find.text('Back to month'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'Alien');
+    await tester.pumpAndSettle();
+    expect(find.text('Alien'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+    auth.dispose();
+  });
+
   testWidgets('long companion names and movie titles wrap at doubled text',
       (tester) async {
     tester.view.physicalSize = const Size(320, 700);

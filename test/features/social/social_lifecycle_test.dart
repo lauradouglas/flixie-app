@@ -194,17 +194,13 @@ void main() {
     expect(service.cursors, hasLength(3));
     await t.pumpWidget(const SizedBox());
   });
-  testWidgets('hidden People defers starred-friend resume reads until visible',
+  testWidgets('People never loads retired stars on open, resume or reveal',
       (t) async {
     PeopleCache.instance.selectAccount(null);
     var reads = 0;
     ApiClient.useClientForTesting(MockClient((r) async {
-      if (r.url.path == '/community/stars') reads++;
-      return http.Response(
-          jsonEncode(r.url.path == '/community/stars'
-              ? {'ids': []}
-              : {'items': [], 'nextCursor': null}),
-          200);
+      if (r.url.path.startsWith('/community/stars')) reads++;
+      return http.Response(jsonEncode({'items': [], 'nextCursor': null}), 200);
     }));
     Widget app(bool active) => MaterialApp(
         theme: AppTheme.darkTheme,
@@ -213,7 +209,7 @@ void main() {
                 userId: 'poll-fixture', friends: const [], active: active)));
     await t.pumpWidget(app(false));
     await t.pumpAndSettle();
-    expect(reads, 1);
+    expect(reads, 0);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
@@ -221,10 +217,10 @@ void main() {
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await t.pumpAndSettle();
-    expect(reads, 1);
+    expect(reads, 0);
     await t.pumpWidget(app(true));
     await t.pumpAndSettle();
-    expect(reads, 2);
+    expect(reads, 0);
     await t.pumpWidget(const SizedBox());
     PeopleCache.instance.selectAccount(null);
   });

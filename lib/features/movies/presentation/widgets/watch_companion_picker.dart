@@ -5,7 +5,6 @@ import 'package:flixie_app/core/utils/color_utils.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import 'package:flixie_app/features/social/presentation/widgets/friend_search_scope.dart';
-import 'package:flixie_app/features/social/data/starred_people.dart';
 
 class WatchCompanionPicker extends StatefulWidget {
   const WatchCompanionPicker(
@@ -42,9 +41,6 @@ class _WatchCompanionPickerState extends State<WatchCompanionPicker> {
       }
       return friends;
     });
-    if (!StarredPeople.instance.loaded) {
-      StarredPeople.instance.refresh().catchError((Object _) {});
-    }
   }
 
   Widget _header() => Row(children: [
@@ -127,16 +123,11 @@ class _WatchCompanionPickerState extends State<WatchCompanionPicker> {
                       subtitle: widget.lockedIds.contains(friend.id)
                           ? const Text('Already linked to this watch')
                           : null,
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (StarredPeople.instance.ids.contains(friend.id))
-                          Icon(Icons.star_rounded,
-                              color: context.colors.warning),
-                        Checkbox(
-                            value: _selected.containsKey(friend.id),
-                            onChanged: widget.lockedIds.contains(friend.id)
-                                ? null
-                                : (_) => _toggle(friend)),
-                      ]),
+                      trailing: Checkbox(
+                          value: _selected.containsKey(friend.id),
+                          onChanged: widget.lockedIds.contains(friend.id)
+                              ? null
+                              : (_) => _toggle(friend)),
                       onTap: widget.lockedIds.contains(friend.id)
                           ? null
                           : () => _toggle(friend));

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/features/pip_games/presentation/pages/pip_games_screen.dart';
-import 'package:flixie_app/features/pip_games/presentation/widgets/pip_games_home_entry.dart';
 import 'package:flixie_app/features/pip_pairs/presentation/pages/pip_pairs_screen.dart';
 import 'package:flixie_app/features/popcorn_catch/presentation/pages/popcorn_catch_screen.dart';
 import 'package:flixie_app/features/space_premiere/presentation/controllers/space_controller.dart';
@@ -23,10 +22,7 @@ void main() {
     }
   }
   final router = GoRouter(initialLocation: '/play/space-premiere', routes: [
-    GoRoute(
-        path: '/',
-        builder: (_, __) =>
-            const Scaffold(body: SafeArea(child: PipGamesHomeEntry()))),
+    GoRoute(path: '/', redirect: (_, __) => '/play'),
     GoRoute(path: '/play', builder: (_, __) => const PipGamesScreen()),
     GoRoute(
         path: '/play/pip-pairs', builder: (_, __) => const PipPairsScreen()),

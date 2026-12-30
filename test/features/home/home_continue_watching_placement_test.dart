@@ -72,7 +72,7 @@ void main() {
         f.watchSoonGate!.complete();
         await t.pump();
         await t.pump(const Duration(milliseconds: 100));
-        expect(find.text('You wanted to watch'), findsOneWidget);
+        expect(find.text('Watch soon'), findsOneWidget);
         expect(find.byType(ContinueWatchingCarousel), findsOneWidget);
         expect(card, findsOneWidget);
         expect(t.element(card), same(original));
@@ -128,7 +128,7 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 200));
       expect(find.byType(HomeContinueWatchingCue), findsNothing);
-      expect(find.text('You wanted to watch'), findsNothing);
+      expect(find.text('Watch soon'), findsNothing);
       expect(t.takeException(), isNull);
     } finally {
       await t.pumpWidget(const SizedBox.shrink());
@@ -171,7 +171,7 @@ void main() {
           expect(find.text('The Newsroom'), findsNothing);
 
           // The second show remains accessible from the single top section.
-          final more = find.text('All (2)');
+          final more = find.byKey(const ValueKey('continue-watching-all'));
           await t.ensureVisible(more);
           await t.pumpAndSettle();
           await t.tap(more);
@@ -192,7 +192,7 @@ void main() {
           f.hasWatchSoon = true;
           await f.soon.refresh();
           await t.pumpAndSettle();
-          expect(find.text('You wanted to watch'), findsOneWidget);
+          expect(find.text('Watch soon'), findsOneWidget);
           expect(find.descendant(of: top, matching: rail), findsNothing);
           expect(rail, findsOneWidget);
           expect(find.byType(HomeContinueWatchingCue), findsNWidgets(2));

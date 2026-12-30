@@ -1,6 +1,10 @@
 import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'profile_milestone_badges.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/close_friends_sheet.dart';
+import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
+import 'package:flixie_app/models/friendship.dart' show FriendshipUser;
+import 'package:provider/provider.dart';
 import '../widgets/expandable_profile_bio.dart';
 import 'package:flixie_app/features/social/data/community_service.dart';
 import 'package:flixie_app/features/social/presentation/widgets/community_follow_button.dart';
@@ -52,17 +56,19 @@ class FriendProfileHeader extends StatelessWidget {
   }
 
   Widget _modernHeader(BuildContext context, User user) {
-    final showFirstName = user.firstName?.trim().isNotEmpty == true;
+    final showFirstName =
+        controller.friendshipStatus == FriendshipStatus.friends &&
+            user.firstName?.trim().isNotEmpty == true;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Padding(
             padding: const EdgeInsets.all(6),
             child: ProfileAvatarView(
                 avatar: user.avatar,
-                fallbackText: user.initials ??
+                fallbackText: (showFirstName ? user.initials : null) ??
                     (user.username.isEmpty ? '?' : user.username[0]),
                 fallbackColor: _avatarColor,
-                size: 96,
+                size: 76,
                 profileBadges: user.profileBadges)),
         const SizedBox(width: 16),
         Expanded(
@@ -73,7 +79,7 @@ class FriendProfileHeader extends StatelessWidget {
                   fontSize: 26,
                   fontWeight: FontWeight.w700,
                   color: context.colors.white)),
-          if (user.creatorProfile != null)
+          if (controller.detailsVisible && user.creatorProfile != null)
             Text('✓ Verified ${user.creatorProfile!.role}',
                 style:
                     TextStyle(color: context.colors.primaryText, fontSize: 13)),
@@ -83,26 +89,13 @@ class FriendProfileHeader extends StatelessWidget {
         ])),
       ]),
       const SizedBox(height: 12),
-      ProfileMilestoneBadges(
-        key: ValueKey(user.id),
-        userId: user.id,
-        identityBadges: user.profileBadges,
-      ),
-      if (controller.friendshipStatus == FriendshipStatus.friends) ...[
-        const SizedBox(height: 2),
-        Wrap(
-            spacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text('✓ Friends',
-                  style:
-                      TextStyle(color: context.colors.success, fontSize: 13)),
-              CommunityFollowButton(
-                  path: 'profiles/${controller.subjectId}',
-                  service: const CommunityService()),
-            ]),
-      ],
-      if (user.bio?.trim().isNotEmpty == true) ...[
+      if (controller.friendshipStatus == FriendshipStatus.friends)
+        ProfileMilestoneBadges(
+          key: ValueKey(user.id),
+          userId: user.id,
+          identityBadges: user.profileBadges,
+        ),
+      if (controller.detailsVisible && user.bio?.trim().isNotEmpty == true) ...[
         const SizedBox(height: 6),
         ExpandableProfileBio(text: user.bio!),
         const SizedBox(height: 8),
@@ -201,6 +194,7 @@ class FriendProfileActions extends StatelessWidget {
   }
 
   Future<void> _showFriendActions(BuildContext context) async {
+    final user = controller.user!;
     final action = await showFlixiePromptSheet<String>(
       context: context,
       builder: (sheet) =>
@@ -208,6 +202,16 @@ class FriendProfileActions extends StatelessWidget {
         const Text('Friends',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
+        CloseFriendsEntry(
+            person: FriendshipUser(
+                id: user.id,
+                username: user.username,
+                firstName: user.firstName,
+                avatar: user.avatar,
+                profileBadges: user.profileBadges)),
+        CommunityFollowButton(
+            path: 'profiles/${controller.subjectId}',
+            service: const CommunityService()),
         ListTile(
             contentPadding: EdgeInsets.zero,
             leading:
@@ -281,11 +285,15 @@ class FriendProfileActions extends StatelessWidget {
             backgroundColor: WidgetStatePropertyAll(context.colors.primary),
             foregroundColor: const WidgetStatePropertyAll(Colors.white)),
       );
+      final close = context
+              .watch<CloseFriendsController?>()
+              ?.contains(controller.subjectId) ==
+          true;
       final friends = FilledButton.tonalIcon(
         onPressed: () => _showFriendActions(context),
-        icon:
-            Icon(Icons.check_rounded, size: 18, color: context.colors.success),
-        label: const Text('Friends'),
+        icon: Icon(close ? Icons.favorite_rounded : Icons.check_rounded,
+            size: 18, color: context.colors.success),
+        label: Text(close ? 'Close friends' : 'Friends'),
         style: style.copyWith(
             backgroundColor: WidgetStatePropertyAll(context.colors.surface),
             foregroundColor:
@@ -298,9 +306,13 @@ class FriendProfileActions extends StatelessWidget {
             children: [friends, const SizedBox(height: 8), message]);
       }
       return Row(children: [
+        Expanded(child: message),
+        const SizedBox(width: 8),
         Expanded(child: friends),
-        const SizedBox(width: 10),
-        Expanded(child: message)
+        IconButton(
+            onPressed: flow.inviteToWatch,
+            tooltip: 'Watch Plan',
+            icon: const Icon(Icons.event_outlined))
       ]);
     });
   }
@@ -398,7 +410,13 @@ class FriendProfileTabs extends StatelessWidget {
   Widget _profileTabs(BuildContext context) {
     const labels = ['Overview', 'Activity', 'Reviews'];
     return Row(children: [
-      for (var i = 0; i < labels.length; i++)
+      for (final i in [
+        0,
+        if (controller.friendshipStatus == FriendshipStatus.friends) 1,
+        if (controller.friendshipStatus == FriendshipStatus.friends ||
+            controller.user?.communitySharing == true)
+          2
+      ])
         Expanded(
           child: InkWell(
             onTap: () => controller.change(() => controller.selectedTab = i),

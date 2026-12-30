@@ -20,7 +20,6 @@ class _Service extends CommunityService {
       userId: 'fictional-robin',
       username: 'Robin',
       firstName: 'Robin',
-      lastName: 'Demo',
       removed: false,
       createdAt: '2026-11-11T18:00:00Z',
       updatedAt: '2026-11-11T18:00:00Z',
@@ -165,8 +164,6 @@ void main() {
                     discovery: const SizedBox.shrink(),
                     cinemas: const SizedBox.shrink(),
                     plans: const SizedBox.shrink(),
-                    picker: const SizedBox.shrink(),
-                    games: const SizedBox.shrink(),
                     community: HomeCommunitySection(
                         userId: 'fictional-viewer', service: _Service()))))));
     await tester.pumpAndSettle();

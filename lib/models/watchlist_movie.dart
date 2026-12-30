@@ -1,3 +1,5 @@
+import 'package:flixie_app/models/movie.dart';
+
 class WatchlistMovie {
   final String id;
   final String userId;
@@ -65,12 +67,27 @@ class WatchlistMovieDetails {
   });
 
   factory WatchlistMovieDetails.fromJson(Map<String, dynamic> json) {
+    final id = _parseInt(json['id']) ?? 0;
+    final title = json['title'] as String;
+    final average = _parseDouble(json['voteAverage']);
+    // Compact responses already contain the selected score. Detailed ones
+    // carry two averages and use the same selection as the movie page.
+    final detailed = json.containsKey('tmdbVoteAverage') ||
+        json.containsKey('tmdbVoteCount');
     return WatchlistMovieDetails(
-      id: _parseInt(json['id']) ?? 0,
-      title: json['title'] as String,
+      id: id,
+      title: title,
       posterPath: json['posterPath'] as String?,
       releaseDate: json['releaseDate'] as String?,
-      voteAverage: _parseDouble(json['voteAverage']),
+      voteAverage: detailed
+          ? Movie(
+              id: id,
+              title: title,
+              voteAverage: average,
+              voteCount: _parseInt(json['voteCount']),
+              tmdbVoteAverage: _parseDouble(json['tmdbVoteAverage']),
+            ).displayScore
+          : average,
       runtime: _parseInt(json['runtime']),
       genres: json['genres'] != null
           ? (json['genres'] as List<dynamic>)

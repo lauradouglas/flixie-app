@@ -20,7 +20,6 @@ ActivityListItem item(String owner, {bool removed = false}) => ActivityListItem(
     userId: owner,
     username: owner,
     firstName: owner,
-    lastName: '',
     removed: removed,
     createdAt: '2026-11-12T12:00:00Z',
     updatedAt: '2026-11-12T12:00:00Z',
@@ -61,7 +60,7 @@ void main() {
                           item('Sam')
                         ])))));
     await t.pumpAndSettle();
-    expect(find.byType(HomeCommunityPreview), findsNWidgets(3));
+    expect(find.byType(HomeCommunityPreview), findsNWidgets(2));
     expect(find.textContaining('Secret spoiler'), findsNothing);
     expect(
         t
@@ -144,7 +143,7 @@ void main() {
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(attempts, 2);
-    expect(find.text('With your friends'), findsNothing);
+    expect(find.text('Friends’ activity'), findsNothing);
     expect(t.takeException(), isNull);
   });
 }

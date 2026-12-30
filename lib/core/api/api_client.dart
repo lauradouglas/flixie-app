@@ -371,6 +371,9 @@ class ApiClient {
   }) async {
     // Redact Authorization header from logs
     final headers = _headers(includeAuth: authenticated);
+    if (uri.pathSegments.contains('watch-plans')) {
+      headers['Accept'] = 'application/json; plan-version=2';
+    }
     final headersForLog = Map<String, String>.from(headers);
     if (headersForLog.containsKey('Authorization')) {
       headersForLog['Authorization'] = '[REDACTED]';

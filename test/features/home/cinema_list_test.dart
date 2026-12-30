@@ -25,7 +25,7 @@ void main() {
           onTrailer: (_) {},
         ))));
     await show();
-    expect(find.text('8.2'), findsOneWidget);
+    expect(find.text('8.2/10'), findsOneWidget);
     expect(find.textContaining('TMDB'), findsNothing);
     expect(find.byIcon(Icons.star_rounded), findsOneWidget);
     final outline = find.byIcon(Icons.bookmark_outline_rounded);

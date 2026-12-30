@@ -102,13 +102,26 @@ class WatchlistDataService {
     return ids.cast<int>().toSet();
   }
 
-  Future<List<MovieShort>> searchMovies(String query) async {
-    final response = await SearchService.search(query, type: 'movie');
-    return response.results
-        .where((item) => !item.isPerson && item.movie != null)
-        .map((item) => item.movie!)
-        .toList(growable: false);
+  Future<List<MovieShort>> searchTitles(String query) async {
+    final response = await SearchService.search(query);
+    return [
+      for (final item in response.results)
+        if (item.movie case final movie?)
+          movie
+        else if (item.show case final show?)
+          MovieShort(
+              id: show.id,
+              mediaType: 'show',
+              name: show.name,
+              poster: show.posterPath,
+              releaseDate: show.firstAirDate,
+              voteAverage: show.voteAverage,
+              runtime: show.episodeRuntime),
+    ];
   }
+
+  Future<void> addShowToWatchlist(String owner, int id) =>
+      ShowService.addToWatchlist(owner, id);
 
   Future<dynamic> getExperienceFits({required Map<String, dynamic> body}) =>
       ApiClient.post('/recommendations/watchlist-fit',
