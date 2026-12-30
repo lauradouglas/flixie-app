@@ -11,6 +11,7 @@ class ShowEpisodeCard extends StatelessWidget {
       this.isNext = false,
       this.showDivider = true,
       required this.onOpen,
+      this.onMessage,
       required this.onToggleWatched,
       required this.isUpdating});
   final TvEpisode episode;
@@ -18,6 +19,7 @@ class ShowEpisodeCard extends StatelessWidget {
   final bool isNext;
   final bool showDivider;
   final VoidCallback onOpen, onToggleWatched;
+  final VoidCallback? onMessage;
   final bool isUpdating;
 
   @override
@@ -91,6 +93,14 @@ class ShowEpisodeCard extends StatelessWidget {
                                         ])),
                                   ]))),
                           const SizedBox(width: 8),
+                          if (episode.watched && onMessage != null)
+                            IconButton(
+                                tooltip:
+                                    'Leave a message on episode ${episode.episodeNumber}',
+                                icon: const Icon(
+                                    Icons.chat_bubble_outline_rounded),
+                                color: context.colors.primaryText,
+                                onPressed: isUpdating ? null : onMessage),
                           SizedBox(
                               width: 56,
                               height: 56,

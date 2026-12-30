@@ -182,18 +182,20 @@ class TonightFiltersPanel extends StatelessWidget {
             ]);
           }),
           LayoutBuilder(builder: (context, box) {
-            final sorting = TextButton(
-                onPressed: onSort,
-                style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    alignment: Alignment.centerLeft,
-                    textStyle: const TextStyle(
-                        fontFamily: 'Manrope',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500),
-                    foregroundColor: context.colors.light),
-                child:
-                    Text('$sortLabel · ${loading ? 'Checking…' : '$count'}'));
+            final sorting = Tooltip(
+                message: 'Sort and filter',
+                child: TextButton(
+                    onPressed: onSort,
+                    style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        alignment: Alignment.centerLeft,
+                        textStyle: const TextStyle(
+                            fontFamily: 'Manrope',
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500),
+                        foregroundColor: context.colors.light),
+                    child: Text(
+                        '$sortLabel · ${loading ? 'Checking…' : '$count'}')));
             if (MediaQuery.textScalerOf(context).scale(13) > 20) {
               return Wrap(
                   spacing: 8,

@@ -69,7 +69,8 @@ class MovieDetailActionFlow {
     }
   }
 
-  Future<void> toggleWatchlist({bool offerUndo = true}) async {
+  Future<void> toggleWatchlist(
+      {bool offerUndo = true, bool forPair = false}) async {
     if (!await GuestAccess.require(context,
         title: 'Save this film for later',
         message:
@@ -198,7 +199,7 @@ class MovieDetailActionFlow {
             }
           }
         }
-        if (context.mounted && isCurrent) {
+        if (context.mounted && isCurrent && !forPair) {
           final savedState = data.inWatchlist;
           if (savedState && user.completedSetup) {
             await showWatchlistSaveFeedback(context,

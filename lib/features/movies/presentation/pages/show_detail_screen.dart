@@ -12,6 +12,7 @@ import '../widgets/on_detail_visible.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/review_count_label.dart';
 import '../widgets/show_viewing_timeline.dart';
 import 'package:flixie_app/features/sharing/presentation/media_chat_share.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/recommend_title_sheet.dart';
 import 'package:flixie_app/features/settings/presentation/widgets/settings_edit_profile_sheet.dart';
 import 'package:flixie_app/features/guest/presentation/guest_access.dart';
 import '../widgets/show_detail_metadata.dart';
@@ -22,6 +23,7 @@ import '../widgets/season_ratings_section.dart';
 import '../widgets/show_friends_section.dart';
 import '../widgets/show_episode_sheet.dart';
 import '../widgets/show_episodes_section.dart';
+import 'package:flixie_app/features/episode_messages/presentation/pages/episode_composer.dart';
 import '../widgets/show_watch_providers_section.dart';
 import '../widgets/show_detail_hero.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/show_detail_images.dart';
@@ -31,6 +33,8 @@ import 'package:flixie_app/features/movies/presentation/widgets/media_detail_act
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/features/settings/data/episode_spoiler_preference.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
+import 'package:flixie_app/models/movie_short.dart';
+import 'package:flixie_app/features/saved_for_us/presentation/widgets/save_for_us_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -273,6 +277,19 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildActions(),
+                      SaveForUsAction(
+                          MovieShort(
+                              id: show.id,
+                              name: show.name,
+                              poster: show.posterPath,
+                              mediaType: 'show'),
+                          enabled: _data.updatingAction == null,
+                          ensureSaved: () async {
+                        if (!_data.inWatchlist) {
+                          await _flow.toggleWatchlist(forPair: true);
+                        }
+                        return mounted && _data.inWatchlist;
+                      }),
                       // The provider header centres its text in a 48px country
                       // touch target. Allow for that inset in the visible gap.
                       SizedBox(
@@ -341,8 +358,12 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
             Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: _buildSynopsis(context, show)),
-          if (friendSummary != null)
-            _buildFriendSummary(show),
+          RecommendTitleAction(ChatShareMedia(
+              id: show.id,
+              title: show.name,
+              posterPath: show.posterPath,
+              isShow: true)),
+          if (friendSummary != null) _buildFriendSummary(show),
           _buildSeasonOverview(show),
           if (_data.extras.isNotEmpty)
             TitleVideosSection(
@@ -504,8 +525,10 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
       onSpoilersChanged: _setHideEpisodeSpoilers,
       onSeasonWatched: _flow.setSeasonWatched,
       onEpisodeWatched: (episode, watched) => _flow.setEpisodeWatched(
-          episode, watched,
-          inlineUndo: show.supportsEpisodeCatchUp),
+          episode, watched, inlineUndo: show.supportsEpisodeCatchUp),
+      onMessage: context.watch<AuthProvider>().dbUser == null
+          ? null
+          : (episode) => composeEpisodeMessage(context, show, episode),
       onOpenEpisode: _showEpisodeSheet);
 
   Widget _buildEpisodeProgressBanner(TvShow show) {
@@ -632,6 +655,13 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
                 TvShowEpisodeProgress(show).isReleased(e))
             .length;
     showShowEpisodeSheet(context, episode,
+        onMessage: show != null &&
+                episode.watched &&
+                episode.seasonNumber > 0 &&
+                !_data.progressBusy &&
+                context.read<AuthProvider>().dbUser != null
+            ? () => composeEpisodeMessage(context, show, episode)
+            : null,
         onCatchUpThrough: show?.supportsEpisodeCatchUp == true &&
                 episode.seasonNumber > 0 &&
                 (episode.seasonNumber > 1 || episode.episodeNumber > 1) &&

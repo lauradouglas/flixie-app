@@ -1,4 +1,6 @@
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/close_friends_sheet.dart';
+import 'package:flixie_app/models/friendship.dart' show FriendshipUser;
 import 'package:flixie_app/features/profile/presentation/pages/milestones_screen.dart';
 
 import 'package:flutter/material.dart';
@@ -255,6 +257,14 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                       controller: controller,
                       flow: flow,
                       showCommunityFollow: widget.showCommunityFollow),
+                  if (controller.friendshipStatus == FriendshipStatus.friends)
+                    CloseFriendsEntry(
+                        person: FriendshipUser(
+                            id: user.id,
+                            username: user.username,
+                            firstName: user.firstName,
+                            avatar: user.avatar,
+                            profileBadges: user.profileBadges)),
                 ],
                 const SizedBox(height: 20),
                 if (!tablet && watched + watchlist + favourites > 0)

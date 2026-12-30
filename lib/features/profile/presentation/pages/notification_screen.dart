@@ -128,44 +128,55 @@ class _NotificationScreenState extends State<NotificationScreen>
         appBar: AppBar(
             title: const Text('Notifications'),
             leading: const FlixieBackButton()),
-        body: RefreshIndicator(
-          onRefresh: _inbox.refresh,
-          color: FlixieColors.primary,
-          child: NotificationInboxView(
-            key: ValueKey(_inbox.userId),
-            notifications: _inbox.notifications,
-            processingIds: _inbox.processingIds,
-            loading: _inbox.loading,
-            hasMore: _inbox.hasMore,
-            unreadCount: _inbox.unreadCount,
-            loadingMore: _inbox.loadingMore,
-            pageError: _inbox.pageError,
-            onLoadMore: _inbox.loadMore,
-            error: _inbox.error,
-            onRetry: () => _inbox.refresh(showSpinner: true),
-            onMarkAllRead: _markAllRead,
-            onDismiss: _dismiss,
-            onOptions: _showOptions,
-            onRespond: (n, action) =>
-                respondToInboxNotification(context, _inbox, n, action),
-            onOpen: (n, route) {
-              if (n.type == FlixieNotification.availabilityAlert &&
-                  n.userId == _auth?.dbUser?.id) {
-                unawaited(context
-                        .read<AnalyticsController?>()
-                        ?.availabilityAlertOpened({
-                      ...?n.data,
-                      'type': n.type,
-                      'event': n.event ?? n.data?['event'],
-                      'recipientId': n.userId,
-                      'route': n.route ?? route,
-                    }, surface: 'inbox', notificationId: n.id) ??
-                    Future<void>.value());
-              }
-              if (!n.isRead) unawaited(_setRead(n, true));
-              context.push(route);
-            },
-          ),
-        ),
+        body: Column(children: [
+          Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: TextButton.icon(
+                      onPressed: () => context.push('/episode-messages'),
+                      icon: const Icon(Icons.mark_email_unread_outlined),
+                      label: const Text('Episode messages')))),
+          Expanded(
+              child: RefreshIndicator(
+            onRefresh: _inbox.refresh,
+            color: FlixieColors.primary,
+            child: NotificationInboxView(
+              key: ValueKey(_inbox.userId),
+              notifications: _inbox.notifications,
+              processingIds: _inbox.processingIds,
+              loading: _inbox.loading,
+              hasMore: _inbox.hasMore,
+              unreadCount: _inbox.unreadCount,
+              loadingMore: _inbox.loadingMore,
+              pageError: _inbox.pageError,
+              onLoadMore: _inbox.loadMore,
+              error: _inbox.error,
+              onRetry: () => _inbox.refresh(showSpinner: true),
+              onMarkAllRead: _markAllRead,
+              onDismiss: _dismiss,
+              onOptions: _showOptions,
+              onRespond: (n, action) =>
+                  respondToInboxNotification(context, _inbox, n, action),
+              onOpen: (n, route) {
+                if (n.type == FlixieNotification.availabilityAlert &&
+                    n.userId == _auth?.dbUser?.id) {
+                  unawaited(context
+                          .read<AnalyticsController?>()
+                          ?.availabilityAlertOpened({
+                        ...?n.data,
+                        'type': n.type,
+                        'event': n.event ?? n.data?['event'],
+                        'recipientId': n.userId,
+                        'route': n.route ?? route,
+                      }, surface: 'inbox', notificationId: n.id) ??
+                      Future<void>.value());
+                }
+                if (!n.isRead) unawaited(_setRead(n, true));
+                context.push(route);
+              },
+            ),
+          ))
+        ]),
       );
 }

@@ -1,5 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flixie_app/features/saved_for_us/presentation/widgets/save_for_us_sheet.dart';
+import 'package:flixie_app/models/movie_short.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
@@ -137,6 +139,12 @@ class _SavedFilmGuidanceState extends State<SavedFilmGuidance> {
                       Navigator.pop(context);
                     },
               child: const Text('View Watchlist'))),
+      SaveForUsAction(
+          MovieShort(
+              id: widget.movie.id,
+              name: widget.movie.title,
+              poster: widget.movie.posterPath),
+          enabled: !_saving),
       if (controller != null) ...[
         const SizedBox(height: 16),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

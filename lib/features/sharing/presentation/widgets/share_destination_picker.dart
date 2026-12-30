@@ -117,6 +117,17 @@ class ShareDestinationPicker extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12)),
                 child: Column(children: [
                   row(
+                      'recommend',
+                      Icons.send_outlined,
+                      'Recommend to a friend',
+                      'Suggest a title for their Watchlist',
+                      context.colors.primaryText),
+                  Divider(
+                      height: 1,
+                      indent: 14,
+                      endIndent: 14,
+                      color: context.colors.tabBarBorder),
+                  row(
                       'friend',
                       Icons.person_outline_rounded,
                       'Send to a friend',

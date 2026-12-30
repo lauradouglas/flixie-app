@@ -69,7 +69,10 @@ String? notificationPlanLabel(FlixieNotification n) {
 
 String notificationHeadline(FlixieNotification n, {AppLocalizations? strings}) {
   final copy = strings ?? britishEnglish;
-  if (n.type == FlixieNotification.availabilityAlert) return n.message;
+  if (n.type == FlixieNotification.availabilityAlert ||
+      n.type == 'EPISODE_MESSAGE') {
+    return n.message;
+  }
   if (n.type == FlixieNotification.communityInvite) {
     final community = n.data?['communityName']?.toString() ?? 'the community';
     if (n.action == FlixieNotification.actionAccepted) {
@@ -186,8 +189,11 @@ class NotificationInboxCard extends StatelessWidget {
         '${local.day}/${local.month} · ${TimeOfDay.fromDateTime(local).format(context)}',
       if (n.watchRequestLocation?.isNotEmpty == true) n.watchRequestLocation!
     ].join(' · ');
-    final cta =
-        needs && options.length > 1 && n.linkedWatchRequest?.isAccepted == true
+    final cta = n.type == 'EPISODE_MESSAGE'
+        ? 'View message'
+        : needs &&
+                options.length > 1 &&
+                n.linkedWatchRequest?.isAccepted == true
             ? 'Choose films'
             : switch (n.watchPlanEvent) {
                 'PLAN_INVITED' => needs ? 'View invitation' : 'View plan',

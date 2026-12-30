@@ -21,7 +21,9 @@ WatchPlanPreview? unifiedPlanPreview(UnifiedWatchPlan plan, String viewer) {
           .where((p) => p.response != 'declined')
           .map((p) => p.user)
           .toList(),
-      posterPath: plan.film?.poster ?? plan.films.firstOrNull?.poster,
+      posterPath: plan.show?.poster ??
+          plan.film?.poster ??
+          plan.films.firstOrNull?.poster,
       actualWatch: plan.sharedWatch,
       scheduledFor: plan.sharedWatch == null ? schedule?.at : null,
       dateOnly: schedule?.dateOnly ?? false);

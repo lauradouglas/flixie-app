@@ -28,13 +28,14 @@ class UnifiedPlanComposer extends StatefulWidget {
       this.initialFriendId,
       this.initialGroupId,
       this.initialCinema = false,
+      this.guided = false,
       this.initialGroupMode = false});
   final WatchRequestUser viewer;
   final ValueChanged<UnifiedWatchPlan> onSaved;
   final UnifiedWatchPlanService service;
   final MovieShort? initialMovie;
   final String? initialFriendId, initialGroupId;
-  final bool initialCinema, initialGroupMode;
+  final bool initialCinema, initialGroupMode, guided;
   @override
   State<UnifiedPlanComposer> createState() => _UnifiedPlanComposerState();
 }
@@ -66,6 +67,7 @@ class _UnifiedPlanComposerState extends State<UnifiedPlanComposer> {
                 : _friends.where((p) => _audience.friendIds.contains(p.id)))
             .where((p) => p.id != widget.viewer.id)
       ];
+  bool get _show => _films.length == 1 && _films.single.isShow;
   bool get _solo => _audience.kind == 'solo';
   bool get _validAudience =>
       _solo ||
@@ -98,6 +100,7 @@ class _UnifiedPlanComposerState extends State<UnifiedPlanComposer> {
           .whereType<FriendshipUser>()
           .map((u) => WatchRequestUser(
               id: u.id,
+              firstName: widget.guided ? u.firstName : null,
               username: u.username,
               avatar: u.avatar,
               profileBadges: u.profileBadges))
@@ -201,7 +204,9 @@ class _UnifiedPlanComposerState extends State<UnifiedPlanComposer> {
             ? _audience.friendIds.toList()
             : <String>[],
         'groupId': _audience.groupId,
-        'movies': _films.map((m) => m.id).toList(),
+        if (_show) 'version': 2,
+        if (_show) 'showId': _films.single.id,
+        'movies': _show ? <int>[] : _films.map((m) => m.id).toList(),
         'where': _where.toJson(),
         'schedule': _when?.toJson(),
         'arranged': _arranged
@@ -211,8 +216,9 @@ class _UnifiedPlanComposerState extends State<UnifiedPlanComposer> {
       try {
         await context.read<AnalyticsController?>()?.watchPlanCreated(
             watchPlanId: saved.id,
-            contentId: saved.selectedMovieId ?? saved.films.first.id,
-            contentType: 'movie',
+            contentId:
+                saved.show?.id ?? saved.selectedMovieId ?? _films.first.id,
+            contentType: _show ? 'show' : 'movie',
             planType: saved.solo
                 ? 'solo'
                 : saved.groupId != null
@@ -273,10 +279,17 @@ class _UnifiedPlanComposerState extends State<UnifiedPlanComposer> {
                             ? 'Save my plan'
                             : _arranged
                                 ? 'Save arranged plan'
-                                : 'Send ${_people.length - 1} ${_people.length == 2 ? 'invitation' : 'invitations'}')),
+                                : widget.guided &&
+                                        _audience.kind == 'friends' &&
+                                        _people.length == 2
+                                    ? 'Invite $names'
+                                    : 'Send ${_people.length - 1} ${_people.length == 2 ? 'invitation' : 'invitations'}')),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('A film, your people, a plan.',
+              Text(
+                  _show
+                      ? 'A show, your people, a plan.'
+                      : 'A film, your people, a plan.',
                   style: Theme.of(context)
                       .textTheme
                       .bodyMedium
@@ -300,8 +313,8 @@ class _UnifiedPlanComposerState extends State<UnifiedPlanComposer> {
                         : _films.length == 1
                             ? _films.single.name
                             : '${_films.length} film options',
-                    subtitle: 'Film',
-                    onTap: _films.length >= 5 ? null : _film),
+                    subtitle: _show ? 'Show' : 'Film',
+                    onTap: _show || _films.length >= 5 ? null : _film),
                 PlanSummaryRow(
                     icon: Icons.people_outline,
                     title: names.isEmpty ? 'Choose friends' : names,
@@ -318,7 +331,7 @@ class _UnifiedPlanComposerState extends State<UnifiedPlanComposer> {
                                   padding: const EdgeInsets.only(right: 4),
                                   child: PlanAvatar(user: user, size: 32))
                           ]),
-                    onTap: _loading ? null : _who),
+                    onTap: _loading || _show ? null : _who),
                 PlanSummaryRow(
                     icon: Icons.place_outlined,
                     title: planPlaceLabel(_where, _people, widget.viewer.id),
@@ -334,7 +347,7 @@ class _UnifiedPlanComposerState extends State<UnifiedPlanComposer> {
                             : 'Date & time · your local time',
                     onTap: _date),
               ]),
-              if (_films.isNotEmpty) ...[
+              if (_films.isNotEmpty && !_show) ...[
                 const SizedBox(height: 12),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final film in _films)

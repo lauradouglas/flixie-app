@@ -11,6 +11,7 @@ void showShowEpisodeSheet(BuildContext context, TvEpisode episode,
     bool hideSpoilers = false,
     int earlierUnwatched = 0,
     VoidCallback? onCatchUpThrough,
+    VoidCallback? onMessage,
     ValueChanged<bool>? onCatchUp}) {
   final still = hideSpoilers ? null : showImageUrl(episode.stillPath, 'w780');
   var includeSelected = false;
@@ -176,6 +177,14 @@ void showShowEpisodeSheet(BuildContext context, TvEpisode episode,
                                 'Mark ${earlierUnwatched + (includeSelected ? 1 : 0)} episodes watched')),
                         const SizedBox(height: 12),
                       ],
+                      if (episode.watched && onMessage != null)
+                        TextButton.icon(
+                            onPressed: () {
+                              Navigator.pop(sheetContext);
+                              onMessage();
+                            },
+                            icon: const Icon(Icons.chat_bubble_outline_rounded),
+                            label: const Text('Leave a message')),
                       if (released || episode.watched)
                         _CompactPillButton(
                           icon: episode.watched

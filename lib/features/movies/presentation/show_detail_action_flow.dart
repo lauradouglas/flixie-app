@@ -125,7 +125,8 @@ class ShowDetailActionFlow {
     }
   }
 
-  Future<void> toggleWatchlist({bool offerUndo = true}) async {
+  Future<void> toggleWatchlist(
+      {bool offerUndo = true, bool forPair = false}) async {
     if (!await GuestAccess.require(context,
         title: 'Save this show for later',
         message:
@@ -185,6 +186,7 @@ class ShowDetailActionFlow {
         )
         ..markChanged(ActivityArea.watchlist);
       _tasteReady();
+      if (forPair) return;
       final savedState = _data.inWatchlist;
       ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
         type: FlixieToastType.success,

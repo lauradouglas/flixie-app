@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/close_friends/presentation/widgets/recommended_by.dart';
 import 'watch_soon_button.dart';
 import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/storage/library_image_warmup.dart';
@@ -247,6 +248,7 @@ class WatchlistMovieRow extends StatelessWidget {
               Expanded(child: details),
               menu,
             ]),
+          RecommendedBy(titleId: movie.id, isShow: isShow),
           if (!isShow) WatchSoonButton(movie: movie),
           const SizedBox(height: 8),
           WatchlistFriendsViewing(
@@ -267,13 +269,6 @@ class WatchlistMovieRow extends StatelessWidget {
               onRetry: onRetryProviders,
               onEditPreferences: onEditPreferences),
           const SizedBox(height: 12),
-          Divider(
-            height: 1,
-            thickness: 1,
-            color: Theme.of(context).brightness == Brightness.light
-                ? context.colors.textPrimary.withValues(alpha: .2)
-                : context.colors.tabBarBorder,
-          ),
         ]),
       ),
     );

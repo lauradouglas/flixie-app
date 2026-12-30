@@ -75,6 +75,10 @@ class WatchlistSelection {
 
     _filteredWatchlist = movies.where((item) {
       if (filters.media == 2) return false;
+      if (filters.recommendations?.titles.contains((false, item.movieId)) ==
+          false) {
+        return false;
+      }
       if (filters.tab == 3 && !isMovieWatched(item.movieId)) {
         return false;
       }
@@ -131,6 +135,10 @@ class WatchlistSelection {
     }).toList();
     _filteredShowWatchlist = shows.where((item) {
       if (filters.media == 1) return false;
+      if (filters.recommendations?.titles.contains((true, item.showId)) ==
+          false) {
+        return false;
+      }
       if (filters.tab == 3 &&
           !item.watched &&
           (savedWatchedMovieIds != null ||

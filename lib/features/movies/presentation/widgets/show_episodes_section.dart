@@ -28,6 +28,7 @@ class ShowEpisodesSection extends StatelessWidget {
       this.onCatchUp,
       this.undoTick,
       this.updatingRange = false,
+      this.onMessage,
       required this.onOpenEpisode});
   final VoidCallback? onCatchUp;
   final VoidCallback? undoTick;
@@ -48,6 +49,7 @@ class ShowEpisodesSection extends StatelessWidget {
   final void Function(TvSeason, bool) onSeasonWatched;
   final void Function(TvEpisode, bool) onEpisodeWatched;
   final ValueChanged<TvEpisode> onOpenEpisode;
+  final ValueChanged<TvEpisode>? onMessage;
   @override
   Widget build(BuildContext context) {
     final show = this.show;
@@ -222,6 +224,11 @@ class ShowEpisodesSection extends StatelessWidget {
               isUpdating: busy || updatingEpisodes.contains(episode.id),
               showDivider: episode.id != episodes.last.id,
               onOpen: () => onOpenEpisode(episode),
+              onMessage: onMessage != null &&
+                      episode.seasonNumber > 0 &&
+                      episode.watched
+                  ? () => onMessage!(episode)
+                  : null,
               onToggleWatched: () =>
                   onEpisodeWatched(episode, !episode.watched)),
       ],
