@@ -33,8 +33,8 @@ class MovieDetailHeroTokens {
 
   static const double heroColumnGap = 16;
 
-  static const double textBlockGapCompact = 8;
-  static const double textBlockGapRegular = 10;
+  static const double textBlockGapCompact = 6;
+  static const double textBlockGapRegular = 8;
   static const double genreTopGapCompact = 10;
   static const double genreTopGapRegular = 12;
 

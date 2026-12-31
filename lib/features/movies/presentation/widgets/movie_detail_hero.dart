@@ -172,16 +172,30 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
                         width: MovieDetailHeroTokens.heroColumnGap, height: 12),
                     Expanded(
                       flex: stacked ? 0 : 1,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildTitleBlock(context, movie, compact: compact),
-                          SizedBox(height: gap),
-                          _buildHeroMetadataRow(movie, compact: compact),
-                          SizedBox(height: gap),
-                          _buildHeroTmdbScoreBadge(context, movie),
-                          _buildHeroLinks(movie),
-                        ],
+                      child: ConstrainedBox(
+                        // Let long titles grow past the artwork at larger text sizes.
+                        constraints: BoxConstraints(
+                          minHeight: stacked
+                              ? 0
+                              : posterWidth /
+                                  MovieDetailHeroTokens.posterAspectRatio,
+                        ),
+                        child: Align(
+                          alignment: const Alignment(-1, .65),
+                          heightFactor: 1,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildTitleBlock(context, movie,
+                                  compact: compact),
+                              SizedBox(height: gap),
+                              _buildHeroMetadataRow(movie, compact: compact),
+                              _buildHeroTmdbScoreBadge(context, movie),
+                              _buildHeroLinks(movie),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -380,6 +394,7 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
       style: TextButton.styleFrom(
         foregroundColor: context.colors.light,
         minimumSize: const Size(0, 48),
+        alignment: const Alignment(-1, -.4),
         padding: EdgeInsets.zero,
         textStyle: Theme.of(context)
             .textTheme
