@@ -26,26 +26,23 @@ class SaveForUsAction extends StatelessWidget {
     return TextButton.icon(
         icon: const Icon(Icons.people_alt_outlined, size: 18),
         label: const Text('Save this for us'),
-        onPressed: !enabled
-            ? null
-            : () async {
-                if (ensureSaved != null && !await ensureSaved!()) return;
-                if (!context.mounted ||
-                    context.read<SavedForUsController>().owner != owner) {
-                  return;
-                }
-                await showSaveForUs(context, media);
-              });
+        onPressed: enabled
+            ? () => showSaveForUs(context, media, ensureSaved: ensureSaved)
+            : null);
   }
 }
 
 typedef _PickerResult = ({String friendId, String? message});
 
 Future<void> showSaveForUs(BuildContext context, MovieShort media,
-    {String? friendId}) async {
+    {String? friendId, Future<bool> Function()? ensureSaved}) async {
   final state = context.read<SavedForUsController>();
   final owner = state.owner;
   if (owner == null) return;
+  if (ensureSaved != null && !await ensureSaved()) return;
+  if (!context.mounted || context.read<SavedForUsController>().owner != owner) {
+    return;
+  }
   state.load(friendId: friendId, open: friendId != null);
   final result =
       await pairSheet<_PickerResult>(context, owner, _Picker(media, friendId));

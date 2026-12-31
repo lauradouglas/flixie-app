@@ -26,15 +26,16 @@ class FilmNight {
   FilmNight.fromJson(Json json)
       : id = json['id'] as String,
         movie = _title(json['movie'] as Json),
-        date = DateTime.parse(json['date'] as String),
+        date = DateTime.tryParse(json['date'] as String? ?? ''),
+        watchPlan = json['watchPlan'] == true,
         confirmed = json['status'] == 'accepted',
         mine = json['mine'] == true,
         myScore = json['myScore'] as int?,
         theirScore = json['theirScore'] as int?;
   final String id;
   final MovieShort movie;
-  final DateTime date;
-  final bool mine, confirmed;
+  final DateTime? date;
+  final bool mine, confirmed, watchPlan;
   final int? myScore, theirScore;
 }
 
@@ -115,10 +116,11 @@ class FriendshipHistory {
       : friend = FriendshipUser.fromJson(json['friend'] as Json),
         permissions = (json['preferences'] as Json).cast<String, bool>(),
         theirs = (json['otherPreferences'] as Json).cast<String, bool>(),
-        _all = (json['nights'] as List)
-            .cast<Json>()
-            .map(FilmNight.fromJson)
-            .toList(),
+        _all = [
+          ...(json['nights'] as List).cast<Json>().map(FilmNight.fromJson),
+          if (json['undatedNights'] case final List entries)
+            ...entries.cast<Json>().map(FilmNight.fromJson),
+        ],
         stats = FilmComparison.fromJson(json['stats'] as Json),
         hits = (json['picks'] as List)
             .cast<Json>()
@@ -138,6 +140,12 @@ class FriendshipHistory {
   final List<FilmNight> _all;
   late final pending = _all.where((e) => !e.confirmed).toList();
   late final nights = _all.where((e) => e.confirmed).toList();
+  // An undated Watch Plan could have been the pair's first movie night.
+  late final firstNight =
+      nights.any((n) => n.date == null) ? null : nights.firstOrNull;
+  int planCount({int? year}) => nights
+      .where((n) => n.watchPlan && (year == null || n.date?.year == year))
+      .length;
   late final films = () {
     final seen = <int>{};
     return nights.where((n) => seen.add(n.movie.id)).toList();

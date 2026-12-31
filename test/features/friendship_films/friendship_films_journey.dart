@@ -27,7 +27,10 @@ class FilmsFixture extends SuggestionsFixture {
 
   @override
   Future<void> open(WidgetTester t,
-      {double scale = 1, bool light = false, Widget? page}) async {
+      {double scale = 1,
+      bool light = false,
+      bool pairs = false,
+      Widget? page}) async {
     auth.current = auth.current.copyWith(firstName: 'Laura');
     await t.runAsync(warmStartupWordmarks);
     await primeLibraryPosters(t, const {
@@ -36,7 +39,7 @@ class FilmsFixture extends SuggestionsFixture {
       'arrival': 'assets/editorial/posters/arrival.jpg',
       'budapest': 'welcome/grand-budapest-hotel.jpg'
     });
-    await super.open(t, scale: scale, light: light, page: page);
+    await super.open(t, scale: scale, light: light, pairs: pairs, page: page);
   }
 
   @override

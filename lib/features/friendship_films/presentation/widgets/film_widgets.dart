@@ -50,7 +50,10 @@ FriendshipUser viewer(BuildContext context) {
 }
 
 String filmCount(int n) => n == 1 ? '1 film' : '$n films';
-String nightDate(DateTime d) => DateFormat('d MMM yyyy').format(d);
+String nightDate(DateTime? d) =>
+    d == null ? 'Date unsure' : DateFormat('d MMM yyyy').format(d);
+String completedPlans(int count) =>
+    '$count completed Watch ${count == 1 ? 'Plan' : 'Plans'}';
 
 class FilmSection extends StatelessWidget {
   const FilmSection(this.label, {super.key});

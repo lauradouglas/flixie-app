@@ -322,6 +322,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     return Scaffold(
       backgroundColor: context.colors.background,
       body: LayoutBuilder(builder: (context, constraints) {
+        final canRecommend = canRecommendTitle(context);
         final tablet = constraints.maxWidth >= 900 &&
             MediaQuery.textScalerOf(context).scale(1) <= 1.4;
         final hero = MovieDetailHero(
@@ -346,7 +347,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 SliverToBoxAdapter(
                     child: FlixieAdaptiveContent(
                         child: FlixieAdaptiveColumns(
-                  primary: _buildPageSections(movie, tablet: true),
+                  primary: _buildPageSections(movie,
+                      canRecommend: canRecommend, tablet: true),
                   secondary: SafeArea(
                       bottom: false,
                       child: Padding(
@@ -366,7 +368,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 )))
               else ...[
                 SliverToBoxAdapter(
-                    child: _buildPageSections(movie, tablet: false)),
+                    child: _buildPageSections(movie,
+                        canRecommend: canRecommend, tablet: false)),
               ],
             ],
           ),
@@ -443,7 +446,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       key: ValueKey((id, _data.generation)),
       child: TitlePicksSection.movie(id: id));
 
-  Widget _buildPageSections(Movie movie, {required bool tablet}) => Padding(
+  Widget _buildPageSections(Movie movie,
+          {required bool canRecommend, required bool tablet}) =>
+      Padding(
         padding: const EdgeInsets.symmetric(
             horizontal: MovieDetailHeroTokens.movieContentInset),
         child: Column(
@@ -462,17 +467,24 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 const SizedBox(height: 18),
             ],
             _buildSynopsis(context, movie),
-            RecommendTitleAction(ChatShareMedia(
-                id: movie.id,
-                title: movie.title,
-                posterPath: movie.posterPath)),
+            if (canRecommend) ...[
+              const SizedBox(height: 18),
+              FriendsHeading(
+                  action: RecommendTitleAction(
+                      compact: true,
+                      ChatShareMedia(
+                          id: movie.id,
+                          title: movie.title,
+                          posterPath: movie.posterPath))),
+            ],
             if (_data.friendsActivity.isNotEmpty ||
                 _data.sectionStates.containsKey('activity')) ...[
-              const SizedBox(height: 18),
+              if (!canRecommend) const SizedBox(height: 18),
               _optionalSection(
                   'activity',
                   'friend activity',
                   MovieFriendsSection(
+                    showHeading: !canRecommend,
                     movieId: movie.id,
                     movieTitle: movie.title,
                     onRate: _actionFlow.showRatingSheet,
@@ -655,7 +667,10 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     }
 
     Widget secondaryAction(String label, IconData icon, VoidCallback onTap,
-        {bool active = false, bool loading = false, int flex = 2}) {
+        {String? badge,
+        bool active = false,
+        bool loading = false,
+        int flex = 2}) {
       return Expanded(
           flex: flex,
           child: MediaDetailAction(
@@ -663,6 +678,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             mutedLabel: true,
             icon: icon,
             label: label,
+            badge: badge,
             isActive: active,
             isLoading: loading,
             onTap: !enabled
@@ -679,6 +695,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       children: [
         MovieWatchActions(
           entries: _data.movieWatchHistory,
+          knownWatched: _data.isWatched,
           formatDate: _formatWatchDate,
           loading: _data.watchHistoryLoading && !_data.watchHistoryLoaded,
           onRetry: _data.sectionStates['history'] == 'error'
@@ -706,50 +723,46 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   _actionFlow.toggleWatchlist();
                 },
         ),
-        MovieWatchlistActions(
-          movie: WatchlistMovieDetails(
-            id: movie.id,
-            title: movie.title,
-            posterPath: movie.posterPath,
-            releaseDate: movie.releaseDate,
-          ),
-          enabled: enabled,
-          saved: _data.inWatchlist,
-          ensureSaved: () async {
-            if (!_data.inWatchlist) {
-              await _actionFlow.toggleWatchlist(forPair: true);
-            }
-            return mounted && _data.inWatchlist;
-          },
-        ),
-        const SizedBox(height: 14),
-        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          secondaryAction(
-              context.l10n.favourite,
-              _data.isFavorite ? Icons.favorite : Icons.favorite_outline,
-              _actionFlow.toggleFavorite,
-              flex: MediaQuery.textScalerOf(context).scale(12) > 17 ? 3 : 2,
-              active: _data.isFavorite,
-              loading: _data.currentlyUpdating == ListUpdateType.favorite),
-          secondaryAction(
-              'List',
-              listed
-                  ? Icons.playlist_add_check_rounded
-                  : Icons.playlist_add_rounded,
-              _actionFlow.showAddToListSheet,
-              active: listed,
-              loading: _data.listsContainingMovieLoading),
-        ]),
-        const SizedBox(height: 12),
-        FilledButton.icon(
-            onPressed: enabled
-                ? () {
-                    track('plan');
-                    _showWatchRequestSheet();
-                  }
-                : null,
-            icon: const Icon(Icons.group_add_outlined),
-            label: const Text('Watch with someone')),
+        LayoutBuilder(builder: (context, constraints) {
+          final labelSize = MediaQuery.textScalerOf(context).scale(12);
+          final wide = constraints.maxWidth >= 35 * labelSize;
+          return MovieWatchlistActions(
+            movie: WatchlistMovieDetails(
+              id: movie.id,
+              title: movie.title,
+              posterPath: movie.posterPath,
+              releaseDate: movie.releaseDate,
+            ),
+            enabled: enabled,
+            saved: _data.inWatchlist,
+            ensureSaved: () async {
+              if (!_data.inWatchlist) {
+                await _actionFlow.toggleWatchlist(forPair: true);
+              }
+              return mounted && _data.inWatchlist;
+            },
+            shortcuts: [
+              secondaryAction(
+                  context.l10n.favourite,
+                  _data.isFavorite ? Icons.favorite : Icons.favorite_outline,
+                  _actionFlow.toggleFavorite,
+                  flex: labelSize > 17 ? 3 : 2,
+                  active: _data.isFavorite,
+                  loading: _data.currentlyUpdating == ListUpdateType.favorite),
+              secondaryAction(
+                  'List',
+                  listed
+                      ? Icons.playlist_add_check_rounded
+                      : Icons.playlist_add_rounded,
+                  _actionFlow.showAddToListSheet,
+                  active: listed),
+              secondaryAction(
+                  'Plan', Icons.group_add_outlined, _showWatchRequestSheet,
+                  badge: wide ? 'Watch with someone' : null,
+                  flex: wide ? 3 : 2),
+            ],
+          );
+        }),
       ],
     );
   }
@@ -902,6 +915,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       MovieDetailTab.activity => _tabContent([
           if (showHistory) _buildWatchHistory(),
           _optionalSection('lists', 'lists', _buildListsSection(context)),
+          _optionalSection(
+              'friend lists', 'friends’ lists', const SizedBox.shrink()),
         ]),
       MovieDetailTab.details => _tabContent([
           if (movie.tagline?.trim().isNotEmpty == true)

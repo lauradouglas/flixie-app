@@ -5,26 +5,32 @@ import 'movie_friends_section.dart';
 
 /// Show data adapts into the same opinion rows and searchable sheet as films.
 class ShowFriendsSection extends StatelessWidget {
-  const ShowFriendsSection({super.key, required this.summary, this.showId = 0});
+  const ShowFriendsSection(
+      {super.key,
+      required this.summary,
+      this.showId = 0,
+      this.showHeading = true});
   final TvShowFriendSummary? summary;
   final int showId;
+  final bool showHeading;
   @override
   Widget build(BuildContext context) {
     final data = summary;
     if (data == null) return const SizedBox.shrink();
     if (data.friends.isEmpty) {
-      return const Column(
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Friends',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          SizedBox(height: 8),
-          Text('When friends start this show, you’ll see their progress here.'),
+          if (showHeading) const FriendsHeading(),
+          const SizedBox(height: 8),
+          const Text(
+              'When friends start this show, you’ll see their progress here.'),
         ],
       );
     }
     return MovieFriendsSection(
       movieId: showId,
+      showHeading: showHeading,
       isShow: true,
       signedIn: true,
       loading: false,

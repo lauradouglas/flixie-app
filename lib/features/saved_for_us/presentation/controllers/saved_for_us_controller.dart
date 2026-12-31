@@ -18,6 +18,8 @@ class SavedForUsController extends ChangeNotifier {
   String? error;
   List<PairFriend> friends = const [];
   PairCollection? collection;
+  String? _requestedFriendId;
+  String? get activeFriendId => collection?.friendId ?? _requestedFriendId;
   PairFriend? get selected =>
       friends.where((f) => f.user.id == collection?.friendId).firstOrNull;
   int get count => friends.fold(0, (n, f) => n + f.incoming);
@@ -34,6 +36,7 @@ class SavedForUsController extends ChangeNotifier {
     _read++;
     friends = const [];
     collection = null;
+    _requestedFriendId = null;
     loaded = loading = busy = false;
     error = null;
   }
@@ -44,7 +47,7 @@ class SavedForUsController extends ChangeNotifier {
 
   void invalidate() {
     final reload = loaded || loading;
-    final id = collection?.friendId;
+    final id = activeFriendId;
     _clear();
     _publish();
     if (reload) unawaited(load(friendId: id, open: id != null));
@@ -55,26 +58,35 @@ class SavedForUsController extends ChangeNotifier {
   }
 
   Future<void> load(
-      {String? friendId, bool open = false, bool requireFriend = false}) async {
+      {String? friendId,
+      bool open = false,
+      bool requireFriend = false,
+      bool refreshFriends = true}) async {
     if (owner == null || _disposed || busy) return;
     final token = ++_read;
-    final preferred = friendId ?? collection?.friendId;
+    final preferred = friendId ?? activeFriendId;
+    _requestedFriendId = open ? preferred : null;
     if (open && preferred != collection?.friendId) collection = null;
     loading = true;
     error = null;
     _publish();
     try {
-      final people = (await service.friends()).toList();
-      if (token != _read) return;
-      people.sort((a, b) => b.incoming.compareTo(a.incoming) != 0
-          ? b.incoming.compareTo(a.incoming)
-          : a.user.username.compareTo(b.user.username));
-      friends = people;
-      loaded = true;
+      // A tap in the visible row only needs the selected collection. Its
+      // endpoint rechecks mutual access. Refresh counts on entry and writes.
+      if (refreshFriends || !loaded) {
+        final people = (await service.friends()).toList();
+        if (token != _read) return;
+        people.sort((a, b) => b.incoming.compareTo(a.incoming) != 0
+            ? b.incoming.compareTo(a.incoming)
+            : a.user.username.compareTo(b.user.username));
+        friends = people;
+        loaded = true;
+      }
       final id =
-          people.where((p) => p.user.id == preferred).firstOrNull?.user.id ??
-              (requireFriend ? null : people.firstOrNull?.user.id);
+          friends.where((p) => p.user.id == preferred).firstOrNull?.user.id ??
+              (requireFriend ? null : friends.firstOrNull?.user.id);
       if (collection?.friendId != id) collection = null;
+      _requestedFriendId = open ? id : null;
       if (id != null && (open || collection != null)) {
         final result = await service.collection(id);
         if (token == _read) collection = result;
@@ -83,6 +95,7 @@ class SavedForUsController extends ChangeNotifier {
       if (token == _read) {
         collection = null;
         friends = const [];
+        loaded = false;
         error = 'Couldn’t load Saved for us. Please try again.';
       }
     } finally {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/features/movies/presentation/controllers/movie_detail_controller.dart';
 import 'package:flixie_app/features/watchlist/presentation/controllers/watchlist_actions_controller.dart';
@@ -66,7 +68,41 @@ class DetailActions extends WatchlistActionsController {
   Future<List<WatchProvider>> getUserWatchProviders(String viewer) async => [];
 }
 
+class SlowFriendLists extends DetailActions {
+  final friends = Completer<List<MovieFriendListEntry>>();
+  @override
+  Future<List<MovieList>> getMyListsContainingMovie(
+          String viewer, int id) async =>
+      [const MovieList(id: 'mine', name: 'Horror', removed: false)];
+  @override
+  Future<List<MovieFriendListEntry>> getFriendsListsContainingMovie(
+          String viewer, int id) =>
+      friends.future;
+}
+
 void main() {
+  test('personal list membership is usable even when friend lists lag or fail',
+      () async {
+    final auth = ShowAuth();
+    final actions = SlowFriendLists();
+    final service = FriendsMovies()..providers.complete([]);
+    final controller =
+        MovieDetailController(auth: auth, service: service, actions: actions);
+    addTearDown(controller.dispose);
+    addTearDown(auth.dispose);
+    final load = controller.load('348');
+    service.core[348]!.complete(const Movie(id: 348, title: 'Alien'));
+    await flush();
+    expect(controller.listsContainingMovieLoading, isFalse);
+    expect(controller.myListsContainingMovie.single.name, 'Horror');
+    expect(controller.sectionStates['friend lists'], 'loading');
+    actions.friends.completeError(StateError('Friends unavailable'));
+    await load;
+    expect(controller.sectionStates['friend lists'], 'error');
+    expect(controller.sectionStates['lists'], isNull);
+    expect(controller.myListsContainingMovie.single.name, 'Horror');
+  });
+
   test(
       'legacy friends start with core and load the displayed count once before Overview',
       () async {

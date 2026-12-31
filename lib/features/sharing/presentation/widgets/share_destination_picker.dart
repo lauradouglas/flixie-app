@@ -119,8 +119,8 @@ class ShareDestinationPicker extends StatelessWidget {
                   row(
                       'recommend',
                       Icons.send_outlined,
-                      'Recommend to a friend',
-                      'Suggest a title for their Watchlist',
+                      'Recommend to a Close Friend',
+                      'Choose a Close Friend or invite someone',
                       context.colors.primaryText),
                   Divider(
                       height: 1,

@@ -38,7 +38,8 @@ class CloseFriendsController extends ChangeNotifier {
   bool get busy => changing != null || answering != null;
   List<WatchlistSuggestion>? _pending;
   List<WatchlistSuggestion> get pending => _pending ?? const [];
-  bool get inboxLoaded => _pending != null;
+  bool _inboxLoaded = false;
+  bool get inboxLoaded => _inboxLoaded;
   Map<(bool, int), List<WatchlistCredit>> _credits = {};
   List<WatchlistCredit> credits(bool show, int id) =>
       _credits[(show, id)] ?? const [];
@@ -86,6 +87,7 @@ class CloseFriendsController extends ChangeNotifier {
     _requests.clear();
     _legacy.clear();
     _pending = null;
+    _inboxLoaded = false;
     _credits = {};
     _formerSenders.clear();
     changing = answering = membersError = inboxError = null;
@@ -153,10 +155,16 @@ class CloseFriendsController extends ChangeNotifier {
     }
   }
 
+  bool canInvite(String id) =>
+      membersLoaded &&
+      membersError == null &&
+      id.isNotEmpty &&
+      id != owner &&
+      !contains(id) &&
+      requestFor(id) == null;
+
   Future<bool> invite(FriendshipUser user) async {
-    if (!membersLoaded || contains(user.id) || requestFor(user.id) != null) {
-      return false;
-    }
+    if (!canInvite(user.id)) return false;
     return _change(user.id, () async {
       final id = await service.invite(user.id);
       return () {
@@ -165,6 +173,58 @@ class CloseFriendsController extends ChangeNotifier {
       };
     });
   }
+
+  /// Each request has its own server id. Keep confirmed invitations even
+  /// when a different person in this selection is no longer eligible.
+  Future<({int sent, Set<String> failed})?> inviteMany(
+      Iterable<FriendshipUser> selection) async {
+    final targets = {
+      for (final user in selection)
+        if (canInvite(user.id)) user.id: user
+    };
+    if (targets.isEmpty || busy) return null;
+    final session = _session;
+    final confirmed = <String, CloseFriendRequest>{};
+    final failed = <String>{};
+    var refresh = false;
+    final applied = await _change(targets.keys.first, () async {
+      final queue = targets.values.iterator;
+      Future<void> sendNext() async {
+        while (_current(session) && queue.moveNext()) {
+          final person = queue.current;
+          try {
+            final id = await service.invite(person.id);
+            confirmed[person.id] =
+                CloseFriendRequest(id: id, person: person, incoming: false);
+          } catch (e) {
+            failed.add(person.id);
+            if (e is ApiException &&
+                (e.statusCode == 404 || e.statusCode == 409)) {
+              refresh = true;
+            }
+          }
+        }
+      }
+
+      // Bound concurrency and stop starting requests on an account change.
+      await Future.wait([for (var i = 0; i < 3; i++) sendNext()]);
+      return () => _requests.addAll(confirmed);
+    });
+    if (!applied || !_current(session)) return null;
+    if (refresh) unawaited(loadMembers(refresh: true));
+    return (sent: confirmed.length, failed: failed);
+  }
+
+  Future<bool> inviteWithRecommendation(FriendshipUser user,
+          {required int titleId, required bool isShow, required String note}) =>
+      _change(user.id, () async {
+        final id = await service.inviteWithRecommendation(user.id,
+            titleId: titleId, isShow: isShow, note: note);
+        return () {
+          _requests[user.id] = CloseFriendRequest(
+              id: id, person: user, incoming: false, hasRecommendation: true);
+        };
+      });
 
   Future<bool> remove(FriendshipUser user) async {
     if (!contains(user.id) && !wasSelected(user.id)) return false;
@@ -180,23 +240,40 @@ class CloseFriendsController extends ChangeNotifier {
   }
 
   // Notifications can be answered before the directory has ever been opened.
-  Future<bool> respond(
-      String id, String personId, CloseFriendDecision decision) async {
+  Future<bool> respond(String id, String personId, CloseFriendDecision decision,
+      {ValueChanged<WatchlistSuggestion>? onRecommendation}) async {
+    WatchlistSuggestion? revealed;
     final request = requestFor(personId);
     final known = request != null && request.id == id;
     final saved = await _change(personId, () async {
-      await service.respond(id, decision);
+      final item = await service.respond(id, decision);
       return () {
+        if (decision == CloseFriendDecision.accept &&
+            item != null &&
+            item.sender.id == personId &&
+            !item.accepted) {
+          // One returned item doesn't mean the rest of this account's inbox is loaded.
+          _pending = [item, ...pending.where((p) => p.id != item.id)];
+          revealed = item;
+        }
         if (!known) return;
         _requests.remove(personId);
         if (decision == CloseFriendDecision.accept) {
           _legacy.remove(personId);
-          _members![personId] = request.person;
+          _members?[personId] = request.person;
           _formerSenders.remove(personId);
         }
       };
     });
-    if (saved && !known) await loadMembers(refresh: true);
+    if (saved && revealed != null) onRecommendation?.call(revealed!);
+    if (saved && (!known || !membersLoaded)) {
+      final refresh = loadMembers(refresh: true);
+      if (revealed == null) {
+        await refresh;
+      } else {
+        unawaited(refresh);
+      }
+    }
     return saved;
   }
 
@@ -249,6 +326,7 @@ class CloseFriendsController extends ChangeNotifier {
       _credits = {};
       _formerSenders.clear();
       _pending = [];
+      _inboxLoaded = true;
       for (final item in items) {
         if (item.accepted) {
           (_credits[item.key] ??= []).add(item.credit);
@@ -284,7 +362,7 @@ class CloseFriendsController extends ChangeNotifier {
       final result = await service.decide(_owner!, item, accept);
       if (!_current(session)) return null;
       _pending!.remove(item);
-      if (!accept) return 'Declined. ${item.sender.label} won’t be notified.';
+      if (!accept) return 'Recommendation declined.';
       if (result.movie == null && result.show == null) {
         reconcile = true;
         return 'This recommendation was already answered.';

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flixie_app/core/storage/account_guidance_store.dart';
@@ -5,17 +6,22 @@ import 'package:flixie_app/core/storage/movie_cache_service.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/movie_watch_actions.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/rewatch_log_sheet.dart';
 import 'package:flixie_app/models/user.dart';
+import 'package:flixie_app/models/watched_movie.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../patrol_test/support/store_screenshot_fixture.dart';
 import '../../support/api_fixture.dart';
 
 class _Viewer extends StoreScreenshotAuth {
+  _Viewer({this.watches});
+  final List<WatchedMovie>? watches;
   @override
-  User get dbUser => super.dbUser.copyWith(movieWatchlist: const []);
+  User get dbUser =>
+      super.dbUser.copyWith(movieWatchlist: const [], watchedMovies: watches);
 }
 
 class _MovieFixture extends StoreScreenshotFixture {
@@ -51,8 +57,8 @@ Map<String, dynamic> _watch(String id, {String? date, int? rating}) => {
       'removed': false,
     };
 
-Future<void> _movie(
-    WidgetTester tester, List<Map<String, dynamic>> history) async {
+Future<void> _movie(WidgetTester tester, List<Map<String, dynamic>> history,
+    {Completer<void>? pending, List<WatchedMovie>? watches}) async {
   SharedPreferences.setMockInitialValues({});
   AccountGuidanceStore.resetSession();
   final cache = MovieCacheService()..clearCache();
@@ -62,13 +68,28 @@ Future<void> _movie(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   final fixture = _MovieFixture(history);
-  useApiFixture(fixture.client);
-  final auth = _Viewer();
+  if (pending == null) {
+    useApiFixture(fixture.client);
+  } else {
+    useApiFixture(MockClient((request) async {
+      if (request.url.path.endsWith('/movie/157336/watches') ||
+          request.url.path.contains('/lists/containing/')) {
+        await pending.future;
+      }
+      return http.Response(jsonEncode(fixture.response(request)), 200);
+    }));
+  }
+  final auth = _Viewer(watches: watches);
   final router = storeScreenshotRouter()..go('/movies/157336');
   addTearDown(auth.dispose);
   addTearDown(router.dispose);
   await tester.pumpWidget(storeScreenshotApp(auth, router));
-  await tester.pumpAndSettle();
+  if (pending == null) {
+    await tester.pumpAndSettle();
+  } else {
+    await pumpUntilDecoded(tester, find.byType(MovieWatchActions));
+    await tester.pump(const Duration(milliseconds: 400));
+  }
   expect(fixture.unexpectedRequests, isEmpty);
   expect(find.byType(MovieWatchActions), findsOneWidget);
 }
@@ -83,6 +104,37 @@ Finder _actionText(String text) => find.descendant(
     of: find.byType(MovieWatchActions), matching: find.text(text));
 
 void main() {
+  for (final watched in [true, false]) {
+    testWidgets('can log before history and lists load (known watch: $watched)',
+        (tester) async {
+      final pending = Completer<void>();
+      await _movie(tester, [if (watched) _watch('first', rating: 7)],
+          pending: pending,
+          watches: [
+            WatchedMovie(
+                id: 'first',
+                userId: 'store-viewer',
+                movieId: 157336,
+                removed: !watched)
+          ]);
+      expect(find.byIcon(Icons.playlist_add_rounded).hitTestable(),
+          findsOneWidget);
+      final log = _actionText(watched ? 'Log again' : 'Log watch');
+      await tester.tap(log);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final sheet = find.byType(RewatchLogSheet);
+      final editor = tester.widget<RewatchLogSheet>(sheet);
+      expect(editor.isRewatch, watched);
+      expect(editor.initial, isNull);
+      Navigator.of(tester.element(sheet)).pop();
+      pending.complete();
+      await tester.pumpAndSettle();
+      expect(_actionText(watched ? '7/10' : 'Rate & log'), findsOneWidget);
+      await _finish(tester);
+    });
+  }
+
   testWidgets(
       'saving a rated first watch switches Rate & log to Log again and preserves the original rating',
       (tester) async {
@@ -94,8 +146,8 @@ void main() {
     final watchlist = find.widgetWithText(OutlinedButton, 'Watchlist');
     expect(tester.getCenter(log).dy, tester.getCenter(watchlist).dy);
     expect(tester.getBottomLeft(log).dy,
-        lessThan(tester.getTopLeft(find.text('Watch with someone')).dy));
-    expect(tester.getBottomLeft(find.text('Watch with someone')).dy,
+        lessThan(tester.getTopLeft(find.text('Plan')).dy));
+    expect(tester.getBottomLeft(find.text('Plan')).dy,
         lessThan(tester.getTopLeft(find.text('Where to watch')).dy));
     expect(find.text('View purchase option').hitTestable(), findsOneWidget);
     await tester.tap(log);

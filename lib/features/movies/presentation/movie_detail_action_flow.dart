@@ -535,7 +535,8 @@ class MovieDetailActionFlow {
         initial: entry,
         watchPlans: plans,
         onPlanSelected: (plan) => selectedPlan = plan,
-        isRewatch: entry == null && data.movieWatchHistory.isNotEmpty,
+        isRewatch: entry == null &&
+            (data.isWatched || data.movieWatchHistory.isNotEmpty),
         previousWatch: entry == null && data.movieWatchHistory.isNotEmpty
             ? data.movieWatchHistory.first
             : null,

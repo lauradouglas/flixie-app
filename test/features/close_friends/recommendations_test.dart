@@ -7,6 +7,8 @@ import 'package:flixie_app/features/close_friends/presentation/widgets/close_fri
 import 'package:flixie_app/features/close_friends/presentation/widgets/recommended_by.dart';
 import 'package:flixie_app/models/friendship.dart';
 import 'package:flixie_app/features/watchlist/presentation/pages/watchlist_screen.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/recommend_title_sheet.dart';
+import 'package:flixie_app/features/sharing/presentation/media_chat_share.dart';
 import 'recommendations_journey.dart';
 
 void main() {
@@ -26,6 +28,75 @@ void main() {
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
   }
+
+  testWidgets(
+      'A combined invite hides the pick until acceptance and saves it separately',
+      (t) async {
+    screen(t, const Size(390, 844));
+    await combinedInviteJourney(t);
+  });
+  testWidgets(
+      'A dismissed pick can be reopened from Recommendations and declined',
+      (t) async {
+    screen(t, const Size(320, 640));
+    final data = SuggestionsFixture()
+      ..incoming = true
+      ..withPick = true;
+    data.members.clear();
+    await data.open(t,
+        scale: 1.5,
+        page: Scaffold(
+            body: SingleChildScrollView(
+                child: Column(children: [
+          CloseFriendsEntry(person: FriendshipUser.fromJson(priya)),
+          const RecommendationsEntry(),
+        ]))));
+    await press(t, 'Accept');
+    expect(find.text('Alien'), findsOneWidget);
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    expect(data.decisions, isEmpty);
+    await press(t, 'Recommendations');
+    expect(find.textContaining('first horror night'), findsOneWidget);
+    await press(t, 'Decline');
+    expect(data.members, contains('p'));
+    expect(data.decisions, {'attached': 'decline'});
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets(
+      'Share keeps the film and a profile shortcut preselects its friend',
+      (t) async {
+    screen(t, const Size(390, 844));
+    const media = ChatShareMedia(id: 348, title: 'Alien');
+    final data = SuggestionsFixture();
+    await data.open(t,
+        page: Scaffold(
+            body: Builder(
+                builder: (context) => Column(children: [
+                      TextButton(
+                          onPressed: () => MediaChatShare(context).show(media),
+                          child: const Text('Share')),
+                      TextButton(
+                          onPressed: () => showRecommendationComposer(
+                              context, media,
+                              recipientId: 'p'),
+                          child: const Text('Profile')),
+                    ]))));
+    await press(t, 'Share');
+    await press(t, 'Recommend to a Close Friend');
+    expect(find.text('Add a Close Friend'), findsOneWidget);
+    await press(t, 'Priya');
+    expect(find.text('Alien'), findsOneWidget);
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    await press(t, 'Profile');
+    expect(find.text('Add a Close Friend'), findsNothing);
+    await press(t, 'Send to Priya');
+    expect(data.sent.single,
+        {'recipientId': 'p', 'type': 'movie', 'titleId': 348});
+    await t.pumpWidget(const SizedBox());
+  });
 
   testWidgets('Accept a show, decline a film and see the sender on Watchlist',
       (t) async {

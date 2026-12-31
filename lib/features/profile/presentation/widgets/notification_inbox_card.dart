@@ -198,7 +198,11 @@ class NotificationInboxCard extends StatelessWidget {
             'RECAP_REVIEW' => 'Review recap',
             'RECAP_APPROVED' => 'View recap',
             'CONFIRM_WATCH' => 'Review watch',
-            'CLOSE_FRIEND_ACCEPTED' => 'View profile',
+            'CLOSE_FRIEND_ACCEPTED' ||
+            'CLOSE_FRIEND_DECLINED' ||
+            'WATCHLIST_RECOMMENDATION_ACCEPTED' ||
+            'WATCHLIST_RECOMMENDATION_DECLINED' =>
+              'View profile',
             _ => 'View Saved for us'
           }
         : n.type == 'EPISODE_MESSAGE'
@@ -273,9 +277,13 @@ class NotificationInboxCard extends StatelessWidget {
                                   if (needs &&
                                       n.type ==
                                           FlixieNotification.closeFriendRequest)
-                                    const Padding(
-                                        padding: EdgeInsets.only(top: 8),
-                                        child: Text(closeFriendMatchingInfo)),
+                                    Padding(
+                                        padding: const EdgeInsets.only(top: 8),
+                                        child: Text(closeFriendDecisionInfo(
+                                            hasRecommendation: n
+                                                    .data?['hasRecommendation']
+                                                    ?.toString() ==
+                                                'true'))),
                                   if (planLabel != null) ...[
                                     const SizedBox(height: 5),
                                     Text(planLabel,
@@ -607,9 +615,12 @@ class NotificationInboxCard extends StatelessWidget {
                     ]),
               ],
               if (needs && n.type == FlixieNotification.closeFriendRequest)
-                const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: Text(closeFriendMatchingInfo)),
+                Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(closeFriendDecisionInfo(
+                        hasRecommendation:
+                            n.data?['hasRecommendation']?.toString() ==
+                                'true'))),
               if (processing)
                 const Padding(
                     padding: EdgeInsets.all(12),

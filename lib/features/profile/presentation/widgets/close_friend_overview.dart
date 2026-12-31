@@ -8,10 +8,6 @@ import 'package:flixie_app/features/saved_for_us/presentation/pages/saved_for_us
 import 'favourite_poster_rail.dart';
 import 'package:flixie_app/features/close_friends/presentation/pages/recommendations_page.dart';
 import 'package:flixie_app/features/close_friends/presentation/widgets/recommend_title_sheet.dart';
-import 'package:flixie_app/features/authentication/presentation/pages/auth_ui.dart';
-import 'package:flixie_app/features/movies/data/search_service.dart';
-import 'package:flixie_app/features/sharing/models/chat_share_media.dart';
-import 'package:flixie_app/models/movie_short.dart';
 
 class CloseFriendOverview extends StatelessWidget {
   const CloseFriendOverview(
@@ -37,39 +33,6 @@ class _MutualCollection extends StatefulWidget {
 }
 
 class _MutualCollectionState extends State<_MutualCollection> {
-  Future<void> recommend() async {
-    final owner = context.read<CloseFriendsController>().owner;
-    final title = await showModalBottomSheet<MovieShort>(
-        context: context,
-        useRootNavigator: true,
-        useSafeArea: true,
-        isScrollControlled: true,
-        constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * .86, maxWidth: 600),
-        builder: (_) => MovieSearchSheet(
-            title: 'Recommend a film or show',
-            searchMovies: (q) async {
-              final results = await SearchService.search(q, type: 'all');
-              return [
-                for (final item in results.results)
-                  if (!item.isPerson && item.movie != null) item.movie!
-              ];
-            }));
-    if (!mounted ||
-        title == null ||
-        owner != context.read<CloseFriendsController>().owner) {
-      return;
-    }
-    await showRecommendationComposer(
-        context,
-        ChatShareMedia(
-            id: title.id,
-            title: title.name,
-            posterPath: title.poster,
-            isShow: title.isShow),
-        recipientId: widget.id);
-  }
-
   late final Future<PairCollection?> request = _read();
   Future<PairCollection?> _read() async {
     const service = SavedForUsService();
@@ -108,7 +71,7 @@ class _MutualCollectionState extends State<_MutualCollection> {
                 icon: const Icon(Icons.event_outlined),
                 label: const Text('Watch Plan')),
             FilledButton.tonalIcon(
-                onPressed: recommend,
+                onPressed: () => recommendToFriend(context, widget.id),
                 icon: const Icon(Icons.send_outlined),
                 label: const Text('Recommend'))
           ]),

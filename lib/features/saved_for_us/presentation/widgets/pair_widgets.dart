@@ -17,6 +17,25 @@ Future<T?> pairSheet<T>(BuildContext context, String owner, Widget child) =>
         maxHeightFraction: .88,
         builder: (_) => AccountPromptGuard(owner: owner, child: child));
 
+Future<bool?> confirmWatchlistMatching(
+        BuildContext context, String owner, String name, bool enabled) =>
+    pairSheet<bool>(context, owner, Builder(builder: (sheet) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const PairHeading('Matching Watchlists'),
+        Text(
+            'When matching is on for you and $name, you’ll see titles you both saved and when one of you has watched something on the other’s list.'),
+        const SizedBox(height: 12),
+        const Text(
+            'Your other titles, ratings and diary notes stay private. Turning this off keeps your agreed titles and shared history.'),
+        const SizedBox(height: 16),
+        FilledButton(
+            onPressed: () => Navigator.pop(sheet, true),
+            child: Text(enabled ? 'Stop sharing matches' : 'Share matches')),
+        TextButton(
+            onPressed: () => Navigator.pop(sheet), child: const Text('Cancel'))
+      ]);
+    }));
+
 void pairNotice(BuildContext context, String message, {bool error = false}) {
   ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
       type: error ? FlixieToastType.error : FlixieToastType.info,

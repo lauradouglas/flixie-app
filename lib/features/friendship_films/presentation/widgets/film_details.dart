@@ -17,7 +17,7 @@ Widget _done(BuildContext context) => Padding(
 Future<void> openNight(BuildContext context, FriendshipFilmsController c,
     FriendshipHistory h, FilmNight n,
     {bool split = false}) async {
-  final first = n == h.nights.first;
+  final first = n == h.firstNight;
   final friend = h.friend;
   final mine = n.myScore, theirs = n.theirScore;
   final hit =
@@ -53,9 +53,13 @@ Future<void> openNight(BuildContext context, FriendshipFilmsController c,
                       Icon(Icons.check_circle_outline,
                           size: 16, color: context.colors.primaryText),
                       const SizedBox(width: 5),
-                      const Expanded(
-                          child: Text('Both confirmed',
-                              style: TextStyle(fontWeight: FontWeight.w700)))
+                      Expanded(
+                          child: Text(
+                              n.watchPlan
+                                  ? 'Completed Watch Plan'
+                                  : 'Both confirmed',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w700)))
                     ])
                   ]))
             ]),
@@ -144,7 +148,7 @@ Future<void> editPrivacy(BuildContext context, FriendshipFilmsController c,
       'Only you two',
       (sheet) => [
             Text(
-                'You and $name can see movie nights you both confirm. Each extra below appears only when you both turn it on.'),
+                'You and $name can see movie nights you both confirm and Watch Plans you both log together. Each extra below appears only when you both turn it on.'),
             StatefulBuilder(
                 builder: (context, update) => FilmRows([
                       for (final (key, label, detail) in [
@@ -198,10 +202,10 @@ class MovieNights extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text('Movie nights', style: Theme.of(context).textTheme.headlineMedium),
       const SizedBox(height: 6),
-      Text('${filmCount(h.films.length)} you both confirmed in Saved for us.',
+      Text('${filmCount(h.films.length)} you watched together.',
           style: TextStyle(color: context.colors.light)),
       FilmRows([
-        for (final (i, n) in h.nights.indexed)
+        for (final n in h.nights)
           InkWell(
               onTap: () => openNight(context, c, h, n),
               child: Padding(
@@ -214,7 +218,11 @@ class MovieNights extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                           Text(
-                              '${i == 0 ? '♥  Your first film · ' : ''}${nightDate(n.date)}',
+                              [
+                                if (n == h.firstNight) '♥  Your first film',
+                                nightDate(n.date),
+                                if (n.watchPlan) 'Watch Plan',
+                              ].join(' · '),
                               style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -254,7 +262,10 @@ class MovieNights extends StatelessWidget {
               'Watching together',
               (sheet) => [
                     const Text(
-                        'In Saved for us, mark a film as watched together and choose the date. Once your friend confirms, the film appears here. Each rewatch adds a night. Each film counts once towards your taste match.'),
+                        'A movie night appears when you both log the same Watch Plan together or confirm a watch in Saved for us. The same film and date count once across both. Rewatches add nights, but each film counts once towards your taste match.'),
+                    const SizedBox(height: 10),
+                    const Text(
+                        'Missed and separate viewings don’t count. Nights without a date stay in your history and out of yearly recaps.'),
                     _done(sheet)
                   ]),
           child: const Text('What counts as watching together?',
