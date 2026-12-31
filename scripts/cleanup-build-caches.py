@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import plistlib
 import re
+import shlex
 import shutil
 import stat
 import subprocess
@@ -28,6 +29,23 @@ BUILD_TOOLS = {'xcodebuild', 'clang', 'clang++', 'swiftc', 'swift-frontend',
                'ibtool', 'actool'}
 
 
+def read_only_xcode_query(command, arguments):
+    """Version probes and the main source asset query do not compile caches."""
+    if command not in {'actool', 'ibtool'}:
+        return False
+    try:
+        argv = shlex.split(arguments)
+    except ValueError:
+        return False
+    if argv[1:] == ['--version', '--output-format', 'xml1']:
+        return True
+    catalog = Path(__file__).resolve().parents[1] / 'ios/Runner/Assets.xcassets'
+    return (command == 'actool' and len(argv) == 5
+            and argv[1:4] == ['--print-asset-tag-combinations', '--output-format', 'xml1']
+            and catalog.is_dir() and not catalog.is_symlink()
+            and catalog.resolve() == catalog and Path(argv[4]) == catalog)
+
+
 def active_builds():
     """Fail closed if process inspection is unavailable; omit command arguments."""
     result = subprocess.run(
@@ -42,7 +60,8 @@ def active_builds():
         pid, command, arguments = fields
         flutter = ('flutter_tools.snapshot' in arguments
                    and re.search(r'(?:^|\s)(?:build|run|test)(?:\s|$)', arguments))
-        if command in BUILD_TOOLS or flutter:
+        native = command in BUILD_TOOLS and not read_only_xcode_query(command, arguments)
+        if native or flutter:
             builds.append({'pid': int(pid), 'command': command})
     return builds
 
@@ -69,7 +88,8 @@ def scan_cache(root, path):
     if not isinstance(workspace, str) or not WORKSPACE.fullmatch(workspace):
         return None
     initial = path.stat()
-    newest_ns = initial.st_mtime_ns
+    newest_ns = max(initial.st_mtime_ns, initial.st_ctime_ns,
+                    int(getattr(initial, 'st_birthtime', 0) * 1e9))
     size = 0
     digest = hashlib.sha256()
 
@@ -78,7 +98,8 @@ def scan_cache(root, path):
         metadata = entry.lstat()
         if metadata.st_dev != initial.st_dev:
             raise RuntimeError('Cache contains a different filesystem: ' + str(entry))
-        newest_ns = max(newest_ns, metadata.st_mtime_ns)
+        newest_ns = max(newest_ns, metadata.st_mtime_ns, metadata.st_ctime_ns,
+                        int(getattr(metadata, 'st_birthtime', 0) * 1e9))
         size += metadata.st_blocks * 512
         identity = (str(entry.relative_to(path)), metadata.st_mode,
                     metadata.st_ino, metadata.st_size, metadata.st_mtime_ns,
@@ -94,7 +115,7 @@ def scan_cache(root, path):
         for name in sorted(directories + files):
             inspect(Path(parent) / name)
     return {'path': str(path), 'workspace': workspace, 'device': initial.st_dev,
-            'inode': initial.st_ino, 'newest_mtime_ns': newest_ns,
+            'inode': initial.st_ino, 'newest_change_ns': newest_ns,
             'estimated_bytes': size, 'fingerprint': digest.hexdigest()}
 
 
@@ -108,11 +129,11 @@ def plan_cleanup(root, now):
         cache = scan_cache(root, path)
         if cache is not None:
             caches.append(cache)
-    caches.sort(key=lambda cache: cache['newest_mtime_ns'], reverse=True)
+    caches.sort(key=lambda cache: cache['newest_change_ns'], reverse=True)
     cutoff_ns = int((now - MIN_AGE_SECONDS) * 1e9)
     remove, retain = [], []
     for index, cache in enumerate(caches):
-        if index < KEEP_LATEST or cache['newest_mtime_ns'] >= cutoff_ns:
+        if index < KEEP_LATEST or cache['newest_change_ns'] >= cutoff_ns:
             retain.append(cache)
         else:
             remove.append(cache)
