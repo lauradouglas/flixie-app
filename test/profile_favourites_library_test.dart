@@ -37,7 +37,7 @@ void main() {
     expect(rail.title, 'Favourite shows');
     expect(rail.onRank, isNotNull);
     expect(find.text('One Piece'), findsOneWidget);
-    expect(find.text('See all 1'), findsOneWidget);
+    expect(find.text('All (1)'), findsOneWidget);
     expect(find.byTooltip('Edit favourite shows'), findsOneWidget);
     expect(find.text('1 favourite'), findsNothing);
   });

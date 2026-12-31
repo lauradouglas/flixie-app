@@ -33,15 +33,20 @@ void main() {
     await http.runWithClient(() async {
       await $.pumpWidgetAndSettle(f.app(1.5));
       expect(f.paths.where((p) => p.contains('/wrapped/')), isEmpty);
+      expect(find.text('Spider-Man'), findsOneWidget);
       await $(find.descendant(
               of: find.byType(FavouritePosterRail).first,
-              matching: find.text('See all 10')))
+              matching: find.text('Edit ranking')))
           .tap();
-      await $.tester.scrollUntilVisible(find.text('Spider-Man'), 200,
+      expect(find.byType(ReorderableListView), findsOneWidget);
+      expect(find.text('Save ranking'), findsOneWidget);
+      final tenth = find.descendant(
+          of: find.byType(BottomSheet), matching: find.text('Spider-Man'));
+      await $.tester.scrollUntilVisible(tenth, 200,
           scrollable: find.descendant(
               of: find.byType(BottomSheet), matching: find.byType(Scrollable)));
       await $.pumpAndSettle();
-      expect(find.text('Spider-Man'), findsOneWidget);
+      expect(tenth, findsOneWidget);
       await $(find.byTooltip('Close')).tap();
       await openProfileTab($.tester, 'Activity');
       await openProfileTab($.tester, 'Stats');

@@ -125,6 +125,7 @@ class FavouritePosterRail extends StatelessWidget {
     required this.title,
     required this.items,
     this.limit,
+    this.previewLimit,
     this.circular = false,
     this.onRank,
     this.onSeeAll,
@@ -135,6 +136,9 @@ class FavouritePosterRail extends StatelessWidget {
   final String title;
   final List<FavouriteDisplayItem> items;
   final int? limit;
+
+  /// Only non-favourite collections use a shortened preview on the profile.
+  final int? previewLimit;
   final bool circular;
 
   void showAll(BuildContext context) {
@@ -166,38 +170,13 @@ class FavouritePosterRail extends StatelessWidget {
                             shrinkWrap: true,
                             padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
                             children: [
-                          Wrap(
-                              alignment: WrapAlignment.spaceBetween,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                    limit == null
-                                        ? '${items.length} titles'
-                                        : '${items.length} of $limit spots filled',
-                                    style:
-                                        TextStyle(color: context.colors.light)),
-                                if (onRank != null)
-                                  TextButton.icon(
-                                      onPressed: () {
-                                        Navigator.pop(sheet);
-                                        onRank!();
-                                      },
-                                      icon: const Icon(
-                                          Icons.format_list_numbered),
-                                      label: const Text('Edit ranking'))
-                              ]),
+                          Text(
+                              limit == null
+                                  ? '${items.length} titles'
+                                  : '${items.length} of $limit spots filled',
+                              style: TextStyle(color: context.colors.light)),
                           const SizedBox(height: 12),
                           _posters(sheet, full: true),
-                          if (onRank != null &&
-                              limit != null &&
-                              items.length < limit!)
-                            TextButton.icon(
-                                onPressed: () {
-                                  Navigator.pop(sheet);
-                                  context.push('/search');
-                                },
-                                icon: const Icon(Icons.add),
-                                label: const Text('Add a favourite'))
                         ]))
                   ]))));
       return;
@@ -373,11 +352,21 @@ class FavouritePosterRail extends StatelessWidget {
   Widget _posters(BuildContext context, {required bool full}) =>
       LayoutBuilder(builder: (c, box) {
         final scale = MediaQuery.textScalerOf(c).scale(14) / 14;
-        final columns =
-            full ? (box.maxWidth / (84 * scale)).floor().clamp(2, 5) : 4;
-        final w = (box.maxWidth - 10 * (columns - 1)) / columns - .01;
-        return Wrap(spacing: 10, runSpacing: 18, children: [
-          for (final (j, item) in items.take(full ? items.length : 4).indexed)
+        final posters =
+            full || previewLimit == null ? items : items.take(previewLimit!);
+        final maxColumns = posters.length == 5 || posters.length > 8 ? 5 : 4;
+        final gap = full ? 10.0 : 8.0;
+        final hasLabels =
+            posters.any((item) => item.imagePath?.isNotEmpty != true);
+        final minWidth = hasLabels && scale > 1 ? 48 * scale : 48.0;
+        final columns = full
+            ? (box.maxWidth / (84 * scale)).floor().clamp(2, 5)
+            : ((box.maxWidth + gap) / (minWidth + gap))
+                .floor()
+                .clamp(1, maxColumns);
+        final w = (box.maxWidth - gap * (columns - 1)) / columns - .01;
+        return Wrap(spacing: gap, runSpacing: full ? 18 : gap, children: [
+          for (final (j, item) in posters.indexed)
             SizedBox(
                 width: w,
                 child: Semantics(
@@ -435,28 +424,49 @@ class FavouritePosterRail extends StatelessWidget {
       });
   @override
   Widget build(BuildContext context) {
+    final editLabel = title == context.l10n.favouriteShows
+        ? context.l10n.editFavourite('shows')
+        : context.l10n.editFavourite('films');
     if (!circular) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(child: FlixieSectionHeader(title: title)),
-          if (onRank != null)
-            IconButton(
-              tooltip: title == context.l10n.favouriteShows
-                  ? context.l10n.editFavourite('shows')
-                  : context.l10n.editFavourite('films'),
-              onPressed: onRank,
-              icon: Icon(Icons.edit_outlined,
-                  color: context.colors.primaryText, size: 22),
-            ),
-          Flexible(
-              fit: FlexFit.loose,
-              child: Align(
-                  alignment: Alignment.centerRight,
-                  widthFactor: 1,
-                  child: TextButton(
-                      onPressed: onSeeAll ?? () => showAll(context),
-                      child: Text('See all ${items.length}'))))
-        ]),
+        LayoutBuilder(builder: (context, box) {
+          final heading = FlixieSectionHeader(title: title);
+          // Recently watched and Saved for us open their own collections.
+          final opensRanking = onSeeAll == null && items.length > 1;
+          final label = opensRanking
+              ? (onRank == null ? 'View ranking' : 'Edit ranking')
+              : items.length == 1
+                  ? 'All (1)'
+                  : 'See all ${items.length}';
+          final button = TextButton(
+              style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  padding: EdgeInsets.zero,
+                  alignment: AlignmentDirectional.centerEnd),
+              onPressed: onRank ?? onSeeAll ?? () => showAll(context),
+              child: Text(label,
+                  semanticsLabel:
+                      opensRanking ? '$label for ${title.toLowerCase()}' : null,
+                  textAlign: TextAlign.end));
+          final action = onRank == null
+              ? button
+              : Tooltip(message: editLabel, child: button);
+          if (box.maxWidth <
+              270 * MediaQuery.textScalerOf(context).scale(16) / 16) {
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  heading,
+                  Align(
+                      alignment: AlignmentDirectional.centerEnd, child: action)
+                ]);
+          }
+          return Row(children: [
+            Expanded(child: heading),
+            const SizedBox(width: 8),
+            action
+          ]);
+        }),
         const SizedBox(height: 8),
         _posters(context, full: false)
       ]);
@@ -468,9 +478,7 @@ class FavouritePosterRail extends StatelessWidget {
           Expanded(child: FlixieSectionHeader(title: title)),
           if (onRank != null)
             IconButton(
-              tooltip: title == context.l10n.favouriteShows
-                  ? context.l10n.editFavourite('shows')
-                  : context.l10n.editFavourite('films'),
+              tooltip: editLabel,
               onPressed: onRank,
               icon: Icon(Icons.edit_outlined,
                   color: context.colors.primaryText, size: 22),

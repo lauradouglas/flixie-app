@@ -211,6 +211,7 @@ class ProfileLibraryTab extends StatelessWidget {
     return FavouritePosterRail(
         title: 'Recently watched',
         items: items,
+        previewLimit: 4,
         onSeeAll: () => context.push('/watch-history'));
   }
 }

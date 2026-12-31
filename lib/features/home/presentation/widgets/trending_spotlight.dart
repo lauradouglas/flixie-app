@@ -122,14 +122,16 @@ class _Spotlight extends StatelessWidget {
                                   heading
                                 ])
                           : Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                   inset,
                                   const SizedBox(width: 14),
+                                  // Keep long titles over the faded part of the
+                                  // backdrop as the poster moves down with them.
                                   Expanded(
                                       child: Padding(
-                                          padding: EdgeInsets.only(
-                                              top: cover * .75 + 2),
+                                          padding:
+                                              EdgeInsets.only(top: cover * .5),
                                           child: heading))
                                 ])),
                   if (!measuring && (more != null || hasTrailer))
@@ -177,7 +179,7 @@ class _Spotlight extends StatelessWidget {
                 ])),
             if (synopsis.isNotEmpty)
               Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: InkWell(
                       onTap: open,
                       child: Text(synopsis,
@@ -317,32 +319,30 @@ class _Metadata extends StatelessWidget {
       if (genre != null && genre.isNotEmpty && genre != 'Unknown')
         genre == 'Science Fiction' ? 'Sci-Fi' : genre,
     ];
-    // Leave space for the optional runtime and genre before artwork arrives.
-    final lineHeight = MediaQuery.textScalerOf(context).scale(12) * 1.5;
-    return ConstrainedBox(
-        constraints: BoxConstraints(minHeight: lineHeight * 2 + 2),
-        child: DefaultTextStyle(
-            style: Theme.of(context).textTheme.bodySmall!.copyWith(
-                fontSize: 12, height: 1.5, color: context.colors.light),
-            child: Wrap(
-                spacing: 8,
-                runSpacing: 2,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  if (hidden)
-                    const Text('Rate to see score')
-                  else if (score != null && score > 0)
-                    Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.star_rounded,
-                          size: 15, color: context.colors.warning),
-                      const SizedBox(width: 2),
-                      Text(score.toStringAsFixed(1),
-                          style: TextStyle(
-                              color: context.colors.warning,
-                              fontWeight: FontWeight.w800))
-                    ]),
-                  for (final piece in pieces) Text(piece),
-                ])));
+    return DefaultTextStyle(
+        style: Theme.of(context)
+            .textTheme
+            .bodySmall!
+            .copyWith(fontSize: 12, height: 1.5, color: context.colors.light),
+        child: Wrap(
+            spacing: 8,
+            runSpacing: 2,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (hidden)
+                const Text('Rate to see score')
+              else if (score != null && score > 0)
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.star_rounded,
+                      size: 15, color: context.colors.warning),
+                  const SizedBox(width: 2),
+                  Text(score.toStringAsFixed(1),
+                      style: TextStyle(
+                          color: context.colors.warning,
+                          fontWeight: FontWeight.w800))
+                ]),
+              for (final piece in pieces) Text(piece),
+            ]));
   }
 }
 

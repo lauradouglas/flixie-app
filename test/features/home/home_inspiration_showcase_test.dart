@@ -88,14 +88,55 @@ Widget frame(Widget child,
                     child: SizedBox(width: width - 32, child: child)))));
 
 void main() {
+  setUpAll(() async {
+    await (FontLoader('Manrope')
+          ..addFont(
+              rootBundle.load('assets/fonts/Manrope-VariableFont_wght.ttf')))
+        .load();
+  });
+
+  for (final width in [402.0, 320.0]) {
+    testWidgets(
+        'trending details end at the poster above the synopsis at $width',
+        (t) async {
+      const movie = MovieShort(
+          id: 1,
+          name: 'Avengers: Doomsday',
+          poster: '/portrait.jpg',
+          voteAverage: 6.5,
+          releaseDate: '2026-12-18',
+          runtime: 152,
+          genres: ['Science Fiction'],
+          overview: 'Heroes from three universes face a shared threat.');
+      MovieShort? opened;
+      await t.pumpWidget(frame(
+          Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: CompactTrendingCarousel(
+                  cinematic: true,
+                  movies: const [movie],
+                  onDetails: (m) => opened = m,
+                  onSave: (_) {},
+                  onWatch: (_) {},
+                  onTrailer: (_) {})),
+          width: width));
+
+      final bottom = t.getRect(find.byType(CachedNetworkImage)).bottom;
+      final synopsis = find.text(movie.overview!);
+      if (width == 402) {
+        expect(t.getRect(find.text('6.5')).bottom, closeTo(bottom, .1));
+      }
+      expect(t.getRect(find.text('Sci-Fi')).bottom, closeTo(bottom, .1));
+      expect(t.getRect(synopsis).top - bottom, closeTo(8, .1));
+      await t.tap(synopsis);
+      expect(opened, movie);
+    });
+  }
+
   for (final scale in [1.0, 2.0]) {
     testWidgets(
         'narrow chart stays level when the next film has no trailer at $scale',
         (t) async {
-      await (FontLoader('Manrope')
-            ..addFont(
-                rootBundle.load('assets/fonts/Manrope-VariableFont_wght.ttf')))
-          .load();
       await t.pumpWidget(frame(
           CompactTrendingCarousel(
               cinematic: true,

@@ -79,6 +79,59 @@ void main() {
         isEmpty);
   });
 
+  for (final count in [9, 10]) {
+    testWidgets(
+        'all $count posters fit in two rows with View ranking flush right',
+        (tester) async {
+      final isFilm = count == 10;
+      final section = isFilm ? 'films' : 'shows';
+      final path = isFilm ? 'movies' : 'shows';
+      final router = GoRouter(routes: [
+        GoRoute(
+            path: '/',
+            builder: (_, __) => Scaffold(
+                body: SingleChildScrollView(
+                    child: FavouritePosterRail(
+                        title: 'Favourite $section',
+                        items: List.generate(
+                            count,
+                            (i) => FavouriteDisplayItem(
+                                title: 'Title ${i + 1}',
+                                imagePath: '/poster-${i + 1}.jpg',
+                                route: '/$path/${i + 1}')))))),
+        GoRoute(
+            path: '/$path/:id',
+            builder: (_, state) => Scaffold(body: Text(state.uri.path))),
+      ]);
+      addTearDown(router.dispose);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      tester.view.devicePixelRatio = 1;
+      for (final width in [280.0, 362.0, 780.0]) {
+        tester.view.physicalSize = Size(width, 800);
+        await tester.pumpWidget(MaterialApp.router(
+            theme: AppTheme.darkTheme, routerConfig: router));
+        await tester.pumpAndSettle();
+        final posters = find.byType(AspectRatio);
+        expect(posters, findsNWidgets(count));
+        Rect poster(int i) => tester.getRect(posters.at(i));
+        final action = tester.getRect(find.text('View ranking'));
+        expect(find.text('See all $count'), findsNothing);
+        expect(action.right, closeTo(width, 0.1));
+        expect(action.right, closeTo(poster(4).right, 0.1));
+        expect(poster(0).width, greaterThanOrEqualTo(48));
+        expect(poster(0).width / poster(0).height, closeTo(2 / 3, 0.001));
+        expect(poster(0).top, poster(4).top);
+        expect(poster(5).top, greaterThan(poster(0).bottom));
+        expect(poster(count - 1).top, poster(5).top);
+        expect(tester.takeException(), isNull);
+      }
+      await tester.tap(find.byType(AspectRatio).last);
+      await tester.pumpAndSettle();
+      expect(find.text('/$path/$count'), findsOneWidget);
+    });
+  }
+
   for (final size in [
     const Size(320, 750),
     const Size(430, 932),
@@ -145,7 +198,8 @@ void main() {
     await tester.pumpWidget(
         MaterialApp.router(theme: AppTheme.darkTheme, routerConfig: router));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('See all 2').first);
+    expect(find.text('View ranking'), findsNWidgets(2));
+    await tester.tap(find.text('View ranking').first);
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
         of: find.byType(BottomSheet), matching: find.text('Alien')));
