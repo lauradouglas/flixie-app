@@ -22,7 +22,8 @@ class BuildCacheCleanupTest(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name).resolve() / 'DerivedData'
         self.root.mkdir()
-        self.now = time.time()
+        # A fixture clock that can age real creation/metadata-change times too.
+        self.now = time.time() + 7 * 86400
 
     def cache(self, name, age_hours=72, workspace=None):
         path = self.root / ('Runner-' + name)
@@ -202,6 +203,33 @@ class BuildCacheCleanupTest(unittest.TestCase):
             self.assertEqual(cleaner.active_builds(), [
                 {'pid': 1, 'command': 'xcodebuild'}, {'pid': 3, 'command': 'dart'},
             ])
+
+    def test_read_only_xcode_queries_do_not_block_but_real_compilation_does(self):
+        catalog = Path(cleaner.__file__).resolve().parents[1] / 'ios/Runner/Assets.xcassets'
+        processes = ('1 actool /tool/actool --version --output-format xml1\n'
+                     '2 ibtool /tool/ibtool --version --output-format xml1\n'
+                     '3 actool /tool/actool --print-asset-tag-combinations --output-format xml1 ' + str(catalog) + '\n'
+                     '4 actool /tool/actool --compile /tmp/output /tmp/assets\n'
+                     '5 swift-frontend /tool/swift-frontend -c source.swift\n')
+        with patch.object(cleaner.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0, processes)):
+            self.assertEqual(cleaner.active_builds(), [
+                {'pid': 4, 'command': 'actool'}, {'pid': 5, 'command': 'swift-frontend'}])
+
+    def test_unknown_asset_query_and_malformed_arguments_still_block(self):
+        self.assertFalse(cleaner.read_only_xcode_query('actool',
+            '/tool/actool --print-asset-tag-combinations --output-format xml1 /tmp/assets'))
+        self.assertFalse(cleaner.read_only_xcode_query('actool', '/tool/actool "unfinished'))
+
+    def test_recently_created_cache_with_old_mtimes_is_preserved(self):
+        oldest = self.candidates()
+        actual_now = time.time()
+        for parent, dirs, files in os.walk(oldest):
+            for name in dirs + files:
+                os.utime(Path(parent) / name, (actual_now - 96 * 3600,) * 2)
+            os.utime(parent, (actual_now - 96 * 3600,) * 2)
+        result = cleaner.cleanup(self.root, apply=True, now=actual_now, process_reader=lambda: [])
+        self.assertTrue(oldest.exists())
+        self.assertNotIn(str(oldest), result['removed'])
 
 
 if __name__ == '__main__':
