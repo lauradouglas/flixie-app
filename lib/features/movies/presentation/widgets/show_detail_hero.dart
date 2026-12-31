@@ -61,7 +61,12 @@ class _ShowDetailHeroState extends State<ShowDetailHero> {
           ),
         );
         final info = Padding(
-          padding: const EdgeInsets.only(right: 16, top: 4),
+          // Without backdrop space a wrapping title can reach the share button.
+          padding: EdgeInsets.only(
+              right: 16,
+              top: !stacked && !hasBackdrop && widget.onShare != null
+                  ? MovieDetailHeroTokens.heroSurfaceTopPadding
+                  : 0),
           child: _buildHeroInformation(show, compact: true),
         );
         return Stack(children: [
@@ -88,15 +93,11 @@ class _ShowDetailHeroState extends State<ShowDetailHero> {
                             child: info)
                       ])
                 else
-                  Row(
-                      crossAxisAlignment: hasBackdrop
-                          ? CrossAxisAlignment.end
-                          : CrossAxisAlignment.start,
-                      children: [
-                        poster,
-                        const SizedBox(width: 12),
-                        Expanded(child: info)
-                      ]),
+                  Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    poster,
+                    const SizedBox(width: 12),
+                    Expanded(child: info)
+                  ]),
               ],
             ),
           ),
@@ -125,6 +126,12 @@ class _ShowDetailHeroState extends State<ShowDetailHero> {
     final unreleased = isShowNotReleasedYet(show);
     final years = unreleased ? null : showYearRange(show);
     final seasons = show.numberOfSeasons ?? show.seasons.length;
+    final metadata = [
+      if (years != null) years,
+      if (seasons > 0) '$seasons ${seasons == 1 ? 'season' : 'seasons'}'
+    ];
+    final metadataStyle =
+        TextStyle(color: context.colors.light, fontSize: 14, height: 1.4);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -138,38 +145,22 @@ class _ShowDetailHeroState extends State<ShowDetailHero> {
                 fontWeight: FontWeight.w900)),
         if (unreleased)
           UnreleasedStatusLabel(date: show.firstAirDate, status: show.status),
-        const SizedBox(height: 9),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: _ShowScoreBadge(
-            show: show,
-            onTap: () => _showFlixScoreInfo(context),
-          ),
+        const SizedBox(height: 4),
+        _ShowScoreBadge(
+          show: show,
+          alignBottom: metadata.isEmpty,
+          onTap: () => _showFlixScoreInfo(context),
         ),
-        const SizedBox(height: 7),
         if (widget.region != null)
           RegionalTitleInfo(
               id: show.id,
               region: widget.region!,
               isShow: true,
               compact: true,
-              metadata: [
-                if (years != null) years,
-                if (seasons > 0)
-                  '$seasons ${seasons == 1 ? 'season' : 'seasons'}'
-              ],
-              metadataStyle: TextStyle(
-                  color: context.colors.light, fontSize: 14, height: 1.4))
-        else
-          Text(
-              [
-                if (years != null) years,
-                if (seasons > 0)
-                  '$seasons ${seasons == 1 ? 'season' : 'seasons'}'
-              ].join('  ·  '),
-              style: TextStyle(
-                  color: context.colors.light, fontSize: 14, height: 1.4)),
+              metadata: metadata,
+              metadataStyle: metadataStyle)
+        else if (metadata.isNotEmpty)
+          Text(metadata.join('  ·  '), style: metadataStyle),
       ],
     );
   }
@@ -215,15 +206,18 @@ class _ShowDetailHeroState extends State<ShowDetailHero> {
 }
 
 class _ShowScoreBadge extends StatelessWidget {
-  const _ShowScoreBadge({required this.show, required this.onTap});
+  const _ShowScoreBadge(
+      {required this.show, required this.alignBottom, required this.onTap});
 
   final TvShow show;
+  final bool alignBottom;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final score = show.displayScore;
     final hasScore = score != null;
+    final alignment = alignBottom ? Alignment.bottomLeft : Alignment.centerLeft;
     final color = !hasScore
         ? context.colors.medium
         : score >= 8
@@ -238,14 +232,17 @@ class _ShowScoreBadge extends StatelessWidget {
       return TextButton.icon(
         onPressed: onTap,
         style: TextButton.styleFrom(
-            padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
+            minimumSize: const Size(0, 48),
+            padding: EdgeInsets.zero,
+            alignment: alignment),
         icon: Icon(Icons.info_outline_rounded, size: 20, color: color),
         label: Text('No ratings yet',
-            style: TextStyle(fontSize: 12, color: color)),
+            style: TextStyle(fontSize: 12, height: 20 / 12, color: color)),
       );
     }
     return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
+      crossAxisAlignment:
+          alignBottom ? WrapCrossAlignment.end : WrapCrossAlignment.center,
       children: [
         FlixiePill.label(
             compact: false,
@@ -254,8 +251,8 @@ class _ShowScoreBadge extends StatelessWidget {
         IconButton(
             tooltip: 'About show ratings',
             onPressed: onTap,
-            padding: const EdgeInsets.only(left: 4),
-            alignment: Alignment.centerLeft,
+            padding: EdgeInsets.only(left: 4, bottom: alignBottom ? 6 : 0),
+            alignment: alignment,
             constraints: const BoxConstraints.tightFor(width: 44, height: 48),
             icon: Icon(Icons.info_outline_rounded,
                 size: 20, color: context.colors.light)),
