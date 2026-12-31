@@ -6,8 +6,12 @@ import '../test/features/movies/episode_catch_up_test.dart'
     show verifyEpisodeCatchUp, verifySeasonRecovery;
 import '../test/features/movies/show_detail_screen_test.dart'
     show TvDetailFixture, tvDetailApp, openTvEpisodes, scrollTvControlIntoView;
+import '../test/features/movies/show_watch_actions_test.dart'
+    show verifyNextEpisode;
 
 void main() {
+  patrolTest('TV logs the displayed episode once and undoes progress',
+      ($) => verifyNextEpisode($.tester));
   patrolTest('TV retries a missing season without losing earlier progress',
       ($) => verifySeasonRecovery($.tester));
   patrolTest('TV catch-up preview, save and Undo across seasons',

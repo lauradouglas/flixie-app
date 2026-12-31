@@ -2,7 +2,6 @@ import 'dart:async';
 
 import '../widgets/regional_title_info.dart';
 import '../widgets/title_videos_section.dart';
-import 'package:flixie_app/l10n/localization.dart';
 import '../widgets/genre_chip.dart';
 import 'package:flixie_app/core/utils/genre_catalogue.dart';
 import '../../../settings/presentation/widgets/watch_providers_sheet.dart';
@@ -11,6 +10,7 @@ import 'package:flixie_app/features/flixie_picks/presentation/widgets/title_pick
 import '../widgets/on_detail_visible.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/review_count_label.dart';
 import '../widgets/show_viewing_timeline.dart';
+import '../widgets/show_watch_actions.dart';
 import 'package:flixie_app/features/sharing/presentation/media_chat_share.dart';
 import 'package:flixie_app/features/close_friends/presentation/widgets/recommend_title_sheet.dart';
 import 'package:flixie_app/features/settings/presentation/widgets/settings_edit_profile_sheet.dart';
@@ -30,12 +30,9 @@ import '../widgets/show_detail_hero.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/show_detail_images.dart';
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
 import 'package:flixie_app/core/widgets/flixie_section_header.dart';
-import 'package:flixie_app/features/movies/presentation/widgets/media_detail_action.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/features/settings/data/episode_spoiler_preference.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
-import 'package:flixie_app/models/movie_short.dart';
-import 'package:flixie_app/features/saved_for_us/presentation/widgets/save_for_us_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -247,6 +244,9 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
 
   Widget _buildBody(BuildContext context) {
     final show = _data.show!;
+    final progress = _data.loadedDetails.contains('episodes')
+        ? TvShowEpisodeProgress(show)
+        : null;
     return RefreshIndicator(
       color: _primary,
       onRefresh: () {
@@ -277,39 +277,16 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildActions(),
-                      SaveForUsAction(
-                          MovieShort(
-                              id: show.id,
-                              name: show.name,
-                              poster: show.posterPath,
-                              mediaType: 'show'),
-                          enabled: _data.updatingAction == null,
-                          ensureSaved: () async {
-                        if (!_data.inWatchlist) {
-                          await _flow.toggleWatchlist(forPair: true);
-                        }
-                        return mounted && _data.inWatchlist;
-                      }),
-                      // The provider header centres its text in a 48px country
-                      // touch target. Allow for that inset in the visible gap.
-                      SizedBox(
-                          height:
-                              TvShowEpisodeProgress(show).hasStarted ? 16 : 2),
-                      if (TvShowEpisodeProgress(show).hasStarted) ...[
-                        _buildEpisodeProgressBanner(show),
-                        const SizedBox(height: 18),
-                      ],
+                      _buildActions(show, progress),
+                      const SizedBox(height: 16),
+                      Divider(height: 1, color: context.colors.tabBarBorder),
+                      const SizedBox(height: 4),
                       _buildProviderSection(show),
                       DetailWhenVisible(
                         key: ValueKey((show.id, _data.generation)),
                         child: TitlePicksSection.show(id: show.id),
                       ),
                       const SizedBox(height: 18),
-                      if (!TvShowEpisodeProgress(show).hasStarted) ...[
-                        _buildEpisodeProgressBanner(show),
-                        const SizedBox(height: 18),
-                      ],
                     ],
                   ),
                 ),
@@ -408,7 +385,15 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
               ],
             ]));
       case _ShowDetailTab.episodes:
-        return _buildSeasonsAndEpisodesSection(show);
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (_data.loadedDetails.contains('episodes')) ...[
+                _episodeOptions(show),
+                const SizedBox(height: 8),
+              ],
+              _buildSeasonsAndEpisodesSection(show),
+            ]);
       case _ShowDetailTab.ratings:
         return SeasonRatingsSection(
           key: ValueKey('season-ratings-${show.id}'),
@@ -541,28 +526,16 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
           : (episode) => composeEpisodeMessage(context, show, episode),
       onOpenEpisode: _showEpisodeSheet);
 
-  Widget _buildEpisodeProgressBanner(TvShow show) {
-    if (!_data.loadedDetails.contains('episodes') &&
-        (_data.detailsLoading || _data.detailErrors.contains('episodes'))) {
-      return _episodeLoadingState();
-    }
-    final next = TvShowEpisodeProgress(show).nextReleased;
-    return ShowViewingTimeline(
-      show: show,
-      reminderEnabled: _data.episodeReminderEnabled,
-      savingReminder: _data.savingEpisodeReminder,
-      reminderFailed: _data.episodeReminderFailed,
-      onToggleReminder:
-          _data.detailsLoading ? null : _data.toggleEpisodeReminder,
-      hideSpoilers: _hideEpisodeSpoilers,
-      busy: _data.updatingRange ||
-          next != null && _data.updatingEpisodeIds.contains(next.id),
-      onMarkWatched:
-          next == null ? null : () => _flow.setEpisodeWatched(next, true),
-      onOpenEpisode: _showEpisodeSheet,
-      onViewEpisodes: () => _openEpisodes(next?.seasonNumber),
-    );
-  }
+  Widget _episodeOptions(TvShow show) => ShowEpisodeOptions(
+        key: ValueKey(show.id),
+        showId: show.id,
+        reminderEnabled: _data.episodeReminderEnabled,
+        savingReminder: _data.savingEpisodeReminder,
+        reminderFailed: _data.episodeReminderFailed,
+        onToggleReminder:
+            _data.detailsLoading ? null : _data.toggleEpisodeReminder,
+        onViewEpisodes: _openEpisodes,
+      );
 
   void _openEpisodes([int? season]) {
     setState(() => _selectedTab = _ShowDetailTab.episodes);
@@ -710,75 +683,26 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
       onRetry: () => _data.retrySection('streaming services'),
       onRegionChanged: _load);
 
-  Widget _buildActions() {
-    final signedIn = context.watch<AuthProvider>().dbUser != null;
-    Widget divider() => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: VerticalDivider(
-            width: 1, thickness: 1, color: context.colors.tabBarBorder));
-    return Container(
-      decoration: BoxDecoration(
-          color: context.colors.surface,
-          borderRadius: BorderRadius.circular(14)),
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Expanded(
-          child: _statusActionItem(
-            icon: _data.userRating != null
-                ? Icons.star_rounded
-                : Icons.star_outline_rounded,
-            label: 'Rate',
-            badge: _data.userRating != null ? '${_data.userRating!}/10' : null,
-            color: context.colors.tertiary,
-            isActive: _data.userRating != null,
-            isLoading: _data.isRatingLoading,
-            onTap: _data.updatingAction != null || _data.isRatingLoading
-                ? null
-                : _flow.showRatingSheet,
-          ),
+  Widget _buildActions(TvShow show, TvShowEpisodeProgress? progress) {
+    final next = progress?.nextReleased;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (progress == null)
+        _episodeLoadingState()
+      else
+        ShowViewingTimeline(
+          progress: progress,
+          hideSpoilers: _hideEpisodeSpoilers,
+          onOpenEpisode: _showEpisodeSheet,
+          onViewEpisodes: () => _openEpisodes(
+              next?.seasonNumber ?? progress.nextScheduled?.seasonNumber),
         ),
-        divider(),
-        Expanded(
-          child: _statusActionItem(
-            icon: _data.inWatchlist ? Icons.bookmark : Icons.bookmark_outline,
-            label: 'Watchlist',
-            color: context.colors.warning,
-            isActive: _data.inWatchlist,
-            isLoading: _data.updatingAction == ShowDetailAction.watchlist,
-            onTap: _data.updatingAction != null ? null : _flow.toggleWatchlist,
-          ),
-        ),
-        if (signedIn) divider(),
-        if (signedIn)
-          Expanded(
-            child: _statusActionItem(
-              icon: _data.isFavorite ? Icons.favorite : Icons.favorite_outline,
-              label: context.l10n.favourite,
-              color: context.colors.danger,
-              isActive: _data.isFavorite,
-              isLoading: _data.updatingAction == ShowDetailAction.favorite,
-              onTap: _data.updatingAction != null ? null : _flow.toggleFavorite,
-            ),
-          ),
-        if (signedIn) divider(),
-        if (signedIn)
-          Expanded(
-            child: _statusActionItem(
-              icon: _data.myListsContainingShow.isNotEmpty
-                  ? Icons.playlist_add_check_rounded
-                  : Icons.playlist_add_rounded,
-              label: 'List',
-              color: context.colors.secondary,
-              isActive: _data.myListsContainingShow.isNotEmpty,
-              isLoading: _data.listsContainingShowLoading,
-              onTap: _data.updatingAction != null
-                  ? null
-                  : _flow.showAddToListSheet,
-            ),
-          ),
-      ])),
-    );
+      const SizedBox(height: 18),
+      ShowWatchActions(show: show, next: next, data: _data, flow: _flow),
+      if (progress != null &&
+          next == null &&
+          _selectedTab != _ShowDetailTab.episodes)
+        _episodeOptions(show),
+    ]);
   }
 
   Widget _buildListsSection(BuildContext context) {
@@ -807,31 +731,6 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
         '&owner=${Uri.encodeComponent(item.ownerId ?? '')}',
       ),
     );
-  }
-
-  Widget _statusActionItem({
-    required IconData icon,
-    required String label,
-    String? badge,
-    required Color color,
-    required bool isActive,
-    required bool isLoading,
-    required VoidCallback? onTap,
-  }) {
-    return MediaDetailAction(
-        compact: true,
-        icon: icon,
-        label: label,
-        badge: badge,
-        isActive: isActive,
-        isLoading: isLoading,
-        onTap: onTap == null
-            ? null
-            : () {
-                context.read<AnalyticsController?>()?.detailActionTapped(
-                    contentType: 'show', action: label.toLowerCase());
-                onTap();
-              });
   }
 
   Widget _buildProgressSection(TvShow show) {

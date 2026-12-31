@@ -19,6 +19,7 @@ import 'movie_detail_action_flow_test.dart' show ActionAnalytics;
 class TvDetailFixture {
   final auth = ShowAuth();
   int seasonCount = 1;
+  int? userRating;
   Completer<http.Response>? progressGate;
   bool failProgress = false;
   Map<String, dynamic>? showDetails;
@@ -31,6 +32,10 @@ class TvDetailFixture {
       writes.where((request) => request.url.path.endsWith('/progress'));
   final reads = <http.Request>[];
   late final http.Client client = MockClient((request) async {
+    if (request.url.path == '/shows/101/user/rating') {
+      return http.Response(
+          jsonEncode(userRating == null ? null : {'rating': userRating}), 200);
+    }
     if (request.method != 'GET') {
       writes.add(request);
       if (request.url.path.endsWith('/episode-reminder')) {
@@ -99,6 +104,9 @@ class TvDetailFixture {
       return http.Response('{"cast":[],"crew":[]}', 200);
     }
     if (request.url.path.contains('rating')) return http.Response('null', 200);
+    if (request.url.path.endsWith('/saved-for-us')) {
+      return http.Response('{"friends":[]}', 200);
+    }
     if (request.url.path.contains('friend')) return http.Response('{}', 200);
     return http.Response('[]', 200);
   });
@@ -152,7 +160,8 @@ Future<void> scrollTvControlIntoView(
 }
 
 Future<void> openTvEpisodes(WidgetTester tester) async {
-  final tab = find.text('Episodes');
+  final tab = find.descendant(
+      of: find.byType(SliverPersistentHeader), matching: find.text('Episodes'));
   final tabs = find.descendant(
       of: find.byType(SliverPersistentHeader), matching: find.byType(ListView));
   for (var step = 0;
@@ -240,7 +249,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Watchlist'), findsOneWidget);
     expect(find.byTooltip('Share show'), findsOneWidget);
-    expect(find.text('Rate'), findsOneWidget);
+    expect(find.text('Rate show'), findsOneWidget);
     for (final label in ['Favourite', 'List']) {
       expect(find.text(label), findsNothing);
     }

@@ -152,7 +152,7 @@ void main() {
       }
       if (name == '07-the-newsroom') {
         await Scrollable.ensureVisible(
-            $.tester.element(find.text('Mark watched').first),
+            $.tester.element(find.byKey(const ValueKey('show-mark-next'))),
             alignment: .68);
         await $.pumpAndSettle();
       }
@@ -178,7 +178,7 @@ void main() {
         await scrolling;
       }
       if (name == '07-the-newsroom') {
-        await $.tester.tap(find.text('Mark watched').first);
+        await $.tester.tap(find.byKey(const ValueKey('show-mark-next')));
         await $.pumpAndSettle();
         expect(fixture.episodeMarked, isTrue);
         expect(find.text('Episode marked watched'), findsOneWidget);

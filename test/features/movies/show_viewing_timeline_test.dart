@@ -22,11 +22,10 @@ void main() {
           home: Scaffold(
               body: SingleChildScrollView(
                   child: ShowViewingTimeline(
-                      show: TvShow(id: 1, name: 'Fixture', episodes: episodes),
-                      now: DateTime(2026, 10, 10),
+                      progress: TvShowEpisodeProgress(
+                          TvShow(id: 1, name: 'Fixture', episodes: episodes),
+                          now: DateTime(2026, 10, 10)),
                       hideSpoilers: false,
-                      busy: false,
-                      onMarkWatched: null,
                       onOpenEpisode: (_) {},
                       onViewEpisodes: () {})))));
       expect(find.text('Last watched · Season 2 · Episode 11'), findsOneWidget);
@@ -38,56 +37,59 @@ void main() {
       'timeline distinguishes start, continue and old dated progress without spoilers',
       (tester) async {
     final now = DateTime(2026, 10, 10);
-    var marks = 0, views = 0;
+    var views = 0;
+    int? opened;
     Future<void> render({bool watched = false, DateTime? date}) async {
       await tester.pumpWidget(MaterialApp(
           home: Scaffold(
               body: SingleChildScrollView(
-                  child: ShowViewingTimeline(
-        show: TvShow(id: 101, name: 'Alien: Earth', episodes: [
-          TvEpisode(
-              id: 1,
-              name: 'Pilot',
-              seasonNumber: 1,
-              episodeNumber: 1,
-              airDate: '2026-01-01',
-              watched: watched,
-              watchedAt: date),
-          const TvEpisode(
-              id: 2,
-              name: 'Secret reveal',
-              seasonNumber: 1,
-              episodeNumber: 2,
-              airDate: '2026-01-02'),
-        ]),
-        now: now,
-        hideSpoilers: true,
-        busy: false,
-        onMarkWatched: () => marks++,
-        onOpenEpisode: (_) {},
-        onViewEpisodes: () => views++,
-      )))));
+                  child: Column(children: [
+        ShowViewingTimeline(
+          progress: TvShowEpisodeProgress(
+              TvShow(id: 101, name: 'Alien: Earth', episodes: [
+                TvEpisode(
+                    id: 1,
+                    name: 'Pilot',
+                    seasonNumber: 1,
+                    episodeNumber: 1,
+                    airDate: '2026-01-01',
+                    watched: watched,
+                    watchedAt: date),
+                const TvEpisode(
+                    id: 2,
+                    name: 'Secret reveal',
+                    seasonNumber: 1,
+                    episodeNumber: 2,
+                    airDate: '2026-01-02'),
+              ]),
+              now: now),
+          hideSpoilers: true,
+          onOpenEpisode: (episode) => opened = episode.id,
+          onViewEpisodes: () => views++,
+        ),
+        ShowEpisodeOptions(showId: 101, onViewEpisodes: () => views++)
+      ])))));
     }
 
     await render();
-    expect(find.text('Start watching'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Start watching')), findsOneWidget);
     await tester.tap(find.byTooltip('Episode progress guide'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('See episode progress'));
     await tester.pumpAndSettle();
     expect(views, 1);
-    expect(marks, 0);
-    await tester.tap(find.text('Mark watched'));
-    expect(marks, 1);
+    expect(opened, isNull);
+    await tester.tap(find.text('Season 1 · Episode 1'));
+    expect(opened, 1);
     await render(watched: true, date: now.subtract(const Duration(days: 2)));
-    expect(find.text('Continue watching'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Continue watching')), findsOneWidget);
     expect(find.text('Secret reveal'), findsNothing);
     await render(watched: true, date: now.subtract(const Duration(days: 120)));
     expect(find.text('Your place, saved'), findsOneWidget);
     await tester.tap(find.text('Check my place'));
     expect(views, 2);
     await render(watched: true);
-    expect(find.text('Continue watching'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Continue watching')), findsOneWidget);
     expect(find.text('Check my place'), findsNothing);
     expect(tester.takeException(), isNull);
   });

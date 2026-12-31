@@ -530,11 +530,19 @@ ID. No private progress is shared between screens or persisted in this cache.
 The authenticated season index also supplies the viewer's optional
 `userState.episodeReminderEnabled`. A missing field hides the bell for older
 servers and guests. `ShowDetailController` owns private reminder state and
-serializes saves through `ShowDetailService`. `ShowViewingTimeline` renders
-the bell and offers phone permission after opt-in. The backend owns the
-subscription, air-date check and inbox record. The app reuses the existing
-show notification route. Delivery is documented in the backend repository
-under `docs/episode-reminders.md`.
+serializes saves through `ShowDetailService`. `ShowEpisodeOptions` renders
+the guide, bell and phone permission offer in Episodes. When there is no
+released episode left, the other tabs show these below the main actions.
+The backend owns the subscription, air-date check and inbox record.
+The app reuses the existing show notification route. Delivery is documented
+in the backend repository under `docs/episode-reminders.md`.
+
+`ShowViewingTimeline` and `ShowWatchActions` use the same
+`TvShowEpisodeProgress` selection. The header opens the episode sheet or
+jumps to the relevant season. The primary button marks only the next
+released episode through `ShowDetailActionFlow`. Otherwise it opens the
+overall show rating. `MediaWatchButtons` shares button layout and Watchlist
+state presentation with films. Each page retains its own save callbacks.
 
 The catch-up picker always offers the indexed regular seasons. It loads the
 chosen season and up to three earlier seasons at a time for a requested range.

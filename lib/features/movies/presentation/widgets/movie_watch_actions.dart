@@ -2,6 +2,8 @@ import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/models/movie_watch_entry.dart';
 import 'package:flutter/material.dart';
 
+import 'media_watch_buttons.dart';
+
 /// The primary action always creates a watch. Editing belongs to the history.
 class MovieWatchActions extends StatelessWidget {
   const MovieWatchActions({
@@ -34,38 +36,6 @@ class MovieWatchActions extends StatelessWidget {
         : loading || onRetry != null
             ? 'Log watch'
             : 'Rate & log';
-    final style = FilledButton.styleFrom(
-      minimumSize: const Size(0, 52),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      textStyle: Theme.of(context)
-          .textTheme
-          .labelLarge
-          ?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
-    );
-    final watchlist = Semantics(
-      toggled: saved,
-      hint: saved ? 'Remove from watchlist' : 'Add to watchlist',
-      child: OutlinedButton.icon(
-        style: style,
-        onPressed: saving ? null : onWatchlist,
-        icon: saving
-            ? const SizedBox.square(
-                dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-            : Icon(
-                saved ? Icons.bookmark_rounded : Icons.bookmark_outline_rounded,
-                color: context.colors.warning,
-                size: 20),
-        label: Text(saved ? 'Saved' : 'Watchlist'),
-      ),
-    );
-
-    final log = FilledButton.icon(
-      style: style,
-      onPressed: onLog,
-      icon: Icon(watched ? Icons.replay_rounded : Icons.star_rounded, size: 21),
-      label: Text(label),
-    );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (entries.isNotEmpty)
         _history(context)
@@ -83,19 +53,13 @@ class MovieWatchActions extends StatelessWidget {
             icon: const Icon(Icons.refresh),
             label: const Text('Retry watch history')),
       if (watched || onRetry != null) const SizedBox(height: 10),
-      LayoutBuilder(builder: (context, constraints) {
-        final labelSize = MediaQuery.textScalerOf(context).scale(15);
-        if (constraints.maxWidth < 116 + labelSize * 11) {
-          return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [log, const SizedBox(height: 10), watchlist]);
-        }
-        return Row(children: [
-          Expanded(flex: 10, child: log),
-          const SizedBox(width: 10),
-          Expanded(flex: 9, child: watchlist),
-        ]);
-      }),
+      MediaWatchButtons(
+          label: label,
+          icon: watched ? Icons.replay_rounded : Icons.star_rounded,
+          onPressed: onLog,
+          saved: saved,
+          saving: saving,
+          onWatchlist: onWatchlist),
     ]);
   }
 
