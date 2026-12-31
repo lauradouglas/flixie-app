@@ -39,10 +39,6 @@ class FixtureCommunity extends CommunityService {
   @override
   Future<void> follow(String path, bool value) async {}
   @override
-  Future<Map<String, dynamic>> replies(ActivityListItem item,
-          {String? cursor, String? parent}) async =>
-      {'items': [], 'nextCursor': null, 'repliesEnabled': true};
-  @override
   Future<void> resetFeedPreferences() async {}
 
   bool enabled = false, fail = false;

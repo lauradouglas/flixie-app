@@ -131,7 +131,7 @@ void main() {
     await font.load();
   });
   testWidgets(
-      'review layout exposes read and discuss with full spoiler-free body',
+      'review layout exposes the read action with full spoiler-free body',
       (tester) async {
     await tester.binding.setSurfaceSize(const Size(430, 932));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -146,7 +146,7 @@ void main() {
                     rating: const GenreMemberRating(6, 2))))));
     await tester.pumpAndSettle();
     expect(find.text('A secret ending'), findsOneWidget);
-    expect(find.text('Read & discuss'), findsOneWidget);
+    expect(find.text('Read review'), findsOneWidget);
     expect(tester.takeException(), isNull);
     if (const bool.fromEnvironment('COMMUNITY_CAPTURE')) {
       final boundary = tester.renderObject<RenderRepaintBoundary>(

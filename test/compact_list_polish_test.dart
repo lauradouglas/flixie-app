@@ -70,8 +70,8 @@ void main() {
                   age: '14h ago',
                   reactions: const ActivityReactionSummary(
                       counts: {'❤️': 1}, mine: '❤️'),
-                  publicPost: true,
-                  onComment: () => opened = true,
+                  commentCount: 3,
+                  onViewPost: () => opened = true,
                 )),
           ))));
       await tester.pump();
@@ -80,6 +80,8 @@ void main() {
           (widget) => widget is PipReaction && widget.value == '❤️'));
       final count = tester.getCenter(find.text('1'));
       expect((emoji.dy - count.dy).abs(), lessThan(1));
+      expect(find.text('3 comments'), findsNothing);
+      expect(find.byIcon(Icons.chat_bubble_outline), findsNothing);
       await tester.ensureVisible(find.text('View post'));
       await tester.tap(find.text('View post'));
       expect(opened, isTrue);

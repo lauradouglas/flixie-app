@@ -137,10 +137,11 @@ void main() {
           await tester.pump();
           expect(tester.takeException(), isNull);
         } else {
-          await tester.scrollUntilVisible(find.byType(TextField), 250,
-              scrollable: find.byType(Scrollable).first);
+          await tester.drag(find.byType(ListView), const Offset(0, -1200));
           await tester.pumpAndSettle();
-          expect(find.byType(TextField), findsOneWidget);
+          expect(find.byType(TextField), findsNothing);
+          expect(find.text('Post reply'), findsNothing);
+          expect(find.text('Allow replies'), findsNothing);
           expect(tester.takeException(), isNull);
         }
       });

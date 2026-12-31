@@ -1,5 +1,4 @@
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
-import '../widgets/community_replies.dart';
 import '../widgets/community_follow_button.dart';
 import '../widgets/community_list_editors.dart';
 import 'package:provider/provider.dart';
@@ -193,7 +192,6 @@ class _CommunityPostScreenState extends State<CommunityPostScreen> {
                             path: 'lists/${post.listId ?? post.id}',
                             service: widget.service,
                             list: true)),
-                  CommunityReplies(item: post, service: widget.service),
                 ] else ...[
                   const Text(
                       'This post is unavailable or couldn’t load. It may no longer be public.'),

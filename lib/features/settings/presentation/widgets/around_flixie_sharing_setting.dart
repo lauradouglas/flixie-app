@@ -101,7 +101,7 @@ class _SharingState extends State<AroundFlixieSharingSetting> {
                 'Turning this off stops community sharing. Friends can still see your ratings, reviews and episode progress.'),
             const SizedBox(height: 12),
             const Text(
-                'Discussions and public replies you publish are separate. Turning this off does not delete them; use Delete on each discussion or reply.'),
+                'Activity comments stay in Friends. Community discussions and their replies are separate. Turning this off does not delete them. You can delete each one individually.'),
           ],
           if (_error != null) ...[
             const SizedBox(height: 8),

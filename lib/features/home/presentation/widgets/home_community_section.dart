@@ -162,7 +162,6 @@ class HomeCommunitySectionState extends State<HomeCommunitySection> {
       item: item,
       community: true,
       bottomSpacing: 0,
-      onComments: () => _open(widget.service.postPath(item)),
       onOpen: () => _open(HomeActivityPresentation(item).listPath ??
           widget.service.postPath(item)),
       onProfile: () => _open('/community/profiles/${item.userId}'));

@@ -1,3 +1,8 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:flixie_app/features/social/presentation/pages/community_post_screen.dart';
+import 'support/api_fixture.dart';
 import 'package:flixie_app/core/widgets/pip_reaction.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/activity_tile.dart';
@@ -8,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
 import 'package:flixie_app/models/activity_reaction.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/compact_activity_post.dart';
-import 'package:flixie_app/features/social/presentation/widgets/community_replies.dart';
 import 'package:flixie_app/features/social/presentation/widgets/community_follow_button.dart';
 import 'package:flixie_app/features/social/presentation/pages/community_activity_feed.dart';
 import 'package:flixie_app/features/social/presentation/pages/community_people_screen.dart';
@@ -40,10 +44,8 @@ class ExpansionFixture extends fixtures.FixtureCommunity {
             limit: limit);
   }
 
-  bool followValue = false, repliesEnabled = true, failReply = true;
+  bool followValue = false;
   String? preference;
-  final sent = <String>[];
-  final publicReplies = <Map<String, dynamic>>[];
   @override
   Future<CommunityPage> following(
       {String? cursor,
@@ -63,35 +65,6 @@ class ExpansionFixture extends fixtures.FixtureCommunity {
   @override
   Future<void> follow(String path, bool value) async {
     followValue = value;
-  }
-
-  @override
-  Future<Map<String, dynamic>> replies(ActivityListItem item,
-          {String? cursor, String? parent}) async =>
-      {
-        'items': publicReplies.where((r) => r['parentId'] == parent).toList(),
-        'nextCursor': null,
-        'repliesEnabled': repliesEnabled
-      };
-  @override
-  Future<void> reply(ActivityListItem item,
-      {required String id,
-      required String body,
-      required bool spoilers,
-      String? parent}) async {
-    sent.add(id);
-    if (failReply) throw Exception('offline');
-    publicReplies.add({
-      'id': id,
-      'body': body,
-      'containsSpoilers': spoilers,
-      'parentId': parent,
-      'user': {
-        'id': 'reader',
-        'username': 'Reader',
-        'profileBadges': ['founder']
-      }
-    });
   }
 
   @override
@@ -249,49 +222,54 @@ void main() {
         findsOneWidget);
     expect(find.text('2'), findsOneWidget);
   });
-  testWidgets('public replies preserve failed drafts and spoiler protection',
+  testWidgets('opening and saving a public post never fetches old replies',
       (tester) async {
-    final service = ExpansionFixture();
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: SingleChildScrollView(
-                child: CommunityReplies(
-                    item: fixtures.fixture('post'), service: service)))));
+    const path = '/community/posts/owner/movie-review/post';
+    final requests = <String>[];
+    useApiFixture(MockClient((request) async {
+      requests.add('${request.method} ${request.url.path}');
+      final data = switch (request.url.path) {
+        path => {
+            'id': 'post',
+            'type': 'movie-review',
+            'userId': 'owner',
+            'username': 'Robin',
+            'movieId': 348,
+            'movie': {'title': 'Alien'},
+            'body': 'A memorable watch.',
+            'commentCount': 2,
+            'createdAt': '2026-10-12T12:00:00Z',
+            'updatedAt': ''
+          },
+        '$path/bookmark' => {'saved': request.method == 'PUT'},
+        _ => {
+            'items': [
+              {
+                'id': 'old',
+                'body': 'Old public reply',
+                'user': {'id': 'reader', 'username': 'Reader'}
+              }
+            ],
+            'repliesEnabled': true
+          }
+      };
+      return http.Response(jsonEncode(data), 200);
+    }));
+    await tester.pumpWidget(const MaterialApp(
+        home: CommunityPostScreen(
+            ownerId: 'owner', type: 'movie-review', postId: 'post')));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'A spoiler reply');
-    await tester.tap(find.text('Contains spoilers'));
-    await tester.pump();
-    await tester.tap(find.text('Post reply'));
+    expect(find.text('A memorable watch.'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Save post'));
+    await tester.tap(find.byTooltip('Save post'));
     await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
-        'A spoiler reply');
-    expect(
-        find.text(
-            'Couldn’t post your reply. Your draft is still here. Please try again.'),
-        findsOneWidget);
-    expect(find.textContaining('turned off'), findsNothing);
-    service.failReply = false;
-    await tester.tap(find.text('Post reply'));
-    await tester.pumpAndSettle();
-    expect(service.sent[0], service.sent[1]);
-    expect(find.text('Show reply · contains spoilers'), findsOneWidget);
-    expect(find.text('A spoiler reply'), findsNothing);
-    await tester.tap(find.text('Show reply · contains spoilers'));
-    await tester.pump();
-    expect(find.text('A spoiler reply'), findsOneWidget);
-    await tester.tap(find.text('View thread / reply'));
-    await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsNWidgets(2));
-  });
-  testWidgets('disabled public replies have no composer', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: CommunityReplies(
-                item: fixtures.fixture('post'),
-                service: ExpansionFixture()..repliesEnabled = false))));
-    await tester.pumpAndSettle();
+    expect(find.byTooltip('Unsave post'), findsOneWidget);
+    expect(find.text('2 comments'), findsNothing);
+    expect(find.text('Community replies'), findsNothing);
+    expect(find.text('Old public reply'), findsNothing);
+    expect(find.text('View thread'), findsNothing);
     expect(find.byType(TextField), findsNothing);
-    expect(find.text('The author has turned off replies.'), findsOneWidget);
+    expect(requests, ['GET $path', 'GET $path/bookmark', 'PUT $path/bookmark']);
   });
   testWidgets('follow list toggles persisted follow state', (tester) async {
     final service = ExpansionFixture();

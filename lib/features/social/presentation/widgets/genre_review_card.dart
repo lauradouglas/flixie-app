@@ -198,9 +198,9 @@ class _GenreReviewCardState extends State<GenreReviewCard> {
                 icon: Icon(
                     concealed
                         ? Icons.visibility_off_outlined
-                        : Icons.chat_bubble_outline,
+                        : Icons.article_outlined,
                     size: 17),
-                label: Text(concealed ? 'Reveal review' : 'Read & discuss',
+                label: Text(concealed ? 'Reveal review' : 'Read review',
                     style: const TextStyle(
                         fontSize: 14, fontWeight: FontWeight.w700))),
             if (mediaId != null)
