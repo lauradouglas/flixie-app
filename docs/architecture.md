@@ -1190,6 +1190,12 @@ disables repeated save while saving and retains failed drafts for retry.
 
 ## Community Discussion ownership
 
+`GenreCommunitiesView` owns directory search, membership updates and the
+All/Joined filters. `CommunityShortcuts` shows the first four joined entries
+in the same alphabetical order. Shortcuts and directory rows open the same
+route and refresh membership on return. Social uses compact Watch plans and
+Pick together links inside this tab, retaining the plan preview on other tabs.
+
 `features/social/presentation/pages/community_discussion_screen.dart` owns route
 composition, draft/actions, membership confirmation, moderation and focused-reply
 scroll/highlight behaviour. `controllers/community_discussion_controller.dart`
@@ -1205,11 +1211,41 @@ needed, and ignores old results after refresh/moderation. No new global cache.
 Thread and reply loading indicators are independent; spoiler-hidden discussions
 still do not fetch replies until explicitly revealed.
 
-`SpaceCollection` requests `pollPreview=true` only for discussion lists, including
-cursor pages. A preview carries the first three ranked titles and the viewer's
+`SpaceCollection` owns Latest and Polls. Changing filters invalidates pending
+responses and discards the old cursor. Polls sends `filter=polls` on every page
+and hides ordinary threads from older mixed responses while retaining Load more.
+`DiscussionPreview` renders the spoiler boundary, excerpt and author with the
+original badge data. Opening the full thread handles revealing and voting.
+
+`SpaceCollection` requests `pollPreview=true` and `pollPosters=true` only for
+discussion lists, including cursor pages. Older clients can still request a
+text-only preview. A preview carries the first three ranked titles and the viewer's
 pick if it falls below them. `optionCount` and `totalVotes` cover all titles.
 `CommunityPollPreview` ranks legacy full responses locally when `optionCount`
 is absent. Opening a discussion still requests the full poll for voting.
+
+### Community Discover, Reviews and People
+
+`SpaceCollection` retains Discover offset paging and People member cursors.
+`CommunityDiscover` renders the first ranked result once, then builds the
+remaining rows lazily at a width and text scale appropriate to the viewport.
+`CommunityMediaControls` shares the filter controls with Reviews. The API
+supplies the year from the film release date or show first air date.
+The device's rate-first preference still controls film score visibility.
+
+`GenreCommunityFeedScreen` owns review filter, sort, ratings and cursor state.
+`GenreReviewCard` keeps spoiler reveal state local to the individual post.
+The reviewer's rating and eligible-member average use separate privacy checks.
+The public post is the canonical destination for replies. Both tabs use
+`CommunityWatchlistButton` and the viewer's library for saved state.
+
+`CommunityMemberRow` uses the public profile for the name and avatar, and
+the original post for the optional reviewed title. With `reviewPreview=true`, the People API loads
+the latest eligible review for each author in one query per visible page,
+using the Reviews feed's visibility and media scope. It returns only post
+identity and media title/artwork. Viewer-specific follow status respects
+explicit preferences before friendship defaults. Older responses can omit
+both additions. Following always requires an explicit action.
 
 ## Pick for Us ownership
 

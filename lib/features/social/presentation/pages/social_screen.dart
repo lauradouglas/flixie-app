@@ -86,24 +86,26 @@ class _SocialScreenState extends State<SocialScreen> {
       body: LayoutBuilder(
           builder: (context, viewport) => Column(
                 children: [
-                  ConstrainedBox(
-                      constraints:
-                          BoxConstraints(maxHeight: viewport.maxHeight * .45),
-                      child: SingleChildScrollView(
-                          child: Column(children: [
-                        const SocialWatchPlansEntry(),
-                        if (viewer != null)
-                          Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 16),
-                              child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: TextButton.icon(
-                                      onPressed: () => context
-                                          .push('/pick-for-us?company=friend'),
-                                      icon: const Icon(Icons.shuffle, size: 20),
-                                      label: const Text('Pick together')))),
-                      ]))),
+                  if (_selectedTab != 4)
+                    ConstrainedBox(
+                        constraints:
+                            BoxConstraints(maxHeight: viewport.maxHeight * .45),
+                        child: SingleChildScrollView(
+                            child: Column(children: [
+                          const SocialWatchPlansEntry(),
+                          if (viewer != null)
+                            Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                                child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: TextButton.icon(
+                                        onPressed: () => context.push(
+                                            '/pick-for-us?company=friend'),
+                                        icon:
+                                            const Icon(Icons.shuffle, size: 20),
+                                        label: const Text('Pick together')))),
+                        ]))),
                   SocialSegmentedToggle(
                     selectedIndex: const [1, 0, 3, 4].indexOf(_selectedTab),
                     labels: const [
@@ -160,8 +162,8 @@ class _SocialScreenState extends State<SocialScreen> {
                                   : const SizedBox.shrink(),
                               _visited.contains(4)
                                   ? GenreCommunitiesView(
-                                      key: ValueKey(
-                                          'communities:${context.watch<AuthProvider>().dbUser?.id}'))
+                                      key: ValueKey('communities:$viewer'),
+                                      showPlanActions: viewer != null)
                                   : const SizedBox.shrink(),
                             ],
                           ),

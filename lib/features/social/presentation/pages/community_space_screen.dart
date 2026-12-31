@@ -1,30 +1,21 @@
-import 'package:flixie_app/l10n/localization.dart';
+import '../widgets/community_discover.dart';
+import '../widgets/community_media.dart';
+import '../widgets/community_member_row.dart';
 import '../widgets/private_community_manage_sheet.dart';
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/core/widgets/flixie_back_button.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:provider/provider.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
-import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/core/safety/safety_service.dart';
-import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
-import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
-import 'package:flixie_app/models/friendship.dart';
-import 'package:flixie_app/models/activity_list_item.dart';
 import '../../data/community_space_service.dart';
 import '../../data/genre_community_service.dart';
-import '../../data/community_service.dart';
-import '../widgets/community_follow_button.dart';
 import '../widgets/community_identity.dart';
-import '../widgets/community_watchlist_button.dart';
 import 'genre_community_feed_screen.dart';
 import 'community_discussion_screen.dart';
 import 'community_poll_composer.dart';
-import '../widgets/discussion/community_poll_preview.dart';
+import '../widgets/discussion/discussion_preview.dart';
 
 class CommunitySpaceScreen extends StatefulWidget {
   const CommunitySpaceScreen(
@@ -123,7 +114,9 @@ class _CommunitySpaceScreenState extends State<CommunitySpaceScreen> {
       child: Scaffold(
           appBar: AppBar(
             leading: const FlixieBackButton(),
-            title: const Text('Communities'),
+            titleSpacing: 0,
+            title: const Text('Communities',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             actions: [
               if (_community?['private'] == true &&
                   const ['OWNER', 'ADMIN'].contains(_community?['role']))
@@ -134,10 +127,23 @@ class _CommunitySpaceScreenState extends State<CommunitySpaceScreen> {
                         context, widget.communityId, _community!['role'])),
               if (_community != null)
                 (_community!['joined'] == true
-                    ? IconButton(
-                        tooltip: 'Joined · Leave community',
-                        onPressed: _busy ? null : _join,
-                        icon: const Icon(Icons.how_to_reg_outlined))
+                    ? Tooltip(
+                        message: 'Joined · Leave community',
+                        child: MediaQuery.textScalerOf(context).scale(14) >
+                                    19 ||
+                                _community!['private'] == true
+                            ? IconButton(
+                                onPressed: _busy ? null : _join,
+                                icon: const Icon(Icons.how_to_reg_outlined))
+                            : TextButton.icon(
+                                style: TextButton.styleFrom(
+                                    foregroundColor: context.colors.secondary),
+                                onPressed: _busy ? null : _join,
+                                icon: const Icon(Icons.check, size: 18),
+                                label: const Text('Joined',
+                                    style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700))))
                     : TextButton(
                         onPressed: _busy ? null : _join,
                         child: const Text('Join')))
@@ -155,7 +161,8 @@ class _CommunitySpaceScreenState extends State<CommunitySpaceScreen> {
                             SliverToBoxAdapter(
                                 child: CommunityIdentityHeader(
                                     id: widget.communityId,
-                                    name: _community!['name'])),
+                                    name: _community!['name'],
+                                    condensed: _community!['private'] != true)),
                             if (_community!['private'] == true)
                               SliverToBoxAdapter(
                                   child: Padding(
@@ -166,11 +173,18 @@ class _CommunitySpaceScreenState extends State<CommunitySpaceScreen> {
                           ],
                       body: Column(children: [
                         TabBar(
+                            labelColor: context.colors.primaryText,
+                            indicatorColor: context.colors.primaryText,
                             dividerColor:
                                 context.colors.medium.withValues(alpha: 0.3),
                             dividerHeight: 0.5,
                             isScrollable: true,
                             tabAlignment: TabAlignment.start,
+                            labelPadding: EdgeInsets.symmetric(
+                                horizontal:
+                                    MediaQuery.sizeOf(context).width < 360
+                                        ? 10
+                                        : 16),
                             tabs: const [
                               Tab(text: 'Discuss'),
                               Tab(text: 'Discover'),
@@ -192,6 +206,7 @@ class _CommunitySpaceScreenState extends State<CommunitySpaceScreen> {
                               communityId: widget.communityId,
                               service: widget.service,
                               section: 'discover',
+                              communityName: _community!['name'],
                               joined: _community!['joined'] == true,
                               canCreatePoll:
                                   _community!['canCreatePoll'] == true),
@@ -232,11 +247,13 @@ class SpaceCollection extends StatefulWidget {
       required this.communityId,
       required this.service,
       required this.section,
+      this.communityName,
       required this.joined,
       this.canCreatePoll = false});
   final int communityId;
   final CommunitySpaceService service;
   final String section;
+  final String? communityName;
   final bool joined;
   final bool canCreatePoll;
   @override
@@ -251,6 +268,7 @@ class _SpaceCollectionState extends State<SpaceCollection>
   dynamic _next;
   int _generation = 0;
   String _discoverFilter = 'all';
+  bool _pollsOnly = false;
   String get _nextField => widget.section == 'discover'
       ? 'nextOffset'
       : widget.section == 'people'
@@ -304,7 +322,12 @@ class _SpaceCollectionState extends State<SpaceCollection>
       final page =
           await widget.service.get(widget.communityId, '/${widget.section}', {
         if (more) _queryField: _next.toString(),
-        if (widget.section == 'discussions') 'pollPreview': 'true',
+        if (widget.section == 'discussions') ...{
+          'pollPreview': 'true',
+          'pollPosters': 'true',
+        },
+        if (widget.section == 'people') 'reviewPreview': 'true',
+        if (_pollsOnly) 'filter': 'polls',
         if (widget.section == 'discover') 'filter': _discoverFilter,
       });
       if (!mounted || revision != _generation) return;
@@ -313,6 +336,8 @@ class _SpaceCollectionState extends State<SpaceCollection>
         final keys = _items.map((e) => '${e['kind']}:${e['id']}').toSet();
         _items.addAll((page['items'] as List)
             .map((e) => Map<String, dynamic>.from(e))
+            // Servers predating the filter still return mixed cursor pages.
+            .where((e) => !_pollsOnly || e['poll'] != null)
             .where((e) => keys.add('${e['kind']}:${e['id']}')));
         _next = page[_nextField];
       });
@@ -333,11 +358,46 @@ class _SpaceCollectionState extends State<SpaceCollection>
     }
   }
 
+  void _setPollsOnly(bool value) {
+    if (value != _pollsOnly) {
+      setState(() {
+        _pollsOnly = value;
+        _items.clear();
+        _next = null;
+      });
+    }
+    _load();
+  }
+
+  Future<void> _chooseFeed() async {
+    final polls = await showFlixiePromptSheet<bool>(
+        context: context,
+        builder: (context) =>
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Show discussions',
+                  style: Theme.of(context).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              for (final value in [false, true])
+                ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                        value ? Icons.poll_outlined : Icons.forum_outlined),
+                    title: Text(value ? 'Polls' : 'Latest'),
+                    selected: value == _pollsOnly,
+                    selectedColor: context.colors.primaryText,
+                    trailing:
+                        value == _pollsOnly ? const Icon(Icons.check) : null,
+                    onTap: () => Navigator.of(context).pop(value)),
+            ]));
+    if (!mounted || polls == null || polls == _pollsOnly) return;
+    _setPollsOnly(polls);
+  }
+
   Future<void> _compose() async {
     final created = await Navigator.of(context).push<bool>(MaterialPageRoute(
         builder: (_) => CommunityDiscussionComposer(
             communityId: widget.communityId, service: widget.service)));
-    if (created == true && mounted) _load();
+    if (created == true && mounted) _setPollsOnly(false);
   }
 
   Future<void> _poll() async {
@@ -359,78 +419,85 @@ class _SpaceCollectionState extends State<SpaceCollection>
 
   @override
   Widget build(BuildContext context) {
+    final discussions = widget.section == 'discussions';
     final header = <Widget>[
-      Text(
-          switch (widget.section) {
-            'discussions' => widget.communityId == -1
-                ? 'Talk anime together'
-                : widget.communityId == -4
-                    ? 'Talk series together'
-                    : widget.communityId < -1
-                        ? 'Talk films and series together'
-                        : 'Talk films together',
-            'discover' => context.l10n.findYourNextFavourite,
-            _ => 'Find a voice you trust'
-          },
-          style: Theme.of(context).textTheme.headlineSmall),
-      const SizedBox(height: 8),
-      Text(
-          switch (widget.section) {
-            'discussions' =>
-              'Ask for a recommendation or talk through a title. Respect the spoiler boundary.',
-            'discover' => widget.communityId == -4
-                ? 'Popular Korean drama series, boosted by recent high ratings from this community. Member scores and sample sizes are shown.'
-                : 'Popular films and shows, boosted by recent high ratings from this community. Member scores and sample sizes are shown.',
-            _ =>
-              'Read their reviews before deciding to follow. Joining never follows anyone for you.'
-          },
-          style: TextStyle(color: context.colors.medium)),
-      if (widget.section == 'discover' && widget.communityId != -4) ...[
-        const SizedBox(height: 16),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final filter
-              in {'all': 'All', 'movie': 'Films', 'show': 'Shows'}.entries)
-            FlixiePill.choice(
-              label: Text(filter.value),
-              selected: _discoverFilter == filter.key,
-              onSelected: (_) {
-                if (_discoverFilter == filter.key) return;
-                setState(() {
-                  _discoverFilter = filter.key;
-                  _items.clear();
-                  _next = null;
-                });
-                _load();
-              },
-            ),
-        ]),
-      ],
-      if (widget.section == 'discussions') ...[
-        const SizedBox(height: 16),
-        FilledButton(
-            onPressed: widget.joined ? _compose : null,
-            child: Text(
-                widget.joined ? 'Start a discussion' : 'Join to start or reply',
-                textAlign: TextAlign.center)),
+      if (discussions) ...[
+        Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              TextButton(
+                  style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: context.colors.primaryText),
+                  onPressed: _chooseFeed,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(
+                        child: Text(_pollsOnly ? 'Polls' : 'Latest',
+                            style: const TextStyle(fontSize: 14))),
+                    const Icon(Icons.expand_more, size: 18)
+                  ])),
+              if (widget.joined)
+                FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12)),
+                    onPressed: _compose,
+                    icon: const Icon(Icons.edit_outlined, size: 18),
+                    label: const Text('Start a discussion',
+                        style: TextStyle(fontSize: 15)))
+              else
+                const FilledButton(
+                    onPressed: null, child: Text('Join to start or reply')),
+              if (widget.canCreatePoll)
+                OutlinedButton.icon(
+                    onPressed: widget.joined ? _poll : null,
+                    icon: const Icon(Icons.poll_outlined, size: 18),
+                    label: const Text('Create a poll')),
+            ]),
+        const SizedBox(height: 18),
+      ] else if (widget.section == 'discover') ...[
+        CommunityMediaControls(
+            filter: _discoverFilter,
+            scope: 'Popular Korean drama series',
+            onChanged: widget.communityId == -4
+                ? null
+                : (value) {
+                    setState(() {
+                      _discoverFilter = value;
+                      _items.clear();
+                      _next = null;
+                    });
+                    _load();
+                  },
+            action:
+                DiscoveryRankingButton(seriesOnly: widget.communityId == -4)),
         const SizedBox(height: 8),
-        if (widget.canCreatePoll)
-          OutlinedButton.icon(
-              onPressed: widget.joined ? _poll : null,
-              icon: const Icon(Icons.poll_outlined),
-              label: const Text('Create a poll')),
+      ] else ...[
+        const SizedBox(height: 6),
+        const Text('Meet the members',
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 4),
+        Text('Open a profile to read their public reviews.',
+            style: TextStyle(
+                fontSize: 14, height: 1.5, color: context.colors.light)),
+        const SizedBox(height: 8),
       ],
-      const SizedBox(height: 24),
       if (_loading && _items.isEmpty)
         const Center(child: CircularProgressIndicator()),
       if (!_loading && _items.isEmpty && _error == null)
         Text(switch (widget.section) {
+          'discussions' when _pollsOnly => _next == null
+              ? 'No polls yet.'
+              : 'No polls on this page. Load more to keep looking.',
           'discussions' =>
             'No discussions yet. Start with a question for the community.',
           'discover' =>
             'No matching titles yet. Pull to refresh as the catalogue grows.',
           _ => 'No public members to show yet.'
         }),
-      if (widget.section == 'discover') _discoveryGrid(),
     ];
     final footer = <Widget>[
       if (_error != null)
@@ -441,408 +508,50 @@ class _SpaceCollectionState extends State<SpaceCollection>
             onPressed: _more ? null : () => _load(more: true),
             child: LoadingActionLabel(loading: _more, text: 'Load more')),
     ];
-    final count = widget.section == 'discover' ? 0 : _items.length;
     return RefreshIndicator(
       onRefresh: () => _load(),
-      child: ListView.builder(
-        padding: const EdgeInsets.all(20),
+      child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: header.length + count + footer.length,
-        itemBuilder: (context, index) {
-          if (index < header.length) return header[index];
-          final i = index - header.length;
-          if (i >= count) return footer[i - count];
-          final row = _items[i];
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 20),
-            child: widget.section == 'discussions'
-                ? _thread(row)
-                : _person(row, divider: i + 1 < count),
-          );
-        },
+        slivers: [
+          SliverPadding(
+              padding: EdgeInsets.fromLTRB(18, discussions ? 12 : 8, 18, 0),
+              sliver: SliverList.list(children: header)),
+          SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              sliver: widget.section == 'discover'
+                  ? _items.isEmpty
+                      ? const SliverToBoxAdapter()
+                      : CommunityDiscover(
+                          items: _items,
+                          communityName: widget.communityName ??
+                              (widget.communityId == -1
+                                  ? 'Anime'
+                                  : 'this community'))
+                  : SliverList.builder(
+                      itemCount: _items.length,
+                      itemBuilder: (context, i) {
+                        final row = _items[i];
+                        final hasNext = i + 1 < _items.length;
+                        if (discussions) {
+                          return DiscussionPreview(
+                              key: ValueKey(row['id']),
+                              row: row,
+                              joined: widget.joined,
+                              onOpen: () => _open(row),
+                              divider: hasNext &&
+                                  row['poll'] == null &&
+                                  _items[i + 1]['poll'] == null);
+                        }
+                        return CommunityMemberRow(
+                            key: ValueKey(row['id']),
+                            row: row,
+                            divider: hasNext);
+                      })),
+          SliverPadding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+              sliver: SliverList.list(children: footer)),
+        ],
       ),
     );
   }
-
-  Widget _thread(Map<String, dynamic> row) {
-    final user =
-        FriendshipUser.fromJson(Map<String, dynamic>.from(row['user']));
-    final title = row['movie'] ?? row['show'];
-    final poster = title?['posterPath'] as String?;
-    final created = DateTime.tryParse(row['createdAt']?.toString() ?? '');
-    final content =
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      TextButton(
-          onPressed: () => _open(row),
-          style: TextButton.styleFrom(
-              padding: EdgeInsets.zero,
-              alignment: Alignment.centerLeft,
-              minimumSize: const Size(48, 48),
-              foregroundColor: context.colors.white),
-          child: Text(row['title'],
-              style: TextStyle(
-                  fontSize: 19,
-                  height: 1.3,
-                  fontWeight: FontWeight.w800,
-                  color: context.colors.white))),
-      const SizedBox(height: 8),
-      Wrap(spacing: 6, runSpacing: 6, children: [
-        if (title != null)
-          Text(title['title'],
-              style: TextStyle(
-                  fontSize: 12,
-                  height: 1.8,
-                  fontWeight: FontWeight.w600,
-                  color: context.colors.light)),
-        Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-                color: (row['poll'] != null
-                    ? Theme.of(context).colorScheme.primaryContainer
-                    : row['spoiler'] == 'none'
-                        ? Theme.of(context).colorScheme.secondaryContainer
-                        : Theme.of(context).colorScheme.tertiaryContainer),
-                borderRadius: BorderRadius.circular(20)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(
-                  row['poll'] != null
-                      ? Icons.poll_outlined
-                      : row['spoiler'] == 'none'
-                          ? Icons.check_circle_outline
-                          : Icons.visibility_off_outlined,
-                  size: 14,
-                  color: row['poll'] != null
-                      ? Theme.of(context).colorScheme.onPrimaryContainer
-                      : row['spoiler'] == 'none'
-                          ? Theme.of(context).colorScheme.onSecondaryContainer
-                          : Theme.of(context).colorScheme.onTertiaryContainer),
-              const SizedBox(width: 5),
-              Flexible(
-                  child: Text(
-                      row['poll'] != null
-                          ? (row['poll']['closedAt'] != null
-                              ? 'Voting closed'
-                              : 'Poll')
-                          : discussionBoundary(row),
-                      style: TextStyle(
-                          fontSize: 11,
-                          height: 1.4,
-                          fontWeight: FontWeight.w700,
-                          color: row['poll'] != null
-                              ? Theme.of(context).colorScheme.onPrimaryContainer
-                              : row['spoiler'] == 'none'
-                                  ? Theme.of(context)
-                                      .colorScheme
-                                      .onSecondaryContainer
-                                  : Theme.of(context)
-                                      .colorScheme
-                                      .onTertiaryContainer)))
-            ])),
-      ]),
-      if (row['poll'] != null) ...[
-        const SizedBox(height: 12),
-        CommunityPollPreview(
-            poll: Map<String, dynamic>.from(row['poll']),
-            onOpen: () => _open(row)),
-      ],
-      if (row['body'] != null && row['poll'] == null) ...[
-        const SizedBox(height: 10),
-        Text(row['body'],
-            style: TextStyle(
-                fontSize: 14, height: 1.5, color: context.colors.light)),
-      ],
-    ]);
-    final replies = TextButton(
-      onPressed: () => _open(row),
-      style: TextButton.styleFrom(
-          foregroundColor: context.colors.primaryText,
-          padding: const EdgeInsets.symmetric(horizontal: 8)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Text(
-            '${row['replyCount'] ?? 0} replies${(row['unreadReplyCount'] as num? ?? 0) > 0 ? ' · ${row['unreadReplyCount']} new' : ''}',
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-        const SizedBox(width: 8),
-        const Icon(Icons.chat_bubble_outline, size: 19),
-      ]),
-    );
-    final author = CommunityAuthor(
-        user: user,
-        compact: true,
-        timestamp: created == null ? null : communityRelativeTime(created));
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      LayoutBuilder(builder: (context, constraints) {
-        // Give enlarged text the full line rather than squeezing it beside artwork.
-        if (title == null ||
-            MediaQuery.textScalerOf(context).scale(15) > 22 ||
-            constraints.maxWidth < 300) {
-          return content;
-        }
-        return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          ExcludeSemantics(
-              child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 64,
-                    height: 96,
-                    child: poster == null || poster.isEmpty
-                        ? ColoredBox(
-                            color: context.colors.surface,
-                            child: const Icon(Icons.movie_outlined))
-                        : CachedNetworkImage(
-                            imageUrl: poster.startsWith('http')
-                                ? poster
-                                : 'https://image.tmdb.org/t/p/w185$poster',
-                            fit: BoxFit.cover,
-                            errorWidget: (_, __, ___) =>
-                                const Icon(Icons.movie_outlined)),
-                  ))),
-          const SizedBox(width: 13),
-          Expanded(child: content),
-        ]);
-      }),
-      const SizedBox(height: 20),
-      LayoutBuilder(builder: (context, constraints) {
-        if (constraints.maxWidth < 340 ||
-            MediaQuery.textScalerOf(context).scale(13) > 19) {
-          return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                author,
-                Align(alignment: Alignment.centerRight, child: replies)
-              ]);
-        }
-        return Row(children: [
-          Expanded(child: author),
-          const SizedBox(width: 8),
-          replies
-        ]);
-      }),
-      const SizedBox(height: 20),
-      Divider(
-          height: 1,
-          thickness: 0.5,
-          color: context.colors.medium.withValues(alpha: 0.4)),
-      const SizedBox(height: 4),
-    ]);
-  }
-
-  Widget _discoveryGrid() => LayoutBuilder(builder: (context, constraints) {
-        final enlarged = MediaQuery.textScalerOf(context).scale(16) > 24;
-        final columns = enlarged
-            ? (constraints.maxWidth / 280).floor().clamp(1, 3)
-            : constraints.maxWidth < 600
-                ? 2
-                : (constraints.maxWidth / 200).floor().clamp(2, 4);
-        return Column(children: [
-          for (var start = 0; start < _items.length; start += columns)
-            Padding(
-                padding: const EdgeInsets.only(bottom: 28),
-                child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (var column = 0; column < columns; column++) ...[
-                        if (column > 0) const SizedBox(width: 14),
-                        Expanded(
-                            child: start + column < _items.length
-                                ? _discovery(_items[start + column])
-                                : const SizedBox.shrink()),
-                      ],
-                    ])),
-        ]);
-      });
-
-  Widget _discovery(Map<String, dynamic> row) {
-    final show = row['kind'] == 'show', id = row['id'] as int;
-    final hidden = hideMovieRatings(context, id, isShow: show);
-    final item = ActivityListItem(
-        id: 'discover:${row['kind']}:$id',
-        userId: '',
-        username: '',
-        firstName: '',
-        removed: false,
-        createdAt: '',
-        updatedAt: '',
-        type: show ? ActivityListType.showReview : ActivityListType.movieReview,
-        movieId: show ? null : id,
-        showId: show ? id : null,
-        mediaTitle: row['title'],
-        mediaPosterPath: row['posterPath']);
-    return Column(
-        key: ValueKey('discovery-card:${row['kind']}:$id'),
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Semantics(
-            label: 'Open ${row['title']}',
-            button: true,
-            child: InkWell(
-                onTap: () => context.push('/${show ? 'shows' : 'movies'}/$id'),
-                borderRadius: BorderRadius.circular(8),
-                child: AspectRatio(
-                    aspectRatio: 2 / 3,
-                    child: ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: row['posterPath'] == null
-                            ? ColoredBox(
-                                color: context.colors.surface,
-                                child: const Icon(Icons.movie_outlined))
-                            : CachedNetworkImage(
-                                imageUrl: row['posterPath']
-                                        .toString()
-                                        .startsWith('http')
-                                    ? row['posterPath']
-                                    : 'https://image.tmdb.org/t/p/w342${row['posterPath']}',
-                                fit: BoxFit.cover,
-                                errorWidget: (_, __, ___) =>
-                                    const Icon(Icons.movie_outlined))))),
-          ),
-          const SizedBox(height: 12),
-          TextButton(
-              onPressed: () =>
-                  context.push('/${show ? 'shows' : 'movies'}/$id'),
-              style: TextButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  alignment: Alignment.centerLeft,
-                  foregroundColor: context.colors.white),
-              child: Text(row['title'],
-                  style: const TextStyle(
-                      fontSize: 17, height: 1.4, fontWeight: FontWeight.w800))),
-          if (show) ...[
-            Text('Series', style: TextStyle(color: context.colors.light)),
-            const SizedBox(height: 6)
-          ],
-          Text(
-              hidden
-                  ? 'Rate first to reveal community scores'
-                  : row['average'] == null
-                      ? 'No community ratings yet'
-                      : '${(row['average'] as num).toStringAsFixed(1)}/10',
-              style: TextStyle(
-                  color: context.colors.light,
-                  fontSize: hidden ? 14 : 16,
-                  height: 1.5,
-                  fontWeight: hidden ? FontWeight.w400 : FontWeight.w700)),
-          const SizedBox(height: 6),
-          Text(
-              '${row['count']} ${widget.communityId == -1 ? 'Anime members' : 'members'}',
-              style: TextStyle(
-                  color: context.colors.light, fontSize: 12, height: 1.5)),
-          const SizedBox(height: 4),
-          CommunityWatchlistButton(key: ValueKey(item.id), item: item),
-        ]);
-  }
-
-  Widget _person(Map<String, dynamic> row, {required bool divider}) {
-    final user = FriendshipUser.fromJson(row);
-    final me = context.read<AuthProvider>().dbUser?.id;
-    final profile = InkWell(
-      onTap: () => context.push('/community/profiles/${user.id}'),
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Row(children: [
-            Padding(
-                padding: const EdgeInsets.all(4),
-                child: ProfileAvatarView(
-                    avatar: user.avatar,
-                    profileBadges: user.profileBadges,
-                    size: 38,
-                    fallbackText:
-                        user.username.isEmpty ? '?' : user.username[0],
-                    fallbackColor: context.colors.primary)),
-            const SizedBox(width: 12),
-            Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(
-                      user.firstName?.trim().isNotEmpty == true
-                          ? user.firstName!
-                          : user.username,
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 4),
-                  Text('View profile & reviews',
-                      style: TextStyle(
-                          fontSize: 13,
-                          height: 1.5,
-                          color: context.colors.light)),
-                ])),
-          ])),
-    );
-    final follow = CommunityFollowButton(
-        key: ObjectKey(row),
-        initialFollowing: row['isFollowing'] as bool?,
-        onChanged: (value) => row['isFollowing'] = value,
-        outlined: true,
-        path: 'profiles/${user.id}',
-        service: const CommunityService());
-    return Column(children: [
-      LayoutBuilder(builder: (context, constraints) {
-        if (constraints.maxWidth < 300 ||
-            MediaQuery.textScalerOf(context).scale(15) > 22) {
-          return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                profile,
-                if (me != user.id)
-                  Align(alignment: Alignment.centerRight, child: follow),
-              ]);
-        }
-        return Row(children: [
-          Expanded(child: profile),
-          if (me != user.id) ...[const SizedBox(width: 12), follow]
-        ]);
-      }),
-      if (divider) const SizedBox(height: 14),
-      if (divider)
-        Divider(
-            height: 1,
-            thickness: 0.5,
-            color: context.colors.medium.withValues(alpha: 0.4)),
-    ]);
-  }
-}
-
-class CommunityAuthor extends StatelessWidget {
-  const CommunityAuthor(
-      {super.key, required this.user, this.compact = false, this.timestamp});
-  final FriendshipUser user;
-  final bool compact;
-  final String? timestamp;
-  @override
-  Widget build(BuildContext context) =>
-      Row(mainAxisSize: MainAxisSize.min, children: [
-        Padding(
-            padding: const EdgeInsets.all(4),
-            child: ProfileAvatarView(
-                avatar: user.avatar,
-                profileBadges: user.profileBadges,
-                size: 32,
-                fallbackColor: context.colors.primary,
-                fallbackText: user.username.isEmpty ? '?' : user.username[0])),
-        const SizedBox(width: 8),
-        Flexible(
-            child: Text(
-                '${compact && user.firstName?.trim().isNotEmpty == true ? user.firstName!.trim() : user.username}${timestamp == null ? '' : ' · $timestamp'}',
-                style: TextStyle(
-                    fontSize: compact ? 12 : null,
-                    height: 1.5,
-                    color: compact ? context.colors.light : null,
-                    fontWeight: compact ? FontWeight.w400 : FontWeight.w700)))
-      ]);
-}
-
-String discussionBoundary(Map<String, dynamic> row) => switch (row['spoiler']) {
-      'episode' => 'Spoilers through S${row['season']} E${row['episode']}',
-      'full' => 'Full-title spoilers',
-      _ => 'Spoiler-free'
-    };
-
-String communityRelativeTime(DateTime created, {DateTime? now}) {
-  final age = (now ?? DateTime.now()).difference(created);
-  if (age.inMinutes < 1) return 'Just now';
-  if (age.inHours < 1) return '${age.inMinutes}m ago';
-  if (age.inDays < 1) return '${age.inHours}h ago';
-  if (age.inDays == 1) return 'Yesterday';
-  return '${age.inDays}d ago';
 }

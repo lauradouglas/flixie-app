@@ -115,6 +115,14 @@ class SpaceFixture extends CommunitySpaceService {
             'posterPath': null,
             'average': 8.7,
             'count': 36
+          },
+          {
+            'id': 372058,
+            'title': 'Your Name.',
+            'kind': 'movie',
+            'posterPath': null,
+            'average': 8.6,
+            'count': 38
           }
         ],
         'nextOffset': null
@@ -399,8 +407,15 @@ void main() {
               child: CommunitySpaceScreen(
                   communityId: -1, service: SpaceFixture())));
       await tapSpace(t, 'Discover');
-      final first = find.byKey(const ValueKey('discovery-card:movie:129'));
-      final second = find.byKey(const ValueKey('discovery-card:movie:128'));
+      final lead = find.byKey(const ValueKey('discovery-card:movie:129'));
+      final first = find.byKey(const ValueKey('discovery-card:movie:128'));
+      final second = find.byKey(const ValueKey('discovery-card:movie:372058'));
+      expect(t.getBottomLeft(lead).dy, lessThan(t.getTopLeft(first).dy));
+      expect(find.text('More from Anime'), findsOneWidget);
+      if (second.evaluate().isEmpty) {
+        await t.drag(find.byType(CommunitySpaceScreen), const Offset(0, -380));
+        await t.pumpAndSettle();
+      }
       final a = t.getTopLeft(first), b = t.getTopLeft(second);
       if (scale == 1) {
         expect(a.dy, b.dy);
@@ -693,7 +708,7 @@ void main() {
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await t.pumpAndSettle();
     expect(find.text('10.0/10'), findsOneWidget);
-    expect(find.text('1 Anime members'), findsOneWidget);
+    expect(find.text('1 Anime member'), findsOneWidget);
     expect(find.text('No community ratings yet'), findsNothing);
   });
   testWidgets(
@@ -709,7 +724,7 @@ void main() {
                 section: 'discussions',
                 joined: true)));
     fixture.fail = true;
-    await t.drag(find.byType(ListView), const Offset(0, 450));
+    await t.drag(find.byType(CustomScrollView), const Offset(0, 450));
     await t.pumpAndSettle();
     expect(find.text('Spoiler discussion'), findsOneWidget);
     expect(find.textContaining('Couldn’t load discussions'), findsOneWidget);

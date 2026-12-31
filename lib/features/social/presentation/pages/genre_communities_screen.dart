@@ -8,11 +8,15 @@ import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import '../../data/genre_community_service.dart';
 import '../widgets/community_identity.dart';
+import '../widgets/community_shortcuts.dart';
 
 class GenreCommunitiesView extends StatefulWidget {
   const GenreCommunitiesView(
-      {super.key, this.service = const GenreCommunityService()});
+      {super.key,
+      this.service = const GenreCommunityService(),
+      this.showPlanActions = true});
   final GenreCommunityService service;
+  final bool showPlanActions;
   @override
   State<GenreCommunitiesView> createState() => _GenreCommunitiesViewState();
 }
@@ -51,6 +55,12 @@ class _GenreCommunitiesViewState extends State<GenreCommunitiesView> {
       final items = await widget.service.list();
       if (mounted && generation == _generation) {
         setState(() {
+          // A membership may have changed while its space was open.
+          for (final g in items) {
+            if (_undo[g.id] == g.joined) _undo.remove(g.id);
+            if (_failed[g.id] == g.joined) _failed.remove(g.id);
+            if (g.joined) _retained.remove(g.id);
+          }
           _items = items;
           _error = null;
         });
@@ -114,6 +124,11 @@ class _GenreCommunitiesViewState extends State<GenreCommunitiesView> {
     }
   }
 
+  Future<void> _open(GenreCommunity community) async {
+    await context.push('/genre-communities/${community.id}');
+    if (mounted) await _load();
+  }
+
   Widget _row(GenreCommunity g) {
     final busy = _busy.contains(g.id);
     final light = Theme.of(context).brightness == Brightness.light;
@@ -129,8 +144,10 @@ class _GenreCommunitiesViewState extends State<GenreCommunitiesView> {
             minimumSize: const Size(80, 44),
             foregroundColor: g.joined ? joinedInk : context.colors.primaryText,
             padding: const EdgeInsets.symmetric(horizontal: 8),
-            textStyle:
-                const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+            textStyle: const TextStyle(
+                fontFamily: 'Manrope',
+                fontSize: 13,
+                fontWeight: FontWeight.w600)),
         child: AnimatedSwitcher(
             duration: duration,
             child: Row(
@@ -148,10 +165,7 @@ class _GenreCommunitiesViewState extends State<GenreCommunitiesView> {
                           : 'Join'),
                 ])));
     final title = InkWell(
-        onTap: () async {
-          await context.push('/genre-communities/${g.id}');
-          if (mounted) await _load();
-        },
+        onTap: () => _open(g),
         child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Row(children: [
@@ -226,12 +240,33 @@ class _GenreCommunitiesViewState extends State<GenreCommunitiesView> {
         ]));
   }
 
+  Widget _link(String label, IconData icon, String path,
+          {bool trailing = false}) =>
+      TextButton(
+          onPressed: () => context.push(path),
+          style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              foregroundColor: context.colors.primaryText),
+          child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              children: [
+                Icon(icon, size: 18),
+                Text(label,
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w700)),
+                if (trailing) const Icon(Icons.chevron_right, size: 16),
+              ]));
+
   @override
   Widget build(BuildContext context) {
+    final joined = _items.where((g) => g.joined).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+    final query = _search.trim().toLowerCase();
     final visible = _items
         .where((g) =>
             (!_joinedOnly || g.joined || _retained.contains(g.id)) &&
-            g.name.toLowerCase().contains(_search.toLowerCase()))
+            g.name.toLowerCase().contains(query))
         .toList()
       ..sort((a, b) => a.name.compareTo(b.name));
     return FlixieRefresh(
@@ -241,30 +276,23 @@ class _GenreCommunitiesViewState extends State<GenreCommunitiesView> {
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
             SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                 sliver: SliverToBoxAdapter(
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                      Row(children: [
-                        Expanded(
-                            child: Text('Find your film people.',
-                                style: TextStyle(
-                                    color: context.colors.white,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700))),
-                        const SizedBox(width: 8),
-                        TextButton.icon(
-                            onPressed: () => context.push('/plans'),
-                            icon: const Icon(Icons.event_outlined, size: 19),
-                            label: const Text('Plans',
-                                style: TextStyle(fontSize: 14))),
-                      ]),
+                      if (widget.showPlanActions)
+                        SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                children: [
+                                  _link('Watch plans',
+                                      Icons.calendar_month_outlined, '/plans'),
+                                  _link('Pick together', Icons.shuffle,
+                                      '/pick-for-us?company=friend'),
+                                ])),
                       const SizedBox(height: 6),
-                      Text(
-                          'Big opinions. Shared obsessions. A little corner for every kind of fan.',
-                          style: TextStyle(color: context.colors.medium)),
-                      const SizedBox(height: 12),
                       TextField(
                           controller: _searchController,
                           onChanged: (value) => setState(() => _search = value),
@@ -272,6 +300,15 @@ class _GenreCommunitiesViewState extends State<GenreCommunitiesView> {
                           decoration: InputDecoration(
                               hintText: 'Search communities',
                               prefixIcon: const Icon(Icons.search, size: 20),
+                              suffixIcon: _search.isEmpty
+                                  ? null
+                                  : IconButton(
+                                      tooltip: 'Clear search',
+                                      icon: const Icon(Icons.close, size: 18),
+                                      onPressed: () {
+                                        _searchController.clear();
+                                        setState(() => _search = '');
+                                      }),
                               filled: true,
                               fillColor: context.colors.surface,
                               enabledBorder: OutlineInputBorder(
@@ -280,50 +317,44 @@ class _GenreCommunitiesViewState extends State<GenreCommunitiesView> {
                               border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide.none))),
+                      if (_items.isNotEmpty &&
+                          query.isEmpty &&
+                          !_joinedOnly) ...[
+                        const SizedBox(height: 18),
+                        CommunityShortcuts(joined: joined, onOpen: _open),
+                      ],
                       const SizedBox(height: 8),
-                      Wrap(spacing: 8, children: [
-                        FlixiePill.choice(
-                            label: const Text('Explore all'),
-                            showCheckmark: false,
-                            selected: !_joinedOnly,
-                            onSelected: (_) => _filter(false)),
-                        FlixiePill.choice(
-                            label: Text(
-                                'Your communities · ${_items.where((g) => g.joined).length}'),
-                            showCheckmark: false,
-                            selected: _joinedOnly,
-                            onSelected: (_) => _filter(true))
-                      ]),
-                      const SizedBox(height: 8),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: TextButton(
-                          onPressed: () => context.push('/private-communities'),
-                          style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 4, vertical: 12)),
-                          child: const Wrap(
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              children: [
-                                Icon(Icons.lock_outline, size: 18),
-                                Text('Private communities',
-                                    style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600)),
-                                Icon(Icons.arrow_forward_rounded, size: 18),
-                              ]),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                          _joinedOnly
-                              ? 'Your kind of people'
-                              : 'Find your next conversation',
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
-                      Text('${visible.length} communities',
-                          style: TextStyle(
-                              fontSize: 12, color: context.colors.light)),
+                      LayoutBuilder(builder: (context, constraints) {
+                        final wide = constraints.maxWidth >= 520 &&
+                            MediaQuery.textScalerOf(context).scale(14) <= 17;
+                        return SizedBox(
+                            width: double.infinity,
+                            child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                children: [
+                                  Wrap(spacing: 8, children: [
+                                    FlixiePill.choice(
+                                        label:
+                                            Text(wide ? 'Explore all' : 'All'),
+                                        showCheckmark: false,
+                                        selected: !_joinedOnly,
+                                        onSelected: (_) => _filter(false)),
+                                    FlixiePill.choice(
+                                        label: Text(
+                                            '${wide ? 'Your communities' : 'Joined'} · ${joined.length}'),
+                                        showCheckmark: false,
+                                        selected: _joinedOnly,
+                                        onSelected: (_) => _filter(true)),
+                                  ]),
+                                  _link(
+                                      wide ? 'Private communities' : 'Private',
+                                      Icons.lock_outline,
+                                      '/private-communities',
+                                      trailing: true),
+                                ]));
+                      }),
                       if (_error != null)
                         TextButton(onPressed: _load, child: Text(_error!)),
                     ]))),

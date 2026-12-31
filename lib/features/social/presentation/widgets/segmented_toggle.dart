@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:flixie_app/app/theme/app_theme.dart';
 
-class SocialSegmentedToggle extends StatelessWidget {
+class SocialSegmentedToggle extends StatefulWidget {
   const SocialSegmentedToggle({
     super.key,
     required this.selectedIndex,
@@ -17,7 +17,40 @@ class SocialSegmentedToggle extends StatelessWidget {
   final ValueChanged<int> onChanged;
 
   @override
+  State<SocialSegmentedToggle> createState() => _SocialSegmentedToggleState();
+}
+
+class _SocialSegmentedToggleState extends State<SocialSegmentedToggle> {
+  final _activeTab = GlobalKey();
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _revealActiveTab();
+  }
+
+  @override
+  void didUpdateWidget(SocialSegmentedToggle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedIndex != widget.selectedIndex) _revealActiveTab();
+  }
+
+  void _revealActiveTab() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tab = _activeTab.currentContext;
+      if (tab == null) return;
+      Scrollable.of(tab, axis: Axis.horizontal)
+          .position
+          .ensureVisible(tab.findRenderObject()!, alignment: .5);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final labels = widget.labels;
+    final selectedIndex = widget.selectedIndex;
+    final counts = widget.counts;
+    final onChanged = widget.onChanged;
     if (labels.length > 4) {
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -26,6 +59,7 @@ class SocialSegmentedToggle extends StatelessWidget {
             children: List.generate(
                 labels.length,
                 (i) => Padding(
+                      key: selectedIndex == i ? _activeTab : null,
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       child: Semantics(
                           selected: selectedIndex == i,
@@ -51,8 +85,9 @@ class SocialSegmentedToggle extends StatelessWidget {
                     ))),
       );
     }
+    final inset = MediaQuery.sizeOf(context).width < 360 ? 8.0 : 16.0;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      padding: EdgeInsets.fromLTRB(inset, 8, inset, 12),
       child: DecoratedBox(
         decoration: BoxDecoration(
           border:
@@ -63,13 +98,14 @@ class SocialSegmentedToggle extends StatelessWidget {
             final painter = TextPainter(
               text: TextSpan(
                   text: labels[i],
-                  style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w700)),
+                  style: DefaultTextStyle.of(context)
+                      .style
+                      .copyWith(fontSize: 14, fontWeight: FontWeight.w700)),
               textDirection: Directionality.of(context),
               textScaler: MediaQuery.textScalerOf(context),
             )..layout();
             final width = painter.width +
-                24 +
+                12 +
                 ((counts[i] ?? 0) > 0
                     ? 48 * MediaQuery.textScalerOf(context).scale(1)
                     : 0);
@@ -88,6 +124,7 @@ class SocialSegmentedToggle extends StatelessWidget {
                 final selected = i == selectedIndex;
                 final count = counts[i] ?? 0;
                 return SizedBox(
+                  key: selected ? _activeTab : null,
                   width: widths[i] + extra,
                   child: Semantics(
                     button: true,

@@ -85,9 +85,13 @@ class CommunityIdentity {
 
 class CommunityIdentityHeader extends StatelessWidget {
   const CommunityIdentityHeader(
-      {super.key, required this.id, required this.name});
+      {super.key,
+      required this.id,
+      required this.name,
+      this.condensed = false});
   final int id;
   final String name;
+  final bool condensed;
 
   @override
   Widget build(BuildContext context) {
@@ -110,14 +114,20 @@ class CommunityIdentityHeader extends StatelessWidget {
         style: TextStyle(
             fontSize: 14, height: 1.45, color: context.colors.medium));
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      padding: condensed
+          ? const EdgeInsets.fromLTRB(18, 0, 18, 4)
+          : const EdgeInsets.fromLTRB(16, 16, 16, 20),
       child: LayoutBuilder(builder: (context, constraints) {
         final hasPip = CommunityPip.assetFor(id) != null;
-        final compact = constraints.maxWidth < 340 ||
+        final compact = constraints.maxWidth < (condensed ? 300 : 340) ||
             MediaQuery.textScalerOf(context).scale(16) > 20;
         final copy = Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [title, const SizedBox(height: 10), description]);
+            children: [
+              title,
+              SizedBox(height: condensed ? 6 : 10),
+              description
+            ]);
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (!hasPip)
             copy
@@ -133,17 +143,19 @@ class CommunityIdentityHeader extends StatelessWidget {
             Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
               Expanded(child: copy),
               const SizedBox(width: 16),
-              CommunityPip(id: id, size: 120),
+              CommunityPip(id: id, size: condensed ? 100 : 120),
             ]),
-          const SizedBox(height: 12),
-          Text(
-              id == -4
-                  ? 'Korean drama series · Opinions from people who joined'
-                  : id < 0
-                      ? 'Films & series · Opinions from people who joined'
-                      : 'Films · Opinions from people who joined',
-              style: TextStyle(
-                  fontSize: 13, height: 1.4, color: context.colors.medium)),
+          if (!condensed) ...[
+            const SizedBox(height: 12),
+            Text(
+                id == -4
+                    ? 'Korean drama series · Opinions from people who joined'
+                    : id < 0
+                        ? 'Films & series · Opinions from people who joined'
+                        : 'Films · Opinions from people who joined',
+                style: TextStyle(
+                    fontSize: 13, height: 1.4, color: context.colors.medium)),
+          ],
         ]);
       }),
     );

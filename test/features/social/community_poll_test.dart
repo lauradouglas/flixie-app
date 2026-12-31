@@ -180,8 +180,8 @@ void main() {
                 joined: true)));
     await tapSpace(t, 'Load more');
     expect(fixture.queries, [
-      {'pollPreview': 'true'},
-      {'cursor': 'page-two', 'pollPreview': 'true'},
+      {'pollPreview': 'true', 'pollPosters': 'true'},
+      {'cursor': 'page-two', 'pollPreview': 'true', 'pollPosters': 'true'},
     ]);
     await t.scrollUntilVisible(find.text('+2 more titles'), 200,
         scrollable: find.byType(Scrollable).first);

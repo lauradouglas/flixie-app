@@ -93,7 +93,17 @@ void main() {
         await t.tap(find.text(scope));
         await t.pumpAndSettle();
         expect(find.text('Watch plans'), findsOneWidget);
-        expect(find.text('See all').hitTestable(), findsOneWidget);
+        if (scope == 'Communities') {
+          // The compact directory header links straight to the same plans page.
+          expect(find.text('Watch plans').hitTestable(), findsOneWidget);
+          await t.tap(find.text('Watch plans'));
+          await t.pumpAndSettle();
+          expect(find.text('Destination /plans'), findsOneWidget);
+          router.pop();
+          await t.pumpAndSettle();
+        } else {
+          expect(find.text('See all').hitTestable(), findsOneWidget);
+        }
       }
       await t.ensureVisible(find.text('People'));
       await t.tap(find.text('People'));
