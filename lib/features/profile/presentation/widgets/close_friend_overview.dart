@@ -62,6 +62,7 @@ class _MutualCollectionState extends State<_MutualCollection> {
           FavouritePosterRail(
               title: 'Saved for us',
               items: posters,
+              previewLimit: 4,
               onSeeAll: () => openPairCollection(context, friendId: widget.id)),
           if (posters.isEmpty) const Text('Choose your first title together.'),
           const SizedBox(height: 12),

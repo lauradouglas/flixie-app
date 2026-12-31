@@ -1,10 +1,12 @@
 import 'package:flixie_app/l10n/localization.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/core/auth/auth_provider.dart';
+import 'package:flixie_app/core/utils/favourite_limits.dart';
 import 'package:flixie_app/models/favorite_movie.dart';
 import 'package:flixie_app/core/widgets/flixie_toast.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
@@ -12,7 +14,7 @@ import '../../data/user_service.dart';
 import '../../../movies/data/show_service.dart';
 
 Future<void> showFavouriteRankingSheet(BuildContext context,
-    {required bool shows}) async {
+    {required bool shows, VoidCallback? onAdd}) async {
   final user = context.read<AuthProvider>().dbUser;
   if (user == null) return;
   final items = shows
@@ -34,8 +36,8 @@ Future<void> showFavouriteRankingSheet(BuildContext context,
       isScrollControlled: true,
       constraints:
           BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .9),
-      builder: (_) =>
-          _RankingSheet(items: items, shows: shows, userId: user.id));
+      builder: (_) => _RankingSheet(
+          items: items, shows: shows, userId: user.id, onAdd: onAdd));
   if (saved == true &&
       context.mounted &&
       context.read<AuthProvider>().dbUser?.id == user.id) {
@@ -49,7 +51,11 @@ Future<void> showFavouriteRankingSheet(BuildContext context,
 
 class _RankingSheet extends StatefulWidget {
   const _RankingSheet(
-      {required this.items, required this.shows, required this.userId});
+      {required this.items,
+      required this.shows,
+      required this.userId,
+      this.onAdd});
+  final VoidCallback? onAdd;
   final List<Map<String, dynamic>> items;
   final bool shows;
   final String userId;
@@ -58,6 +64,14 @@ class _RankingSheet extends StatefulWidget {
 }
 
 class _RankingSheetState extends State<_RankingSheet> {
+  late final List<Map<String, dynamic>> originalOrder;
+
+  @override
+  void initState() {
+    super.initState();
+    originalOrder = List.of(widget.items);
+  }
+
   bool saving = false;
   bool confirming = false;
   String? error;
@@ -121,6 +135,7 @@ class _RankingSheetState extends State<_RankingSheet> {
       }
       auth.markChanged(ActivityArea.recommendations);
       setState(() {
+        originalOrder.remove(item);
         widget.items.removeWhere((entry) => entry['id'] == item['id']);
         saving = false;
         notice = 'Removed $title from favourites.';
@@ -178,6 +193,32 @@ class _RankingSheetState extends State<_RankingSheet> {
     }
   }
 
+  Widget _profileActions() {
+    final limit = widget.shows ? maxFavouriteShows : maxFavouriteMovies;
+    return Wrap(
+      spacing: 12,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text('${widget.items.length} of $limit spots filled'),
+        if (widget.items.length < limit)
+          if (listEquals(originalOrder, widget.items))
+            TextButton.icon(
+              icon: const Icon(Icons.add),
+              label: const Text('Add a favourite'),
+              onPressed: saving || confirming
+                  ? null
+                  : () {
+                      if (!isCurrent) return;
+                      Navigator.pop(context);
+                      widget.onAdd!();
+                    },
+            )
+          else
+            const Text('Save your ranking before adding a favourite.'),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Builder(builder: (context) {
         final current =
@@ -199,55 +240,50 @@ class _RankingSheetState extends State<_RankingSheet> {
               return ConstrainedBox(
                   constraints: BoxConstraints(maxHeight: bounds.maxHeight),
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
+                        child: Row(children: [
+                          Expanded(
+                              child: Text(
+                                  context.l10n.editFavourite(
+                                      widget.shows ? 'shows' : 'films'),
+                                  style:
+                                      Theme.of(context).textTheme.titleLarge)),
+                          IconButton(
+                              tooltip: 'Close',
+                              onPressed:
+                                  saving ? null : () => Navigator.pop(context),
+                              icon: const Icon(Icons.close)),
+                        ])),
                     Flexible(
                         fit: FlexFit.loose,
                         child: ReorderableListView.builder(
-                            header: Column(children: [
-                              Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(20, 12, 8, 0),
-                                  child: Row(children: [
-                                    Expanded(
-                                        child: Text(
-                                            context.l10n.editFavourite(
-                                                (widget.shows
-                                                        ? 'shows'
-                                                        : 'films')
-                                                    .toString()),
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .titleLarge)),
-                                    IconButton(
-                                        onPressed: saving
-                                            ? null
-                                            : () => Navigator.pop(context),
-                                        icon: const Icon(Icons.close)),
-                                  ])),
-                              Padding(
-                                  padding:
-                                      const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                                  child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                                context.l10n
-                                                    .yourFavouritesInYourOrder,
-                                                style: const TextStyle(
-                                                    fontSize: 14)),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                                'Drag a handle or use the arrows. Remove a title to take it out of your favourites.',
-                                                style: Theme.of(context)
-                                                    .textTheme
-                                                    .bodyMedium
-                                                    ?.copyWith(
-                                                        color: context.colors
-                                                            .primaryText)),
-                                          ]))),
-                            ]),
+                            header: Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                                child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                              context.l10n
+                                                  .yourFavouritesInYourOrder,
+                                              style: const TextStyle(
+                                                  fontSize: 14)),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                              'Drag a handle or use the arrows. Remove a title to take it out of your favourites.',
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodyMedium
+                                                  ?.copyWith(
+                                                      color: context
+                                                          .colors.primaryText)),
+                                          if (widget.onAdd != null)
+                                            _profileActions(),
+                                        ]))),
                             shrinkWrap: true,
                             footer: Column(
                                 mainAxisSize: MainAxisSize.min,

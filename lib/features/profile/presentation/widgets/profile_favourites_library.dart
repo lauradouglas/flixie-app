@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:flixie_app/models/favorite_movie.dart';
-import 'package:flixie_app/core/utils/favourite_limits.dart';
 import 'package:flixie_app/core/widgets/flixie_section_header.dart';
 
 class ProfileFavouritesLibrary extends StatelessWidget {
@@ -53,8 +52,8 @@ class ProfileFavouritesLibrary extends StatelessWidget {
           FavouritePosterRail(
             title: context.l10n.favouriteFilms,
             items: movieItems,
-            limit: maxFavouriteMovies,
-            onRank: () => showFavouriteRankingSheet(context, shows: false),
+            onRank: () => showFavouriteRankingSheet(context,
+                shows: false, onAdd: () => context.push('/search')),
           ),
         if (movieItems.isEmpty)
           _empty(context, context.l10n.favouriteFilms,
@@ -65,8 +64,8 @@ class ProfileFavouritesLibrary extends StatelessWidget {
           FavouritePosterRail(
             title: context.l10n.favouriteShows,
             items: showItems,
-            limit: maxFavouriteShows,
-            onRank: () => showFavouriteRankingSheet(context, shows: true),
+            onRank: () => showFavouriteRankingSheet(context,
+                shows: true, onAdd: () => context.push('/search')),
           ),
         if (showItems.isEmpty)
           _empty(context, context.l10n.favouriteShows,

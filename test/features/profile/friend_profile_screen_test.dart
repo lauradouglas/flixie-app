@@ -416,6 +416,7 @@ void main() {
     expect(find.text('Reviews'), findsNothing);
     expect(find.byKey(const ValueKey('profile-cover')), findsNothing);
     expect(find.text('See all 10'), findsNothing);
+    expect(find.text('View ranking'), findsNothing);
     expect(find.text('View earned milestones'), findsNothing);
   });
   testWidgets('same route changing subject rejects delayed old profile',
