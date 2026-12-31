@@ -1,4 +1,5 @@
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/movies/presentation/widgets/movie_watchlist_actions.dart';
 import 'package:flixie_app/features/saved_for_us/presentation/controllers/saved_for_us_controller.dart';
 import 'package:flixie_app/features/watchlist/data/watch_soon_service.dart';
@@ -6,8 +7,11 @@ import 'package:flixie_app/features/watchlist/presentation/controllers/watch_soo
 import 'package:flixie_app/models/watchlist_movie.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../support/api_fixture.dart';
+import '../saved_for_us/saved_for_us_journey.dart';
 
 class _Priority extends WatchSoonService {
   final writes = <(int, bool)>[];
@@ -22,6 +26,58 @@ class _Priority extends WatchSoonService {
 }
 
 void main() {
+  testWidgets(
+      'Save for us stays in the shortcuts until saved, then opens the picker once',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final fixture = PairFixture();
+    useApiFixture(MockClient(fixture.respond));
+    addTearDown(fixture.auth.dispose);
+    var saved = false;
+    var saves = 0;
+    await tester.pumpWidget(MultiProvider(
+        providers: [
+          ChangeNotifierProvider<AuthProvider>.value(value: fixture.auth),
+          ChangeNotifierProvider(
+              create: (_) => SavedForUsController()..sync('viewer')),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+              body: SizedBox(
+                  width: 370,
+                  child: StatefulBuilder(
+                    builder: (context, update) => MovieWatchlistActions(
+                      movie:
+                          const WatchlistMovieDetails(id: 348, title: 'Alien'),
+                      enabled: true,
+                      saved: saved,
+                      shortcuts: const [
+                        Expanded(flex: 2, child: Text('Favourite')),
+                        Expanded(flex: 2, child: Text('List')),
+                        Expanded(flex: 2, child: Text('Plan')),
+                      ],
+                      ensureSaved: () async {
+                        saves++;
+                        update(() => saved = true);
+                        await WidgetsBinding.instance.endOfFrame;
+                        return saved;
+                      },
+                    ),
+                  ))),
+        )));
+    await tester.pumpAndSettle();
+    final save = find.text('Save for us');
+    expect(tester.getTopLeft(save).dx,
+        greaterThan(tester.getTopLeft(find.text('Plan')).dx));
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(saves, 1);
+    expect(find.text('Sophie').hitTestable(), findsOneWidget);
+    expect(fixture.calls, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final (width, scale, inline) in [
     (402.0, 1.0, true),
     (320.0, 2.0, false),

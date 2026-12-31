@@ -21,6 +21,7 @@ import '../controllers/show_detail_controller.dart';
 import '../controllers/season_ratings_controller.dart';
 import '../widgets/season_ratings_section.dart';
 import '../widgets/show_friends_section.dart';
+import '../widgets/movie_friends_section.dart' show FriendsHeading;
 import '../widgets/show_episode_sheet.dart';
 import '../widgets/show_episodes_section.dart';
 import 'package:flixie_app/features/episode_messages/presentation/pages/episode_composer.dart';
@@ -353,17 +354,26 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
       case _ShowDetailTab.overview:
         final hasSynopsis = show.overview?.trim().isNotEmpty == true;
         final friendSummary = _data.friendSummary ?? show.friendSummary;
+        final canRecommend = canRecommendTitle(context);
         final sections = [
           if (hasSynopsis)
             Padding(
                 padding: const EdgeInsets.only(bottom: 16),
                 child: _buildSynopsis(context, show)),
-          RecommendTitleAction(ChatShareMedia(
-              id: show.id,
-              title: show.name,
-              posterPath: show.posterPath,
-              isShow: true)),
-          if (friendSummary != null) _buildFriendSummary(show),
+          if (canRecommend)
+            FriendsHeading(
+                action: RecommendTitleAction(
+                    compact: true,
+                    ChatShareMedia(
+                        id: show.id,
+                        title: show.name,
+                        posterPath: show.posterPath,
+                        isShow: true))),
+          if (friendSummary != null)
+            ShowFriendsSection(
+                showId: show.id,
+                showHeading: !canRecommend,
+                summary: friendSummary),
           _buildSeasonOverview(show),
           if (_data.extras.isNotEmpty)
             TitleVideosSection(
@@ -902,9 +912,6 @@ class _ShowDetailScreenState extends State<ShowDetailScreen> {
       ],
     );
   }
-
-  Widget _buildFriendSummary(TvShow show) => ShowFriendsSection(
-      showId: show.id, summary: _data.friendSummary ?? show.friendSummary);
 
   int _watchedEpisodeCount(TvShow show) {
     if ((show.watchedEpisodeCount ?? 0) > 0) return show.watchedEpisodeCount!;

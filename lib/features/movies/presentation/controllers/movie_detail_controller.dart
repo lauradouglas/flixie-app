@@ -224,6 +224,13 @@ class MovieDetailController extends ChangeNotifier {
     });
     final core = service.getMovieById(id);
     final optional = <Future<void>>[
+      // Start the reads used by the actions before the rest of the page.
+      // Friend activity and list previews share the same in-flight request.
+      if (userId != null) ...[
+        loadWatchHistory(userId, id),
+        loadListsContainingMovie(userId, id),
+        loadFriendActivity(id, userId),
+      ],
       _optional('similar', () => service.getMovieRecommendations(id),
           (value) => similar = value),
       _optional('credits', () => service.getMovieCredits(id, preview: true),
@@ -264,9 +271,6 @@ class MovieDetailController extends ChangeNotifier {
             (value) {
           userRating = value.rating;
         }),
-        loadFriendActivity(id, userId),
-        loadWatchHistory(userId, id),
-        loadListsContainingMovie(userId, id),
       ],
     ];
     try {
@@ -290,7 +294,9 @@ class MovieDetailController extends ChangeNotifier {
             (guestPicks?.any((p) => p.key == 'movie:$id') ?? false);
         isWatched = watchHistoryLoaded
             ? movieWatchHistory.isNotEmpty
-            : (user?.isMovieWatched(id) ?? false);
+            : user?.watchedMovies?.any(
+                    (watch) => watch.movieId == id && watch.removed != true) ??
+                false;
         isFavorite = user?.isMovieFavorite(id) ?? false;
         isLoading = false;
       });
@@ -354,17 +360,16 @@ class MovieDetailController extends ChangeNotifier {
       () => service.getFriendSummary(id),
       (value) => _previewReviewCount = value.reviewCount);
 
-  Future<void> loadListsContainingMovie(String userId, int id) =>
-      _optional('lists', () async {
-        final values = await Future.wait([
-          actions.getMyListsContainingMovie(userId, id),
-          actions.getFriendsListsContainingMovie(userId, id),
-        ]);
-        return values;
-      }, (value) {
-        myListsContainingMovie = value[0] as List<MovieList>;
-        friendsListsContainingMovie = value[1] as List<MovieFriendListEntry>;
-      });
+  Future<void> loadListsContainingMovie(String userId, int id) async {
+    await Future.wait([
+      _optional('lists', () => actions.getMyListsContainingMovie(userId, id),
+          (value) => myListsContainingMovie = value),
+      _optional(
+          'friend lists',
+          () => actions.getFriendsListsContainingMovie(userId, id),
+          (value) => friendsListsContainingMovie = value),
+    ]);
+  }
 
   @override
   void dispose() {

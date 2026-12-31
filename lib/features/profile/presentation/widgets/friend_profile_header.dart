@@ -2,6 +2,7 @@ import 'package:flixie_app/l10n/localization.dart';
 import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'profile_milestone_badges.dart';
 import 'package:flixie_app/features/close_friends/presentation/widgets/close_friends_sheet.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/invite_friends_sheet.dart';
 import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
 import 'package:flixie_app/models/friendship.dart' show FriendshipUser;
 import 'package:provider/provider.dart';
@@ -116,7 +117,28 @@ class FriendProfileActions extends StatelessWidget {
   final FriendProfileActionFlow flow;
   final bool showCommunityFollow;
   @override
-  Widget build(BuildContext context) => _profileActions(context);
+  Widget build(BuildContext context) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        _profileActions(context),
+        if (controller.friendshipStatus == FriendshipStatus.friends &&
+            controller.user != null &&
+            !controller.friendshipStatusLoading &&
+            !controller.actionLoading)
+          ProfileCloseFriendInvite(_person,
+              onReview: () => showCloseFriendInvites(context,
+                  personId: controller.subjectId)),
+      ]);
+
+  FriendshipUser get _person {
+    final user = controller.user!;
+    return FriendshipUser(
+        id: user.id,
+        username: user.username,
+        firstName: user.firstName,
+        avatar: user.avatar,
+        profileBadges: user.profileBadges);
+  }
+
   Widget _buildFriendshipButton(BuildContext context) {
     if (controller.actionLoading) {
       return const SizedBox(
@@ -194,7 +216,6 @@ class FriendProfileActions extends StatelessWidget {
   }
 
   Future<void> _showFriendActions(BuildContext context) async {
-    final user = controller.user!;
     final action = await showFlixiePromptSheet<String>(
       context: context,
       builder: (sheet) =>
@@ -202,13 +223,7 @@ class FriendProfileActions extends StatelessWidget {
         const Text('Friends',
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
         const SizedBox(height: 12),
-        CloseFriendsEntry(
-            person: FriendshipUser(
-                id: user.id,
-                username: user.username,
-                firstName: user.firstName,
-                avatar: user.avatar,
-                profileBadges: user.profileBadges)),
+        CloseFriendsEntry(person: _person),
         CommunityFollowButton(
             path: 'profiles/${controller.subjectId}',
             service: const CommunityService()),

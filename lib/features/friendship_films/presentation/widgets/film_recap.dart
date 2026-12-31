@@ -223,6 +223,7 @@ class _RecapState extends State<FilmRecapView> {
   @override
   Widget build(BuildContext context) {
     final incoming = r.status == 'pending' && !r.mine;
+    final plans = widget.h.planCount(year: r.year);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         Expanded(
@@ -236,6 +237,12 @@ class _RecapState extends State<FilmRecapView> {
       ]),
       const SizedBox(height: 12),
       RepaintBoundary(key: boundary, child: FilmTicket(r, fields)),
+      if (plans > 0)
+        Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text('Includes ${completedPlans(plans)}.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: context.colors.light))),
       const SizedBox(height: 6),
       if (r.editable) ...[
         FilmNotice(r.status == 'declined'

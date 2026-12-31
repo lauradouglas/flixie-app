@@ -14,21 +14,23 @@ import 'package:flixie_app/models/friendship.dart';
 import '../../models/pair_collection.dart';
 import '../controllers/saved_for_us_controller.dart';
 import '../pair_actions.dart';
+import '../widgets/collection_friends.dart';
 import '../widgets/pair_widgets.dart';
 import '../widgets/save_for_us_sheet.dart';
 
-void openPairCollection(BuildContext context, {String? friendId}) {
+void openPairCollection(BuildContext context,
+    {String? friendId, String backLabel = 'Watchlist'}) {
   final c = context.read<SavedForUsController>();
   final owner = c.owner;
   if (owner == null) return;
-  c.load(open: true, friendId: friendId);
+  c.load(open: true, friendId: friendId, requireFriend: friendId != null);
   if (context.widget is SavedForUsPage ||
       context.findAncestorWidgetOfExactType<SavedForUsPage>() != null) {
     return;
   }
   Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-      builder: (_) =>
-          AccountPromptGuard(owner: owner, child: const SavedForUsPage())));
+      builder: (_) => AccountPromptGuard(
+          owner: owner, child: SavedForUsPage(backLabel: backLabel))));
 }
 
 class SavedForUsEntry extends StatelessWidget {
@@ -107,9 +109,14 @@ String _description(PairTitle item, SavedForUsController state) {
 }
 
 class SavedForUsPage extends StatefulWidget {
-  const SavedForUsPage({super.key, this.embedded = false, this.initialRequest});
-  final bool embedded;
+  const SavedForUsPage(
+      {super.key,
+      this.embedded = false,
+      this.initialRequest,
+      this.backLabel = "Watchlist"});
+  final String backLabel;
   final String? initialRequest;
+  final bool embedded;
   @override
   State<SavedForUsPage> createState() => _SavedForUsPageState();
 }
@@ -136,50 +143,34 @@ class _SavedForUsPageState extends State<SavedForUsPage>
   }
 
   Future<void> _switch(SavedForUsController c) async {
-    final id = await pairSheet<String>(
-        context,
-        c.owner!,
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const PairHeading('Your collections'),
-          for (final (i, pair) in c.friends.indexed) ...[
-            if (i > 0) const Divider(height: 1),
-            InkWell(
-                onTap: () => Navigator.pop(context, pair.user.id),
-                child: FriendIdentity(pair.user,
-                    compactAction: true,
-                    action: pair.incoming > 0
-                        ? Badge.count(count: pair.incoming)
-                        : Icon(pair == c.selected
-                            ? Icons.check_circle
-                            : Icons.chevron_right)))
-          ],
-          const SizedBox(height: 14),
-          const Text('You’ll see a collection once you’re Close Friends.')
-        ]));
+    final id =
+        await pairSheet<String>(context, c.owner!, Builder(builder: (sheet) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const PairHeading('Your collections'),
+        for (final (i, pair) in c.friends.indexed) ...[
+          if (i > 0) const Divider(height: 1),
+          InkWell(
+              onTap: () => Navigator.pop(sheet, pair.user.id),
+              child: FriendIdentity(pair.user,
+                  compactAction: true,
+                  action: pair.incoming > 0
+                      ? Badge.count(count: pair.incoming)
+                      : Icon(pair == c.selected
+                          ? Icons.check_circle
+                          : Icons.chevron_right)))
+        ],
+        const SizedBox(height: 14),
+        const Text('You’ll see a collection once you’re Close Friends.')
+      ]);
+    }));
     if (mounted && id != null) await c.load(friendId: id, open: true);
   }
 
   Future<void> _sharing(SavedForUsController c) async {
     final friend = c.selected!.user;
     final enabled = c.collection!.sharing;
-    final yes = await pairSheet<bool>(
-        context,
-        c.owner!,
-        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          const PairHeading('Matching Watchlists'),
-          Text(
-              'When matching is on for you and ${friend.label}, you’ll see titles you both saved and when one of you has watched something on the other’s list.'),
-          const SizedBox(height: 12),
-          const Text(
-              'Your other titles, ratings and diary notes stay private. Turning this off keeps your agreed titles and shared history.'),
-          const SizedBox(height: 16),
-          FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(enabled ? 'Stop sharing matches' : 'Share matches')),
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel'))
-        ]));
+    final yes = await confirmWatchlistMatching(
+        context, c.owner!, friend.label, enabled);
     if (!mounted || yes != true || c.selected?.user.id != friend.id) return;
     final failure =
         await c.change(friend.id, () => c.service.sharing(friend.id, !enabled));
@@ -193,12 +184,28 @@ class _SavedForUsPageState extends State<SavedForUsPage>
     final user = c.selected?.user;
     final enabled = !c.loading && !c.busy;
     if (widget.embedded) {
+      final actionStyle = TextButton.styleFrom(
+          padding: EdgeInsets.zero,
+          minimumSize: const Size(48, 48),
+          textStyle: Theme.of(context)
+              .textTheme
+              .bodyMedium
+              ?.copyWith(fontWeight: FontWeight.w700));
       return RefreshIndicator(
           onRefresh: () => c.load(open: true),
           child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
+              padding: EdgeInsets.fromLTRB(
+                  18, 14, 18, 24 + MediaQuery.paddingOf(context).bottom),
               children: [
+                if (c.friends.isNotEmpty)
+                  CollectionFriends(
+                      friends: c.friends,
+                      selectedId: c.activeFriendId,
+                      onSelect: c.busy
+                          ? null
+                          : (id) => c.load(
+                              friendId: id, open: true, refreshFriends: false)),
                 if (c.loading || c.busy) const LinearProgressIndicator(),
                 if (c.error != null) ...[
                   Text(c.error!),
@@ -222,23 +229,19 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                   Wrap(
                       alignment: WrapAlignment.spaceBetween,
                       crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
                       children: [
-                        TextButton(
-                            onPressed: enabled ? () => _switch(c) : null,
-                            style:
-                                TextButton.styleFrom(padding: EdgeInsets.zero),
-                            child:
-                                Row(mainAxisSize: MainAxisSize.min, children: [
-                              Flexible(
-                                  child: Text('With ${user.label}',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge
-                                          ?.copyWith(
-                                              fontWeight: FontWeight.w800))),
-                              const Icon(Icons.expand_more)
-                            ])),
                         TextButton.icon(
+                            style: actionStyle,
+                            onPressed: enabled
+                                ? () => openFriendshipFilms(context,
+                                    friendId: user.id)
+                                : null,
+                            icon: const Icon(Icons.local_movies_outlined,
+                                size: 18),
+                            label: const Text('Your friendship in films')),
+                        TextButton.icon(
+                            style: actionStyle,
                             onPressed: enabled ? () => _sharing(c) : null,
                             icon: const Icon(Icons.people_outline, size: 18),
                             label: Text(collection.matches
@@ -247,10 +250,6 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                                     ? 'Matching pending'
                                     : 'Matching off')),
                       ]),
-                  if (c.count > c.selected!.incoming)
-                    TextButton(
-                        onPressed: () => _switch(c),
-                        child: const Text('View requests from other friends')),
                   const SizedBox(height: 8),
                   for (final invite in collection.pending)
                     _Pending(invite, user),
@@ -262,13 +261,6 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                         padding: EdgeInsets.symmetric(vertical: 22),
                         child: Text(
                             'Choose Save for us to suggest a title from your Watchlist.')),
-                  TextButton.icon(
-                      onPressed: enabled
-                          ? () =>
-                              openFriendshipFilms(context, friendId: user.id)
-                          : null,
-                      icon: const Icon(Icons.local_movies_outlined, size: 18),
-                      label: const Text('Your friendship in films')),
                 ]
               ]));
     }
@@ -279,9 +271,7 @@ class _SavedForUsPageState extends State<SavedForUsPage>
             titleSpacing: 8,
             title: TextButton.icon(
                 icon: const Icon(Icons.chevron_left),
-                label: Text(widget.initialRequest == null
-                    ? 'Watchlist'
-                    : 'Notifications'),
+                label: Text(widget.backLabel),
                 onPressed: () => Navigator.pop(context)),
             actions: const [
               Padding(
@@ -315,8 +305,7 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                                           .headlineSmall),
                                   const SizedBox(height: 10),
                                   const Text(
-                                      'Once you’re Close Friends, you can save titles to watch together.',
-                                      textAlign: TextAlign.center),
+                                      'Once you’re Close Friends, you can save titles to watch together.'),
                                   TextButton(
                                       onPressed: () async {
                                         await showCloseFriends(context);
@@ -382,7 +371,7 @@ class _SavedForUsPageState extends State<SavedForUsPage>
                                       onPressed: () => _switch(c),
                                       child: const Text(
                                           'View requests from other friends')),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 16),
                                 for (final invite in [
                                   ...collection.pending.where((r) =>
                                       r.requestId == widget.initialRequest),

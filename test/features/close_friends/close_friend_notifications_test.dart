@@ -31,7 +31,9 @@ FlixieNotification notice(Map<String, dynamic> data) =>
       'read': true,
       'closed': false,
       'userId': 'viewer',
-      'message': 'Priya wants to be Close Friends with you.',
+      'message': data['hasRecommendation'] == 'true'
+          ? 'Priya wants to be your Close Friend and sent you a recommendation.'
+          : 'Priya wants to be Close Friends with you.',
       'notificationReceived': '2026-12-30T10:00:00Z',
       'data': data,
     });
@@ -42,6 +44,9 @@ void main() {
     for (final event in [
       'WATCHLIST_RECOMMENDED',
       'CLOSE_FRIEND_ACCEPTED',
+      'CLOSE_FRIEND_DECLINED',
+      'WATCHLIST_RECOMMENDATION_ACCEPTED',
+      'WATCHLIST_RECOMMENDATION_DECLINED',
       'WATCH_CONFIRMED',
       'SAVE_ACCEPTED',
       'RECAP_APPROVED'
@@ -112,6 +117,9 @@ void main() {
     }
     for (final event in [
       'CLOSE_FRIEND_ACCEPTED',
+      'CLOSE_FRIEND_DECLINED',
+      'WATCHLIST_RECOMMENDATION_ACCEPTED',
+      'WATCHLIST_RECOMMENDATION_DECLINED',
       'SAVE_ACCEPTED',
       'WATCH_CONFIRMED',
       'RECAP_APPROVED'
@@ -124,44 +132,80 @@ void main() {
         '/notifications');
   });
 
-  for (final accept in [true, false]) {
-    testWidgets(
-        'read Close Friends request can be ${accept ? 'accepted' : 'declined'} from Notifications',
-        (t) async {
-      final fixture = SuggestionsFixture()..incoming = true;
-      final n = notice({
-        'type': 'CLOSE_FRIEND_REQUEST',
-        'actorId': 'p',
-        'closeFriendRequestId': 'invite'
+  test('acceptance and decline cards take the sender to the right friend', () {
+    for (final event in [
+      'CLOSE_FRIEND_ACCEPTED',
+      'CLOSE_FRIEND_DECLINED',
+      'WATCHLIST_RECOMMENDATION_ACCEPTED',
+      'WATCHLIST_RECOMMENDATION_DECLINED'
+    ]) {
+      final data = payload(event);
+      expect(notificationDestination(notice(data)), '/friends/j');
+      expect(notificationNeedsResponse(notice(data)), false);
+    }
+  });
+
+  for (final attached in [false, true]) {
+    for (final accept in [true, false]) {
+      testWidgets(
+          'read Close Friends request can be ${accept ? 'accepted' : 'declined'} from Notifications (attached pick: $attached)',
+          (t) async {
+        final fixture = SuggestionsFixture()
+          ..incoming = true
+          ..withPick = attached;
+        final n = notice({
+          'type': 'CLOSE_FRIEND_REQUEST',
+          'actorId': 'p',
+          'closeFriendRequestId': 'invite',
+          if (attached) 'hasRecommendation': 'true'
+        });
+        expect(notificationNeedsResponse(n), true);
+        final inbox = NotificationInboxController(onCache: (_, __) {})
+          ..bind('viewer', [n]);
+        addTearDown(inbox.dispose);
+        await fixture.open(t,
+            page: Scaffold(
+                body: ListenableBuilder(
+                    listenable: inbox,
+                    builder: (context, _) => NotificationInboxView(
+                        notifications: inbox.notifications,
+                        processingIds: inbox.processingIds,
+                        loading: false,
+                        error: null,
+                        onRetry: () {},
+                        onMarkAllRead: () {},
+                        onDismiss: (_) {},
+                        onOptions: (_) {},
+                        onRespond: (n, action) => respondToInboxNotification(
+                            context, inbox, n, action),
+                        onOpen: (_, __) => fail(
+                            'Close Friends invitations use their own decision buttons')))));
+        expect(
+            find.textContaining('Watchlist matching starts'), findsOneWidget);
+        expect(find.textContaining('will be notified'), findsOneWidget);
+        if (attached) {
+          expect(
+              find.textContaining('sent you a recommendation'), findsOneWidget);
+        }
+        expect(find.text('Alien'), findsNothing);
+        await press(t, accept ? 'Accept' : 'Decline');
+        expect(fixture.responses, [accept ? 'accept' : 'decline']);
+        expect(fixture.members.contains('p'), accept);
+        expect(inbox.notifications, isEmpty);
+        expect(fixture.decisions, isEmpty);
+        if (attached && accept) {
+          expect(find.text('Alien'), findsOneWidget);
+          expect(find.textContaining('first horror night'), findsOneWidget);
+          await press(t, 'Decline');
+          expect(fixture.decisions, {'attached': 'decline'});
+          expect(fixture.members, contains('p'));
+          expect(fixture.auth.current.movieWatchlist, isEmpty);
+        } else {
+          expect(find.text('Alien'), findsNothing);
+        }
+        await t.pumpWidget(const SizedBox());
       });
-      expect(notificationNeedsResponse(n), true);
-      final inbox = NotificationInboxController(onCache: (_, __) {})
-        ..bind('viewer', [n]);
-      addTearDown(inbox.dispose);
-      await fixture.open(t,
-          page: Scaffold(
-              body: ListenableBuilder(
-                  listenable: inbox,
-                  builder: (context, _) => NotificationInboxView(
-                      notifications: inbox.notifications,
-                      processingIds: inbox.processingIds,
-                      loading: false,
-                      error: null,
-                      onRetry: () {},
-                      onMarkAllRead: () {},
-                      onDismiss: (_) {},
-                      onOptions: (_) {},
-                      onRespond: (n, action) =>
-                          respondToInboxNotification(context, inbox, n, action),
-                      onOpen: (_, __) => fail(
-                          'Close Friends invitations use their own decision buttons')))));
-      expect(find.textContaining('Watchlist matching starts'), findsOneWidget);
-      await press(t, accept ? 'Accept' : 'Decline');
-      expect(fixture.responses, [accept ? 'accept' : 'decline']);
-      expect(fixture.members.contains('p'), accept);
-      expect(inbox.notifications, isEmpty);
-      await t.pumpWidget(const SizedBox());
-    });
+    }
   }
 
   testWidgets(

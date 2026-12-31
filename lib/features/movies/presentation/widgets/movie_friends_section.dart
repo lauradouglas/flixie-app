@@ -16,11 +16,33 @@ import 'movie_social_opinions.dart';
 export 'package:flixie_app/features/movies/domain/movie_friend_groups.dart'
     show FriendActivityTab;
 
+class FriendsHeading extends StatelessWidget {
+  const FriendsHeading({super.key, this.action});
+  final Widget? action;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text('Friends',
+              style: TextStyle(
+                  color: context.colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700)),
+          if (action != null) action!,
+        ],
+      ));
+}
+
 class MovieFriendsSection extends StatelessWidget {
   const MovieFriendsSection(
       {super.key,
       required this.movieId,
       this.movieTitle,
+      this.showHeading = true,
       this.onRate,
       this.isShow = false,
       required this.activities,
@@ -32,6 +54,7 @@ class MovieFriendsSection extends StatelessWidget {
       required this.onReload});
   final int movieId;
   final String? movieTitle;
+  final bool showHeading;
   final VoidCallback? onRate;
   final bool isShow;
   final List<MovieFriendActivity> activities;
@@ -63,40 +86,23 @@ class MovieFriendsSection extends StatelessWidget {
     final groups = MovieFriendGroups(activities, hideRatings: hidden);
     final people = groups.friends;
     final large = !isShow && people.length > 3;
+    final viewAll = TextButton.icon(
+      onPressed: () => _showAllFriendsActivity(context),
+      iconAlignment: IconAlignment.end,
+      icon: const Icon(Icons.chevron_right_rounded, size: 17),
+      label: Text(large ? 'View all ${people.length}' : 'View all'),
+      style: TextButton.styleFrom(
+        foregroundColor: context.colors.primaryText,
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(0, 48),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              children: [
-                Text(
-                  'Friends',
-                  style: TextStyle(
-                    color: context.colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (people.isNotEmpty)
-                  TextButton.icon(
-                    onPressed: () => _showAllFriendsActivity(context),
-                    iconAlignment: IconAlignment.end,
-                    icon: const Icon(Icons.chevron_right_rounded, size: 17),
-                    label:
-                        Text(large ? 'View all ${people.length}' : 'View all'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: context.colors.primaryText,
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 48),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    ),
-                  ),
-              ],
-            )),
+        if (showHeading)
+          FriendsHeading(action: people.isNotEmpty ? viewAll : null),
         if (large)
           MovieFriendPreview(
               groups: groups,
@@ -114,6 +120,8 @@ class MovieFriendsSection extends StatelessWidget {
                   .map((activity) => _compactFriendRow(context, activity))
                   .toList()),
         ],
+        if (!showHeading && people.isNotEmpty)
+          Align(alignment: AlignmentDirectional.centerEnd, child: viewAll),
       ],
     );
   }

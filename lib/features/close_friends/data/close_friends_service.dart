@@ -55,13 +55,41 @@ class CloseFriendsService {
     return data['id'] as String;
   }
 
-  Future<void> respond(String id, CloseFriendDecision decision) async {
+  Future<String> inviteWithRecommendation(String friendId,
+      {required int titleId,
+      required bool isShow,
+      required String note}) async {
+    final data =
+        await ApiClient.post('$_root/requests', logRequestBody: false, body: {
+      'friendId': friendId,
+      'recommendation': _pick(titleId, isShow, note),
+    });
+    if (data['status'] != 'pending' || data['hasRecommendation'] != true) {
+      throw const FormatException('Invitation not confirmed');
+    }
+    return data['id'] as String;
+  }
+
+  Map<String, dynamic> _pick(int titleId, bool isShow, String note) => {
+        'type': isShow ? 'show' : 'movie',
+        'titleId': titleId,
+        if (note.trim().isNotEmpty) 'note': note.trim()
+      };
+
+  Future<WatchlistSuggestion?> respond(
+      String id, CloseFriendDecision decision) async {
     final data = await ApiClient.put(
-        '$_root/requests/${Uri.encodeComponent(id)}',
+        '$_root/requests/${Uri.encodeComponent(id)}?notifySender=true',
         body: {'decision': decision.name});
     if (data['id'] != id || data['status'] != decision.status) {
       throw const FormatException('Request response not confirmed');
     }
+    if (decision != CloseFriendDecision.accept ||
+        data['recommendation'] == null) {
+      return null;
+    }
+    return WatchlistSuggestion.fromJson(
+        data['recommendation'] as Map<String, dynamic>);
   }
 
   Future<void> remove(String id) async {
@@ -77,12 +105,9 @@ class CloseFriendsService {
       required int titleId,
       required bool isShow,
       required String note}) async {
-    final data = await ApiClient.post(_requests, logRequestBody: false, body: {
-      'recipientId': recipient,
-      'type': isShow ? 'show' : 'movie',
-      'titleId': titleId,
-      if (note.trim().isNotEmpty) 'note': note.trim()
-    });
+    final data = await ApiClient.post(_requests,
+        logRequestBody: false,
+        body: {'recipientId': recipient, ..._pick(titleId, isShow, note)});
     return data['alreadySent'] as bool;
   }
 
@@ -112,7 +137,7 @@ class CloseFriendsService {
   Future<RecommendationDecision> decide(
       String owner, WatchlistSuggestion item, bool accept) async {
     final data = await ApiClient.put(
-        '$_requests/${Uri.encodeComponent(item.id)}',
+        '$_requests/${Uri.encodeComponent(item.id)}?notifySender=true',
         body: {'decision': accept ? 'accept' : 'decline'});
     if (data['id'] != item.id ||
         data['status'] != (accept ? 'accepted' : 'declined')) {

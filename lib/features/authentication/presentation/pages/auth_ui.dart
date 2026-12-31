@@ -781,12 +781,14 @@ class MovieSearchSheet extends StatefulWidget {
     super.key,
     required this.searchMovies,
     this.title = 'Search for films',
+    this.searchLabel = 'Search for films...',
     this.initialMovies,
     this.initialResultsLabel,
   });
 
   final Future<List<MovieShort>> Function(String query) searchMovies;
   final String title;
+  final String searchLabel;
   final Future<List<MovieShort>> Function()? initialMovies;
   final String? initialResultsLabel;
 
@@ -797,7 +799,8 @@ class MovieSearchSheet extends StatefulWidget {
 class _MovieSearchSheetState extends State<MovieSearchSheet> {
   final _controller = TextEditingController();
   List<MovieShort> _results = [];
-  bool _loading = false;
+  bool _loading = false, _failed = false;
+  int _revision = 0;
 
   @override
   void initState() {
@@ -813,28 +816,33 @@ class _MovieSearchSheetState extends State<MovieSearchSheet> {
 
   Future<void> _search(String value) async {
     final query = value.trim();
-    if (query.length < 2) {
-      setState(() => _results = []);
-      return;
-    }
-    setState(() => _loading = true);
-    try {
-      final movies = await widget.searchMovies(query);
-      if (!mounted) return;
-      setState(() => _results = movies);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+    final revision = ++_revision;
+    setState(() {
+      _failed = false;
+      _loading = query.length >= 2;
+      _results = [];
+    });
+    if (!_loading) return;
+    await _read(revision, () => widget.searchMovies(query));
   }
 
   Future<void> _loadInitialMovies() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    await _read(++_revision, widget.initialMovies!);
+  }
+
+  Future<void> _read(
+      int revision, Future<List<MovieShort>> Function() read) async {
     try {
-      final movies = await widget.initialMovies!();
-      if (!mounted) return;
-      setState(() => _results = movies);
+      final results = await read();
+      if (mounted && revision == _revision) setState(() => _results = results);
+    } catch (_) {
+      if (mounted && revision == _revision) setState(() => _failed = true);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && revision == _revision) setState(() => _loading = false);
     }
   }
 
@@ -886,7 +894,7 @@ class _MovieSearchSheetState extends State<MovieSearchSheet> {
                       const SizedBox(height: 14),
                       AppTextField(
                         controller: _controller,
-                        label: 'Search for films...',
+                        label: widget.searchLabel,
                         prefixIcon: Icons.search_rounded,
                         onChanged: _search,
                       ),
@@ -894,7 +902,15 @@ class _MovieSearchSheetState extends State<MovieSearchSheet> {
                   ),
                 ),
               ),
-              if (_loading)
+              if (_failed)
+                SliverToBoxAdapter(
+                    child: TextButton(
+                        onPressed: () => _controller.text.isEmpty &&
+                                widget.initialMovies != null
+                            ? _loadInitialMovies()
+                            : _search(_controller.text),
+                        child: const Text('Couldn’t load titles. Retry')))
+              else if (_loading)
                 const SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(child: CircularProgressIndicator()))

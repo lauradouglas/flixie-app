@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
 import 'package:flixie_app/features/referrals/presentation/social_invite_empty_state.dart';
 import 'package:flixie_app/core/widgets/flixie_refresh.dart';
 import 'package:flixie_app/core/utils/skeleton.dart';
@@ -36,7 +37,7 @@ class _SocialPeopleViewState extends State<SocialPeopleView> {
     super.didUpdateWidget(oldWidget);
     if (widget.active && _loadedRevision != widget.refreshRevision) {
       _loadedRevision = widget.refreshRevision;
-      _load();
+      _controller.load();
     }
   }
 
@@ -53,7 +54,17 @@ class _SocialPeopleViewState extends State<SocialPeopleView> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _load() => _controller.load();
+  Future<void> _load() async {
+    final close = context.read<CloseFriendsController?>();
+    await Future.wait([
+      _controller.load(),
+      if (close != null && close.owner == _controller.viewer) ...[
+        close.loadMembers(refresh: true),
+        close.loadInbox(refresh: true),
+      ]
+    ]);
+  }
+
   @override
   void dispose() {
     _controller.removeListener(_changed);
@@ -154,8 +165,10 @@ class _SocialPeopleViewState extends State<SocialPeopleView> {
                           context.push('/invite-friend?from=social'),
                       icon: Icon(Icons.person_add_alt_1_outlined,
                           size: 19, color: context.colors.primaryText),
-                      label:
-                          const Text('Invite', style: TextStyle(fontSize: 14))),
+                      label: Text(
+                          friends.isEmpty ? 'Invite' : 'Invite to Flixie',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 14))),
                 ];
                 final styled = buttons
                     .map((button) => FilledButtonTheme(

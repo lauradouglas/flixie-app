@@ -10,18 +10,20 @@ import 'package:flixie_app/core/auth/auth_provider.dart';
 import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
 import 'package:flixie_app/features/close_friends/presentation/pages/close_friend_activity_page.dart';
 import 'package:flixie_app/features/saved_for_us/presentation/controllers/saved_for_us_controller.dart';
+import 'package:flixie_app/features/saved_for_us/presentation/widgets/collection_friends.dart';
 import 'package:flixie_app/features/saved_for_us/presentation/widgets/save_for_us_sheet.dart';
 import 'package:flixie_app/features/watchlist/presentation/pages/watchlist_screen.dart';
 import 'package:flixie_app/models/movie_short.dart';
 import '../../support/api_fixture.dart';
 import '../../support/unified_plan_fixture.dart';
 import '../close_friends/recommendations_journey.dart'
-    show SuggestionsFixture, press, sophie;
+    show SuggestionsFixture, james, press, sophie;
 
 class PairFixture extends SuggestionsFixture {
   final calls = <Map>[];
   final plans = <Map>[];
   bool accepted = false, declined = false, sharing = true, failed = false;
+  bool includeJames = false;
   static const movie = {'id': 348, 'title': 'Alien', 'type': 'movie'};
   static const show = {'id': 348, 'title': 'Severance', 'type': 'show'};
   static const person = sophie;
@@ -47,6 +49,40 @@ class PairFixture extends SuggestionsFixture {
       });
     }
     if (path.endsWith('/groups/user/viewer')) return send([]);
+    if (path.endsWith('/friendship-films/s')) {
+      return send({
+        'friend': sophie,
+        'preferences': {'ratings': false, 'picks': false, 'shows': false},
+        'otherPreferences': {'ratings': false, 'picks': false, 'shows': false},
+        'nights': [
+          {
+            'id': 'plan:one',
+            'date': '2026-12-15',
+            'movie': movie,
+            'watchPlan': true,
+            'status': 'accepted'
+          }
+        ],
+        'undatedNights': [
+          {
+            'id': 'plan:two',
+            'date': null,
+            'movie': movie,
+            'watchPlan': true,
+            'status': 'accepted'
+          }
+        ],
+        'stats': {'count': 1, 'rated': 0, 'close': 0},
+        'picks': [],
+        'shows': [],
+        'years': [2026],
+        'recap': {
+          'revision': 'rev',
+          'status': 'draft',
+          'template': {'year': 2026, 'count': 1, 'nights': 1}
+        }
+      });
+    }
     if (path.endsWith('/watch-plans') && req.method == 'POST') {
       plans.add(body);
       return send(unifiedPlanJson());
@@ -58,8 +94,21 @@ class PairFixture extends SuggestionsFixture {
             'user': person,
             'incoming': accepted || declined ? 0 : 1,
             'outgoing': outgoing == null ? 0 : 1
-          }
+          },
+          if (includeJames) {'user': james, 'incoming': 0, 'outgoing': 0}
         ]
+      });
+    }
+    if (includeJames && path.endsWith('/saved-for-us/j')) {
+      return send({
+        'friendId': 'j',
+        'matches': true,
+        'sharing': true,
+        'pending': [],
+        'items': [
+          {'title': movie, 'category': 'both'}
+        ],
+        'together': []
       });
     }
     if (path.endsWith('/saved-for-us/s')) {
@@ -145,15 +194,25 @@ class PairFixture extends SuggestionsFixture {
     addTearDown(auth.dispose);
     decisions.addAll({'one': 'decline', 'two': 'decline'});
     final router = GoRouter(routes: [
-      GoRoute(
-          path: '/',
-          builder: (_, __) => notification != null
-              ? CloseFriendActivityPage(uri: notification)
-              : action
-                  ? const Scaffold(
-                      body: SaveForUsAction(MovieShort(
-                          id: 348, name: 'Severance', mediaType: 'show')))
-                  : const WatchlistScreen()),
+      if (notification != null || action)
+        GoRoute(
+            path: '/',
+            builder: (_, __) => notification != null
+                ? CloseFriendActivityPage(uri: notification)
+                : const Scaffold(
+                    body: SaveForUsAction(MovieShort(
+                        id: 348, name: 'Severance', mediaType: 'show'))))
+      else
+        // Watchlist has its own navigator below the root prompt sheets.
+        StatefulShellRoute.indexedStack(
+            builder: (_, __, shell) => shell,
+            branches: [
+              StatefulShellBranch(routes: [
+                GoRoute(
+                    path: '/',
+                    builder: (_, __) => const WatchlistScreen(embedded: true))
+              ])
+            ]),
       GoRoute(
           path: '/plans/:id',
           builder: (_, state) {
@@ -179,6 +238,42 @@ class PairFixture extends SuggestionsFixture {
                 child: child!))));
     await t.pumpAndSettle();
   }
+}
+
+Future<void> switchCollectionsJourney(WidgetTester t) async {
+  final f = PairFixture()
+    ..includeJames = true
+    ..declined = true;
+  await f.launch(t);
+  await press(t, 'Saved for us');
+  String? selection() =>
+      t.widget<CollectionFriends>(find.byType(CollectionFriends)).selectedId;
+  expect(selection(), 'j');
+  expect(find.text('Alien'), findsOneWidget);
+  await press(t, 'Sophie');
+  expect(find.text('Your collections'), findsNothing);
+  expect(selection(), 's');
+  expect(find.text('Severance'), findsOneWidget);
+  expect(find.text('Alien'), findsNothing);
+  await press(t, 'James');
+  expect(selection(), 'j');
+  expect(find.text('Alien'), findsOneWidget);
+  expect(find.text('Severance'), findsNothing);
+  await press(t, 'Sophie');
+  expect(find.text('Your friendship in films').hitTestable(), findsOneWidget);
+  await press(t, 'Your friendship in films');
+  expect(find.text('You & Sophie'), findsOneWidget);
+  expect(find.text('2 completed Watch Plans'), findsOneWidget);
+  await press(t, '1 film together');
+  expect(find.text('15 Dec 2026 · Watch Plan'), findsOneWidget);
+  expect(find.text('Date unsure · Watch Plan'), findsOneWidget);
+  await press(t, '15 Dec 2026 · Watch Plan');
+  expect(find.text('Completed Watch Plan'), findsOneWidget);
+  await press(t, 'Done');
+  await press(t, 'You & Sophie');
+  await press(t, 'See your 2026 recap');
+  expect(find.text('Includes 1 completed Watch Plan.'), findsOneWidget);
+  await t.pumpWidget(const SizedBox());
 }
 
 Future<void> pairJourney(WidgetTester t) async {

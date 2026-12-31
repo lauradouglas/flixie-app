@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:flixie_app/features/close_friends/presentation/pages/recommendations_page.dart';
-import 'package:flixie_app/features/close_friends/presentation/widgets/close_friends_sheet.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/close_friends_directory.dart';
 import 'package:flixie_app/core/widgets/flixie_pill.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import '../../data/people_cache.dart';
@@ -105,36 +105,46 @@ class _PeopleDirectoryState extends State<PeopleDirectory> {
     return displayName.isEmpty ? u.username : displayName;
   }
 
-  Widget _row(FriendshipUser u, {bool isFriend = false}) {
+  Widget _row(FriendshipUser u, {bool isFriend = false, Widget? action}) {
+    final profile = InkWell(
+      onTap: () async {
+        await context.push('/community/profiles/${u.id}');
+        if (mounted && _showFollowing) _loadFollowing(refresh: true);
+      },
+      child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          child: Row(children: [
+            ProfileAvatarView(
+                avatar: u.avatar,
+                fallbackColor: Theme.of(context).colorScheme.primary,
+                fallbackText: u.username.isEmpty ? '?' : u.username[0],
+                size: 44,
+                profileBadges: u.profileBadges),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                  Text(_name(u),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(
+                      '@${u.username}${_showFollowing && isFriend ? ' · Friends' : ''}',
+                      style: Theme.of(context).textTheme.bodySmall),
+                ])),
+          ])),
+    );
+    if (action != null) {
+      return LayoutBuilder(builder: (context, box) {
+        if (box.maxWidth < MediaQuery.textScalerOf(context).scale(265)) {
+          return Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [profile, action]);
+        }
+        return Row(children: [Expanded(child: profile), action]);
+      });
+    }
     return Row(children: [
-      Expanded(
-          child: InkWell(
-        onTap: () async {
-          await context.push('/community/profiles/${u.id}');
-          if (mounted && _showFollowing) _loadFollowing(refresh: true);
-        },
-        child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Row(children: [
-              ProfileAvatarView(
-                  avatar: u.avatar,
-                  fallbackColor: Theme.of(context).colorScheme.primary,
-                  fallbackText: u.username.isEmpty ? '?' : u.username[0],
-                  size: 44,
-                  profileBadges: u.profileBadges),
-              const SizedBox(width: 12),
-              Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                    Text(_name(u),
-                        style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text(
-                        '@${u.username}${_showFollowing && isFriend ? ' · Friends' : ''}',
-                        style: Theme.of(context).textTheme.bodySmall),
-                  ])),
-            ])),
-      )),
+      Expanded(child: profile),
       if (_showFollowing)
         _busy.contains(u.id)
             ? const SizedBox(
@@ -176,19 +186,45 @@ class _PeopleDirectoryState extends State<PeopleDirectory> {
     final current = _cache.userId == widget.userId && _cache.covers(_query);
     final loading = !current || _cache.loading;
     final following = current ? _cache.following : null;
+    final query = !_showFollowing && _query.startsWith('@')
+        ? _query.substring(1)
+        : _query;
     final people = (_showFollowing
             ? following ?? const <FriendshipUser>[]
             : widget.friends)
-        .where(
-            (u) => '${_name(u)} ${u.username}'.toLowerCase().contains(_query))
+        .where((u) => '${_name(u)} ${u.username}'.toLowerCase().contains(query))
         .toList()
       ..sort(
           (a, b) => _name(a).toLowerCase().compareTo(_name(b).toLowerCase()));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      if (!_showFollowing) ...[
-        const RecommendationsEntry(fromFriends: true),
-        CloseFriendsEntry(active: widget.active),
-      ],
+      Wrap(
+          spacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          alignment: WrapAlignment.spaceBetween,
+          children: [
+            Wrap(spacing: 8, children: [
+              FlixiePill.choice(
+                  label: Text('Friends ${widget.friends.length}'),
+                  selected: !_showFollowing,
+                  onSelected: (_) {
+                    _search?.cancel();
+                    setState(() => _showFollowing = false);
+                  }),
+              FlixiePill.choice(
+                  label: const Text('Following'),
+                  selected: _showFollowing,
+                  onSelected: (_) {
+                    setState(() => _showFollowing = true);
+                    _loadFollowing();
+                  }),
+            ]),
+            if (!_showFollowing)
+              RecommendationsEntry(
+                  fromFriends: true,
+                  compact: MediaQuery.sizeOf(context).width <
+                      MediaQuery.textScalerOf(context).scale(378)),
+          ]),
+      const SizedBox(height: 10),
       TextField(
           key: ValueKey(widget.userId),
           style: const TextStyle(fontSize: 14),
@@ -211,23 +247,6 @@ class _PeopleDirectoryState extends State<PeopleDirectory> {
         widget.actions!,
         const SizedBox(height: 16),
       ],
-      Wrap(spacing: 8, children: [
-        FlixiePill.choice(
-            label: Text('Friends ${widget.friends.length}'),
-            selected: !_showFollowing,
-            onSelected: (_) {
-              _search?.cancel();
-              setState(() => _showFollowing = false);
-            }),
-        FlixiePill.choice(
-            label: const Text('Following'),
-            selected: _showFollowing,
-            onSelected: (_) {
-              setState(() => _showFollowing = true);
-              _loadFollowing();
-            }),
-      ]),
-      const SizedBox(height: 16),
       if (_showFollowing) ...[
         const Text('People whose posts appear in your Following feed'),
         for (final person in people)
@@ -252,14 +271,13 @@ class _PeopleDirectoryState extends State<PeopleDirectory> {
         const SizedBox(height: 12),
         const Text('Unfollowing a friend keeps your friendship.'),
       ] else ...[
-        const Text('All friends · A–Z',
-            style: TextStyle(fontWeight: FontWeight.w700)),
-        ...people.map(_row),
-        if (people.isEmpty)
-          const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Text(
-                  'No friends found. Find friends using the button above.')),
+        CloseFriendsDirectory(
+            userId: widget.userId,
+            friends: widget.friends,
+            visible: people,
+            active: widget.active,
+            searching: _query.isNotEmpty,
+            rowBuilder: (person, action) => _row(person, action: action)),
       ],
     ]);
   }

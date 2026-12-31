@@ -40,7 +40,11 @@ String notificationDeepLinkPath(Map<String, dynamic> data) {
       'RECAP_REVIEW' ||
       'RECAP_APPROVED' when year != null && year >= 1888 && year <= 9999 =>
         'recap',
-      'CLOSE_FRIEND_ACCEPTED' => 'profile',
+      'CLOSE_FRIEND_ACCEPTED' ||
+      'CLOSE_FRIEND_DECLINED' ||
+      'WATCHLIST_RECOMMENDATION_ACCEPTED' ||
+      'WATCHLIST_RECOMMENDATION_DECLINED' =>
+        'profile',
       _ => null
     };
     if (page == null) return '/notifications';

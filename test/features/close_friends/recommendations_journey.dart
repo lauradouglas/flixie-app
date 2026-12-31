@@ -1,3 +1,4 @@
+import 'package:flixie_app/features/saved_for_us/presentation/controllers/saved_for_us_controller.dart';
 import '../../support/library_posters.dart';
 import '../../support/watchlist_controls.dart';
 import 'dart:convert';
@@ -95,6 +96,17 @@ class SuggestionsFixture {
 
   final sent = <Map>[];
   bool reject = false;
+  bool withPick = false;
+  final invitationBodies = <Map>[];
+  Map<String, dynamic> get pick => {
+        'id': 'attached',
+        'type': 'movie',
+        'status': decisions['attached'] == 'accept' ? 'accepted' : 'pending',
+        'note': 'Remember our first horror night?',
+        'sender': priya,
+        'title': alien,
+        'createdAt': '2026-12-31T09:00:00Z'
+      };
   List<Map> targets = [priya];
   Future<http.Response> respond(http.Request request) async {
     final path = request.url.path;
@@ -114,7 +126,12 @@ class SuggestionsFixture {
       return reply({
         'requests': [
           if (incoming || outgoingInvite)
-            {'id': 'invite', 'user': priya, 'incoming': incoming}
+            {
+              'id': 'invite',
+              'user': priya,
+              'incoming': incoming,
+              if (withPick) 'hasRecommendation': true
+            }
         ],
         'legacy': [if (legacy) priya],
         'friends': [
@@ -125,12 +142,23 @@ class SuggestionsFixture {
     }
     if (path.endsWith('/close-friends/requests')) {
       expect(request.method, 'POST');
-      expect(body, {'friendId': 'p'});
+      if (body.containsKey('recommendation')) {
+        invitationBodies.add(body);
+        if (reject) return reply({'error': 'Check your note.'}, 400);
+        withPick = true;
+      } else {
+        expect(body, {'friendId': 'p'});
+      }
       outgoingInvite = true;
-      return reply({'id': 'invite', 'status': 'pending'});
+      return reply({
+        'id': 'invite',
+        'status': 'pending',
+        if (withPick) 'hasRecommendation': true
+      });
     }
     if (path.endsWith('/close-friends/requests/invite')) {
       expect(request.method, 'PUT');
+      expect(request.url.queryParameters['notifySender'], 'true');
       if (reject) return reply({'error': 'Unavailable'}, 404);
       final action = body['decision'] as String;
       expect(action == 'cancel' ? outgoingInvite : incoming, isTrue);
@@ -142,6 +170,7 @@ class SuggestionsFixture {
       incoming = outgoingInvite = false;
       return reply({
         'id': 'invite',
+        if (withPick && action == 'accept') 'recommendation': pick,
         'status': {
           'accept': 'accepted',
           'decline': 'declined',
@@ -158,6 +187,10 @@ class SuggestionsFixture {
       }
       return reply({
         'items': [
+          if (withPick &&
+              members.contains('p') &&
+              decisions['attached'] != 'decline')
+            pick,
           if (decisions['one'] != 'decline' &&
               (members.contains('s') || decisions['one'] == 'accept'))
             {
@@ -185,6 +218,7 @@ class SuggestionsFixture {
       });
     }
     if (path.contains('/recommendations/')) {
+      expect(request.url.queryParameters['notifySender'], 'true');
       final id = request.url.pathSegments.last;
       if (reject) return reply({'error': 'Unavailable'}, 404);
       decisions[id] = body['decision'];
@@ -234,7 +268,10 @@ class SuggestionsFixture {
   }
 
   Future<void> open(WidgetTester t,
-      {double scale = 1, bool light = false, Widget? page}) async {
+      {double scale = 1,
+      bool light = false,
+      bool pairs = false,
+      Widget? page}) async {
     addTearDown(auth.dispose);
     useApiFixture(MockClient(respond));
     await primeLibraryPosters(t, const {
@@ -244,6 +281,9 @@ class SuggestionsFixture {
     await t.pumpWidget(MultiProvider(
         providers: [
           ChangeNotifierProvider<AuthProvider>.value(value: auth),
+          if (pairs)
+            ChangeNotifierProvider(
+                create: (_) => SavedForUsController()..sync(auth.current.id)),
           ChangeNotifierProxyProvider<AuthProvider, CloseFriendsController>(
               create: (_) => CloseFriendsController(),
               update: (_, a, c) => c!..sync(a))
@@ -355,5 +395,76 @@ Future<void> recommendationsJourney(WidgetTester t) async {
           .widgetList<ProfileAvatarView>(find.byType(ProfileAvatarView))
           .any((a) => a.profileBadges.contains('OG_USER')),
       true);
+  await t.pumpWidget(const SizedBox());
+}
+
+Future<void> combinedInviteJourney(WidgetTester t) async {
+  final sender = SuggestionsFixture()
+    ..targets = []
+    ..reject = true;
+  await sender.open(t);
+  await press(t, 'Recommend to a friend');
+  expect(find.text('Recommend to a Close Friend'), findsOneWidget);
+  await press(t, 'Add a Close Friend');
+  expect(find.text('Sophie'), findsNothing);
+  await press(t, 'Priya');
+  expect(find.text('Severance'), findsOneWidget);
+  expect(find.textContaining('only after accepting'), findsOneWidget);
+  expect(sender.invitationBodies, isEmpty);
+  final field = find.byType(TextField);
+  await t.ensureVisible(field);
+  await t.pumpAndSettle();
+  await t.enterText(field, '  Try episode one  ');
+  await t.pumpAndSettle();
+  // Let iOS finish bringing the focused multiline field above its keyboard
+  // before scrolling to the action underneath it.
+  final send = find.text('Send invite & recommendation');
+  await t.ensureVisible(send);
+  await t.pumpAndSettle();
+  expect(send.hitTestable(), findsOneWidget);
+  await t.tap(send);
+  await t.pumpAndSettle();
+  expect(sender.invitationBodies, hasLength(1));
+  await pumpUntilDecoded(t, find.text('Check your note and try again.'));
+  expect(find.text('Check your note and try again.'), findsOneWidget);
+  sender.reject = false;
+  await press(t, 'Send invite & recommendation');
+  expect(sender.invitationBodies.last, {
+    'friendId': 'p',
+    'recommendation': {
+      'type': 'show',
+      'titleId': 95396,
+      'note': 'Try episode one'
+    }
+  });
+  expect(sender.sent, isEmpty);
+  expect(sender.members, isNot(contains('p')));
+  await t.pump(const Duration(seconds: 6));
+  await t.pumpAndSettle();
+  await press(t, 'Recommend to a friend');
+  await press(t, 'Add a Close Friend');
+  expect(find.text('Invite sent'), findsOneWidget);
+  await press(t, 'Priya');
+  expect(find.text('Send invite & recommendation'), findsNothing);
+  await t.pumpWidget(const SizedBox());
+
+  final receiver = SuggestionsFixture()
+    ..incoming = true
+    ..withPick = true;
+  await receiver.open(t);
+  await press(t, 'Close Friends');
+  expect(find.textContaining('sent you a recommendation'), findsOneWidget);
+  expect(find.text('Alien'), findsNothing);
+  expect(find.textContaining('first horror night'), findsNothing);
+  await press(t, 'Accept');
+  expect(receiver.members, contains('p'));
+  expect(receiver.decisions, isEmpty);
+  expect(find.text('Alien'), findsOneWidget);
+  expect(find.textContaining('first horror night'), findsOneWidget);
+  expect(find.textContaining('Priya will be notified'), findsOneWidget);
+  await press(t, 'Accept & add to Watchlist');
+  expect(receiver.decisions, {'attached': 'accept'});
+  expect(receiver.auth.current.movieWatchlist!.single.movieId, 348);
+  expect(find.text('3 Close Friends'), findsOneWidget);
   await t.pumpWidget(const SizedBox());
 }

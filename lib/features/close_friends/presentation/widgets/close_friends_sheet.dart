@@ -12,6 +12,8 @@ import '../../models/watchlist_suggestion.dart';
 import '../../models/close_friend_request.dart';
 import '../controllers/close_friends_controller.dart';
 import 'friend_identity.dart';
+import 'invite_friends_sheet.dart';
+import 'recommendation_card.dart';
 
 Future<void> showCloseFriends(BuildContext context) async {
   final state = context.read<CloseFriendsController>();
@@ -119,10 +121,31 @@ class _RequestActions extends StatelessWidget {
     if (state.changing == id) return const LinearProgressIndicator();
     VoidCallback? tap(CloseFriendDecision action) => state.busy
         ? null
-        : () => _update(context, () => state.respond(request.id, id, action));
+        : () {
+            // Accepting removes this row. Keep the route's overlay for the follow-up sheet.
+            final route = ModalRoute.of(context);
+            final overlay = Navigator.of(context, rootNavigator: true).overlay!;
+            final owner = state.owner;
+            _update(
+                context,
+                () => state.respond(request.id, id, action,
+                        onRecommendation: (item) {
+                      if (owner != null &&
+                          owner == state.owner &&
+                          overlay.mounted &&
+                          route?.isCurrent == true) {
+                        showInvitedRecommendation(overlay.context, owner, item);
+                      }
+                    }));
+          };
     return Wrap(spacing: 8, runSpacing: 4, children: [
+      if (request.hasRecommendation)
+        Text(request.incoming
+            ? '${request.person.label} wants to be your Close Friend and sent you a recommendation.'
+            : 'Recommendation included. They’ll see it after accepting.'),
       if (request.incoming) ...[
-        const Text(closeFriendMatchingInfo),
+        Text(closeFriendDecisionInfo(
+            hasRecommendation: request.hasRecommendation)),
         FilledButton(
             onPressed: tap(CloseFriendDecision.accept),
             child: const Text('Accept')),
@@ -334,9 +357,9 @@ class _ManagerState extends State<_Manager> {
                       const LinearProgressIndicator()
                     else ...[
                       if (state.incoming.isNotEmpty)
-                        _requests('Requests', state.incoming),
+                        _requests(context, 'Requests', state.incoming),
                       if (state.outgoing.isNotEmpty)
-                        _requests('Sent requests', state.outgoing),
+                        _requests(context, 'Sent requests', state.outgoing),
                       const SizedBox(height: 14),
                       Text(
                           count == 1
@@ -386,26 +409,45 @@ class _ManagerState extends State<_Manager> {
                                   'Add a friend on Flixie to get started.');
                             }
                             if (people.isEmpty) return const SizedBox.shrink();
-                            return FriendSearchScope<FriendshipUser>(
-                                items: people,
-                                userOf: (p) => p,
-                                builder: (context, visible) => Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: [
-                                          for (final (i, person)
-                                              in visible.indexed) ...[
-                                            if (i > 0)
-                                              Divider(
-                                                  height: 1,
-                                                  color: context
-                                                      .colors.tabBarBorder),
-                                            FriendIdentity(person,
-                                                action: _action(state, person)),
-                                            if (state.wasSelected(person.id))
-                                              _PreviousGrant(person),
-                                          ]
-                                        ]));
+                            return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  if (people
+                                          .where((person) =>
+                                              state.canInvite(person.id))
+                                          .length >
+                                      1)
+                                    TextButton.icon(
+                                        onPressed: state.busy
+                                            ? null
+                                            : () => showInviteFriends(
+                                                context, people),
+                                        icon: const Icon(
+                                            Icons.group_add_outlined),
+                                        label: const Text('Add several')),
+                                  FriendSearchScope<FriendshipUser>(
+                                      items: people,
+                                      userOf: (p) => p,
+                                      builder: (context, visible) => Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.stretch,
+                                              children: [
+                                                for (final (i, person)
+                                                    in visible.indexed) ...[
+                                                  if (i > 0)
+                                                    Divider(
+                                                        height: 1,
+                                                        color: context.colors
+                                                            .tabBarBorder),
+                                                  FriendIdentity(person,
+                                                      action: _action(
+                                                          state, person)),
+                                                  if (state
+                                                      .wasSelected(person.id))
+                                                    _PreviousGrant(person),
+                                                ]
+                                              ]))
+                                ]);
                           }),
                     ]
                   ]))),
@@ -415,22 +457,6 @@ class _ManagerState extends State<_Manager> {
                   child: const Text('Done')),
             ]));
   }
-
-  Widget _requests(String heading, Iterable<CloseFriendRequest> requests) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const SizedBox(height: 16),
-        Text(heading, style: Theme.of(context).textTheme.titleMedium),
-        for (final (i, request) in requests.indexed) ...[
-          if (i > 0) Divider(height: 1, color: context.colors.tabBarBorder),
-          FriendIdentity(request.person, action: const SizedBox.shrink()),
-          _RequestActions(request),
-          if (context
-              .read<CloseFriendsController>()
-              .wasSelected(request.person.id))
-            _PreviousGrant(request.person),
-          const SizedBox(height: 10),
-        ]
-      ]);
 
   Widget _action(CloseFriendsController state, FriendshipUser person) {
     final selected = state.contains(person.id);
@@ -453,4 +479,73 @@ class _ManagerState extends State<_Manager> {
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('Add')));
   }
+}
+
+Widget _requests(BuildContext context, String heading,
+        Iterable<CloseFriendRequest> requests) =>
+    Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      const SizedBox(height: 16),
+      Text(heading, style: Theme.of(context).textTheme.titleMedium),
+      for (final (i, request) in requests.indexed) ...[
+        if (i > 0) Divider(height: 1, color: context.colors.tabBarBorder),
+        FriendIdentity(request.person, action: const SizedBox.shrink()),
+        _RequestActions(request),
+        if (context
+            .read<CloseFriendsController>()
+            .wasSelected(request.person.id))
+          _PreviousGrant(request.person),
+        const SizedBox(height: 10),
+      ]
+    ]);
+
+Future<void> confirmCloseFriendRemoval(
+        BuildContext context, FriendshipUser person) =>
+    _confirm(context, person, remove: true);
+
+Future<void> showCloseFriendInvites(BuildContext context,
+    {String? personId}) async {
+  final state = context.read<CloseFriendsController>();
+  final owner = state.owner;
+  if (owner == null) return;
+  await showFlixiePromptSheet<void>(
+      context: context,
+      maxWidth: 560,
+      maxHeightFraction: .86,
+      builder: (sheet) => AccountPromptGuard(
+          owner: owner,
+          child: Consumer<CloseFriendsController>(builder: (context, state, _) {
+            bool visible(CloseFriendRequest request) =>
+                personId == null || request.person.id == personId;
+            final received = state.incoming.where(visible),
+                sent = state.outgoing.where(visible);
+            final previous = state.legacy.where(
+                (p) => personId == null && state.requestFor(p.id) == null);
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Expanded(
+                        child: Text('Close Friend invites',
+                            style: Theme.of(context).textTheme.headlineSmall)),
+                    IconButton(
+                        tooltip: 'Close',
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(sheet))
+                  ]),
+                  if (received.isEmpty && sent.isEmpty)
+                    const Text('No pending invites.'),
+                  if (received.isNotEmpty)
+                    _requests(context, 'Received', received),
+                  if (sent.isNotEmpty) _requests(context, 'Sent', sent),
+                  if (previous.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Text('Previous permissions',
+                        style: Theme.of(context).textTheme.titleMedium),
+                    for (final person in previous) ...[
+                      FriendIdentity(person, action: const SizedBox.shrink()),
+                      _PreviousGrant(person),
+                    ]
+                  ],
+                ]);
+          })));
 }

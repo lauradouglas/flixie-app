@@ -198,6 +198,7 @@ class _Overview extends StatelessWidget {
   Widget build(BuildContext context) {
     final friend = h.friend, recap = h.recap;
     final count = h.films.length;
+    final plans = h.planCount();
     final ratings = h.shared('ratings'),
         picks = h.shared('picks'),
         shows = h.shared('shows');
@@ -239,10 +240,15 @@ class _Overview extends StatelessWidget {
                     Icon(Icons.chevron_right, color: context.colors.primaryText)
                   ]),
                   const SizedBox(height: 4),
-                  Text(
-                      'It all started with ${h.nights.first.movie.name} on ${nightDate(h.nights.first.date)}.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: context.colors.light))
+                  if (plans > 0)
+                    Text(completedPlans(plans),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: context.colors.primaryText)),
+                  if (h.firstNight case final first?)
+                    Text(
+                        'It all started with ${first.movie.name} on ${nightDate(first.date)}.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: context.colors.light))
                 ])))
       ] else ...[
         const SizedBox(height: 24),
@@ -250,7 +256,7 @@ class _Overview extends StatelessWidget {
         const Center(child: FilmSection('Your first film together')),
         Text(
             h.pending.isEmpty
-                ? 'Confirm a movie night with ${friend.label} in Saved for us to start your history.'
+                ? 'Log the same Watch Plan with ${friend.label} or confirm a movie night in Saved for us to start your history.'
                 : 'A movie night enters your history once you both confirm it.',
             textAlign: TextAlign.center),
         const SizedBox(height: 16)

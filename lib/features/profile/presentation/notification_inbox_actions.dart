@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import 'package:flixie_app/models/notification.dart';
 import 'package:flixie_app/core/api/api_client.dart';
 import 'package:flixie_app/features/close_friends/models/close_friend_request.dart';
+import 'package:flixie_app/features/close_friends/models/watchlist_suggestion.dart';
+import 'package:flixie_app/features/close_friends/presentation/widgets/recommendation_card.dart';
 import 'package:flixie_app/features/close_friends/presentation/controllers/close_friends_controller.dart';
 import 'package:flixie_app/features/saved_for_us/presentation/controllers/saved_for_us_controller.dart';
 import 'package:flixie_app/features/social/presentation/controllers/friend_actions_controller.dart';
@@ -47,11 +49,17 @@ Future<void> respondToInboxNotification(
         return;
       }
       final accept = action == FlixieNotification.actionAccepted;
+      WatchlistSuggestion? pick;
       final saved = await state.respond(requestId, sender,
-          accept ? CloseFriendDecision.accept : CloseFriendDecision.decline);
+          accept ? CloseFriendDecision.accept : CloseFriendDecision.decline,
+          onRecommendation: (item) => pick = item);
       if (!isCurrent() || !context.mounted || !saved) return;
       controller.responseSaved(id, token);
       if (accept) context.read<SavedForUsController?>()?.invalidate();
+      if (pick != null && ModalRoute.of(context)?.isCurrent == true) {
+        unawaited(showInvitedRecommendation(context, userId, pick!));
+        return;
+      }
       ScaffoldMessenger.of(context).showFlixieToast(FlixieToast(
           type: FlixieToastType.success,
           content: Text(accept

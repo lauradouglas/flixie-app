@@ -52,11 +52,19 @@ class DelayedService extends CloseFriendsService {
   @override
   Future<void> remove(String id) async {}
   @override
-  Future<String> invite(String id) async => 'outgoing';
+  Future<String> invite(String id) async {
+    attempts.add(id);
+    await write?.future;
+    return 'outgoing';
+  }
+
+  final attempts = <String>[];
   @override
-  Future<void> respond(String id, CloseFriendDecision decision) async {
+  Future<WatchlistSuggestion?> respond(
+      String id, CloseFriendDecision decision) async {
     writes++;
     await write?.future;
+    return null;
   }
 
   @override
@@ -84,6 +92,44 @@ void main() {
     state = CloseFriendsController(service: service)..sync(auth);
     addTearDown(auth.dispose);
     addTearDown(state.dispose);
+  });
+  test('batch skips the viewer, duplicate, pending and mutual friendships',
+      () async {
+    await state.loadMembers();
+    final friend = FriendshipUser.fromJson(james);
+    final selection = [
+      friend,
+      friend,
+      FriendshipUser.fromJson(sophie),
+      const FriendshipUser(id: 'viewer', username: 'Me')
+    ];
+    final result = await state.inviteMany(selection);
+    expect(result?.sent, 1);
+    expect(state.contains('j'), isFalse);
+    expect(state.requestFor('j')?.incoming, isFalse);
+    expect(await state.inviteMany(selection), isNull);
+    expect(service.attempts, ['j']);
+  });
+
+  test(
+      'switching accounts stops queued requests and ignores responses in flight',
+      () async {
+    await state.loadMembers();
+    service.write = Completer();
+    final users = [
+      for (var i = 0; i < 8; i++)
+        FriendshipUser(id: 'friend-$i', username: 'test$i')
+    ];
+    final sending = state.inviteMany(users);
+    expect(service.attempts, hasLength(3));
+    expect(await state.inviteMany(users), isNull);
+    auth.current = account;
+    state.sync(auth);
+    service.write!.complete();
+    expect(await sending, isNull);
+    expect(service.attempts, hasLength(3));
+    expect(state.outgoing, isEmpty);
+    expect(state.busy, isFalse);
   });
   test(
       'duplicate taps are ignored, two credits preserve a single detailed saved film',
