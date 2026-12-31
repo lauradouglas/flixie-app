@@ -12,7 +12,10 @@ import 'show_detail_screen_test.dart'
 void main() {
   final bell = find.byKey(const ValueKey('show-episode-reminder'));
   Future<TvDetailFixture> open(WidgetTester tester,
-      {bool? enabled = false, double scale = 1, bool guest = false}) async {
+      {bool? enabled = false,
+      double scale = 1,
+      bool guest = false,
+      bool caughtUp = true}) async {
     final fixture = TvDetailFixture()..install();
     addTearDown(fixture.dispose);
     if (guest) fixture.auth.account = null;
@@ -33,7 +36,7 @@ void main() {
                 'episodeNumber': i,
                 'airDate': i == 1 ? '2000-01-01' : '2999-01-01',
                 'name': 'Secret title',
-                'userState': {'watched': i == 1}
+                'userState': {'watched': caughtUp && i == 1}
               }
           ]
         }
@@ -44,6 +47,22 @@ void main() {
     await scrollTvControlIntoView(tester, find.byType(ShowViewingTimeline));
     return fixture;
   }
+
+  testWidgets(
+      'Episodes opens the reminder for a show with a released episode left',
+      (tester) async {
+    final fixture = await open(tester, caughtUp: false);
+    fixture.onEpisodeReminder =
+        (_) => http.Response('{"showId":101,"enabled":true}', 200);
+    expect(bell, findsNothing);
+    await tester.tap(find.byKey(const ValueKey('show-view-episodes')));
+    await tester.pumpAndSettle();
+    expect(bell.hitTestable(), findsOneWidget);
+    await tester.tap(bell);
+    await tester.pumpAndSettle();
+    expect(find.text('Reminders on'), findsOneWidget);
+    expect(fixture.progressWrites, isEmpty);
+  });
 
   testWidgets(
       'the bell saves one private opt-in, then turns off without logging or saving the show',

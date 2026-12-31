@@ -43,7 +43,7 @@ Future<void> titleEntry(LocalSignupJourney h, String action,
     await h.tap(find
         .text(switch (action) {
           'watchlist' => 'Watchlist',
-          'rate' => show ? 'Rate' : 'Rate this film',
+          'rate' => show ? 'Rate show' : 'Rate this film',
           'log' => 'Log an entry',
           _ => 'Favourite'
         })
@@ -311,12 +311,14 @@ void main() {
     final h = LocalSignupJourney($);
     await h.start();
     await h.open('/shows/1396');
-    await h.until(() => find.text('Mark watched').evaluate().isNotEmpty,
+    await h.until(
+        () =>
+            find.byKey(const ValueKey('show-mark-next')).evaluate().isNotEmpty,
         'guest next-episode action');
     final before = await h.io(() => ShowService.getShowById(1396));
     final selected = TvShowEpisodeProgress(before).nextReleased;
     expect(selected, isNotNull);
-    await h.tap(find.text('Mark watched').first);
+    await h.tap(find.byKey(const ValueKey('show-mark-next')));
     await h.chooseSignup();
     await h.fillSignup();
     await h.until(

@@ -30,9 +30,11 @@ class MediaDetailAction extends StatelessWidget {
         ? context.colors.danger
         : switch (label) {
             'Watchlist' => context.colors.warning,
-            'List' => context.colors.primaryText,
+            'List' || 'Save for us' => context.colors.primaryText,
             'Plan' => context.colors.secondary,
-            'Rate' => light ? const Color(0xFF16658C) : const Color(0xFF5599FF),
+            'Rate show' when selected => context.colors.warning,
+            'Rate' ||
+            'Rate show' ||
             'Share' =>
               light ? const Color(0xFF16658C) : const Color(0xFF5599FF),
             _ => context.colors.warning,
