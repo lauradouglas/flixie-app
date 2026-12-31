@@ -27,7 +27,8 @@ void main() {
         final label = find.text('Communities');
         final paragraph = tester.renderObject<RenderParagraph>(label);
         expect(paragraph.didExceedMaxLines, isFalse);
-        await tester.ensureVisible(label);
+        await tester.pumpAndSettle();
+        expect(label.hitTestable(), findsOneWidget);
         await tester.tap(label);
         expect(selected, 3);
         expect(tester.takeException(), isNull);

@@ -1,14 +1,13 @@
-import 'package:flixie_app/core/widgets/flixie_pill.dart';
+import 'package:flixie_app/core/widgets/flixie_prompt_sheet.dart';
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-import '../widgets/community_watchlist_button.dart';
-import 'package:go_router/go_router.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
 import 'package:flixie_app/core/safety/safety_service.dart';
 import 'package:flixie_app/models/activity_list_item.dart';
-import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
-import 'package:flixie_app/features/settings/data/movie_rating_privacy.dart';
 import '../../data/genre_community_service.dart';
+import '../widgets/community_media.dart';
+import '../widgets/genre_review_card.dart';
+
+export '../widgets/genre_review_card.dart' show GenreReviewCard;
 
 class GenreCommunityFeedScreen extends StatefulWidget {
   const GenreCommunityFeedScreen(
@@ -34,6 +33,7 @@ class _GenreCommunityFeedScreenState extends State<GenreCommunityFeedScreen> {
   String? _cursor, _error;
   bool _loading = true, _more = false, _saving = false;
   int _generation = 0;
+  bool _failedMore = false;
   @override
   void initState() {
     super.initState();
@@ -62,6 +62,7 @@ class _GenreCommunityFeedScreenState extends State<GenreCommunityFeedScreen> {
   void didUpdateWidget(covariant GenreCommunityFeedScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.genreId != widget.genreId) {
+      _filter = 'all';
       _community = null;
       _items.clear();
       _ratings.clear();
@@ -104,7 +105,10 @@ class _GenreCommunityFeedScreenState extends State<GenreCommunityFeedScreen> {
       });
     } catch (_) {
       if (mounted && generation == _generation) {
-        setState(() => _error = 'Couldn’t load reviews. Try again.');
+        setState(() {
+          _failedMore = more;
+          _error = 'Couldn’t load reviews. Try again.';
+        });
       }
     } finally {
       if (mounted && generation == _generation) {
@@ -140,6 +144,42 @@ class _GenreCommunityFeedScreenState extends State<GenreCommunityFeedScreen> {
     }
   }
 
+  void _changeFeed({String? sort, String? filter}) {
+    setState(() {
+      _filter = filter ?? _filter;
+      _sort = sort ?? _sort;
+      _items.clear();
+      _ratings.clear();
+      _showRatings.clear();
+      _cursor = null;
+    });
+    _load();
+  }
+
+  Future<void> _chooseSort() async {
+    final value = await showFlixiePromptSheet<String>(
+        context: context,
+        builder: (sheet) =>
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Sort reviews', style: Theme.of(sheet).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              for (final choice
+                  in const {'latest': 'Latest', 'popular': 'Popular'}.entries)
+                ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(choice.value),
+                    leading: Icon(choice.key == 'latest'
+                        ? Icons.schedule
+                        : Icons.trending_up),
+                    selected: choice.key == _sort,
+                    selectedColor: context.colors.primaryText,
+                    trailing:
+                        choice.key == _sort ? const Icon(Icons.check) : null,
+                    onTap: () => Navigator.pop(sheet, choice.key)),
+            ]));
+    if (mounted && value != null && value != _sort) _changeFeed(sort: value);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: widget.embedded
@@ -151,101 +191,57 @@ class _GenreCommunityFeedScreenState extends State<GenreCommunityFeedScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
                       sliver: SliverToBoxAdapter(
                           child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                            Text('What members thought',
-                                style: TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
-                                    color: context.colors.white)),
-                            const SizedBox(height: 6),
-                            if (!widget.embedded)
+                            if (!widget.embedded) ...[
                               Text(
                                   'Joining includes your existing and future public reviews. Private reviews stay private. Leaving removes your reviews here.',
                                   style: TextStyle(
-                                      color: context.colors.medium,
-                                      fontSize: 12)),
-                            const SizedBox(height: 8),
-                            Wrap(
-                                spacing: 8,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  if (_community != null && !widget.embedded)
-                                    FilledButton.tonal(
-                                        style: Theme.of(context)
-                                            .outlinedButtonTheme
-                                            .style,
-                                        onPressed: _saving ? null : _join,
-                                        child: Text(_saving
-                                            ? 'Saving…'
-                                            : _community!.joined
-                                                ? 'Leave community'
-                                                : 'Join community')),
-                                  if (communityTopicSlug(widget.genreId) !=
-                                          null &&
-                                      widget.genreId != -4)
-                                    for (final filter in [
-                                      'all',
-                                      'movie',
-                                      'show'
-                                    ])
-                                      FlixiePill.choice(
-                                          showCheckmark: false,
-                                          label: Text(filter == 'all'
-                                              ? 'All'
-                                              : filter == 'movie'
-                                                  ? 'Films'
-                                                  : 'Series'),
-                                          selected: _filter == filter,
-                                          onSelected: (_) {
-                                            if (_filter != filter) {
-                                              setState(() {
-                                                _filter = filter;
-                                                _items.clear();
-                                                _cursor = null;
-                                              });
-                                              _load();
-                                            }
-                                          }),
-                                ]),
-                            const SizedBox(height: 10),
-                            Row(children: [
-                              Text('Sort',
-                                  style:
-                                      TextStyle(color: context.colors.light)),
-                              const SizedBox(width: 12),
-                              Flexible(
-                                  child: DropdownButton<String>(
-                                value: _sort,
-                                underline: const SizedBox.shrink(),
-                                borderRadius: BorderRadius.circular(10),
-                                items: const [
-                                  DropdownMenuItem(
-                                      value: 'latest', child: Text('Latest')),
-                                  DropdownMenuItem(
-                                      value: 'popular', child: Text('Popular')),
-                                ],
-                                onChanged: _saving
-                                    ? null
-                                    : (sort) {
-                                        if (sort == null || sort == _sort) {
-                                          return;
-                                        }
-                                        setState(() {
-                                          _sort = sort;
-                                          _items.clear();
-                                          _ratings.clear();
-                                          _showRatings.clear();
-                                          _cursor = null;
-                                        });
-                                        _load();
-                                      },
-                              )),
-                            ]),
+                                      color: context.colors.light,
+                                      fontSize: 14,
+                                      height: 1.5)),
+                              if (_community != null)
+                                FilledButton.tonal(
+                                    onPressed: _saving ? null : _join,
+                                    child: Text(_saving
+                                        ? 'Saving…'
+                                        : _community!.joined
+                                            ? 'Leave community'
+                                            : 'Join community')),
+                            ],
+                            CommunityMediaControls(
+                                filter: _filter,
+                                scope: widget.genreId == -4
+                                    ? 'Show reviews'
+                                    : 'Film reviews',
+                                onChanged:
+                                    widget.genreId < 0 && widget.genreId != -4
+                                        ? (value) => _changeFeed(filter: value)
+                                        : null,
+                                action: TextButton(
+                                    style: TextButton.styleFrom(
+                                        padding: EdgeInsets.zero,
+                                        foregroundColor:
+                                            context.colors.primaryText),
+                                    onPressed: _saving ? null : _chooseSort,
+                                    child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Flexible(
+                                              child: Text(
+                                                  _sort == 'latest'
+                                                      ? 'Latest'
+                                                      : 'Popular',
+                                                  style: const TextStyle(
+                                                      fontSize: 14,
+                                                      fontWeight:
+                                                          FontWeight.w700))),
+                                          const Icon(Icons.expand_more,
+                                              size: 18)
+                                        ]))),
                           ]))),
                   if (_loading)
                     const SliverToBoxAdapter(
@@ -263,8 +259,11 @@ class _GenreCommunityFeedScreenState extends State<GenreCommunityFeedScreen> {
                     SliverList.builder(
                         itemCount: _items.length,
                         itemBuilder: (context, index) => Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
                             child: GenreReviewCard(
+                                key: ValueKey(
+                                    (_items[index].type, _items[index].id)),
+                                divider: index + 1 < _items.length,
                                 item: _items[index],
                                 genreName: _community?.name ?? 'Community',
                                 onReturn: () => _load(),
@@ -277,9 +276,7 @@ class _GenreCommunityFeedScreenState extends State<GenreCommunityFeedScreen> {
                           child: Center(
                               child: _error != null
                                   ? TextButton(
-                                      onPressed: () => _load(
-                                          more: _items.isNotEmpty &&
-                                              _cursor != null),
+                                      onPressed: () => _load(more: _failedMore),
                                       child: Text(_error!))
                                   : _more
                                       ? const CircularProgressIndicator()
@@ -292,176 +289,4 @@ class _GenreCommunityFeedScreenState extends State<GenreCommunityFeedScreen> {
                                           : const SizedBox.shrink()))),
                 ])),
       );
-}
-
-class GenreReviewCard extends StatelessWidget {
-  const GenreReviewCard(
-      {super.key,
-      required this.item,
-      required this.genreName,
-      this.rating,
-      this.onReturn});
-  final ActivityListItem item;
-  final String genreName;
-  final GenreMemberRating? rating;
-  final Future<void> Function()? onReturn;
-  @override
-  Widget build(BuildContext context) {
-    final hidden = hideMovieRatings(context, item.showId ?? item.movieId,
-        ownerId: item.userId, isShow: item.showId != null);
-    final hideAverage = hideMovieRatings(context, item.showId ?? item.movieId,
-        isShow: item.showId != null);
-    final review = item.reviewData;
-    Future<void> openReview() async {
-      await context.push(
-          '/community/posts/${Uri.encodeComponent(item.userId)}/${item.type.value}/${Uri.encodeComponent(item.id)}');
-      if (context.mounted) await onReturn?.call();
-    }
-
-    final date = DateTime.tryParse(item.createdAt);
-    final age = date == null ? null : DateTime.now().difference(date);
-    final time = age == null
-        ? null
-        : age.inMinutes < 1
-            ? 'Just now'
-            : age.inHours < 1
-                ? '${age.inMinutes}m ago'
-                : age.inDays < 1
-                    ? '${age.inHours}h ago'
-                    : age.inDays == 1
-                        ? 'Yesterday'
-                        : '${age.inDays}d ago';
-    final content =
-        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      TextButton(
-          onPressed: openReview,
-          style: TextButton.styleFrom(
-              padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
-          child: Text(item.mediaTitle ?? 'Review',
-              style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  height: 1.4,
-                  color: context.colors.white))),
-      Text(item.showId != null ? 'Series' : 'Film',
-          style: TextStyle(fontSize: 12, color: context.colors.light)),
-      const SizedBox(height: 14),
-      Text(
-          review?.containsSpoilers == true
-              ? 'Review contains spoilers'
-              : review?.title ?? 'Read review',
-          style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              height: 1.5,
-              color: context.colors.white)),
-      if (review?.containsSpoilers != true &&
-          review?.body.isNotEmpty == true) ...[
-        const SizedBox(height: 10),
-        Text(review!.body,
-            style: TextStyle(
-                fontSize: 14, height: 1.6, color: context.colors.light)),
-      ],
-      if (rating != null && !hideAverage) ...[
-        const SizedBox(height: 16),
-        Text(
-            '$genreName members’ rating · ${rating!.average.toStringAsFixed(1)}/10 · ${rating!.count} ${rating!.count == 1 ? 'member' : 'members'}',
-            style: TextStyle(
-                color: context.colors.secondary, fontSize: 13, height: 1.5)),
-      ],
-    ]);
-    return Padding(
-        padding: const EdgeInsets.only(top: 16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Padding(
-                padding: const EdgeInsets.all(4),
-                child: ProfileAvatarView(
-                    avatar: item.avatar,
-                    profileBadges: item.profileBadges,
-                    size: 36,
-                    fallbackText:
-                        item.username.isEmpty ? '?' : item.username[0],
-                    fallbackColor: FlixieColors.primary)),
-            const SizedBox(width: 10),
-            Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                  Text(
-                      item.firstName.trim().isEmpty
-                          ? item.username
-                          : item.firstName,
-                      style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 3),
-                  Text('${time == null ? '' : '$time · '}Public review',
-                      style: TextStyle(
-                          fontSize: 12,
-                          height: 1.4,
-                          color: context.colors.light)),
-                ])),
-            const SizedBox(width: 8),
-            Text(
-                hidden
-                    ? 'Rated'
-                    : '${review?.rating ?? item.mediaRating?.toInt() ?? '–'}/10',
-                style: TextStyle(
-                    color: context.colors.warning,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800)),
-          ]),
-          const SizedBox(height: 14),
-          LayoutBuilder(builder: (context, constraints) {
-            if (constraints.maxWidth < 300 ||
-                MediaQuery.textScalerOf(context).scale(15) > 22) {
-              return content;
-            }
-            final poster = item.mediaPosterPath;
-            return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              ExcludeSemantics(
-                  child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: SizedBox(
-                          width: 75,
-                          height: 112.5,
-                          child: poster == null || poster.isEmpty
-                              ? ColoredBox(
-                                  color: context.colors.surface,
-                                  child: const Icon(Icons.movie_outlined))
-                              : CachedNetworkImage(
-                                  imageUrl: poster.startsWith('http')
-                                      ? poster
-                                      : 'https://image.tmdb.org/t/p/w185$poster',
-                                  fit: BoxFit.cover,
-                                  errorWidget: (_, __, ___) =>
-                                      const Icon(Icons.movie_outlined))))),
-              const SizedBox(width: 13),
-              Expanded(child: content),
-            ]);
-          }),
-          const SizedBox(height: 8),
-          LayoutBuilder(builder: (context, constraints) {
-            final actions = [
-              TextButton.icon(
-                  onPressed: openReview,
-                  icon: const Icon(Icons.chat_bubble_outline, size: 20),
-                  label: const Text('Read & discuss')),
-              if (item.movieId != null || item.showId != null)
-                CommunityWatchlistButton(item: item),
-            ];
-            return constraints.maxWidth < 340 ||
-                    MediaQuery.textScalerOf(context).scale(14) > 20
-                ? Wrap(spacing: 12, runSpacing: 4, children: actions)
-                : Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: actions);
-          }),
-          const SizedBox(height: 10),
-          Divider(
-              height: 1,
-              thickness: 0.5,
-              color: context.colors.medium.withValues(alpha: 0.4)),
-        ]));
-  }
 }

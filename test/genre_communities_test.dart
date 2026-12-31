@@ -187,14 +187,18 @@ void main() {
         theme: AppTheme.darkTheme,
         home: Scaffold(body: GenreCommunitiesView(service: service))));
     await tester.pumpAndSettle();
-    final before = tester.getTopLeft(find.text('Horror'));
+    final horrorRow = find.descendant(
+        of: find.byKey(const ValueKey('community:27')),
+        matching: find.text('Horror'));
+    final before = tester.getTopLeft(horrorRow);
     await tester.tap(find.widgetWithText(TextButton, 'Join').first);
     await tester.pumpAndSettle();
     expect(service.joined, isFalse);
     await tester.tap(find.text('Join community'));
     await tester.pumpAndSettle();
     expect(service.joined, isTrue);
-    expect(tester.getTopLeft(find.text('Horror')), before);
+    expect(tester.getTopLeft(horrorRow), before);
+    expect(find.byKey(const ValueKey('community-shortcut:27')), findsOneWidget);
     await tester.tap(find.text('Your communities · 1'));
     await tester.pumpAndSettle();
     expect(find.text('Science Fiction'), findsNothing);
@@ -273,8 +277,10 @@ void main() {
     await tester.pumpWidget(MaterialApp(
         home: GenreCommunityFeedScreen(genreId: 27, service: service)));
     await tester.pump();
-    await tester.tap(find.byType(DropdownButton<String>));
+    await tester.tap(find.text('Latest'));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Sort reviews'), findsOneWidget);
     await tester.tap(find.text('Popular').last);
     await tester.pumpAndSettle();
     service.pendingLatest!.complete(GenreCommunityPage(

@@ -24,13 +24,14 @@ String? pollPosterUrl(String? path, {bool winner = false}) {
 
 class CommunityPollPoster extends StatelessWidget {
   const CommunityPollPoster(
-      {super.key, required this.path, this.winner = false});
+      {super.key, required this.path, this.winner = false, this.previewWidth});
   final String? path;
   final bool winner;
+  final double? previewWidth;
 
   @override
   Widget build(BuildContext context) {
-    final width = winner ? 88.0 : 42.0;
+    final width = previewWidth ?? (winner ? 88.0 : 42.0);
     final url = pollPosterUrl(path, winner: winner);
     final fallback = ColoredBox(
         color: Theme.of(context).colorScheme.primaryContainer,
@@ -52,7 +53,7 @@ class CommunityPollPoster extends StatelessWidget {
                       (width * MediaQuery.devicePixelRatioOf(context))
                           .ceil()
                           .clamp(1, winner ? 500 : 185),
-                  fit: BoxFit.cover,
+                  fit: BoxFit.contain,
                   placeholder: (_, __) => fallback,
                   errorWidget: (_, __, ___) => fallback,
                 )),

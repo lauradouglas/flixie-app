@@ -75,12 +75,11 @@ void main() {
       expect(service.joined, false);
       await $('Join community').tap();
       expect(service.joined, true);
-      await $(anime ? 'Anime' : 'Horror').tap();
+      await $(find.byKey(ValueKey('community-shortcut:${anime ? -1 : 27}')))
+          .tap();
       await $('Leave community').waitUntilVisible();
       expect(find.text('Hidden spoiler title'), findsNothing);
-      await $(anime ? 'Attack on Titan' : 'Alien')
-          .scrollTo()
-          .tap();
+      await $(anime ? 'Attack on Titan' : 'Alien').scrollTo().tap();
       await $('Original public review').waitUntilVisible();
       await $(find.byType(BackButton)).tap();
       await $('Leave community').waitUntilVisible();
