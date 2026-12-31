@@ -85,6 +85,12 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
   @override
   Widget build(BuildContext context) {
     final movie = widget.movie;
+    final trailer = movie.videos
+        ?.where((video) =>
+            video.videoTypeName.trim().toLowerCase() == 'trailer' &&
+            video.key.trim().isNotEmpty)
+        .firstOrNull
+        ?.key;
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 500;
@@ -102,6 +108,9 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
         final stacked = constraints.maxWidth < 320 ||
             (MediaQuery.textScalerOf(context).scale(14) > 19 &&
                 constraints.maxWidth < 560);
+        // Let the trailer tap area extend into the space below the artwork.
+        // Its visible label and the poster finish on the same line.
+        final trailerInset = !stacked && trailer != null ? 18.0 : 0.0;
         final gap = compact
             ? MovieDetailHeroTokens.textBlockGapCompact
             : MovieDetailHeroTokens.textBlockGapRegular;
@@ -123,45 +132,49 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
                     ? (constraints.maxWidth * .07).clamp(20.0, 34.0)
                     : null,
                 top: safeTop + MovieDetailHeroTokens.heroSurfaceTopPadding,
-                bottom: MovieDetailHeroTokens.heroSurfaceBottomPadding,
+                bottom:
+                    MovieDetailHeroTokens.heroToWatchSectionGap - trailerInset,
                 child: Flex(
                   direction: stacked ? Axis.vertical : Axis.horizontal,
                   crossAxisAlignment: stacked
                       ? CrossAxisAlignment.start
-                      : CrossAxisAlignment.center,
+                      : CrossAxisAlignment.end,
                   children: [
-                    SizedBox(
-                      width: posterWidth.toDouble(),
-                      child: AspectRatio(
-                        aspectRatio: MovieDetailHeroTokens.posterAspectRatio,
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(
-                              MovieDetailHeroTokens.posterCornerRadius),
-                          child: Hero(
-                            tag: 'movie-poster-${movie.id}',
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: movie.posterPath == null
-                                    ? null
-                                    : () => _showPosterViewer(movie),
-                                child: movie.posterPath == null
-                                    ? Container(
-                                        color: context
-                                            .colors.tabBarBackgroundFocused,
-                                        child: Icon(Icons.movie_outlined,
-                                            color: context.colors.medium,
-                                            size: 42),
-                                      )
-                                    : TmdbThumbnail(
-                                        image:
-                                            TmdbImage.hero(movie.posterPath!),
-                                        errorWidget: (_, __, ___) => Center(
+                    Padding(
+                      padding: EdgeInsets.only(bottom: trailerInset),
+                      child: SizedBox(
+                        width: posterWidth.toDouble(),
+                        child: AspectRatio(
+                          aspectRatio: MovieDetailHeroTokens.posterAspectRatio,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                                MovieDetailHeroTokens.posterCornerRadius),
+                            child: Hero(
+                              tag: 'movie-poster-${movie.id}',
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  onTap: movie.posterPath == null
+                                      ? null
+                                      : () => _showPosterViewer(movie),
+                                  child: movie.posterPath == null
+                                      ? Container(
+                                          color: context
+                                              .colors.tabBarBackgroundFocused,
                                           child: Icon(Icons.movie_outlined,
                                               color: context.colors.medium,
                                               size: 42),
+                                        )
+                                      : TmdbThumbnail(
+                                          image:
+                                              TmdbImage.hero(movie.posterPath!),
+                                          errorWidget: (_, __, ___) => Center(
+                                            child: Icon(Icons.movie_outlined,
+                                                color: context.colors.medium,
+                                                size: 42),
+                                          ),
                                         ),
-                                      ),
+                                ),
                               ),
                             ),
                           ),
@@ -172,30 +185,18 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
                         width: MovieDetailHeroTokens.heroColumnGap, height: 12),
                     Expanded(
                       flex: stacked ? 0 : 1,
-                      child: ConstrainedBox(
-                        // Let long titles grow past the artwork at larger text sizes.
-                        constraints: BoxConstraints(
-                          minHeight: stacked
-                              ? 0
-                              : posterWidth /
-                                  MovieDetailHeroTokens.posterAspectRatio,
-                        ),
-                        child: Align(
-                          alignment: const Alignment(-1, .65),
-                          heightFactor: 1,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildTitleBlock(context, movie,
-                                  compact: compact),
-                              SizedBox(height: gap),
-                              _buildHeroMetadataRow(movie, compact: compact),
-                              _buildHeroTmdbScoreBadge(context, movie),
-                              _buildHeroLinks(movie),
-                            ],
-                          ),
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildTitleBlock(context, movie, compact: compact),
+                          SizedBox(height: gap),
+                          _buildHeroMetadataRow(movie, compact: compact),
+                          _buildHeroTmdbScoreBadge(context, movie,
+                              last: !stacked && trailer == null),
+                          if (trailer != null)
+                            _buildTrailer(trailer, trailerInset),
+                        ],
                       ),
                     ),
                   ],
@@ -328,7 +329,8 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
     );
   }
 
-  Widget _buildHeroTmdbScoreBadge(BuildContext context, Movie movie) {
+  Widget _buildHeroTmdbScoreBadge(BuildContext context, Movie movie,
+      {required bool last}) {
     final scoresHidden = hideMovieRatings(context, movie.id);
     final score = scoresHidden ? null : movie.displayScore;
     final voteCount =
@@ -353,7 +355,8 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
           onPressed: widget.onShowScoreInfo,
           icon: const Icon(Icons.info_outline_rounded, size: 20),
           style: TextButton.styleFrom(
-              padding: EdgeInsets.zero, alignment: Alignment.centerLeft),
+              padding: EdgeInsets.zero,
+              alignment: last ? Alignment.bottomLeft : Alignment.centerLeft),
           label: Text(scoresHidden
               ? 'Rate to see scores'
               : voteCount == 0
@@ -361,7 +364,8 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
                   : 'Score unavailable'));
     }
     return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
+      crossAxisAlignment:
+          last ? WrapCrossAlignment.end : WrapCrossAlignment.center,
       spacing: 0,
       children: [
         FlixiePill.label(
@@ -371,8 +375,8 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
         ),
         IconButton(
           tooltip: 'About film ratings',
-          padding: const EdgeInsets.only(left: 4),
-          alignment: Alignment.centerLeft,
+          padding: EdgeInsets.only(left: 4, bottom: last ? 6 : 0),
+          alignment: last ? Alignment.bottomLeft : Alignment.centerLeft,
           onPressed: widget.onShowScoreInfo,
           constraints: const BoxConstraints.tightFor(width: 44, height: 48),
           icon: Icon(Icons.info_outline_rounded,
@@ -382,20 +386,15 @@ class _MovieDetailHeroState extends State<MovieDetailHero> {
     );
   }
 
-  Widget _buildHeroLinks(Movie movie) {
-    final trailer = movie.videos
-        ?.where((video) =>
-            video.videoTypeName.trim().toLowerCase() == 'trailer' &&
-            video.key.trim().isNotEmpty)
-        .firstOrNull;
-    if (trailer == null) return const SizedBox.shrink();
+  Widget _buildTrailer(String key, double bottomInset) {
     return TextButton.icon(
-      onPressed: () => _openTrailer(trailer.key),
+      onPressed: () => _openTrailer(key),
       style: TextButton.styleFrom(
         foregroundColor: context.colors.light,
         minimumSize: const Size(0, 48),
-        alignment: const Alignment(-1, -.4),
-        padding: EdgeInsets.zero,
+        alignment:
+            bottomInset > 0 ? Alignment.bottomLeft : Alignment.centerLeft,
+        padding: EdgeInsets.only(bottom: bottomInset),
         textStyle: Theme.of(context)
             .textTheme
             .labelLarge

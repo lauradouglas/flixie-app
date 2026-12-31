@@ -3,10 +3,9 @@ class MovieDetailHeroTokens {
 
   static const double pageHorizontalPadding = 8;
   static const double movieContentInset = 16;
-  static const double heroToWatchSectionGap = 16;
+  static const double heroToWatchSectionGap = 22;
   static const double heroControlsTopInset = 2;
   static const double heroSurfaceTopPadding = 56;
-  static const double heroSurfaceBottomPadding = 6;
   static const double heroTopScrimHeight = 112;
 
   static const double navButtonSize = 44;

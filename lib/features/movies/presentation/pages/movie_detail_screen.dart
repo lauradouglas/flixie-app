@@ -454,7 +454,6 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: MovieDetailHeroTokens.heroToWatchSectionGap),
             _buildActionButtons(tablet: tablet),
             SizedBox(
                 height: context.watch<AuthProvider>().dbUser == null ? 4 : 18),
