@@ -6,11 +6,14 @@ import 'package:http/testing.dart';
 import 'package:flixie_app/features/guest/presentation/guest_community_feed.dart';
 import 'package:flixie_app/features/profile/presentation/widgets/profile_avatar_view.dart';
 import 'package:flixie_app/app/theme/app_theme.dart';
+import 'package:provider/provider.dart';
+import 'package:flixie_app/core/auth/auth_provider.dart';
 import '../../support/api_fixture.dart';
+import 'guest_router_test.dart' show GuestAuth;
 
 void main() {
   testWidgets(
-      'guest browses ratings, comment totals and paging without account requests',
+      'guest can browse and page through ratings without a comment prompt',
       (t) async {
     final paths = <String>[];
     useApiFixture(MockClient((r) async {
@@ -41,12 +44,23 @@ void main() {
           }),
           200);
     }));
-    await t.pumpWidget(MaterialApp(
-        theme: AppTheme.darkTheme, home: const GuestCommunityFeed()));
+    final auth = GuestAuth();
+    addTearDown(auth.dispose);
+    await t.pumpWidget(ChangeNotifierProvider<AuthProvider>.value(
+        value: auth,
+        child: MaterialApp(
+            theme: AppTheme.darkTheme, home: const GuestCommunityFeed())));
     await t.pumpAndSettle();
     expect(find.text('Alien'), findsOneWidget);
     expect(find.text('9/10'), findsOneWidget);
-    expect(find.text('3 comments'), findsOneWidget);
+    expect(find.text('3 comments'), findsNothing);
+    expect(find.byIcon(Icons.chat_bubble_outline), findsNothing);
+    await t.tap(find.text('View post'));
+    await t.pumpAndSettle();
+    expect(find.text('View the full post'), findsOneWidget);
+    expect(find.textContaining('comment'), findsNothing);
+    Navigator.of(t.element(find.byType(BottomSheet))).pop();
+    await t.pumpAndSettle();
     expect(
         t
             .widget<ProfileAvatarView>(find.byType(ProfileAvatarView))

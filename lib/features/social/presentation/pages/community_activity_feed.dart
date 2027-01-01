@@ -348,7 +348,7 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                                     icon: const Icon(Icons.close))
                               ]),
                               const Text(
-                                  'Share your existing and future film and show ratings and reviews in Around Flixie. Your public lists can also appear on your community profile. Episode progress stays in Friends. Turning sharing off leaves Friends, discussions and public replies unchanged.'),
+                                  'Share your existing and future film and show ratings and reviews in Around Flixie. Your public lists can also appear on your community profile. Episode progress and activity comments stay in Friends. Turning sharing off leaves Friends and community discussions unchanged.'),
                               if (_settingsError != null)
                                 TextButton(
                                     onPressed: () async {
@@ -404,7 +404,7 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
                                 if (!mounted || viewer != _viewer) return;
                                 context.push(widget.service.postPath(item));
                               },
-                              icon: const Icon(Icons.chat_bubble_outline),
+                              icon: const Icon(Icons.article_outlined),
                               label: const Text('View post')),
                           TextButton.icon(
                               icon: const Icon(Icons.visibility_off_outlined),
@@ -468,7 +468,7 @@ class CommunityActivityFeedState extends State<CommunityActivityFeed>
       feedStyle: true,
       onCommunityProfile: () =>
           context.push('/community/profiles/${item.userId}'),
-      onDiscussion: () => context.push(widget.service.postPath(item)),
+      onViewPost: () => context.push(widget.service.postPath(item)),
       onOptions: () => _postOptions(item),
       headerAction: _connections == null
           ? null

@@ -31,7 +31,7 @@ class ActivityTile extends StatefulWidget {
       this.headerAction,
       this.saveAction,
       this.onOptions,
-      this.onDiscussion,
+      this.onViewPost,
       this.openPostOnContent = false,
       this.community = false,
       this.showComments = true,
@@ -49,7 +49,7 @@ class ActivityTile extends StatefulWidget {
   final Widget? secondaryAction;
   final Widget? headerAction, saveAction;
   final VoidCallback? onOptions;
-  final FutureOr<void> Function()? onDiscussion;
+  final FutureOr<void> Function()? onViewPost;
   final bool embedded;
   final bool community;
   final bool showComments;
@@ -302,10 +302,10 @@ class _ActivityTileState extends State<ActivityTile>
     }
     final route = _mediaRoute();
     final payload = ActivityReplyPayload.fromActivity(item);
-    final VoidCallback? openDiscussion = widget.onDiscussion == null
+    final VoidCallback? viewPost = widget.onViewPost == null
         ? null
         : () async {
-            await widget.onDiscussion!();
+            await widget.onViewPost!();
             if (mounted) await _load(force: true);
           };
     if (widget.compact) {
@@ -372,6 +372,8 @@ class _ActivityTileState extends State<ActivityTile>
                               child: ActivityTile(
                                   item: item,
                                   embedded: true,
+                                  community: widget.community,
+                                  showComments: widget.showComments,
                                   dismissSheetOnNavigate: true,
                                   detailSource: detailSource))),
                     ])))),
@@ -444,7 +446,7 @@ class _ActivityTileState extends State<ActivityTile>
       onReactionSelected:
           currentUserId == null || item.userId == currentUserId ? null : _save,
       onOpen: widget.openPostOnContent
-          ? openDiscussion
+          ? viewPost
           : route == null
               ? null
               : () => _navigate(route),
@@ -453,11 +455,11 @@ class _ActivityTileState extends State<ActivityTile>
           : () => _navigate(item.userId == currentUserId
               ? '/profile'
               : '/friends/${item.userId}'),
-      onComment: openDiscussion ??
-          (widget.community || !widget.showComments || item.userId.isEmpty
-              ? null
-              : () => _navigate(
-                  '/friends/activity/${Uri.encodeComponent(item.userId)}/${item.type.value}/${Uri.encodeComponent(item.id)}')),
+      onViewPost: viewPost,
+      onComment: widget.community || !widget.showComments || item.userId.isEmpty
+          ? null
+          : () => _navigate(
+              '/friends/activity/${Uri.encodeComponent(item.userId)}/${item.type.value}/${Uri.encodeComponent(item.id)}'),
       onReply: widget.community ||
               item.userId.isEmpty ||
               item.userId == currentUserId
@@ -465,7 +467,7 @@ class _ActivityTileState extends State<ActivityTile>
           : () => _navigate('/chat/${item.userId}',
               extra: payload.isUsable ? payload : null),
       onOpenList: widget.openPostOnContent
-          ? openDiscussion
+          ? viewPost
           : item.listId == null || item.listOwnerId == null
               ? null
               : () => _openList(context),

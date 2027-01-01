@@ -26,6 +26,7 @@ class _Service extends CommunityService {
       type: ActivityListType.movieRating,
       movieId: 1,
       mediaTitle: 'Obsession',
+      commentCount: 3,
       mediaRating: 9,
       profileBadges: ['EARLY_ADOPTER']);
   final review = activityFixture(ActivityListType.movieReview, spoilers: true);
@@ -96,6 +97,8 @@ void main() {
       await tester.pumpAndSettle();
       final stories = find.byType(HomeCommunityPreview);
       expect(stories, findsNWidgets(2));
+      expect(find.text('3 comments'), findsNothing);
+      expect(find.byIcon(Icons.mode_comment_outlined), findsNothing);
       expect(tester.getSize(stories.first).height,
           closeTo(tester.getSize(stories.last).height, .01));
       final ratingAction =

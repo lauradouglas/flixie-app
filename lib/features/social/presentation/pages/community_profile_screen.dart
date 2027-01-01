@@ -223,12 +223,9 @@ class _CommunityProfileScreenState extends State<CommunityProfileScreen> {
                         item: item,
                         community: true,
                         feedStyle: true,
-                        detailSource: DetailSource.communityActivity),
-                    TextButton.icon(
-                        onPressed: () =>
+                        onViewPost: () =>
                             context.push(widget.service.postPath(item)),
-                        icon: const Icon(Icons.chat_bubble_outline),
-                        label: const Text('View post')),
+                        detailSource: DetailSource.communityActivity),
                     const SizedBox(height: 16)
                   ],
                   if (_cursor != null)

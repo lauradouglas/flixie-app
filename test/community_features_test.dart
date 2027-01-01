@@ -147,7 +147,7 @@ void main() {
     });
   }
 
-  testWidgets('Community posts show public replies without private comments',
+  testWidgets('Around Flixie posts have no composer or private comments',
       (tester) async {
     final service = DiscussionFixture();
     await tester.pumpWidget(MaterialApp(
@@ -157,7 +157,9 @@ void main() {
             postId: 'first',
             service: service)));
     await tester.pumpAndSettle();
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Post reply'), findsNothing);
+    expect(find.text('Community replies'), findsNothing);
     expect(find.text('Comments'), findsNothing);
     expect(find.text('The ending reveals everything.'), findsNothing);
     expect(find.text('Post'), findsOneWidget);

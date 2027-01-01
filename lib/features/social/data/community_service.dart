@@ -228,36 +228,6 @@ class CommunityService {
     await ApiClient.delete('/community/feed-preferences');
   }
 
-  Future<Map<String, dynamic>> replies(ActivityListItem item,
-          {String? cursor, String? parent}) async =>
-      Map<String, dynamic>.from(await ApiClient.get('${postPath(item)}/replies',
-          queryParams: {
-            if (cursor != null) 'cursor': cursor,
-            if (parent != null) 'parent': parent
-          }));
-  Future<void> reply(ActivityListItem item,
-      {required String id,
-      required String body,
-      required bool spoilers,
-      String? parent}) async {
-    await ApiClient.post('${postPath(item)}/replies', body: {
-      'id': id,
-      'body': body,
-      'containsSpoilers': spoilers,
-      'parentId': parent
-    });
-  }
-
-  Future<void> deleteReply(ActivityListItem item, String id) async {
-    await ApiClient.delete(
-        '${postPath(item)}/replies/${Uri.encodeComponent(id)}');
-  }
-
-  Future<void> setReplies(ActivityListItem item, bool enabled) async {
-    await ApiClient.put('${postPath(item)}/reply-settings',
-        body: {'repliesEnabled': enabled});
-  }
-
   Future<List<Map<String, dynamic>>> invitations() async =>
       List<Map<String, dynamic>>.from(
           (await ApiClient.get('/community/list-invitations'))['items']);
@@ -269,17 +239,4 @@ class CommunityService {
         '/community/lists/${Uri.encodeComponent(listId)}/invitations/${Uri.encodeComponent(userId)}',
         body: {'action': action});
   }
-}
-
-class CommunityReply {
-  CommunityReply(Map<String, dynamic> json)
-      : id = json['id'] as String,
-        body = json['body'] as String,
-        author =
-            FriendshipUser.fromJson(Map<String, dynamic>.from(json['user'])),
-        spoilers = json['containsSpoilers'] == true,
-        deleted = json['deleted'] == true;
-  final String id, body;
-  final FriendshipUser author;
-  final bool spoilers, deleted;
 }

@@ -24,10 +24,6 @@ class _CommunityFixture extends CommunityService
     implements FriendActivityService {
   @override
   Future<bool> follows(String path) async => false;
-  @override
-  Future<Map<String, dynamic>> replies(ActivityListItem item,
-          {String? cursor, String? parent}) async =>
-      {'items': [], 'nextCursor': null, 'repliesEnabled': true};
 
   bool enabled = false, bookmarked = false;
   final entries = <ActivityComment>[
@@ -109,6 +105,7 @@ class _CommunityFixture extends CommunityService
           'movieId': 101,
           'movie': {'title': 'Fixture film'},
           'rating': 9,
+          'commentCount': 2,
           'body': 'A community recommendation.',
           'createdAt': '2026-09-24T12:00:00Z',
           'updatedAt': '2026-09-24T12:00:00Z'
@@ -170,8 +167,10 @@ void main() {
     addTearDown(router.dispose);
     await $.pumpWidgetAndSettle(
         MaterialApp.router(theme: AppTheme.darkTheme, routerConfig: router));
-    await $('View post').scrollTo().tap();
+    expect(find.text('2 comments'), findsNothing);
+    await $('Read review').scrollTo().tap();
     await $('Post').waitUntilVisible();
+    expect(find.byType(TextField), findsNothing);
     await $(find.byTooltip('Save post')).scrollTo().tap();
     expect(service.bookmarked, true);
     await $.tester.dragFrom(const Offset(1, 250), const Offset(350, 0));
@@ -180,8 +179,7 @@ void main() {
     await $('Activity tab: community').waitUntilVisible();
   });
 
-  patrolTest('Public replies and Friends comments have separate composers',
-      ($) async {
+  patrolTest('Only Friends can comment on the same review', ($) async {
     final service = _CommunityFixture();
     final router = GoRouter(routes: [
       GoRoute(
@@ -210,10 +208,15 @@ void main() {
     await $('View post').scrollTo().tap();
     await $(find.byTooltip('Save post')).scrollTo().tap();
     expect(service.bookmarked, true);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('Post reply'), findsNothing);
+    expect(find.text('Community replies'), findsNothing);
+    expect(find.text('View thread'), findsNothing);
+    expect(find.text('Show comment · contains spoilers'), findsNothing);
     expect(find.text('Comments'), findsNothing);
     router.go('/friends/activity/fixture-author/movie-review/review');
     await $.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
     await $('Show comment · contains spoilers').scrollTo().tap();
     await $('A surprise ending.').waitUntilVisible();
     await $(TextField).scrollTo().enterText('Loved this review!');
@@ -238,12 +241,12 @@ void main() {
                       child: CommunityActivityFeed(
                           service: _CommunityFixture(),
                           friendActions: friends))))));
-      await $('Add friend').scrollTo().tap();
-      await $('Request sent').waitUntilVisible();
+      await $(find.byTooltip('Add friend')).scrollTo().tap();
+      await $(find.byTooltip('Request sent')).waitUntilVisible();
       expect(friends.sent, true);
       await $.platform.mobile.pressHome();
       await $.platform.mobile.openApp();
-      await $('Request sent').waitUntilVisible();
+      await $(find.byTooltip('Request sent')).waitUntilVisible();
       await $.pumpWidgetAndSettle(const SizedBox());
     }, () => MockClient((_) async => http.Response('{}', 200)));
   });

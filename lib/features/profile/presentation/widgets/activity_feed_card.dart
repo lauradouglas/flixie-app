@@ -22,6 +22,7 @@ class ActivityFeedCard extends StatefulWidget {
       required this.onProfile,
       this.onReply,
       this.onComment,
+      this.onViewPost,
       this.commentCount,
       this.onReview,
       this.onOpenList,
@@ -41,7 +42,7 @@ class ActivityFeedCard extends StatefulWidget {
   final ValueChanged<String?>? onReactionSelected;
   final VoidCallback? onProfile;
   final VoidCallback? onOpen;
-  final VoidCallback? onReply, onComment;
+  final VoidCallback? onReply, onComment, onViewPost;
   final VoidCallback? onReview, onOpenList;
   final bool busy;
   final bool embedded;
@@ -136,7 +137,7 @@ class _ActivityFeedCardState extends State<ActivityFeedCard> {
     }
     if (widget.feedStyle) {
       return CompactActivityPost(
-          publicPost: widget.publicPost,
+          onViewPost: widget.onViewPost,
           item: item,
           label: _label,
           age: _age,
@@ -349,7 +350,12 @@ class _ActivityFeedCardState extends State<ActivityFeedCard> {
                   ],
                 ]),
               ],
-              if (widget.onComment != null)
+              if (widget.onViewPost != null)
+                TextButton.icon(
+                    onPressed: widget.onViewPost,
+                    icon: const Icon(Icons.article_outlined),
+                    label: const Text('View post'))
+              else if (widget.onComment != null)
                 TextButton.icon(
                     onPressed: widget.onComment,
                     icon: const Icon(Icons.forum_outlined),

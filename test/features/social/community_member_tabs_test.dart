@@ -222,7 +222,7 @@ void main() {
   });
 
   testWidgets(
-      'Reviews reveals only the chosen review and links to the original thread',
+      'Reviews reveals only the chosen review and links to the original post',
       (t) async {
     final data = _Reviews();
     final router = await _show(t,
@@ -240,7 +240,7 @@ void main() {
     expect(find.text('A secret ending'), findsOneWidget);
     expect(find.text('A thoughtful take first'), findsOneWidget);
     expect(find.text('A thoughtful take second'), findsNothing);
-    await tapSpace(t, 'Read & discuss');
+    await tapSpace(t, 'Read review');
     expect(find.text('/community/posts/member/movie-review/first'),
         findsOneWidget);
     router.pop();

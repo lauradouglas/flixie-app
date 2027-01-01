@@ -29,7 +29,7 @@ class CompactActivityPost extends StatefulWidget {
       this.headerAction,
       this.saveAction,
       this.onOptions,
-      this.publicPost = false});
+      this.onViewPost});
   final int? commentCount;
   final ActivityListItem item;
   final String label, age;
@@ -44,7 +44,7 @@ class CompactActivityPost extends StatefulWidget {
   final ValueChanged<BuildContext>? onReact;
   final Widget? headerAction, saveAction;
   final bool busy;
-  final bool publicPost;
+  final VoidCallback? onViewPost;
   @override
   State<CompactActivityPost> createState() => _CompactActivityPostState();
 }
@@ -361,15 +361,21 @@ class _CompactActivityPostState extends State<CompactActivityPost> {
                                     fontSize: 12, color: context.colors.light)),
                           ]),
                         )),
-                if (widget.onComment != null)
+                if (widget.onViewPost != null || widget.onComment != null)
                   TextButton.icon(
-                      onPressed: widget.onComment,
-                      icon: Icon(Icons.chat_bubble_outline,
-                          color: secondary, size: 20),
+                      onPressed: widget.onViewPost ?? widget.onComment,
+                      icon: Icon(
+                          widget.onViewPost != null
+                              ? Icons.article_outlined
+                              : Icons.chat_bubble_outline,
+                          color: secondary,
+                          size: 20),
                       label: Text(
-                          widget.commentCount == null
-                              ? (widget.publicPost ? 'View post' : 'Comments')
-                              : '${widget.commentCount} ${widget.commentCount == 1 ? 'comment' : 'comments'}',
+                          widget.onViewPost != null
+                              ? 'View post'
+                              : widget.commentCount == null
+                                  ? 'Comments'
+                                  : '${widget.commentCount} ${widget.commentCount == 1 ? 'comment' : 'comments'}',
                           style: const TextStyle(fontSize: 12)),
                       style: TextButton.styleFrom(
                           foregroundColor: context.colors.primaryText,

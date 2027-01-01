@@ -127,10 +127,10 @@ class GuestCommunityFeedState extends State<GuestCommunityFeed> {
       feedStyle: true,
       community: true,
       detailSource: DetailSource.communityActivity,
-      onDiscussion: () => GuestAccess.require(context,
-          title: 'Join the conversation',
+      onViewPost: () => GuestAccess.require(context,
+          title: 'View the full post',
           message:
-              'Create an account to read and write comments, and connect with film people.',
+              'Create an account to view, save and react to posts on Around Flixie.',
           path:
               '/community/posts/${item.userId}/${item.type.value}/${item.id}'));
 }

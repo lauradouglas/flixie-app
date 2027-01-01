@@ -31,10 +31,6 @@ class ActivityBackFixture extends CommunityService
           {String? cursor}) async =>
       const ActivityCommentPage([], null);
   @override
-  Future<Map<String, dynamic>> replies(ActivityListItem item,
-          {String? cursor, String? parent}) async =>
-      {'items': [], 'nextCursor': null, 'repliesEnabled': true};
-  @override
   Future<bool> isSaved(ActivityListItem item) async => false;
   @override
   Future<void> comment(ActivityListItem item,
